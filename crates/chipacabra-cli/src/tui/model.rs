@@ -378,7 +378,7 @@ pub(super) enum WorkerEvent {
     /// Scheduler action completed.
     ScheduleUpdated(Result<(String, ScheduleStatus), String>),
     /// Background self-update check finished.
-    SelfUpdateChecked(Result<Option<FullUpdatePlan>, String>),
+    SelfUpdateChecked(Result<Option<Box<FullUpdatePlan>>, String>),
     /// Background self-update step progress.
     SelfUpdateProgress(UpdateStepEvent),
     /// Background self-update install finished.

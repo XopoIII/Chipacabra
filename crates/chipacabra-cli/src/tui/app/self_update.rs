@@ -192,17 +192,15 @@ impl App {
     /// Applies a completed background self-update check.
     pub(super) fn on_self_update_checked(
         &mut self,
-        result: Result<Option<FullUpdatePlan>, String>,
+        result: Result<Option<Box<FullUpdatePlan>>, String>,
     ) {
         match result {
             Ok(Some(plan)) => {
-                self.self_update.available = Some(plan.clone());
+                self.self_update.available = Some((*plan).clone());
                 if let Some(modal) = self.self_update.modal.as_mut()
                     && !modal.is_busy()
                 {
-                    *modal = SelfUpdateModal::Available {
-                        plan: Box::new(plan),
-                    };
+                    *modal = SelfUpdateModal::Available { plan };
                 }
             }
             Ok(None) => {

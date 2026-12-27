@@ -111,7 +111,7 @@ impl App {
         plan: FullUpdatePlan,
         open_modal: bool,
     ) {
-        self.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(plan))));
+        self.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(Box::new(plan)))));
         if open_modal {
             self.open_self_update_modal();
         }

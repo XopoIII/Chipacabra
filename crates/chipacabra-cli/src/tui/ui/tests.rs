@@ -300,7 +300,9 @@ fn system_section_renders_only_system_updates_without_skip_or_uninstall() {
 #[test]
 fn available_self_update_shows_brand_badge_and_clickable_modal() {
     let mut app = ready_app();
-    app.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(self_update()))));
+    app.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(Box::new(
+        self_update(),
+    )))));
     let (text, hits) = draw_text_sized(&app, 140, 36);
     assert!(text.contains("v0.24.0"));
     assert!(

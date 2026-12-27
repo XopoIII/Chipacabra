@@ -82,7 +82,9 @@ fn automatic_check_error_is_only_logged() {
 #[test]
 fn available_update_is_cached_and_opens_from_settings() {
     let mut app = ready_app();
-    app.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(available_plan()))));
+    app.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(Box::new(
+        available_plan(),
+    )))));
     assert_eq!(
         app.available_self_update().map(FullUpdatePlan::version),
         Some("0.24.0")
@@ -123,7 +125,9 @@ fn manual_check_results_update_modal_state() {
         app.self_update_modal(),
         Some(SelfUpdateModal::Checking)
     ));
-    app.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(available_plan()))));
+    app.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(Box::new(
+        available_plan(),
+    )))));
     assert!(matches!(
         app.self_update_modal(),
         Some(SelfUpdateModal::Available { .. })
@@ -133,7 +137,9 @@ fn manual_check_results_update_modal_state() {
 #[test]
 fn install_transitions_through_steps_and_triggers_auto_restart() {
     let mut app = ready_app();
-    app.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(available_plan()))));
+    app.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(Box::new(
+        available_plan(),
+    )))));
     app.on_key(key(KeyCode::Char('U')));
     app.on_key(key(KeyCode::Enter));
     assert!(matches!(
@@ -177,7 +183,9 @@ fn install_transitions_through_steps_and_triggers_auto_restart() {
 #[test]
 fn gui_only_update_stays_open_without_restarting_tui() {
     let mut app = ready_app();
-    app.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(available_plan()))));
+    app.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(Box::new(
+        available_plan(),
+    )))));
     app.on_key(key(KeyCode::Char('U')));
     app.on_key(key(KeyCode::Enter));
     app.apply_event(WorkerEvent::SelfUpdateInstalled(Ok(FullInstallOutcome {
@@ -196,7 +204,9 @@ fn gui_only_update_stays_open_without_restarting_tui() {
 #[test]
 fn install_error_is_shown_in_modal_and_close_works_afterwards() {
     let mut app = ready_app();
-    app.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(available_plan()))));
+    app.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(Box::new(
+        available_plan(),
+    )))));
     app.on_key(key(KeyCode::Char('U')));
     app.on_key(key(KeyCode::Char('i')));
     app.apply_event(WorkerEvent::SelfUpdateInstalled(Err(

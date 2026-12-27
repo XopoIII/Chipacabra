@@ -376,7 +376,8 @@ pub(super) fn spawn_schedule_update(
 /// Checks whether a newer `cpc` or desktop GUI release is available in the background.
 pub(super) fn spawn_self_update_check(tx: Sender<WorkerEvent>) {
     thread::spawn(move || {
-        let result = chipacabra_app::self_update::check_full_from_cli(env!("CARGO_PKG_VERSION"));
+        let result = chipacabra_app::self_update::check_full_from_cli(env!("CARGO_PKG_VERSION"))
+            .map(|plan| plan.map(Box::new));
         let _ = tx.send(WorkerEvent::SelfUpdateChecked(result));
     });
 }
