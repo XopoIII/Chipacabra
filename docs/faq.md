@@ -27,9 +27,11 @@ the checksum and removes the quarantine flag itself.
 
 ## Why does `cargo install chipacabra-cli` install an older version?
 
-The crate on crates.io may lag behind the repository while releases are tagged. For the
-current code, install from a checkout with `cargo install --path crates/chipacabra-cli`
-or build with `cargo build --release`.
+Stable tags publish `chipacabra-core`, `chipacabra-app` and `chipacabra-cli` to crates.io
+automatically from `.github/workflows/release.yml`, so `cargo install chipacabra-cli`
+tracks the latest stable release. To try unreleased changes from `main`, install from a
+checkout with `cargo install --path crates/chipacabra-cli` or build with
+`cargo build --release`.
 
 ## Do I need to write rules for every app?
 

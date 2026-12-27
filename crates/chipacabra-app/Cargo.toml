@@ -8,7 +8,8 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 readme.workspace = true
-publish = false
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 chipacabra-core.workspace = true

@@ -28,9 +28,11 @@ GUI (`Chipacabra.app` и DMG для macOS, пользовательский ус
 
 ## Почему `cargo install chipacabra-cli` ставит старую версию?
 
-Крейт на crates.io может отставать от репозитория, пока релизы помечаются тегами. Для
-актуального кода установите из чекаута: `cargo install --path crates/chipacabra-cli`,
-или соберите `cargo build --release`.
+Стабильные теги автоматически публикуют `chipacabra-core`, `chipacabra-app` и
+`chipacabra-cli` на crates.io из `.github/workflows/release.yml`, поэтому
+`cargo install chipacabra-cli` ставит актуальный стабильный релиз. Чтобы попробовать
+невыпущенные изменения из `main`, установите из чекаута:
+`cargo install --path crates/chipacabra-cli`, или соберите `cargo build --release`.
 
 ## Нужно ли писать правила для каждого приложения?
 

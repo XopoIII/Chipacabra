@@ -22,8 +22,8 @@
 
 1. 更新 `Cargo.toml`、`crates/chipacabra-gui/Cargo.toml`、
    `crates/chipacabra-gui/tauri.conf.json`、`crates/chipacabra-gui/ui/package.json`、
-   `crates/chipacabra-gui/ui/package-lock.json`、
-   `crates/chipacabra-gui/ui/src/components/Sidebar.tsx` 和三个 README 徽章中的版本，
+   `crates/chipacabra-gui/ui/package-lock.json` 和
+   `crates/chipacabra-gui/ui/src/components/Sidebar.tsx` 中的版本，
    然后用三种语言更新 `CHANGELOG*.md` 与 `RELEASE_NOTES*.md`。
 2. 提交，在发布提交上创建带注释的 `vX.Y.Z` 标签并推送标签。
 3. `.github/workflows/release.yml` 会检查标签是否与所有项目版本一致，构建适用于
@@ -31,7 +31,8 @@
    上的 `Chipacabra.app` 归档与 DMG、Windows 上的当前用户 NSIS 安装程序、Linux 上的归档、`.deb` 和附带 `.zsync` 的 `.AppImage`），
    对二进制文件和包元数据做冒烟测试，并将归档、`SHA256SUMS`、`scripts/install.sh`、
    `scripts/install.ps1` 以及
-   GitHub 构建来源证明发布到 GitHub Release。带预发布后缀的标签会作为 prerelease
+   GitHub 构建来源证明发布到 GitHub Release，并在正式版本标签时通过 Trusted Publishing 将
+   `chipacabra-core`、`chipacabra-app` 和 `chipacabra-cli` 发布到 crates.io。带预发布后缀的标签会作为 prerelease
    发布。重新运行 workflow 会覆盖上传现有发布的资源。
 
 ## 核心 workspace
