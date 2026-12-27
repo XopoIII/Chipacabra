@@ -135,6 +135,21 @@ describe("releaseNotes", () => {
       { type: "text", text: " and " },
       { type: "code", text: "ok" },
     ]);
+
+    expect(
+      parseInlineMarkdown("[Rust](https://en.wikipedia.org/wiki/Rust_(programming_language))"),
+    ).toEqual([
+      {
+        type: "link",
+        label: "Rust",
+        href: "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+      },
+    ]);
+    const pathological = `[\\](${"!".repeat(4000)}`;
+    expect(parseInlineMarkdown(pathological)).toEqual([{ type: "text", text: pathological }]);
+    expect(parseReleaseNotes("<!<!--inner-->-- outer -->Visible <!-- unclosed")).toEqual([
+      { type: "paragraph", content: [{ type: "text", text: "Visible <!-- unclosed" }] },
+    ]);
   });
 
   it("handles empty strings, tables, plain text and edge cases gracefully", () => {

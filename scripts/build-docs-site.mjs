@@ -70,6 +70,21 @@ function linkTo(route, anchor = '') {
   return `${basePath}${route}${anchor}`;
 }
 
+function stripHtmlTags(input) {
+  let result = '';
+  let depth = 0;
+  for (const ch of input) {
+    if (ch === '<') {
+      depth += 1;
+    } else if (ch === '>' && depth > 0) {
+      depth -= 1;
+    } else if (depth === 0) {
+      result += ch;
+    }
+  }
+  return result;
+}
+
 function takeTitle(source, text) {
   const match = /^#\s+(.+?)\s*$/m.exec(text);
   if (!match) {
@@ -77,7 +92,7 @@ function takeTitle(source, text) {
     return { title: path.basename(source, '.md'), body: text };
   }
   const body = `${text.slice(0, match.index)}${text.slice(match.index + match[0].length)}`;
-  const title = match[1].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+  const title = stripHtmlTags(match[1]).replace(/&nbsp;/g, ' ').trim();
   return { title, body: body.replace(/^\n+/, '') };
 }
 
