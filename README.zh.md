@@ -101,12 +101,13 @@ irm https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.ps1 |
 | `chipacabra-gui-x86_64-apple-darwin.tar.gz` | macOS Intel 桌面应用（`Chipacabra.app`） |
 | `cpc-x86_64-unknown-linux-gnu.tar.gz` | Linux x64 CLI（`cpc`） |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.tar.gz` | Linux x64 桌面应用 |
+| `chipacabra-gui-x86_64-unknown-linux-gnu.AppImage` | Linux x64 桌面应用（`.AppImage`，附带用于 AppImageUpdate / Gear Lever 的 `.zsync`） |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.deb` | Linux x64 桌面应用（`.deb`） |
 
 解压前请将每个归档哈希与 `SHA256SUMS` 中对应行比对。归档、安装程序、校验和及安装脚本
 带有 GitHub 构建来源证明（`gh attestation verify <archive> --repo Xopoiii/Chipacabra`）。
 它们尚未代码签名或公证，因此 SmartScreen 和 Gatekeeper 可能会提示警告；macOS 应用仅有
-ad-hoc 签名，Linux 归档和 `.deb` 包也未签名。没有 Apple Developer ID 时，从浏览器下载的 DMG
+ad-hoc 签名，Linux 归档、`.AppImage` 和 `.deb` 包也未签名。没有 Apple Developer ID 时，从浏览器下载的 DMG
 中的应用首次启动需手动确认一次（右键 **打开**，或 **系统设置 → 隐私与安全性 → 仍要打开**）；
 安装脚本在自行校验 SHA-256 后会移除隔离标记。
 

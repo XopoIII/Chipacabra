@@ -1,7 +1,8 @@
 //! Tauri commands for updating the desktop app and the installed `cpc` CLI.
 //!
-//! Windows and macOS desktop updates go through `tauri-plugin-updater`.
-//! Linux desktop updates and every `cpc` CLI update use the signed release
+//! Windows, macOS, and packaged Linux builds (`AppImage`, `.deb`) update
+//! through `tauri-plugin-updater` (`latest.json`). Standalone Linux tarball
+//! installs (`install.sh`) and every `cpc` CLI update use the signed release
 //! manifest shared with the CLI through `chipacabra_app::self_update`.
 
 use std::path::{Path, PathBuf};
@@ -82,8 +83,11 @@ fn emit_progress(app: &AppHandle, source: &str, downloaded: u64, total: Option<u
 pub(crate) async fn self_update_check(app: AppHandle) -> Result<Option<SelfUpdateView>, String> {
     #[cfg(target_os = "linux")]
     {
-        let _ = app;
-        check_desktop_linux().await
+        if uses_tauri_updater(&app) {
+            check_desktop_plugin(app).await
+        } else {
+            check_desktop_linux().await
+        }
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -104,11 +108,39 @@ pub(crate) async fn self_update_install(
         Some(&app),
     )?;
     #[cfg(target_os = "linux")]
-    let result = install_desktop_linux(app).await;
+    let result = if uses_tauri_updater(&app) {
+        install_desktop_plugin(app).await
+    } else {
+        install_desktop_linux(app).await
+    };
     #[cfg(not(target_os = "linux"))]
     let result = install_desktop_plugin(app).await;
     drop(handle);
     result
+}
+
+/// Whether this Linux desktop build should update through `tauri-plugin-updater`.
+#[cfg(target_os = "linux")]
+fn uses_tauri_updater(app: &AppHandle) -> bool {
+    linux_uses_tauri_updater(
+        tauri::utils::platform::bundle_type(),
+        app.env().appimage.is_some(),
+    )
+}
+
+/// Selects the Linux updater backend from the detected bundle type and `$APPIMAGE`.
+///
+/// `AppImage` and `.deb` packages update through `tauri-plugin-updater` using
+/// `latest.json`, while standalone tarball installs (`install.sh`) keep using
+/// `chipacabra-release.json` and in-place binary replacement.
+#[cfg(any(target_os = "linux", test))]
+fn linux_uses_tauri_updater(
+    bundle: Option<tauri::utils::config::BundleType>,
+    has_appimage_env: bool,
+) -> bool {
+    use tauri::utils::config::BundleType;
+
+    has_appimage_env || matches!(bundle, Some(BundleType::AppImage | BundleType::Deb))
 }
 
 /// Checks the signed manifest for a desktop update on Linux.
@@ -147,7 +179,6 @@ async fn install_desktop_linux(app: AppHandle) -> Result<(), String> {
 }
 
 /// Checks the Tauri updater endpoint for a desktop release.
-#[cfg(not(target_os = "linux"))]
 async fn check_desktop_plugin(app: AppHandle) -> Result<Option<SelfUpdateView>, String> {
     use tauri_plugin_updater::UpdaterExt;
 
@@ -166,7 +197,6 @@ async fn check_desktop_plugin(app: AppHandle) -> Result<Option<SelfUpdateView>, 
 
 /// Downloads, verifies and installs the desktop update through the Tauri
 /// updater plugin, then restarts.
-#[cfg(not(target_os = "linux"))]
 async fn install_desktop_plugin(app: AppHandle) -> Result<(), String> {
     use tauri_plugin_updater::UpdaterExt;
 
@@ -347,7 +377,8 @@ fn parse_cli_version(output: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_cli_version;
+    use super::{linux_uses_tauri_updater, parse_cli_version};
+    use tauri::utils::config::BundleType;
 
     #[test]
     fn parses_cpc_version_output() {
@@ -359,5 +390,15 @@ mod tests {
         assert_eq!(parse_cli_version("chipacabra 0.19.1"), None);
         assert_eq!(parse_cli_version("cpc "), None);
         assert_eq!(parse_cli_version("cpc 0.19.1 extra"), None);
+    }
+
+    #[test]
+    fn selects_tauri_updater_for_linux_appimage_and_deb_only() {
+        assert!(linux_uses_tauri_updater(Some(BundleType::AppImage), true));
+        assert!(linux_uses_tauri_updater(Some(BundleType::AppImage), false));
+        assert!(linux_uses_tauri_updater(Some(BundleType::Deb), false));
+        assert!(linux_uses_tauri_updater(None, true));
+        assert!(!linux_uses_tauri_updater(None, false));
+        assert!(!linux_uses_tauri_updater(Some(BundleType::Rpm), false));
     }
 }

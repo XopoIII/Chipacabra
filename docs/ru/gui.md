@@ -17,7 +17,8 @@ Vite в `ui/`. Это отдельный workspace, чтобы зависимо�
 создаёт ярлыки в меню «Пуск» и на рабочем столе, регистрирует приложение в
 «Программах и компонентах» и добавляет `cpc.exe` в пользовательский `PATH`. В Linux
 `install.sh` ставит `cpc` и `chipacabra-gui` в `~/.local/bin` и добавляет ярлык в
-`~/.local/share/applications`; также публикуется пакет `.deb`. После установки оба
+`~/.local/share/applications`; также публикуются портативный `.AppImage` (со встроенными
+метаданными `gh-releases-zsync` и файлом `.zsync`) и пакет `.deb`. После установки оба
 скрипта спрашивают, что запустить: настольное приложение, `cpc tui` или ничего;
 `CHIPACABRA_LAUNCH=gui|tui|none` пропускает вопрос. Приложение для macOS
 подписано ad-hoc, а установщик Windows и архивы Linux не подписаны, поэтому Gatekeeper и
@@ -46,8 +47,8 @@ Tauri — `crates/chipacabra-gui/tauri.conf.json`; перед запуском �
 `tauri build --bundles app,dmg` создаёт `Chipacabra.app` в
 `target/release/bundle/macos` и DMG в `target/release/bundle/dmg`;
 `tauri build --bundles nsis` в Windows создаёт установщик NSIS в
-`target/release/bundle/nsis`; `tauri build --bundles deb` в Linux создаёт `.deb` в
-`target/release/bundle/deb`.
+`target/release/bundle/nsis`; `tauri build --bundles deb,appimage` в Linux создаёт `.deb`
+в `target/release/bundle/deb` и `.AppImage` в `target/release/bundle/appimage`.
 
 Тесты фронтенда:
 
@@ -132,8 +133,8 @@ npm run test:coverage
   токен, логин и квота API, выход; токены хранятся в системном хранилище ключей) и
   **Sync across machines** (подключение или привязка приватного GitHub Gist,
   **Sync now**, **Disconnect** и подтверждаемый **Delete Gist**), а также обновления:
-  само настольное приложение (подписанный Tauri updater в Windows/macOS, подписанный
-  манифест релиза в Linux) и установленный исполняемый файл `cpc`. Для обоих
+  само настольное приложение (подписанный Tauri updater в Windows, macOS и для Linux
+  `.AppImage`/`.deb`, подписанный манифест релиза для архивной установки в Linux) и установленный исполняемый файл `cpc`. Для обоих
   показываются текущая и доступная версии, прогресс загрузки и кнопка установки. Интерфейс по
   умолчанию следует системной локали, для неподдерживаемых локалей используется
   английский, а ручной выбор хранится локально; все тексты GUI и сообщения backend

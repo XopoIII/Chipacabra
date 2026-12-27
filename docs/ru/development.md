@@ -40,7 +40,7 @@ README: `RELEASE_NOTES.md` / `RELEASE_NOTES.ru.md` / `RELEASE_NOTES.zh.md` и
 3. `.github/workflows/release.yml` проверяет, что тег совпадает со всеми версиями
    проекта, собирает `cpc` для Windows x64, macOS arm64/x86_64 и Linux x64, а также настольное
    приложение Tauri (архивы `Chipacabra.app` и DMG на macOS, пользовательский установщик
-   NSIS на Windows, архив и `.deb` в Linux), проверяет бинарники и метаданные бандла и
+   NSIS на Windows, архив, `.deb` и `.AppImage` с `.zsync` в Linux), проверяет бинарники и метаданные бандла и
    публикует архивы, `SHA256SUMS`,
    `scripts/install.sh`, `scripts/install.ps1` и GitHub attestations происхождения
    сборки в GitHub Release. Теги с суффиксом пререлиза публикуются как prerelease.

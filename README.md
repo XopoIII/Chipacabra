@@ -133,13 +133,14 @@ Prebuilt archives can also be downloaded manually from
 | `chipacabra-gui-x86_64-apple-darwin.tar.gz` | macOS Intel desktop app (`Chipacabra.app`) |
 | `cpc-x86_64-unknown-linux-gnu.tar.gz` | Linux x64 CLI (`cpc`) |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.tar.gz` | Linux x64 desktop app |
+| `chipacabra-gui-x86_64-unknown-linux-gnu.AppImage` | Linux x64 desktop app (`.AppImage`, with `.zsync` for AppImageUpdate / Gear Lever) |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.deb` | Linux x64 desktop app (`.deb`) |
 
 Compare each archive hash with the matching line in `SHA256SUMS` before extracting. The
 archives, installers, checksums and install scripts carry GitHub build provenance
 attestations (`gh attestation verify <archive> --repo Xopoiii/Chipacabra`). They are not
 code-signed or notarized yet, so SmartScreen and Gatekeeper may warn; the macOS app is
-ad-hoc signed only, and the Linux archives and `.deb` packages are unsigned. Without an
+ad-hoc signed only, and the Linux archives, `.AppImage` and `.deb` packages are unsigned. Without an
 Apple Developer ID, an app copied from a browser-downloaded DMG needs one manual
 confirmation on first launch (right-click **Open**, or **System Settings → Privacy &
 Security → Open Anyway**); the install script removes the quarantine flag after
