@@ -275,7 +275,8 @@ fn push_update_footer(
     )));
     match &update.release_notes {
         Some(notes) => {
-            for line in notes.lines().take(60) {
+            let formatted = chipacabra_core::text::format_release_notes_plain(notes);
+            for line in formatted.lines().take(60) {
                 lines.push(Line::from(Span::styled(
                     line.to_owned(),
                     Style::new().fg(theme.text),

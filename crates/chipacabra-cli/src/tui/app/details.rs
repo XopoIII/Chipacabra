@@ -39,7 +39,10 @@ impl App {
         }
         lines.push(String::new());
         match &update.release_notes {
-            Some(notes) => lines.extend(notes.lines().map(str::to_owned)),
+            Some(notes) => {
+                let formatted = chipacabra_core::text::format_release_notes_plain(notes);
+                lines.extend(formatted.lines().map(str::to_owned));
+            }
             None => lines.push(t(self.locale(), "inspector.noNotes").to_owned()),
         }
         self.detail = Some(DetailOverlay {
@@ -76,9 +79,10 @@ impl App {
             lines.push(format!("package:   {}", update.package));
             lines.push(format!("provider:  {}", update.provider));
             if let Some(notes) = &update.release_notes {
+                let formatted = chipacabra_core::text::format_release_notes_plain(notes);
                 lines.push(String::new());
                 lines.push("Release notes:".to_owned());
-                lines.extend(notes.lines().map(str::to_owned));
+                lines.extend(formatted.lines().map(str::to_owned));
             }
         }
         if let Some(reason) = &row.reason {

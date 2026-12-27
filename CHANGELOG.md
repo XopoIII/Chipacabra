@@ -6,6 +6,15 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.23.2 - 2026-12-27
+
+### Features
+- Added safe rich rendering of release notes in the GUI Inspector for HTML (including Sparkle XML feeds and escaped HTML entities), GitHub-flavored Markdown (headings, lists, task items, bold/italic/strikethrough, inline & fenced code, blockquotes, dividers and clickable `http(s)` links) and plain text, plus HTML-to-text formatting for TUI and `cpc show`.
+
+### Bug fixes
+- Allowed the update row badge/version sub-line to wrap onto a second line when multiple chips (such as `macOS Update`, `major` and `Restart pending`) are present, so version numbers are no longer truncated to ellipses.
+- Gated the Unix-only `is_ruby_gem_binstub` test import under `#[cfg(unix)]` to keep Windows clippy clean.
+
 ## v0.23.1 - 2026-12-27
 
 ### Features

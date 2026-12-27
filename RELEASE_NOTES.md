@@ -2,6 +2,16 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.23.2
+
+Formatted HTML/Markdown release notes across GUI, TUI and CLI, plus multi-line badge/version wrapping in Updates.
+
+### Highlights
+
+- **Rich release notes:** Sparkle HTML feeds, escaped HTML entities, GitHub Markdown and plain text release notes now render cleanly in the GUI Inspector (with safe link handling and stripped `<script>`/`<style>`) and as readable plain text in TUI and `cpc show`.
+- **Readable versions on dense rows:** Update rows with multiple badges (`macOS Update`, `major`, `Restart pending`) wrap the version pair cleanly instead of truncating it.
+- **CI fix:** Fixed a Unix-only test import in `chipacabra-core` for Windows builds.
+
 ## Chipacabra v0.23.1
 
 macOS CLI update fixes for Codex CLI (`codex`), Antigravity CLI (`agy`), Claude Code (`claude`) and OpenCode.

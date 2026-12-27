@@ -189,7 +189,10 @@ pub(crate) fn show(profile_path: &Path, package: &str, json: bool) -> Result<()>
     }
     if let Some(notes) = &update.release_notes {
         println!();
-        println!("{notes}");
+        println!(
+            "{}",
+            chipacabra_core::text::format_release_notes_plain(notes)
+        );
     }
     if let Some(info) = security {
         print_security_info(info);

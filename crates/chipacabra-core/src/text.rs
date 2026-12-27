@@ -114,9 +114,223 @@ fn is_plausible_text(text: &str) -> bool {
             .all(|character| !character.is_control() || matches!(character, '\n' | '\r' | '\t'))
 }
 
+/// Converts HTML, escaped HTML or Markdown release notes into clean plain text
+/// suitable for terminals (`cpc show` and TUI inspector).
+pub fn format_release_notes_plain(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let decoded = if !trimmed.contains('<') && trimmed.contains("&lt;") {
+        decode_html_entities(trimmed)
+    } else {
+        trimmed.to_owned()
+    };
+    if !looks_like_html(&decoded) {
+        return decode_html_entities(&decoded);
+    }
+    let stripped = strip_html_to_plain(&decoded);
+    let collapsed = collapse_blank_lines(&decode_html_entities(&stripped));
+    collapsed.trim().to_owned()
+}
+
+/// Whether `text` contains HTML tags rather than plain text / pure Markdown.
+fn looks_like_html(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    [
+        "<h1",
+        "<h2",
+        "<h3",
+        "<h4",
+        "<p>",
+        "<p ",
+        "<ul",
+        "<ol",
+        "<li",
+        "<br",
+        "<div",
+        "<pre",
+        "<blockquote",
+        "<strong",
+        "<em",
+        "<a ",
+        "</p>",
+        "</li>",
+        "</h2>",
+        "</h3>",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+}
+
+/// Converts HTML markup into readable terminal text, dropping script/style blocks.
+fn strip_html_to_plain(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    let bytes = html.as_bytes();
+    let mut idx = 0;
+    let mut skip_until: Option<&str> = None;
+    while idx < bytes.len() {
+        if let Some(end_tag) = skip_until {
+            let rest = &html[idx..];
+            if let Some(pos) = find_ascii_ci(rest, end_tag) {
+                idx += pos + end_tag.len();
+                skip_until = None;
+                continue;
+            }
+            break;
+        }
+        if bytes[idx] == b'<'
+            && let Some(rel_end) = html[idx..].find('>')
+        {
+            let tag_raw = &html[idx + 1..idx + rel_end];
+            let tag_name = tag_raw
+                .trim()
+                .trim_start_matches('/')
+                .split(|c: char| c.is_ascii_whitespace() || c == '/')
+                .next()
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let is_closing = tag_raw.trim_start().starts_with('/');
+            idx += rel_end + 1;
+            if !is_closing && tag_name == "script" {
+                skip_until = Some("</script>");
+                continue;
+            }
+            if !is_closing && tag_name == "style" {
+                skip_until = Some("</style>");
+                continue;
+            }
+            emit_html_tag_spacing(&mut out, &tag_name, is_closing);
+            continue;
+        }
+        if let Some(ch) = html[idx..].chars().next() {
+            out.push(ch);
+            idx += ch.len_utf8();
+        } else {
+            break;
+        }
+    }
+    out
+}
+
+/// Appends newlines or list bullets matching semantic HTML tags.
+fn emit_html_tag_spacing(out: &mut String, tag: &str, closing: bool) {
+    match (tag, closing) {
+        ("br", _) => out.push('\n'),
+        ("li", false) => {
+            if !out.ends_with('\n') && !out.is_empty() {
+                out.push('\n');
+            }
+            out.push_str("- ");
+        }
+        (
+            "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "div" | "ul" | "ol" | "pre"
+            | "blockquote" | "tr",
+            false,
+        ) => {
+            if !out.ends_with("\n\n") && !out.is_empty() {
+                if !out.ends_with('\n') {
+                    out.push('\n');
+                }
+                if matches!(tag, "h1" | "h2" | "h3" | "p" | "pre" | "blockquote") {
+                    out.push('\n');
+                }
+            }
+        }
+        (
+            "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "li" | "div" | "pre" | "blockquote"
+            | "tr",
+            true,
+        ) => {
+            if !out.ends_with('\n') {
+                out.push('\n');
+            }
+        }
+        ("hr", _) => {
+            if !out.ends_with('\n') && !out.is_empty() {
+                out.push('\n');
+            }
+            out.push_str("---\n");
+        }
+        _ => {}
+    }
+}
+
+/// Case-insensitive ASCII substring search.
+fn find_ascii_ci(haystack: &str, needle: &str) -> Option<usize> {
+    haystack.to_ascii_lowercase().find(needle)
+}
+
+/// Collapses runs of more than one empty line and trims trailing spaces per line.
+fn collapse_blank_lines(text: &str) -> String {
+    let mut lines = Vec::new();
+    let mut blanks = 0_u8;
+    for raw in text.lines() {
+        let trimmed = raw.trim_end();
+        if trimmed.trim().is_empty() {
+            blanks = blanks.saturating_add(1);
+            if blanks == 1 && !lines.is_empty() {
+                lines.push("");
+            }
+        } else {
+            blanks = 0;
+            lines.push(trimmed);
+        }
+    }
+    lines.join("\n")
+}
+
+/// Decodes common named and numeric HTML entities.
+fn decode_html_entities(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+    while let Some(amp) = rest.find('&') {
+        out.push_str(&rest[..amp]);
+        rest = &rest[amp..];
+        if let Some(semi) = rest.find(';')
+            && semi <= 12
+            && let Some(decoded) = decode_entity(&rest[1..semi])
+        {
+            out.push_str(&decoded);
+            rest = &rest[semi + 1..];
+            continue;
+        }
+        out.push('&');
+        rest = &rest[1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Decodes one HTML entity body (without `&` and `;`).
+fn decode_entity(body: &str) -> Option<String> {
+    if let Some(hex) = body.strip_prefix("#x").or_else(|| body.strip_prefix("#X")) {
+        let code = u32::from_str_radix(hex, 16).ok()?;
+        return char::from_u32(code).map(|ch| ch.to_string());
+    }
+    if let Some(dec) = body.strip_prefix('#') {
+        let code = dec.parse::<u32>().ok()?;
+        return char::from_u32(code).map(|ch| ch.to_string());
+    }
+    let mapped = match body.to_ascii_lowercase().as_str() {
+        "amp" => "&",
+        "lt" => "<",
+        "gt" => ">",
+        "quot" => "\"",
+        "apos" => "'",
+        "nbsp" => " ",
+        "mdash" => "—",
+        "ndash" => "–",
+        "bull" => "•",
+        "hellip" => "…",
+        _ => return None,
+    };
+    Some(mapped.to_owned())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::decode_console;
+    use super::{decode_console, format_release_notes_plain};
 
     #[test]
     fn keeps_valid_utf8_unchanged() {
@@ -171,5 +385,19 @@ mod tests {
             big.extend_from_slice(&unit.to_be_bytes());
         }
         assert_eq!(decode_console(&big), text);
+    }
+
+    #[test]
+    fn formats_html_and_escaped_release_notes_for_terminals() {
+        let html = "<h2>Optimizations</h2><h3>Menu Bar</h3><ul><li>Cached &amp; faster</li></ul><script>evil()</script>";
+        let plain = format_release_notes_plain(html);
+        assert!(plain.contains("Optimizations"));
+        assert!(plain.contains("Menu Bar"));
+        assert!(plain.contains("- Cached & faster"));
+        assert!(!plain.contains("<h2>"));
+        assert!(!plain.contains("evil()"));
+
+        let escaped = "&lt;h2&gt;Fixes&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;Done&lt;/li&gt;&lt;/ul&gt;";
+        assert_eq!(format_release_notes_plain(escaped), "Fixes\n- Done");
     }
 }

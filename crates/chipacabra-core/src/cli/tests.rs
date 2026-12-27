@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::{
-    file_stem, is_ignored_name, is_managed_path, is_ruby_gem_binstub, is_scan_dir, is_system_dir,
+    file_stem, is_ignored_name, is_managed_path, is_scan_dir, is_system_dir,
     is_versioned_self_managed, scan_dirs,
 };
 
@@ -144,6 +144,7 @@ fn skips_managed_and_system_locations() {
 #[cfg(unix)]
 #[test]
 fn detects_ruby_gem_binstubs() {
+    use super::is_ruby_gem_binstub;
     let dir = std::env::temp_dir().join(format!("chipacabra-gem-stub-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("temp dir");

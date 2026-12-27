@@ -6,6 +6,15 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.23.2 - 2026-12-27
+
+### 新功能
+- 在 GUI Inspector 中新增安全的发布说明富文本渲染，支持 HTML（含 Sparkle 源及转义 HTML 实体）、Markdown/GFM（标题、列表、任务项、加粗/斜体/删除线、行内与块级代码、引用、分隔线与可点击 `http(s)` 链接）及纯文本，同时在 TUI 和 `cpc show` 中将 HTML 清理为易读文本。
+
+### 修复
+- 更新列表行中的徽章与版本行在标签较多（如 `macOS 更新`、`大版本`、`等待重启`）时会自动换行，版本号不再被截断成省略号。
+- 为测试中的 Unix 专用导入 `is_ruby_gem_binstub` 添加 `#[cfg(unix)]`，修复 Windows clippy 检查。
+
 ## v0.23.1 - 2026-12-27
 
 ### 新功能

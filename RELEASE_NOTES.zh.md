@@ -2,6 +2,16 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
+## Chipacabra v0.23.2
+
+支持 HTML/Markdown/纯文本发布说明渲染，并优化更新列表多徽章行的版本号换行。
+
+### 主要变化
+
+- **富文本发布说明：** Sparkle HTML、转义 HTML、GitHub Markdown 与纯文本发布说明现在可在 GUI Inspector 中安全美观地渲染，并在 TUI 和 `cpc show` 中以清晰文本显示。
+- **多标签行清晰显示版本号：** 当一行包含多个徽章（如 `macOS 更新`、`大版本`、`等待重启`）时，版本号会整齐换行而不再被截断。
+- **CI 修复：** 修复 Windows 测试编译中的 Unix 专用导入告警。
+
 ## Chipacabra v0.23.1
 
 修复 macOS 上 Codex CLI (`codex`)、Antigravity CLI (`agy`)、Claude Code (`claude`) 和 OpenCode 的 CLI 更新检测与安装。

@@ -59,7 +59,7 @@ export function Sidebar(props: {
         </span>
         <span class="brand-text">
           <span class="brand-name">Chipacabra</span>
-          <span class="brand-sub">v0.23.1</span>
+          <span class="brand-sub">v0.23.2</span>
         </span>
       </div>
 

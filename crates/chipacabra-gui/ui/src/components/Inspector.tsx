@@ -32,6 +32,7 @@ import {
   versionBump,
 } from "../utils";
 import { AppTile } from "./AppTile";
+import { ReleaseNotes } from "./ReleaseNotes";
 
 export type ResolvedInspector =
   | { kind: "update"; item: UpdateView }
@@ -398,7 +399,9 @@ export function Inspector(props: {
                             </span>
                           }
                         >
-                          {(notes) => <div class="notes-content">{notes()}</div>}
+                          {(notes) => (
+                            <ReleaseNotes text={notes()} onOpenUrl={props.onOpenUrl} />
+                          )}
                         </Show>
                         <Show when={update.releaseUrl}>
                           {(url) => (
