@@ -24,6 +24,9 @@ else
 fi
 install_dir="${CHIPACABRA_INSTALL_DIR:-${HOME}/.local/bin}"
 app_dir="${CHIPACABRA_APP_DIR:-/Applications}"
+if [ "$app_dir" != "/" ]; then
+    app_dir="${app_dir%/}"
+fi
 launch="${CHIPACABRA_LAUNCH:-}"
 if [ "${CHIPACABRA_NO_LAUNCH:-}" = "1" ]; then
     launch="none"
@@ -200,6 +203,7 @@ case ":${PATH:-}:" in
             add_path_profile "${HOME}/.profile"
             add_path_profile "${HOME}/.bashrc"
         fi
+        # shellcheck disable=SC2016
         printf '\nAdded %s to your shell profile PATH. Restart the terminal or run: export PATH="%s:$PATH"\n' \
             "$install_dir" "$install_dir"
         ;;

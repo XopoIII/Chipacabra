@@ -18,6 +18,7 @@ pub(crate) fn install_source_label(source: InstallSource) -> &'static str {
         InstallSource::PkgInstaller => "macOS Package",
         InstallSource::AppxPackage => "Windows AppX",
         InstallSource::PackageManager => "Package Manager",
+        InstallSource::CliTool => "CLI Tool",
         InstallSource::WslPackage => "WSL Package",
         InstallSource::Driver => "Windows Driver",
         InstallSource::LinuxDesktopEntry => "Desktop Entry",

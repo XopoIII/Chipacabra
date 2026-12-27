@@ -16,6 +16,10 @@ fn extra_dirs() -> Vec<PathBuf> {
         let home = PathBuf::from(home);
         dirs.push(home.join(".local/bin"));
         dirs.push(home.join("bin"));
+        dirs.push(home.join(".opencode/bin"));
+        dirs.push(home.join(".claude/bin"));
+        dirs.push(home.join(".claude/local"));
+        dirs.push(home.join(".codex/bin"));
         dirs.push(home.join(".cargo/bin"));
         dirs.push(home.join("go/bin"));
         dirs.push(home.join(".bun/bin"));
@@ -24,12 +28,12 @@ fn extra_dirs() -> Vec<PathBuf> {
         dirs.push(home.join(".local/share/pnpm"));
         #[cfg(windows)]
         {
-            dirs.push(home.join(".local").join("bin"));
             if let Some(appdata) = std::env::var_os("APPDATA") {
                 dirs.push(PathBuf::from(appdata).join("npm"));
             }
             if let Some(local) = std::env::var_os("LOCALAPPDATA") {
                 let local = PathBuf::from(local);
+                dirs.push(local.join("agy").join("bin"));
                 dirs.push(local.join("pnpm"));
                 dirs.push(local.join("Microsoft/WinGet/Links"));
             }

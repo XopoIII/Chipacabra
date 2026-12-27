@@ -2,7 +2,6 @@
 
 use std::collections::BTreeSet;
 
-#[cfg(target_os = "macos")]
 use crate::cache;
 use crate::config::Profile;
 use crate::model::{AppUpdate, InstalledApp};
@@ -12,6 +11,7 @@ use crate::providers::appstore::AppStore;
 use crate::providers::brew::Brew;
 #[cfg(windows)]
 use crate::providers::chocolatey::Chocolatey;
+use crate::providers::cli_direct::CliDirect;
 #[cfg(windows)]
 use crate::providers::drivers::Drivers;
 #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
@@ -88,17 +88,27 @@ pub fn check_with_progress<F>(profile: &Profile, mut progress: F) -> CheckReport
 where
     F: FnMut(&str, u8),
 {
-    let github = profile.apps.iter().any(|rule| rule.provider == "github");
     progress("Scanning installed applications", 4);
     let scanned = scan::installed_apps();
     progress("Looking for leftover files", 12);
     let leftovers = crate::leftovers::scan(&scanned);
     let (apps, orphan_names) = split_inventory(scanned);
+    let github =
+        profile.apps.iter().any(|rule| rule.provider == "github") || has_known_github_cli(&apps);
+    let direct_cli = has_direct_cli(&apps);
     let mut report = CheckReport {
         leftovers,
         ..CheckReport::default()
     };
-    run_provider_checks(profile, &apps, github, &mut report, &mut progress);
+    run_provider_stages(
+        profile,
+        &apps,
+        github,
+        direct_cli,
+        true,
+        &mut report,
+        &mut progress,
+    );
     progress("Listing installed system packages", 94);
     populate_system_packages(&mut report);
     progress("Combining results", 96);
@@ -128,20 +138,30 @@ pub fn check_host_with_progress<F>(profile: &Profile, mut progress: F) -> CheckR
 where
     F: FnMut(&str, u8),
 {
-    let github = profile
-        .apps
-        .iter()
-        .any(|rule| rule.provider == "github" && rule.distro.is_none());
     progress("Scanning installed applications", 4);
     let scanned = scan::installed_apps();
     progress("Looking for leftover files", 12);
     let leftovers = crate::leftovers::scan(&scanned);
     let (apps, orphan_names) = split_inventory(scanned);
+    let github = profile
+        .apps
+        .iter()
+        .any(|rule| rule.provider == "github" && rule.distro.is_none())
+        || has_known_github_cli(&apps);
+    let direct_cli = has_direct_cli(&apps);
     let mut report = CheckReport {
         leftovers,
         ..CheckReport::default()
     };
-    run_host_provider_checks(profile, &apps, github, &mut report, &mut progress);
+    run_provider_stages(
+        profile,
+        &apps,
+        github,
+        direct_cli,
+        false,
+        &mut report,
+        &mut progress,
+    );
     populate_system_packages(&mut report);
     progress("Combining results", 96);
     finalize_report(profile, &apps, &orphan_names, &mut report);
@@ -185,11 +205,25 @@ where
     report
 }
 
-/// Runs every provider stage, reporting progress through `progress`.
-fn run_provider_checks<F>(
+/// Whether the host inventory contains a standalone CLI covered by a built-in GitHub repo.
+fn has_known_github_cli(apps: &[InstalledApp]) -> bool {
+    apps.iter()
+        .any(|app| app.meta.cli && crate::cli::known_repo(&app.name).is_some())
+}
+
+/// Whether the host inventory contains a standalone CLI covered by a direct manifest.
+fn has_direct_cli(apps: &[InstalledApp]) -> bool {
+    apps.iter()
+        .any(|app| app.meta.cli && crate::cli::direct_cli_id(&app.name).is_some())
+}
+
+/// Runs every configured provider stage, optionally including WSL2.
+fn run_provider_stages<F>(
     profile: &Profile,
     apps: &[InstalledApp],
     github: bool,
+    direct_cli: bool,
+    include_wsl: bool,
     report: &mut CheckReport,
     progress: &mut F,
 ) where
@@ -198,13 +232,17 @@ fn run_provider_checks<F>(
     #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     let ecosystem_count = crate::ecosystems::HOST_ECOSYSTEMS.len();
     #[cfg(windows)]
-    let provider_count = 8 + ecosystem_count + usize::from(github);
+    let provider_count = 7
+        + usize::from(include_wsl)
+        + ecosystem_count
+        + usize::from(github)
+        + usize::from(direct_cli);
     #[cfg(target_os = "macos")]
-    let provider_count = 5 + ecosystem_count + usize::from(github);
+    let provider_count = 5 + ecosystem_count + usize::from(github) + usize::from(direct_cli);
     #[cfg(target_os = "linux")]
-    let provider_count = 5 + ecosystem_count + usize::from(github);
+    let provider_count = 5 + ecosystem_count + usize::from(github) + usize::from(direct_cli);
     #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-    let provider_count = usize::from(github);
+    let provider_count = usize::from(github) + usize::from(direct_cli);
     let mut runner = StageRunner {
         progress,
         step: 0,
@@ -227,7 +265,9 @@ fn run_provider_checks<F>(
             apps,
             report,
         );
-        runner.check("Checking WSL2 packages", &Wsl, apps, report);
+        if include_wsl {
+            runner.check("Checking WSL2 packages", &Wsl, apps, report);
+        }
         runner.check("Checking Windows Update drivers", &Drivers, apps, report);
         runner.check("Checking Windows Update", &WindowsUpdate, apps, report);
     }
@@ -264,129 +304,73 @@ fn run_provider_checks<F>(
         );
     }
     #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
-    {
-        const ECOSYSTEM_STAGES: [(&str, &str); 7] = [
-            ("npm", "Checking npm packages"),
-            ("nvm", "Checking Node.js versions"),
-            ("cargo", "Checking Cargo packages"),
-            ("pip", "Checking Python packages"),
-            ("pipx", "Checking pipx applications"),
-            ("gem", "Checking Ruby gems"),
-            ("go", "Checking Go tools"),
-        ];
-        for (ecosystem, label) in ECOSYSTEM_STAGES {
-            runner.check(label, &EcosystemProvider::new(ecosystem), apps, report);
-        }
-    }
-    if github {
+    run_ecosystem_stages(&mut runner, apps, report);
+    run_cli_and_github_stages(
+        &mut runner,
+        profile,
+        apps,
+        github,
+        direct_cli,
+        include_wsl,
+        report,
+    );
+}
+
+/// Runs standalone CLI and GitHub Releases stages when active.
+fn run_cli_and_github_stages<F: FnMut(&str, u8)>(
+    runner: &mut StageRunner<'_, F>,
+    profile: &Profile,
+    apps: &[InstalledApp],
+    github: bool,
+    direct_cli: bool,
+    include_wsl: bool,
+    report: &mut CheckReport,
+) {
+    if direct_cli {
         runner.check(
-            "Checking GitHub releases",
-            &github_provider(profile),
+            "Checking standalone CLI tools",
+            &CliDirect::new(cache::cache_dir()),
             apps,
             report,
         );
+    }
+    if github {
+        if include_wsl {
+            runner.check(
+                "Checking GitHub releases",
+                &github_provider(profile),
+                apps,
+                report,
+            );
+        } else {
+            runner.check(
+                "Checking GitHub releases",
+                &GithubHost(github_provider(profile)),
+                apps,
+                report,
+            );
+        }
     }
 }
 
-/// Runs every host provider stage, excluding WSL2.
-fn run_host_provider_checks<F>(
-    profile: &Profile,
+/// Runs all host language-ecosystem update checks.
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+fn run_ecosystem_stages<F: FnMut(&str, u8)>(
+    runner: &mut StageRunner<'_, F>,
     apps: &[InstalledApp],
-    github: bool,
     report: &mut CheckReport,
-    progress: &mut F,
-) where
-    F: FnMut(&str, u8),
-{
-    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
-    let ecosystem_count = crate::ecosystems::HOST_ECOSYSTEMS.len();
-    #[cfg(windows)]
-    let provider_count = 7 + ecosystem_count + usize::from(github);
-    #[cfg(target_os = "macos")]
-    let provider_count = 5 + ecosystem_count + usize::from(github);
-    #[cfg(target_os = "linux")]
-    let provider_count = 5 + ecosystem_count + usize::from(github);
-    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-    let provider_count = usize::from(github);
-    let mut runner = StageRunner {
-        progress,
-        step: 0,
-        provider_count: provider_count.max(1),
-    };
-    #[cfg(windows)]
-    {
-        runner.check(
-            "Checking winget packages",
-            &Winget::new(profile),
-            apps,
-            report,
-        );
-        runner.check("Checking Roblox updates", &Roblox::new(), apps, report);
-        runner.check("Checking Scoop packages", &Scoop, apps, report);
-        runner.check("Checking Chocolatey packages", &Chocolatey, apps, report);
-        runner.check(
-            "Checking Microsoft Store packages",
-            &MsStore::new(profile),
-            apps,
-            report,
-        );
-        runner.check("Checking Windows Update drivers", &Drivers, apps, report);
-        runner.check("Checking Windows Update", &WindowsUpdate, apps, report);
-    }
-    #[cfg(target_os = "linux")]
-    {
-        runner.check("Checking Linux system packages", &LinuxSystem, apps, report);
-        runner.check("Checking Flatpak applications", &Flatpak, apps, report);
-        runner.check("Checking Snap packages", &Snap, apps, report);
-        runner.check("Checking firmware updates", &Firmware, apps, report);
-        runner.check("Checking Flatpak runtimes", &FlatpakRuntime, apps, report);
-    }
-    #[cfg(target_os = "macos")]
-    {
-        runner.check("Checking Homebrew packages", &Brew, apps, report);
-        runner.check("Checking MacPorts packages", &MacPorts, apps, report);
-        let cache_dir = cache::cache_dir();
-        runner.check(
-            "Checking the Mac App Store",
-            &AppStore::new(cache_dir.clone()),
-            apps,
-            report,
-        );
-        runner.check(
-            "Checking Sparkle updates",
-            &Sparkle::new(cache_dir),
-            apps,
-            report,
-        );
-        runner.check(
-            "Checking macOS software updates",
-            &MacOsUpdate,
-            apps,
-            report,
-        );
-    }
-    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
-    {
-        const ECOSYSTEM_STAGES: [(&str, &str); 7] = [
-            ("npm", "Checking npm packages"),
-            ("nvm", "Checking Node.js versions"),
-            ("cargo", "Checking Cargo packages"),
-            ("pip", "Checking Python packages"),
-            ("pipx", "Checking pipx applications"),
-            ("gem", "Checking Ruby gems"),
-            ("go", "Checking Go tools"),
-        ];
-        for (ecosystem, label) in ECOSYSTEM_STAGES {
-            runner.check(label, &EcosystemProvider::new(ecosystem), apps, report);
-        }
-    }
-    if github {
-        runner.check(
-            "Checking GitHub releases",
-            &GithubHost(github_provider(profile)),
-            apps,
-            report,
-        );
+) {
+    const ECOSYSTEM_STAGES: [(&str, &str); 7] = [
+        ("npm", "Checking npm packages"),
+        ("nvm", "Checking Node.js versions"),
+        ("cargo", "Checking Cargo packages"),
+        ("pip", "Checking Python packages"),
+        ("pipx", "Checking pipx applications"),
+        ("gem", "Checking Ruby gems"),
+        ("go", "Checking Go tools"),
+    ];
+    for (ecosystem, label) in ECOSYSTEM_STAGES {
+        runner.check(label, &EcosystemProvider::new(ecosystem), apps, report);
     }
 }
 

@@ -126,6 +126,8 @@ pub fn install_with_progress(
         #[cfg(target_os = "macos")]
         "sparkle" => Sparkle::new(cache::cache_dir()).update_with_progress(update, progress),
         "github" => github_provider(profile).update_with_progress(update, progress),
+        "cli" => crate::providers::cli_direct::CliDirect::new(cache::cache_dir())
+            .update_with_progress(update, progress),
         #[cfg(target_os = "linux")]
         "linux" => {
             crate::providers::linux_system::LinuxSystem.update_with_progress(update, progress)

@@ -1359,6 +1359,8 @@ select:focus-visible {
   font-weight: 600;
   color: var(--text-strong);
   line-height: 1.25;
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1371,7 +1373,8 @@ select:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  flex-shrink: 1;
+  flex: 0 999 auto;
+  min-width: 0;
 }
 
 .row-sub-line {
@@ -1479,6 +1482,7 @@ select:focus-visible {
   align-items: center;
   gap: 5px;
   min-width: 0;
+  flex-shrink: 1;
   font-family: var(--font-mono);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -1514,7 +1518,11 @@ select:focus-visible {
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-tertiary);
-  flex-shrink: 0;
+  flex-shrink: 999;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .row-hover-actions {

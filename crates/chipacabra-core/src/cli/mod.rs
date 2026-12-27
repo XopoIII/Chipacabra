@@ -18,21 +18,25 @@ use probe::probe_version;
 
 /// Known CLI display names paired with their GitHub release repositories.
 pub(crate) fn known_repos() -> Vec<(&'static str, &'static str)> {
-    [
-        "Codex CLI",
-        "Claude Code",
-        "Gemini CLI",
-        "OpenCode",
-        "Aider",
-    ]
-    .into_iter()
-    .filter_map(|name| known::known_repo(name).map(|repo| (name, repo)))
-    .collect()
+    ["Codex CLI", "Claude Code", "OpenCode"]
+        .into_iter()
+        .filter_map(|name| known::known_repo(name).map(|repo| (name, repo)))
+        .collect()
 }
 
-/// Built-in repository for a known CLI display name.
+/// Built-in GitHub repository for a known CLI display name.
 pub(crate) fn known_repo(name: &str) -> Option<&'static str> {
     known::known_repo(name)
+}
+
+/// Built-in direct-manifest identifier for a known standalone CLI tool.
+pub(crate) fn direct_cli_id(name: &str) -> Option<&'static str> {
+    known::direct_cli_id(name)
+}
+
+/// Whether a discovered CLI application is covered by a built-in update source.
+pub(crate) fn is_known_managed(app: &InstalledApp) -> bool {
+    app.meta.cli && (known_repo(&app.name).is_some() || direct_cli_id(&app.name).is_some())
 }
 
 /// Maximum executables inspected per directory (deterministic alphabetical cap).
@@ -46,7 +50,8 @@ pub(crate) fn installed_apps() -> Vec<InstalledApp> {
 /// Scans an explicit list of directories; used by tests.
 fn scan_dirs(dirs: &[PathBuf]) -> Vec<InstalledApp> {
     let mut seen: BTreeSet<PathBuf> = BTreeSet::new();
-    let mut apps = Vec::new();
+    let mut seen_stems: BTreeSet<String> = BTreeSet::new();
+    let mut candidates: Vec<(PathBuf, PathBuf)> = Vec::new();
     for dir in dirs {
         if !is_scan_dir(dir) || !dir.is_dir() {
             continue;
@@ -62,18 +67,29 @@ fn scan_dirs(dirs: &[PathBuf]) -> Vec<InstalledApp> {
             if !is_candidate(&path) {
                 continue;
             }
+            let Some(stem) = file_stem(&path) else {
+                continue;
+            };
+            if is_ignored_name(&stem) {
+                continue;
+            }
             let real = canonical_path(&path);
-            if is_managed_path(&real) || is_npm_shim(&path) {
+            if is_managed_path(&real) || is_npm_shim(&path) || is_ruby_gem_binstub(&real) {
                 continue;
             }
-            if !seen.insert(real.clone()) {
+            if !seen.insert(real.clone()) || !seen_stems.insert(stem.to_ascii_lowercase()) {
                 continue;
             }
-            if let Some(app) = build_app(&path, &real) {
-                apps.push(app);
-            }
+            candidates.push((path, real));
         }
     }
+    let mut apps: Vec<InstalledApp> =
+        crate::providers::parallel::map(&candidates, |_, (display_path, real)| {
+            build_app(display_path, real)
+        })
+        .into_iter()
+        .flatten()
+        .collect();
     apps.sort_by(|left, right| left.entry_id.cmp(&right.entry_id));
     apps
 }
@@ -94,15 +110,33 @@ fn canonical_path(path: &Path) -> PathBuf {
     resolved
 }
 
+/// Whether `real` lives inside a versioned self-managed CLI layout whose
+/// user-facing symlink on `PATH` is the stable entry point.
+fn is_versioned_self_managed(real: &Path) -> bool {
+    let text = real
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_ascii_lowercase();
+    text.contains("/.codex/packages/standalone/") || text.contains("/.local/share/claude/versions/")
+}
+
 /// Builds one CLI inventory row, probing `--version` with a short timeout.
 fn build_app(display_path: &Path, real: &Path) -> Option<InstalledApp> {
     let stem = file_stem(display_path)?;
     if is_ignored_name(&stem) {
         return None;
     }
+    let exec_path = if is_versioned_self_managed(real) {
+        display_path
+    } else {
+        real
+    };
     let name = known::friendly_name(&stem).unwrap_or_else(|| stem.clone());
-    let version = probe_version(real).and_then(|text| probe::parse_version(&text));
-    let id_path = real.to_string_lossy().replace('\\', "/").to_lowercase();
+    let version = probe_version(exec_path).and_then(|text| probe::parse_version(&text));
+    let id_path = exec_path
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_lowercase();
     Some(InstalledApp {
         entry_id: EntryId::new(format!("cli:{id_path}")),
         name,
@@ -114,8 +148,8 @@ fn build_app(display_path: &Path, real: &Path) -> Option<InstalledApp> {
         },
         source: InstallSource::CliTool,
         install: InstallInfo {
-            location: real.parent().map(Path::to_path_buf),
-            executable: Some(real.to_path_buf()),
+            location: exec_path.parent().map(Path::to_path_buf),
+            executable: Some(exec_path.to_path_buf()),
             exe: None,
         },
         uninstall: None,
@@ -142,13 +176,27 @@ fn file_stem(path: &Path) -> Option<String> {
     (!stem.is_empty()).then_some(stem)
 }
 
-/// Names chipacabra itself or OS placeholders should not list.
+/// Names chipacabra itself, internal helpers, backups or OS placeholders should not list.
 fn is_ignored_name(stem: &str) -> bool {
     let lower = stem.to_ascii_lowercase();
     matches!(
         lower.as_str(),
-        "cpc" | "chipacabra" | "chipacabra-gui" | "uninstall" | "node" | "npm" | "npx" | "corepack"
+        "cpc"
+            | "chipacabra"
+            | "chipacabra-gui"
+            | "uninstall"
+            | "node"
+            | "npm"
+            | "npx"
+            | "corepack"
+            | "codex-code-mode-host"
+            | "opensc-uninstall"
     ) || lower.starts_with('.')
+        || Path::new(&lower)
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| matches!(ext, "previous" | "bak" | "old"))
+        || lower.ends_with("-uninstall")
 }
 
 /// Whether `path` is an executable file candidate for CLI inventory.
@@ -179,11 +227,11 @@ fn is_candidate(path: &Path) -> bool {
 
 /// Whether a `PATH` directory is a CLI tool location safe to scan.
 ///
-/// OS/vendor directories, installed GUI application folders and Microsoft
-/// Store execution aliases are skipped so the scanner never probes system
-/// utilities or launches GUI programs.
+/// OS/vendor directories, installed GUI application folders, package-manager
+/// bin directories and Microsoft Store execution aliases are skipped so the
+/// scanner never probes system utilities or launches GUI programs.
 fn is_scan_dir(dir: &Path) -> bool {
-    if is_system_dir(dir) {
+    if is_system_dir(dir) || is_managed_path(dir) {
         return false;
     }
     let text = dir.to_string_lossy().replace('\\', "/");
@@ -211,7 +259,9 @@ fn is_scan_dir(dir: &Path) -> bool {
     }
     #[cfg(not(windows))]
     {
-        !lower.contains("/applications/") && !lower.contains(".app/")
+        !lower.contains("/applications/")
+            && !lower.contains(".app/")
+            && !lower.contains("/.gemini/antigravity-cli/bin")
     }
 }
 
@@ -232,15 +282,23 @@ fn is_system_dir(dir: &Path) -> bool {
             text.as_str(),
             "/bin" | "/sbin" | "/usr/bin" | "/usr/sbin" | "/usr/libexec" | "/System" | "/usr/lib"
         ) || text.starts_with("/System/")
+            || text.starts_with("/Library/")
+            || text.starts_with("/var/run/com.apple.security.cryptexd/")
+            || text.starts_with("/private/var/run/com.apple.security.cryptexd/")
+            || text.contains("/usr/appleinternal/")
     }
 }
 
-/// Whether the real target is owned by a package manager with its own scanner.
+/// Whether the real target is owned by a package manager, GUI bundle, OS
+/// framework or toolchain manager with its own scanner.
 fn is_managed_path(real: &Path) -> bool {
-    let text = real
+    let mut text = real
         .to_string_lossy()
         .replace('\\', "/")
         .to_ascii_lowercase();
+    if !text.ends_with('/') {
+        text.push('/');
+    }
     [
         "/cellar/",
         "/caskroom/",
@@ -256,6 +314,18 @@ fn is_managed_path(real: &Path) -> bool {
         "/.volta/bin/",
         "/.bun/",
         "/.local/share/pnpm/",
+        "/.rokit/bin/",
+        "/.rustup/",
+        "/.pyenv/",
+        "/.rbenv/",
+        "/.asdf/",
+        "/.mise/",
+        "/.gemini/antigravity-cli/bin/",
+        "/applications/",
+        ".app/",
+        "/library/apple/",
+        "/library/opensc/",
+        "/library/frameworks/",
     ]
     .iter()
     .any(|needle| text.contains(needle))
@@ -269,92 +339,31 @@ fn is_npm_shim(path: &Path) -> bool {
     parent.join("node_modules").is_dir()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{file_stem, is_managed_path, is_scan_dir, is_system_dir, scan_dirs};
-    use std::path::Path;
-
-    #[test]
-    fn scans_standalone_cli_and_probes_its_version() {
-        let dir = std::env::temp_dir()
-            .join(format!("chipacabra-cli-scan-{}", std::process::id()))
-            .join("bin");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("temp dir");
-        #[cfg(windows)]
-        let path = dir.join("codex.cmd");
-        #[cfg(windows)]
-        std::fs::write(&path, "@echo off\r\necho codex-cli 0.50.0\r\n").expect("write shim");
-        #[cfg(not(windows))]
-        let path = dir.join("codex");
-        #[cfg(not(windows))]
-        {
-            use std::os::unix::fs::PermissionsExt as _;
-            std::fs::write(&path, "#!/bin/sh\necho codex-cli 0.50.0\n").expect("write script");
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+/// Whether `path` is a `RubyGems` binstub already tracked by the `gem` ecosystem.
+fn is_ruby_gem_binstub(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        let Ok(metadata) = std::fs::metadata(path) else {
+            return false;
+        };
+        if metadata.len() == 0 || metadata.len() > 4096 {
+            return false;
         }
-        let apps = scan_dirs(std::slice::from_ref(&dir));
-        let _ = std::fs::remove_dir_all(&dir);
-        let app = apps
-            .iter()
-            .find(|app| app.name == "Codex CLI")
-            .expect("codex app");
-        assert!(app.meta.cli);
-        assert_eq!(
-            app.version.as_ref().map(ToString::to_string),
-            Some("0.50.0".to_owned())
-        );
-        assert!(app.install.executable.is_some());
+        let Ok(bytes) = std::fs::read(path) else {
+            return false;
+        };
+        let Ok(text) = std::str::from_utf8(&bytes) else {
+            return false;
+        };
+        text.starts_with("#!")
+            && (text.contains("Gem.activate_bin_path") || text.contains("Gem.bin_path"))
     }
-
-    #[test]
-    fn strips_windows_executable_extensions() {
-        if cfg!(windows) {
-            assert_eq!(
-                file_stem(Path::new(r"C:\bin\codex.cmd")).as_deref(),
-                Some("codex")
-            );
-            assert_eq!(
-                file_stem(Path::new(r"C:\bin\codex.exe")).as_deref(),
-                Some("codex")
-            );
-        } else {
-            assert_eq!(
-                file_stem(Path::new("/usr/local/bin/codex")).as_deref(),
-                Some("codex")
-            );
-        }
-    }
-
-    #[test]
-    fn skips_managed_and_system_locations() {
-        assert!(is_managed_path(Path::new(
-            "/opt/homebrew/Cellar/codex/0.1/bin/codex"
-        )));
-        assert!(is_managed_path(Path::new(
-            "/usr/lib/node_modules/@openai/codex/bin/codex.js"
-        )));
-        assert!(!is_managed_path(Path::new("/home/user/.local/bin/codex")));
-        if cfg!(unix) {
-            assert!(is_system_dir(Path::new("/usr/bin")));
-            assert!(!is_system_dir(Path::new("/usr/local/bin")));
-        }
-        if cfg!(windows) {
-            assert!(!is_scan_dir(Path::new(
-                r"C:\Program Files\Microsoft MPI\Bin"
-            )));
-            assert!(!is_scan_dir(Path::new(r"C:\Windows\system32")));
-            assert!(!is_scan_dir(Path::new(
-                r"C:\Users\me\AppData\Local\Microsoft\WindowsApps"
-            )));
-            assert!(!is_scan_dir(Path::new(
-                r"C:\Users\me\AppData\Local\Programs\Zed\bin"
-            )));
-            assert!(is_scan_dir(Path::new(r"C:\Users\me\.local\bin")));
-            assert!(is_scan_dir(Path::new(r"C:\Users\me\.antigravity\bin")));
-            assert!(is_scan_dir(Path::new(
-                r"C:\Users\me\AppData\Local\Programs\Python\Python314\Scripts"
-            )));
-        }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        false
     }
 }
+
+#[cfg(test)]
+mod tests;

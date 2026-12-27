@@ -245,7 +245,7 @@ impl Theme {
             "cargo" | "npm" | "pip" | "pipx" | "go" | "gem" | "nvm"
         ) {
             self.fam_ecosystem
-        } else if matches!(lower.as_str(), "github" | "sparkle") {
+        } else if matches!(lower.as_str(), "github" | "sparkle" | "cli") {
             self.fam_github
         } else {
             self.fam_system

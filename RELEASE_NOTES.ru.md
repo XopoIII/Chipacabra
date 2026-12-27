@@ -2,6 +2,17 @@
 
 [English](RELEASE_NOTES.md) · Русский · [简体中文](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.23.1
+
+Доработка обновлений CLI на macOS для Codex CLI (`codex`), Antigravity CLI (`agy`), Claude Code (`claude`) и OpenCode.
+
+### Главное
+
+- **Обновления CLI из коробки:** `codex`, `agy` (Antigravity CLI по официальному манифесту с проверкой SHA-512), `claude` и `opencode` теперь автоматически появляются в **Обновлениях** и **Актуальных** без ручных правил GitHub в профиле.
+- **Безопасная установка CLI:** выбор ассетов из GitHub Releases строго проверяет ОС, архитектуру, имя команды и поддерживаемый формат архива; версионные установки Codex и Claude Code обновляются через встроенную команду `update`.
+- **Чистый и быстрый скан на macOS:** исключены симлинки в `.app`, `/Library/*`, пути Cryptex, шимы Rokit, binstub-скрипты RubyGems и внутренние хелперы/бэкапы, добавлены дедупликация в `PATH`, параллельный `--version` probe и пути `~/.opencode/bin`, `~/.claude/{bin,local}` для GUI из Finder.
+- **Исправления установщика и тестов:** исправлены `shellcheck` и обработка `CHIPACABRA_APP_DIR` с `/` в `install.sh`, добавлены метки `CLI Tool` в CLI и GUI, исправлен тест `chipacabra-app` при включённом локальном Gist sync.
+
 ## Chipacabra v0.23.0
 
 Имя Chipacabra, нормальные установщики и ярлыки, единые иконки TUI и обновление CLI/AI-харнесов.

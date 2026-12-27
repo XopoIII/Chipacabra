@@ -5,6 +5,7 @@ import {
   applyTheme,
   cliCommandForUpdate,
   compactPath,
+  displayPackageId,
   displayVersion,
   firstErrorLine,
   formatBytes,
@@ -216,6 +217,15 @@ describe("utils", () => {
     expect(displayVersion("1.2.3+build.9")).toBe("1.2.3");
     expect(displayVersion("1.2.3,45")).toBe("1.2.3");
     expect(displayVersion("1.2.3")).toBe("1.2.3");
+
+    expect(displayPackageId("openai/codex")).toBe("openai/codex");
+    expect(
+      displayPackageId("https://raw.githubusercontent.com/user/status-trio/main/appcast.xml"),
+    ).toBe("github");
+    expect(displayPackageId("https://github.com/user/repo/releases/latest")).toBe("github");
+    expect(displayPackageId("https://user.github.io/app/appcast.xml")).toBe("github");
+    expect(displayPackageId("https://www.example.org/appcast.xml")).toBe("example.org");
+    expect(displayPackageId("https://[invalid")).toBe("https://[invalid");
 
     expect(versionBump(null, "1.0.0")).toBeNull();
     expect(versionBump("alpha", "2.0.0")).toBeNull();

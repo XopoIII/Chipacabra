@@ -33,7 +33,7 @@ pub(super) fn provider_priority(provider: &str) -> u8 {
         "scoop" | "chocolatey" | "macports" | "msstore" | "appstore" | "linux" | "flatpak"
         | "snap" => 1,
         "sparkle" => 2,
-        "github" => 3,
+        "github" | "cli" => 3,
         "wsl" => 4,
         "drivers" | "windows-update" | "macos-update" | "firmware" | "flatpak-runtime" => 5,
         "npm" | "nvm" | "cargo" | "pip" | "pipx" | "gem" | "go" => 6,

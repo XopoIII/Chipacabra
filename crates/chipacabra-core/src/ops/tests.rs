@@ -236,3 +236,46 @@ fn learn_with_explicit_repo_preserves_other_fields() {
     assert_eq!(profile.apps[0].pin.as_deref(), Some("1.0"));
     assert_eq!(profile.apps[0].skip, vec!["2.0".to_owned()]);
 }
+
+#[test]
+fn known_cli_tools_are_managed_and_appear_up_to_date_with_empty_profile() {
+    let cli_app = |name: &str| {
+        let mut app = scanned(InstallSource::CliTool, name);
+        app.meta.cli = true;
+        app
+    };
+    let codex = cli_app("Codex CLI");
+    let claude = cli_app("Claude Code");
+    let agy = cli_app("Antigravity CLI");
+    let custom = cli_app("my-custom-cli");
+    let apps = vec![codex, claude, agy, custom.clone()];
+    let profile = Profile::default();
+
+    let unmanaged = unmanaged_apps(&profile, &apps);
+    assert_eq!(unmanaged.len(), 1);
+    assert_eq!(unmanaged[0].name, "my-custom-cli");
+    assert_eq!(
+        super::unmanaged_reason_message(&unmanaged[0]).key,
+        "reason.cliDefault"
+    );
+
+    let up_to_date = up_to_date_apps(&profile, &apps, &[], &[], &unmanaged);
+    let pairs: Vec<_> = up_to_date
+        .iter()
+        .map(|item| {
+            (
+                item.app.name.as_str(),
+                item.provider.as_str(),
+                item.source.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        pairs,
+        vec![
+            ("Antigravity CLI", "cli", Some("agy")),
+            ("Claude Code", "github", Some("anthropics/claude-code")),
+            ("Codex CLI", "github", Some("openai/codex")),
+        ]
+    );
+}

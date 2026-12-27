@@ -60,6 +60,7 @@ pub(crate) fn source_label(app: &InstalledApp) -> &'static str {
         InstallSource::ProgramFiles => "dir",
         InstallSource::LocalAppData => "local",
         InstallSource::AppxPackage => "appx",
+        InstallSource::CliTool => "cli",
         InstallSource::WslPackage => "wsl",
         InstallSource::Driver => "driver",
         _ => "other",

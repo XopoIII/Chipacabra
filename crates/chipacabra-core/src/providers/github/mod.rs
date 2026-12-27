@@ -5,14 +5,20 @@
 //! verify and run the installer asset.
 
 mod assets;
-mod cli_install;
+mod cli_assets;
+pub(crate) mod cli_install;
 pub mod client;
 pub mod gist;
+mod tags;
 mod update;
 
 use assets::{is_installer, select_asset};
+use tags::{
+    installed_version_for_release, release_date, release_tag_candidates, release_version,
+    tag_prefix,
+};
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use serde::Serialize;
@@ -22,7 +28,6 @@ use crate::matching::{self, RepoMatch};
 use crate::model::{AppUpdate, InstalledApp, Scope};
 use crate::providers::{Provider, ProviderCheck, ProviderError};
 use crate::scan::normalize;
-use crate::version::AppVersion;
 use client::{GithubClient, Release, RepoInfo};
 
 /// The GitHub Releases provider.
@@ -30,6 +35,7 @@ use client::{GithubClient, Release, RepoInfo};
 pub struct Github {
     client: GithubClient,
     rules: Vec<AppRule>,
+    builtin_cli_names: BTreeSet<String>,
 }
 
 /// Validated repository information shown when adding a source.
@@ -71,18 +77,22 @@ impl Github {
             .into_iter()
             .filter(|rule| rule.provider == "github")
             .collect();
+        let mut builtin_cli_names = BTreeSet::new();
         for (name, repo) in crate::cli::known_repos() {
+            let normalized = normalize::name(name);
             if rules
                 .iter()
-                .any(|rule| normalize::name(&rule.name) == normalize::name(name))
+                .any(|rule| normalize::name(&rule.name) == normalized)
             {
                 continue;
             }
+            builtin_cli_names.insert(normalized);
             rules.push(known_cli_rule(name, repo));
         }
         Self {
             client: GithubClient::new(cache_dir, token),
             rules,
+            builtin_cli_names,
         }
     }
 
@@ -120,18 +130,17 @@ impl Github {
 
     /// Looks up the publication date of the installed version, best effort.
     ///
-    /// Tries the common `v<version>` and `<version>` tags; a missing tag or a
-    /// failed request just leaves the date absent.
-    fn installed_release_date(&self, package: &str, version: &str) -> Option<String> {
+    /// Tries the common `v<version>` and `<version>` tags plus any tag prefix
+    /// seen on the latest release (such as `rust-v<version>`); a missing tag or
+    /// a failed request just leaves the date absent.
+    fn installed_release_date(
+        &self,
+        package: &str,
+        version: &str,
+        latest_tag: &str,
+    ) -> Option<String> {
         let base = version.split('+').next().unwrap_or(version);
-        let mut tags: Vec<String> = Vec::new();
-        for candidate in [base, version] {
-            for tag in [format!("v{candidate}"), candidate.to_owned()] {
-                if !tags.contains(&tag) {
-                    tags.push(tag);
-                }
-            }
-        }
+        let tags = release_tag_candidates(base, version, tag_prefix(latest_tag));
         for tag in tags {
             if let Ok(release) = self.client.release_by_tag(package, &tag)
                 && let Some(date) = release_date(&release)
@@ -141,25 +150,6 @@ impl Github {
         }
         None
     }
-}
-
-/// Parses a release tag into a version, stripping prefixes such as
-/// `rust-v0.50.0` or `cli/v1.2.3`.
-fn release_version(tag: &str) -> AppVersion {
-    let trimmed = tag.trim();
-    for separator in ['-', '/'] {
-        if let Some((_, tail)) = trimmed.rsplit_once(separator) {
-            let candidate = tail.trim();
-            let numeric = candidate
-                .strip_prefix(['v', 'V'])
-                .unwrap_or(candidate)
-                .starts_with(|c: char| c.is_ascii_digit());
-            if numeric {
-                return AppVersion::parse(candidate);
-            }
-        }
-    }
-    AppVersion::parse(trimmed)
 }
 
 /// Built-in rule for a well-known standalone CLI tool.
@@ -179,70 +169,6 @@ fn known_cli_rule(name: &str, repo: &str) -> AppRule {
     }
 }
 
-/// Compares the installed version to a GitHub release tag.
-///
-/// macOS bundles often report a short marketing version and a numeric build
-/// separately (`5.1.1` + `10`) while the release tag concatenates them
-/// (`5.1.1.10`). When the tag extends the short version with a numeric suffix
-/// matching that build convention, compare against the composite version too.
-fn installed_version_for_release(
-    version: Option<&AppVersion>,
-    bundle_version: Option<&str>,
-    available: &AppVersion,
-) -> Option<AppVersion> {
-    let installed = version?;
-    let Some(build) = bundle_version.map(str::trim).filter(|build| {
-        !build.is_empty()
-            && build
-                .split('.')
-                .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()))
-    }) else {
-        return Some(installed.clone());
-    };
-    let base = installed
-        .as_str()
-        .trim()
-        .strip_prefix(['v', 'V'])
-        .unwrap_or(installed.as_str().trim());
-    if base == build || base.ends_with(&format!(".{build}")) {
-        return Some(installed.clone());
-    }
-    let available_text = available
-        .as_str()
-        .trim()
-        .strip_prefix(['v', 'V'])
-        .unwrap_or(available.as_str().trim());
-    let uses_build_suffix = available_text
-        .strip_prefix(base)
-        .and_then(|rest| rest.strip_prefix('.'))
-        .is_some_and(|suffix| {
-            !suffix.is_empty()
-                && suffix
-                    .split('.')
-                    .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()))
-        });
-    if uses_build_suffix {
-        Some(AppVersion::parse(&format!("{base}.{build}")))
-    } else {
-        Some(installed.clone())
-    }
-}
-
-/// Publication date (`YYYY-MM-DD`) of a release, when GitHub reported one.
-fn release_date(release: &Release) -> Option<String> {
-    let stamp = release.published_at.as_deref()?;
-    let date = stamp.get(..10)?;
-    let bytes = date.as_bytes();
-    let valid = bytes.len() == 10
-        && bytes.get(4) == Some(&b'-')
-        && bytes.get(7) == Some(&b'-')
-        && bytes
-            .iter()
-            .enumerate()
-            .all(|(index, byte)| index == 4 || index == 7 || byte.is_ascii_digit());
-    valid.then(|| date.to_owned())
-}
-
 /// Builds the repository preview from metadata and an optional release.
 fn build_preview(
     info: &RepoInfo,
@@ -253,13 +179,26 @@ fn build_preview(
         release, error,
     ) {
         (Some(release), _) => {
-            let compatible: Vec<String> = release
+            let mut compatible: Vec<String> = release
                 .assets
                 .iter()
                 .filter(|asset| is_installer(&asset.name))
                 .map(|asset| asset.name.clone())
                 .collect();
-            let selected = select_asset(release, None).map(|asset| asset.name.clone());
+            let repo_stem = info
+                .full_name
+                .rsplit('/')
+                .next()
+                .unwrap_or(info.full_name.as_str());
+            let selected = select_asset(release, None)
+                .or_else(|| cli_assets::select_cli_asset(release, None, repo_stem))
+                .or_else(|| cli_assets::select_cli_asset(release, None, ""))
+                .map(|asset| asset.name.clone());
+            if compatible.is_empty()
+                && let Some(cli_asset) = &selected
+            {
+                compatible.push(cli_asset.clone());
+            }
             let warning = if selected.is_none() {
                 Some("the latest release has no installer asset for this platform".to_owned())
             } else if info.archived {
@@ -359,10 +298,13 @@ impl Github {
         distro: Option<&str>,
         found: &mut ProviderCheck,
     ) {
-        let inventory: BTreeMap<String, &InstalledApp> = apps
-            .iter()
-            .map(|app| (normalize::name(&app.name), app))
-            .collect();
+        let mut inventory: BTreeMap<String, Vec<&InstalledApp>> = BTreeMap::new();
+        for app in apps {
+            inventory
+                .entry(normalize::name(&app.name))
+                .or_default()
+                .push(app);
+        }
         let active: Vec<&AppRule> = rules.iter().filter(|rule| rule.pin.is_none()).collect();
         let parts =
             super::parallel::map(&active, |_, rule| self.check_rule(rule, &inventory, distro));
@@ -378,11 +320,20 @@ impl Github {
     fn check_rule(
         &self,
         rule: &AppRule,
-        inventory: &BTreeMap<String, &InstalledApp>,
+        inventory: &BTreeMap<String, Vec<&InstalledApp>>,
         distro: Option<&str>,
     ) -> ProviderCheck {
         let mut found = ProviderCheck::default();
-        let Some(app) = inventory.get(&normalize::name(&rule.name)) else {
+        let key = normalize::name(&rule.name);
+        let Some(matches) = inventory.get(&key) else {
+            return found;
+        };
+        let app = if self.builtin_cli_names.contains(&key) {
+            matches.iter().copied().find(|app| app.meta.cli)
+        } else {
+            matches.first().copied()
+        };
+        let Some(app) = app else {
             return found;
         };
         let release = match self.client.latest_release(&rule.id) {
@@ -402,9 +353,9 @@ impl Github {
             .as_ref()
             .is_none_or(|installed| installed < &available);
         if newer {
-            let current_released = installed
-                .as_ref()
-                .and_then(|installed| self.installed_release_date(&rule.id, installed.as_str()));
+            let current_released = installed.as_ref().and_then(|installed| {
+                self.installed_release_date(&rule.id, installed.as_str(), &release.tag_name)
+            });
             let available_released = release_date(&release);
             let mut updated_app = (*app).clone();
             updated_app.version = installed;

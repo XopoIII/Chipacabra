@@ -88,6 +88,11 @@ pub fn managed_app_source(profile: &Profile, app: &InstalledApp) -> (String, Opt
     {
         return ("github".to_owned(), Some(repo.to_owned()));
     }
+    if app.meta.cli
+        && let Some(id) = crate::cli::direct_cli_id(&app.name)
+    {
+        return ("cli".to_owned(), Some(id.to_owned()));
+    }
     platform_app_source(app)
 }
 

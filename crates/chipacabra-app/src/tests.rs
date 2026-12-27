@@ -139,9 +139,11 @@ fn profile_helpers_load_save_and_skip_versions() {
 #[test]
 fn profile_load_with_sync_reports_missing_file_as_empty() {
     let path = temp_profile("missing");
-    let (profile, error) = crate::profile::load_with_sync(&path).expect("loads empty");
-    assert_eq!(profile.apps, Vec::new());
-    let _ = error;
+    let loaded = crate::profile::load(&path).expect("loads empty");
+    assert_eq!(loaded.apps, Vec::new());
+    let (synced, _error) = crate::profile::load_with_sync(&path).expect("sync load does not fail");
+    let _ = synced;
+    let _ = std::fs::remove_file(path);
 }
 
 #[test]

@@ -603,6 +603,7 @@ const ru: Record<keyof typeof en, string> = {
   "progress.stage.checkingPipx": "Проверка приложений pipx",
   "progress.stage.checkingGem": "Проверка гемов Ruby",
   "progress.stage.checkingGo": "Проверка инструментов Go",
+  "progress.stage.checkingCli": "Проверка автономных CLI-инструментов",
   "progress.stage.checkingGithub": "Проверка релизов GitHub",
   "progress.stage.checkingWslGithub": "Проверка релизов GitHub в WSL2",
   "progress.stage.combiningWsl": "Объединение результатов WSL2",
@@ -626,6 +627,7 @@ const ru: Record<keyof typeof en, string> = {
   "reason.msStore": "Приложение Microsoft Store: обновления доставляются через Store.",
   "reason.windowsDefault": "Приложение не найдено в winget или Microsoft Store, и ни одно правило профиля не подходит. Используйте «Найти источник», чтобы найти источник обновлений.",
   "reason.macosDefault": "Нет метаданных Homebrew, Mac App Store или Sparkle, и ни одно правило профиля не подходит к этому приложению.",
+  "reason.cliDefault": "Автономный CLI-инструмент без встроенного источника или правила профиля. Используйте «Найти источник», чтобы привязать репозиторий GitHub.",
   "reason.otherDefault": "Ни один провайдер не покрывает это приложение, и ни одно правило профиля не подходит.",
 
   "doctor.detail.lastCheck": "проверка в {at} (обновлений: {updates}, остатков: {leftovers}, ошибок: {errors})",

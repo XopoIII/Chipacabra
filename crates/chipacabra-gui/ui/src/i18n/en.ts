@@ -602,6 +602,7 @@ const en = {
   "progress.stage.checkingPipx": "Checking pipx applications",
   "progress.stage.checkingGem": "Checking Ruby gems",
   "progress.stage.checkingGo": "Checking Go tools",
+  "progress.stage.checkingCli": "Checking standalone CLI tools",
   "progress.stage.checkingGithub": "Checking GitHub releases",
   "progress.stage.checkingWslGithub": "Checking WSL2 GitHub releases",
   "progress.stage.combiningWsl": "Combining WSL2 results",
@@ -625,6 +626,7 @@ const en = {
   "reason.msStore": "Microsoft Store app: updates are delivered by the Store.",
   "reason.windowsDefault": "Not listed by winget or the Microsoft Store and no profile rule matches this application. Use Find source to search for a source.",
   "reason.macosDefault": "No Homebrew, Mac App Store or Sparkle source metadata and no profile rule matches this application.",
+  "reason.cliDefault": "Standalone CLI tool with no built-in source or profile rule. Use Find source to attach a GitHub repository.",
   "reason.otherDefault": "No provider covers this application and no profile rule matches it.",
 
   "doctor.detail.lastCheck": "checked at {at} ({updates} updates, {leftovers} leftover(s), {errors} errors)",

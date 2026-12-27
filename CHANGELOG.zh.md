@@ -6,6 +6,17 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.23.1 - 2026-12-27
+
+### 新功能
+- 为 **Antigravity CLI (`agy`)** 新增基于官方清单与 SHA-512 校验的更新检查与原子替换安装，并确保即使配置文件中没有手动 `github` 规则，也能自动检查 **Codex CLI (`codex`)**、**Claude Code (`claude`)** 与 **OpenCode (`opencode`)** 的更新。
+
+### 修复
+- 修复未配置手动 `github` 规则时跳过内置 CLI 检查的问题，并修复 `unmanaged_apps_with_updates`，使已是最新版的内置 CLI 显示在**已是最新**而非**无来源**。
+- 修复 GitHub 独立 CLI 资产选择逻辑：按操作系统、架构、命令名与支持的压缩格式严格过滤（避免 macOS 选择 `.zst`、Windows `.exe`、桌面安装包或无关二进制），并对版本化目录安装的 Codex 和 Claude Code 委托其内置 `update` 命令。
+- 清理 macOS CLI 扫描噪音：跳过 `.app` 符号链接、`/Library/*`、Cryptex 路径、Rokit 垫片、RubyGems 包装脚本与内部辅助/备份文件，按 `PATH` 命令名去重并并行探测 `--version`，同时将 `~/.opencode/bin`、`~/.claude/{bin,local}`、`~/.codex/bin` 与 Windows `%LOCALAPPDATA%\agy\bin` 加入补充 `PATH`。
+- 补充 CLI/GUI 的 `CLI Tool` 来源标签及中英俄三语翻译，修复 `install.sh` 的 `shellcheck` 提示与大小写不敏感 APFS 下尾部斜杠路径安全问题，并修复 `chipacabra-app` 测试受本地 Gist 同步影响的问题。
+
 ## v0.23.0 - 2026-12-27
 
 ### 新功能

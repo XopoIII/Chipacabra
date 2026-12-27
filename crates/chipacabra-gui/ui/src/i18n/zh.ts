@@ -603,6 +603,7 @@ const zh: Record<keyof typeof en, string> = {
   "progress.stage.checkingPipx": "正在检查 pipx 应用",
   "progress.stage.checkingGem": "正在检查 Ruby gem",
   "progress.stage.checkingGo": "正在检查 Go 工具",
+  "progress.stage.checkingCli": "正在检查独立 CLI 工具",
   "progress.stage.checkingGithub": "正在检查 GitHub 发布",
   "progress.stage.checkingWslGithub": "正在检查 WSL2 中的 GitHub 发布",
   "progress.stage.combiningWsl": "正在合并 WSL2 结果",
@@ -626,6 +627,7 @@ const zh: Record<keyof typeof en, string> = {
   "reason.msStore": "Microsoft Store 应用：更新由商店提供。",
   "reason.windowsDefault": "winget 和 Microsoft Store 中均未列出该应用，且没有匹配的配置规则。请使用“查找来源”搜索更新来源。",
   "reason.macosDefault": "没有 Homebrew、Mac App Store 或 Sparkle 来源元数据，且没有匹配的配置规则。",
+  "reason.cliDefault": "独立 CLI 工具，没有内置更新来源或配置规则。请使用“查找来源”关联 GitHub 仓库。",
   "reason.otherDefault": "没有来源覆盖此应用，且没有匹配的配置规则。",
 
   "doctor.detail.lastCheck": "检查时间 {at}（{updates} 个更新，{leftovers} 个残留项，{errors} 个错误）",

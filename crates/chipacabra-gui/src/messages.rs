@@ -107,6 +107,7 @@ pub(crate) fn progress_message(label: &str) -> TextMessage {
         "Checking pipx applications" => Some("progress.stage.checkingPipx"),
         "Checking Ruby gems" => Some("progress.stage.checkingGem"),
         "Checking Go tools" => Some("progress.stage.checkingGo"),
+        "Checking standalone CLI tools" => Some("progress.stage.checkingCli"),
         "Checking GitHub releases" => Some("progress.stage.checkingGithub"),
         "Checking WSL2 GitHub releases" => Some("progress.stage.checkingWslGithub"),
         "Combining WSL2 results" => Some("progress.stage.combiningWsl"),

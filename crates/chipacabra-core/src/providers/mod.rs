@@ -4,6 +4,7 @@
 pub mod appstore;
 pub mod brew;
 pub mod chocolatey;
+pub mod cli_direct;
 #[cfg(windows)]
 pub mod drivers;
 #[cfg(any(windows, target_os = "macos", target_os = "linux"))]

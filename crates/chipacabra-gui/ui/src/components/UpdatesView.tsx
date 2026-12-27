@@ -15,6 +15,7 @@ import type {
   WslGroup,
 } from "../types";
 import {
+  displayPackageId,
   displayVersion,
   isPendingReboot,
   isSystemUpdate,
@@ -81,7 +82,7 @@ function UpdateRow(props: {
             </span>
             <Show when={showPkgId()}>
               <span class="row-pkg-id" title={props.update.package}>
-                {props.update.package}
+                {displayPackageId(props.update.package)}
               </span>
             </Show>
           </span>

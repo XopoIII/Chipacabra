@@ -6,6 +6,17 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.23.1 - 2026-12-27
+
+### Features
+- Added direct-manifest update checking and verified SHA-512 binary installation for **Antigravity CLI (`agy`)**, alongside built-in GitHub release tracking for **Codex CLI (`codex`)**, **Claude Code (`claude`)** and **OpenCode (`opencode`)** even when the user profile has no explicit GitHub rules.
+
+### Bug fixes
+- Fixed `ops::check` skipping built-in CLI GitHub checks when no manual `github` profile rule was configured, and fixed `unmanaged_apps_with_updates` so up-to-date built-in CLIs appear in **Up to date** instead of **No source**.
+- Fixed standalone GitHub CLI asset selection to strictly match OS, architecture, command name and supported archive formats (preventing macOS arm64 from selecting `.zst`, Windows `.exe`, desktop installers or unrelated binaries from multi-binary releases), and delegated updates for versioned self-managed Codex and Claude Code installations to their built-in `update` command.
+- Cleaned up macOS CLI discovery: skipped `.app` bundle symlinks, `/Library/*`, macOS Cryptex bootstrap paths, Rokit shims, RubyGems binstubs and internal helper/backup binaries, deduplicated shadowed `PATH` commands, added parallel `--version` probing, and added `~/.opencode/bin`, `~/.claude/{bin,local}`, `~/.codex/bin` and Windows `%LOCALAPPDATA%\agy\bin` to the augmented `PATH`.
+- Added `CLI Tool` labels across CLI/GUI views, localized the standalone CLI check stage and unmanaged reason in English/Russian/Chinese, fixed `install.sh` shellcheck and trailing-slash `CHIPACABRA_APP_DIR` safety on case-insensitive APFS, and isolated the `chipacabra-app` missing-profile test from local Gist sync settings.
+
 ## v0.23.0 - 2026-12-27
 
 ### Features

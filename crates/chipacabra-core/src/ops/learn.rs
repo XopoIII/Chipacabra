@@ -96,6 +96,17 @@ pub fn unmanaged_reason_message(app: &InstalledApp) -> crate::i18n::TextMessage 
             "Component updated by Windows Update, Microsoft Office Click-to-Run or the Visual Studio Installer.",
         );
     }
+    if app.source == crate::model::InstallSource::CliTool {
+        return crate::i18n::TextMessage::new(
+            "reason.cliDefault",
+            "Standalone CLI tool with no built-in source or profile rule. Use Find source to attach a GitHub repository.",
+        );
+    }
+    default_unmanaged_reason(app)
+}
+
+/// Platform default explanation when no specific vendor rule matched.
+fn default_unmanaged_reason(app: &InstalledApp) -> crate::i18n::TextMessage {
     #[cfg(windows)]
     {
         if app.source == crate::model::InstallSource::AppxPackage {
@@ -111,6 +122,7 @@ pub fn unmanaged_reason_message(app: &InstalledApp) -> crate::i18n::TextMessage 
     }
     #[cfg(target_os = "macos")]
     {
+        let _ = app;
         crate::i18n::TextMessage::new(
             "reason.macosDefault",
             "No Homebrew, Mac App Store or Sparkle source metadata and no profile rule matches this application.",
@@ -118,6 +130,7 @@ pub fn unmanaged_reason_message(app: &InstalledApp) -> crate::i18n::TextMessage 
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {
+        let _ = app;
         crate::i18n::TextMessage::new(
             "reason.otherDefault",
             "No provider covers this application and no profile rule matches it.",
@@ -181,7 +194,8 @@ pub fn unmanaged_apps_with_updates(
             let matched = rule_names.contains(&key)
                 || update_entry_ids.contains(app.entry_id.as_str())
                 || update_names.contains(&key)
-                || app.meta.ecosystem.is_some();
+                || app.meta.ecosystem.is_some()
+                || crate::cli::is_known_managed(app);
             #[cfg(target_os = "macos")]
             let covered = matched || macos_managed(app);
             #[cfg(windows)]

@@ -234,7 +234,7 @@ export function providerLabel(update: UpdateView): string {
 
 export function providerFamilyClass(provider: string): string {
   if (provider === "wsl") return "fam-wsl";
-  if (provider === "github") return "fam-github";
+  if (provider === "github" || provider === "cli") return "fam-github";
   if (provider === "drivers") return "fam-driver";
   if (ECOSYSTEM_PROVIDERS.has(provider)) return "fam-ecosystem";
   if (SYSTEM_PROVIDERS.has(provider)) return "fam-system";
@@ -261,7 +261,9 @@ export function upToDateEntry(update: UpdateView): UpToDateView {
       ? update.name.replace(installed, update.available)
       : update.name;
   const packageSource =
-    update.provider === "github" || ECOSYSTEM_PROVIDERS.has(update.provider)
+    update.provider === "github" ||
+    update.provider === "cli" ||
+    ECOSYSTEM_PROVIDERS.has(update.provider)
       ? update.package
       : null;
   return {
@@ -336,6 +338,27 @@ export function displayVersion(version: string | null): string {
   if (!version) return "—";
   const metadata = version.search(/[+,]/);
   return metadata === -1 ? version : version.slice(0, metadata);
+}
+
+/** Shortens URL package identifiers (such as Sparkle appcast feeds) to a compact source label. */
+export function displayPackageId(pkg: string): string {
+  const trimmed = pkg.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return trimmed;
+  try {
+    const host = new URL(trimmed).hostname.toLowerCase().replace(/^www\./, "");
+    if (
+      host === "github.com" ||
+      host.endsWith(".github.com") ||
+      host === "githubusercontent.com" ||
+      host.endsWith(".githubusercontent.com") ||
+      host.endsWith(".github.io")
+    ) {
+      return "github";
+    }
+    return host || trimmed;
+  } catch {
+    return trimmed;
+  }
 }
 
 export type VersionBump = "major" | "minor" | "patch" | null;

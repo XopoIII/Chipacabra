@@ -2,20 +2,31 @@
 
 use std::io::Read;
 use std::path::Path;
+use std::process::Command;
+use std::time::Duration;
 
 use crate::config::AppRule;
 use crate::model::AppUpdate;
 use crate::progress::{InstallStage, ProgressEvent, ProgressSink};
 use crate::providers::ProviderError;
+use crate::providers::process::{ProcessEvent, run_observed};
 
 use super::Github;
-use super::assets::{arch_preference, verify_sha256};
-use super::client::{Asset, Release};
+use super::assets::verify_sha256;
+use super::cli_assets::{has_suffix, select_cli_asset};
+use super::client::Release;
 
-/// Maximum extracted CLI binary size (256 MiB).
-const MAX_BINARY_BYTES: u64 = 256 * 1024 * 1024;
+/// Maximum extracted CLI binary size (512 MiB).
+const MAX_BINARY_BYTES: u64 = 512 * 1024 * 1024;
+
+/// Timeout for built-in CLI self-updaters (`codex update`, `claude update`).
+const SELF_UPDATE_TIMEOUT: Duration = Duration::from_mins(10);
 
 /// Downloads, verifies and atomically replaces one standalone CLI binary.
+///
+/// Self-managed versioned installations (such as Codex standalone packages or
+/// Claude Code native version directories) delegate to the tool's own `update`
+/// command so symlinks and sibling helpers stay consistent.
 pub(super) fn install_cli_update(
     provider: &Github,
     rule: &AppRule,
@@ -23,12 +34,15 @@ pub(super) fn install_cli_update(
     release: &Release,
     progress: ProgressSink<'_>,
 ) -> Result<(), ProviderError> {
-    let command = update
-        .app
-        .install
-        .executable
-        .as_deref()
-        .and_then(|path| path.file_name())
+    let target =
+        update.app.install.executable.as_deref().ok_or_else(|| {
+            ProviderError::Unavailable("CLI executable path is unknown".to_owned())
+        })?;
+    if should_run_builtin_updater(target) {
+        return run_builtin_updater(target, progress);
+    }
+    let command = target
+        .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or(update.app.name.as_str())
         .to_owned();
@@ -51,87 +65,73 @@ pub(super) fn install_cli_update(
     }
     verify_sha256(&bytes, expected)?;
     let payload = extract_binary(&asset.name, &bytes, &command)?;
-    let target =
-        update.app.install.executable.as_deref().ok_or_else(|| {
-            ProviderError::Unavailable("CLI executable path is unknown".to_owned())
-        })?;
     progress(ProgressEvent::stage(InstallStage::Installing));
     replace_binary(target, &payload)
 }
 
-/// Picks a raw binary or archive asset that contains a CLI executable.
-fn select_cli_asset<'a>(
-    release: &'a Release,
-    pattern: Option<&str>,
-    command: &str,
-) -> Option<&'a Asset> {
-    release
-        .assets
-        .iter()
-        .filter(|asset| is_cli_asset(&asset.name, command))
-        .filter(|asset| pattern.is_none_or(|pattern| asset.name.contains(pattern)))
-        .min_by_key(|asset| {
-            (
-                arch_preference(&asset.name),
-                raw_preference(&asset.name),
-                asset.name.as_str(),
-            )
-        })
+/// Whether `target` (or its canonical symlink destination) belongs to a
+/// versioned self-managed CLI layout that ships its own `update` subcommand.
+fn should_run_builtin_updater(target: &Path) -> bool {
+    let resolved = std::fs::canonicalize(target).unwrap_or_else(|_| target.to_path_buf());
+    is_versioned_cli_layout(&resolved)
 }
 
-/// Case-insensitive suffix check without a lowercase allocation.
-fn has_suffix(name: &str, suffix: &str) -> bool {
-    name.len() >= suffix.len()
-        && name.as_bytes()[name.len() - suffix.len()..].eq_ignore_ascii_case(suffix.as_bytes())
+/// Pure path classifier for versioned self-managed CLI installations.
+fn is_versioned_cli_layout(resolved: &Path) -> bool {
+    let text = resolved
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_ascii_lowercase();
+    text.contains("/.codex/packages/standalone/") || text.contains("/.local/share/claude/versions/")
 }
 
-/// Whether an asset is a compressed archive.
-fn is_archive(name: &str) -> bool {
-    [".tar.gz", ".tgz", ".zip", ".gz"]
-        .iter()
-        .any(|suffix| has_suffix(name, suffix))
-}
-
-/// Whether an asset can be installed as a CLI executable.
-fn is_cli_asset(name: &str, command: &str) -> bool {
-    if [
-        ".sha256",
-        ".sha256sum",
-        ".sha512",
-        ".sig",
-        ".asc",
-        ".sbom",
-        ".spdx",
-        ".json",
-        ".txt",
-        ".md",
-        ".dmg",
-        ".pkg",
-        ".msi",
-        ".deb",
-        ".rpm",
-        ".appimage",
-        ".sh",
-        ".ps1",
-    ]
-    .iter()
-    .any(|suffix| has_suffix(name, suffix))
-    {
-        return false;
+/// Runs `<cli> update` with live progress reporting.
+fn run_builtin_updater(target: &Path, progress: ProgressSink<'_>) -> Result<(), ProviderError> {
+    progress(ProgressEvent::stage(InstallStage::Installing));
+    let mut command = Command::new(target);
+    command.arg("update");
+    let program = target
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("cli")
+        .to_owned();
+    let output = run_observed(command, SELF_UPDATE_TIMEOUT, |event| {
+        if let ProcessEvent::Output { bytes } = event {
+            let text = crate::text::decode_console(bytes);
+            if let Some(line) = text.lines().rev().find(|line| !line.trim().is_empty()) {
+                progress(
+                    ProgressEvent::stage(InstallStage::Installing)
+                        .with_detail(line.trim().to_owned()),
+                );
+            }
+        }
+    })?;
+    if !output.status.success() {
+        let stderr = crate::text::decode_console(&output.stderr)
+            .trim()
+            .to_owned();
+        let detail = if stderr.is_empty() {
+            crate::text::decode_console(&output.stdout)
+                .trim()
+                .to_owned()
+        } else {
+            stderr
+        };
+        return Err(ProviderError::CommandFailed {
+            program,
+            status: output.status.to_string(),
+            stderr: detail,
+        });
     }
-    let lower = name.to_ascii_lowercase();
-    let command_lower = command.to_ascii_lowercase();
-    let command_lower = command_lower.strip_suffix(".exe").unwrap_or(&command_lower);
-    is_archive(&lower) || lower.contains(command_lower)
-}
-
-/// Lower is better: a raw executable needs no extraction.
-fn raw_preference(name: &str) -> u8 {
-    u8::from(is_archive(name))
+    Ok(())
 }
 
 /// Extracts the CLI binary from a raw asset, `.tar.gz`, `.zip` or `.gz`.
-fn extract_binary(asset_name: &str, bytes: &[u8], command: &str) -> Result<Vec<u8>, ProviderError> {
+pub(crate) fn extract_binary(
+    asset_name: &str,
+    bytes: &[u8],
+    command: &str,
+) -> Result<Vec<u8>, ProviderError> {
     if has_suffix(asset_name, ".tar.gz") || has_suffix(asset_name, ".tgz") {
         extract_tar_gz(bytes, command)
     } else if has_suffix(asset_name, ".zip") {
@@ -167,14 +167,13 @@ fn matches_command(name: &str, command: &str) -> bool {
         .file_name()
         .and_then(|value| value.to_str())
         .unwrap_or(name);
-    let file = file.strip_suffix(".exe").unwrap_or(file);
-    file.eq_ignore_ascii_case(command)
-        || file
-            .strip_suffix(".exe")
-            .is_some_and(|_| file.eq_ignore_ascii_case(command))
-        || command
-            .strip_suffix(".exe")
-            .is_some_and(|stem| file.eq_ignore_ascii_case(stem))
+    let file_lower = file.to_ascii_lowercase();
+    let file_stem = file_lower.strip_suffix(".exe").unwrap_or(&file_lower);
+    let cmd_lower = command.to_ascii_lowercase();
+    let cmd_stem = cmd_lower.strip_suffix(".exe").unwrap_or(&cmd_lower);
+    file_stem == cmd_stem
+        || file_stem.starts_with(&format!("{cmd_stem}-"))
+        || file_stem.starts_with(&format!("{cmd_stem}_"))
 }
 
 /// Extracts the matching (or first regular) file from a tar.gz archive.
@@ -237,7 +236,7 @@ fn extract_zip(bytes: &[u8], command: &str) -> Result<Vec<u8>, ProviderError> {
         .ok_or_else(|| ProviderError::Unavailable(format!("archive does not contain {command}")))
 }
 
-/// Whether an archive entry looks like an executable rather than docs.
+/// Whether an archive entry looks like an executable rather than docs or license files.
 fn is_plain_archive_file(path: &Path) -> bool {
     let Some(name) = path.file_name().and_then(|value| value.to_str()) else {
         return false;
@@ -245,13 +244,20 @@ fn is_plain_archive_file(path: &Path) -> bool {
     if name.starts_with('.') {
         return false;
     }
-    ![".txt", ".md", ".json", ".sha256", ".sig"]
+    let lower = name.to_ascii_lowercase();
+    if matches!(
+        lower.as_str(),
+        "license" | "copying" | "notice" | "readme" | "changelog" | "authors"
+    ) {
+        return false;
+    }
+    ![".txt", ".md", ".json", ".sha256", ".sig", ".man", ".1"]
         .iter()
         .any(|suffix| has_suffix(name, suffix))
 }
 
 /// Atomically replaces `target` with `payload`, preserving executable permissions.
-fn replace_binary(target: &Path, payload: &[u8]) -> Result<(), ProviderError> {
+pub(crate) fn replace_binary(target: &Path, payload: &[u8]) -> Result<(), ProviderError> {
     let parent = target.parent().ok_or_else(|| {
         ProviderError::Unavailable(format!("invalid CLI target path: {}", target.display()))
     })?;
@@ -271,7 +277,26 @@ fn replace_binary(target: &Path, payload: &[u8]) -> Result<(), ProviderError> {
         let _ = std::fs::remove_file(&temp);
         return Err(error);
     }
+    clear_quarantine(target);
     Ok(())
+}
+
+/// Removes macOS quarantine extended attribute if present (best effort).
+fn clear_quarantine(path: &Path) {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = Command::new("/usr/bin/xattr")
+            .args(["-d", "com.apple.quarantine"])
+            .arg(path)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = path;
+    }
 }
 
 /// Writes a temporary executable file.
@@ -334,27 +359,32 @@ fn swap_binary(temp: &Path, target: &Path) -> Result<(), ProviderError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{extract_binary, is_cli_asset, matches_command};
+    use std::path::Path;
+
+    use super::{extract_binary, is_plain_archive_file, is_versioned_cli_layout, matches_command};
 
     #[test]
-    fn selects_platform_cli_assets() {
-        assert!(is_cli_asset(
-            "codex-x86_64-pc-windows-msvc.exe",
-            "codex.exe"
-        ));
-        assert!(is_cli_asset("codex-aarch64-apple-darwin.tar.gz", "codex"));
-        assert!(!is_cli_asset("codex-x86_64-apple-darwin.dmg", "codex"));
-        assert!(!is_cli_asset(
-            "codex-x86_64-pc-windows-msvc.exe.sha256",
-            "codex"
-        ));
+    fn matches_archive_entry_names_and_ignores_docs() {
+        assert!(matches_command("codex-aarch64/bin/codex", "codex"));
+        assert!(matches_command("codex-aarch64-apple-darwin", "codex"));
+        assert!(matches_command("codex.exe", "codex.exe"));
+        assert!(!matches_command("README.md", "codex"));
+        assert!(!is_plain_archive_file(Path::new("LICENSE")));
+        assert!(!is_plain_archive_file(Path::new("README")));
+        assert!(is_plain_archive_file(Path::new("bin/codex")));
     }
 
     #[test]
-    fn matches_archive_entry_names() {
-        assert!(matches_command("codex-aarch64/bin/codex", "codex"));
-        assert!(matches_command("codex.exe", "codex.exe"));
-        assert!(!matches_command("README.md", "codex"));
+    fn detects_versioned_cli_layouts() {
+        assert!(is_versioned_cli_layout(Path::new(
+            "/Users/me/.codex/packages/standalone/releases/0.180.0/bin/codex"
+        )));
+        assert!(is_versioned_cli_layout(Path::new(
+            "/Users/me/.local/share/claude/versions/2.1.358"
+        )));
+        assert!(!is_versioned_cli_layout(Path::new(
+            "/Users/me/.local/bin/codex"
+        )));
     }
 
     #[test]
