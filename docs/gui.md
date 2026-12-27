@@ -17,7 +17,8 @@ drag-to-Applications layout is also published for manual installation. On Window
 per-user NSIS installer creates both Start menu and desktop shortcuts, registers the app
 in **Apps & features** and adds `cpc.exe` to the user `PATH`. On Linux, `install.sh`
 installs `cpc` and `chipacabra-gui` into `~/.local/bin` and adds a desktop entry under
-`~/.local/share/applications`; a `.deb` package is also published. After installing,
+`~/.local/share/applications`; portable `.AppImage` (with embedded `gh-releases-zsync`
+metadata and `.zsync` sidecar) and `.deb` packages are also published. After installing,
 both scripts ask what to launch: the desktop app, `cpc tui`, or nothing; set
 `CHIPACABRA_LAUNCH=gui|tui|none` to skip the prompt. The macOS app is ad-hoc signed and
 the Windows installer and Linux archives are unsigned, so Gatekeeper and SmartScreen may
@@ -46,8 +47,9 @@ configuration is `crates/chipacabra-gui/tauri.conf.json`; it runs `npm run dev` 
 `tauri build --bundles app,dmg` produces `Chipacabra.app` in
 `target/release/bundle/macos` and a DMG in `target/release/bundle/dmg`;
 `tauri build --bundles nsis` on Windows produces the NSIS installer in
-`target/release/bundle/nsis`; `tauri build --bundles deb` on Linux produces a `.deb` in
-`target/release/bundle/deb`.
+`target/release/bundle/nsis`; `tauri build --bundles deb,appimage` on Linux produces a
+`.deb` in `target/release/bundle/deb` and an `.AppImage` in
+`target/release/bundle/appimage`.
 
 Frontend tests:
 
@@ -133,7 +135,8 @@ npm run test:coverage
   personal access token, signed-in login and API quota, sign out; tokens stay in the
   OS keychain), **Sync across machines** (enable or link a private GitHub Gist,
   **Sync now**, **Disconnect** and confirmed **Delete Gist**) and updates: the desktop
-  app itself (signed Tauri updater on Windows/macOS, signed release manifest on Linux)
+  app itself (signed Tauri updater on Windows, macOS and Linux `.AppImage`/`.deb`,
+  signed release manifest for standalone Linux tarball installs)
   and an installed `cpc` CLI executable. Both show the current and available version,
   download progress and an install action. The interface follows
   the system locale by default, falls back to English for unsupported locales, and

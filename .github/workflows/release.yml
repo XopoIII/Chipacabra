@@ -96,7 +96,7 @@ jobs:
             os: windows-latest
             rustflags: "-D warnings -C target-feature=+crt-static"
           - target: x86_64-unknown-linux-gnu
-            os: ubuntu-latest
+            os: ubuntu-22.04
             rustflags: "-D warnings"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -112,7 +112,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
-            libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev libssl-dev
+            libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev libssl-dev \
+            zsync xdg-utils
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: ${{ matrix.target }}
@@ -145,7 +146,9 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: ./ui/node_modules/.bin/tauri build --target "$TARGET" --bundles deb --ci
+          NO_STRIP: "true"
+          LDAI_UPDATE_INFORMATION: "gh-releases-zsync|Xopoiii|Chipacabra|latest|chipacabra-gui-${{ matrix.target }}.AppImage.zsync"
+        run: ./ui/node_modules/.bin/tauri build --target "$TARGET" --bundles deb,appimage --ci
       - name: Package and smoke test (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -280,9 +283,29 @@ jobs:
             echo "::error::Linux GUI binary was not produced"
             exit 1
           fi
-          deb=$(find crates/chipacabra-gui/target -type f -name '*.deb' | head -n 1)
+          deb=$(find "crates/chipacabra-gui/target/${TARGET}/release/bundle/deb" -maxdepth 1 -type f -name '*.deb' | head -n 1)
           if [ -z "${deb}" ] || [ ! -s "${deb}" ]; then
             echo "::error::Linux .deb package was not produced"
+            exit 1
+          fi
+          if [ ! -s "${deb}.sig" ]; then
+            echo "::error::Updater signature was not produced for ${deb}"
+            exit 1
+          fi
+          appimage=$(find "crates/chipacabra-gui/target/${TARGET}/release/bundle/appimage" -maxdepth 1 -type f -name '*.AppImage' | head -n 1)
+          if [ -z "${appimage}" ] || [ ! -s "${appimage}" ]; then
+            echo "::error::Linux .AppImage package was not produced"
+            exit 1
+          fi
+          if [ ! -s "${appimage}.sig" ]; then
+            echo "::error::Updater signature was not produced for ${appimage}"
+            exit 1
+          fi
+          expected_upd_info="gh-releases-zsync|Xopoiii|Chipacabra|latest|chipacabra-gui-${TARGET}.AppImage.zsync"
+          upd_info=$(readelf -p .upd_info "${appimage}")
+          if ! grep -Fq "${expected_upd_info}" <<< "${upd_info}"; then
+            echo "::error::AppImage is missing expected .upd_info metadata: ${expected_upd_info}"
+            printf '%s\n' "${upd_info}"
             exit 1
           fi
           mkdir -p dist pkg
@@ -300,6 +323,18 @@ jobs:
           EOF
           tar -czf "dist/chipacabra-gui-${TARGET}.tar.gz" -C pkg .
           cp "${deb}" "dist/chipacabra-gui-${TARGET}.deb"
+          cp "${deb}.sig" "dist/chipacabra-gui-${TARGET}.deb.sig"
+          cp "${appimage}" "dist/chipacabra-gui-${TARGET}.AppImage"
+          cp "${appimage}.sig" "dist/chipacabra-gui-${TARGET}.AppImage.sig"
+          zsyncmake -u "chipacabra-gui-${TARGET}.AppImage" \
+            -o "dist/chipacabra-gui-${TARGET}.AppImage.zsync" \
+            "dist/chipacabra-gui-${TARGET}.AppImage"
+          zsync_header=$(awk 'NF == 0 { exit } { print }' "dist/chipacabra-gui-${TARGET}.AppImage.zsync")
+          if ! grep -Fq "URL: chipacabra-gui-${TARGET}.AppImage" <<< "${zsync_header}"; then
+            echo "::error::Generated .zsync file has unexpected URL header"
+            printf '%s\n' "${zsync_header}"
+            exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dist-${{ matrix.target }}
@@ -425,7 +460,25 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ needs.preflight.outputs.version }}
-        run: python3 scripts/build-release-manifest.py --version "$VERSION" --dist dist
+        run: |
+          python3 scripts/build-release-manifest.py --version "$VERSION" --dist dist
+          python3 - <<'PY'
+          import json
+          import pathlib
+
+          latest = json.loads(pathlib.Path("dist/latest.json").read_text(encoding="utf-8"))
+          expected = {
+              "darwin-aarch64",
+              "darwin-x86_64",
+              "windows-x86_64",
+              "linux-x86_64",
+              "linux-x86_64-appimage",
+              "linux-x86_64-deb",
+          }
+          missing = sorted(expected - set(latest.get("platforms", {})))
+          if missing:
+              raise SystemExit(f"latest.json is missing platforms: {missing}")
+          PY
       - name: Sign CLI release manifest
         shell: bash
         env:

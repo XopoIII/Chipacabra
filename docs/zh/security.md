@@ -21,7 +21,7 @@ Chipacabra 会运行安装程序，因此其能力等同于下载器。它的核
 
 这些连续性检查适用于 Chipacabra 自己下载的安装程序（GitHub Releases、Roblox、Sparkle；仅校验哈希的 WSL 安装不做发布者检查）。手动 `cpc upgrade` 可以用 `--allow-publisher-change` 或 `--allow-weaker-evidence` 确认有意的变更；自动运行从不接受这些覆盖。账本原子写入（支持时权限为 `0600`），不包含机密。
 
-CLI 更新清单（`chipacabra-release.json`）使用内置 Minisign 公钥对清单原始字节进行验证；只接受项目 GitHub Releases 前缀下的发布下载 URL，所选归档必须在解压和 `--version` 冒烟测试前匹配已签名的 SHA-256 和大小。清单覆盖 Windows、macOS 和 Linux 的 `cpc` 二进制，以及 Linux 桌面应用的归档。Windows 和 macOS 的桌面应用通过 Tauri updater 插件使用同一个签名密钥，并验证每个更新产物的签名；Linux 桌面应用和 `cpc` 更新使用已签名清单与 SHA-256 校验。
+CLI 更新清单（`chipacabra-release.json`）使用内置 Minisign 公钥对清单原始字节进行验证；只接受项目 GitHub Releases 前缀下的发布下载 URL，所选归档必须在解压和 `--version` 冒烟测试前匹配已签名的 SHA-256 和大小。清单覆盖 Windows、macOS 和 Linux 的 `cpc` 二进制，以及独立 Linux 归档安装的桌面应用。Windows、macOS 以及 Linux `.AppImage`/`.deb` 安装包中的桌面应用通过 Tauri updater 插件使用同一个签名密钥，并验证每个更新产物的签名；`.AppImage` 还内嵌了 `gh-releases-zsync` 元数据并附带 `.zsync` 文件供外部 AppImage 管理器使用。独立 Linux 归档安装和 `cpc` 更新继续使用已签名清单与 SHA-256 校验。
 
 操作系统更新由平台自身的更新机制执行，而不是由 Chipacabra 下载：Windows 更新和驱动使用 Windows Update Agent，macOS 使用 `softwareupdate`，Linux 发行版软件包使用 `apt`/`dnf`/`pacman`/`zypper` 仓库，固件使用 `fwupd`。对这些包的信任来自操作系统的签名策略。Chipacabra 只协调提权，从不以 root 运行。
 

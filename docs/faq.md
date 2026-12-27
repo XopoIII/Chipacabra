@@ -18,7 +18,7 @@ part of the repository.
 
 Not yet. GitHub Releases attach prebuilt `cpc` CLI archives and desktop GUI packages
 (`Chipacabra.app` and DMG for macOS, a per-user NSIS installer for Windows, and Linux
-archives plus a `.deb`) with `SHA256SUMS` and GitHub build provenance attestations.
+archives plus `.AppImage` and `.deb`) with `SHA256SUMS` and GitHub build provenance attestations.
 Nothing is code-signed or notarized yet; the macOS app is ad-hoc signed only and Linux
 archives are unsigned, so SmartScreen and Gatekeeper may warn. Install with the Quick
 start scripts or build from source. A browser-downloaded DMG needs one manual

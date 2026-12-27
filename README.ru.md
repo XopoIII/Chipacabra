@@ -127,13 +127,14 @@ irm https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.ps1 |
 | `chipacabra-gui-x86_64-apple-darwin.tar.gz` | macOS Intel, настольное приложение (`Chipacabra.app`) |
 | `cpc-x86_64-unknown-linux-gnu.tar.gz` | Linux x64 CLI (`cpc`) |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.tar.gz` | Linux x64, настольное приложение |
+| `chipacabra-gui-x86_64-unknown-linux-gnu.AppImage` | Linux x64, настольное приложение (`.AppImage`, с `.zsync` для AppImageUpdate / Gear Lever) |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.deb` | Linux x64, настольное приложение (`.deb`) |
 
 Перед распаковкой сверьте хеш каждого архива с нужной строкой в `SHA256SUMS`. Архивы,
 установщики, контрольные суммы и скрипты установки имеют GitHub attestations
 происхождения сборки (`gh attestation verify <archive> --repo Xopoiii/Chipacabra`). Они
 пока не подписаны кодом и не нотаризованы, поэтому SmartScreen и Gatekeeper могут
-предупреждать; приложение для macOS подписано только ad-hoc, а архивы Linux и пакеты
+предупреждать; приложение для macOS подписано только ad-hoc, а архивы Linux, `.AppImage` и пакеты
 `.deb` не подписаны. Без Apple Developer ID приложение из DMG, скачанного через браузер,
 при первом запуске требует одного ручного подтверждения (ПКМ → **Открыть** или
 **Системные настройки → Конфиденциальность и безопасность → Всё равно открыть**);

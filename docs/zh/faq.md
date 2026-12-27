@@ -12,7 +12,7 @@ Windows（包括 WSL2 发行版内的软件包）、macOS 和 Linux（XDG 桌面
 
 ## 有签名的发布版本或安装程序吗？
 
-还没有。GitHub Releases 会附上预编译的 CLI `cpc` 归档和桌面 GUI 安装包（macOS 的 `Chipacabra.app` 与 DMG、Windows 的当前用户 NSIS 安装程序，以及 Linux 归档和 `.deb`），以及 `SHA256SUMS` 和 GitHub
+还没有。GitHub Releases 会附上预编译的 CLI `cpc` 归档和桌面 GUI 安装包（macOS 的 `Chipacabra.app` 与 DMG、Windows 的当前用户 NSIS 安装程序，以及 Linux 归档、`.AppImage` 和 `.deb`），以及 `SHA256SUMS` 和 GitHub
 构建来源证明。它们尚未代码签名或公证；macOS 应用只有 ad-hoc 签名，Linux 归档也未签名，因此 SmartScreen
 和 Gatekeeper 可能会警告。请使用快速开始脚本安装，或从源码构建。从浏览器下载的 DMG 首次启动需手动确认一次（**打开** 或 **仍要打开**）；安装脚本会自行校验校验和并移除隔离标记。
 
