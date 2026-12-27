@@ -32,8 +32,8 @@ README: `RELEASE_NOTES.md` / `RELEASE_NOTES.ru.md` / `RELEASE_NOTES.zh.md` и
 
 1. Поднимите версию в `Cargo.toml`, `crates/chipacabra-gui/Cargo.toml`,
    `crates/chipacabra-gui/tauri.conf.json`, `crates/chipacabra-gui/ui/package.json`,
-   `crates/chipacabra-gui/ui/package-lock.json`,
-   `crates/chipacabra-gui/ui/src/components/Sidebar.tsx` и трёх бейджах README, затем
+   `crates/chipacabra-gui/ui/package-lock.json` и
+   `crates/chipacabra-gui/ui/src/components/Sidebar.tsx`, затем
    обновите `CHANGELOG*.md` и `RELEASE_NOTES*.md` на всех трёх языках.
 2. Сделайте коммит, создайте аннотированный тег `vX.Y.Z` на релизном коммите и
    отправьте тег.
@@ -43,7 +43,8 @@ README: `RELEASE_NOTES.md` / `RELEASE_NOTES.ru.md` / `RELEASE_NOTES.zh.md` и
    NSIS на Windows, архив, `.deb` и `.AppImage` с `.zsync` в Linux), проверяет бинарники и метаданные бандла и
    публикует архивы, `SHA256SUMS`,
    `scripts/install.sh`, `scripts/install.ps1` и GitHub attestations происхождения
-   сборки в GitHub Release. Теги с суффиксом пререлиза публикуются как prerelease.
+   сборки в GitHub Release, а для стабильных тегов публикует `chipacabra-core`,
+   `chipacabra-app` и `chipacabra-cli` на crates.io через Trusted Publishing. Теги с суффиксом пререлиза публикуются как prerelease.
    Повторный запуск workflow перезагружает ассеты поверх существующего релиза.
 
 ## Основной workspace

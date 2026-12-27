@@ -2,8 +2,10 @@
 
 [English](README.md) · [Русский](README.ru.md) · 简体中文
 
-[![文档](https://img.shields.io/badge/docs-xopoiii.github.io%2Fchipacabra-a45a1a?style=flat-square)](https://xopoiii.github.io/Chipacabra/zh/)
-[![版本](https://img.shields.io/badge/version-0.23.5-61afef?style=flat-square)](CHANGELOG.zh.md)
+[![发布版本](https://img.shields.io/github/v/release/XopoIII/Chipacabra?style=flat-square&color=61afef)](https://github.com/XopoIII/Chipacabra/releases)
+[![crates.io](https://img.shields.io/crates/v/chipacabra-cli?style=flat-square&color=fc8d62)](https://crates.io/crates/chipacabra-cli)
+[![CI](https://img.shields.io/github/actions/workflow/status/XopoIII/Chipacabra/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/XopoIII/Chipacabra/actions/workflows/ci.yml)
+[![Rust](https://img.shields.io/badge/rust-1.98%2B-dea584?style=flat-square)](rust-toolchain.toml)
 [![许可证](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-50a14f?style=flat-square)](LICENSE-MIT)
 
 **面向 Windows、macOS 和 Linux 的个人优先软件更新工具。** 扫描真正已安装的软件，检查你已经在用的更新来源，在运行前验证每个安装程序，并通过 CLI（`cpc`）、交互式 TUI 或桌面 GUI 应用更新。

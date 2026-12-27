@@ -31,8 +31,8 @@ Releases are cut from `main`:
 
 1. Bump the version in `Cargo.toml`, `crates/chipacabra-gui/Cargo.toml`,
    `crates/chipacabra-gui/tauri.conf.json`, `crates/chipacabra-gui/ui/package.json`,
-   `crates/chipacabra-gui/ui/package-lock.json`,
-   `crates/chipacabra-gui/ui/src/components/Sidebar.tsx` and the three README badges,
+   `crates/chipacabra-gui/ui/package-lock.json` and
+   `crates/chipacabra-gui/ui/src/components/Sidebar.tsx`,
    then update `CHANGELOG*.md` and `RELEASE_NOTES*.md` in all three languages.
 2. Commit, create an annotated `vX.Y.Z` tag on the release commit and push the tag.
 3. `.github/workflows/release.yml` checks that the tag matches every project version,
@@ -41,7 +41,8 @@ Releases are cut from `main`:
    installer on Windows, a tarball, `.deb` and `.AppImage` with `.zsync` on Linux), smoke-tests the
    binaries and bundle metadata, and publishes the archives, `SHA256SUMS`,
    `scripts/install.sh`, `scripts/install.ps1` and GitHub build provenance attestations
-   to the GitHub Release. Tags with a pre-release suffix are published as prereleases.
+   to the GitHub Release, and publishes `chipacabra-core`, `chipacabra-app` and
+   `chipacabra-cli` to crates.io via Trusted Publishing for stable tags. Tags with a pre-release suffix are published as prereleases.
    Rerunning the workflow re-uploads the assets over the existing release.
 
 ## Core workspace

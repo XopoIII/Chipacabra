@@ -18,7 +18,7 @@ Windows（包括 WSL2 发行版内的软件包）、macOS 和 Linux（XDG 桌面
 
 ## 为什么 `cargo install chipacabra-cli` 安装的是旧版本？
 
-crates.io 上的 crate 可能落后于仓库，尤其是打标签发布期间。要使用当前代码，请在检出目录中执行 `cargo install --path crates/chipacabra-cli`，或运行 `cargo build --release`。
+正式版本标签会通过 `.github/workflows/release.yml` 自动将 `chipacabra-core`、`chipacabra-app` 和 `chipacabra-cli` 发布到 crates.io，因此 `cargo install chipacabra-cli` 会安装最新稳定版。要试用 `main` 上尚未发布的改动，请在检出目录中执行 `cargo install --path crates/chipacabra-cli`，或运行 `cargo build --release`。
 
 ## 需要为每个应用写规则吗？
 
