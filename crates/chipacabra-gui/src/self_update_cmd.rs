@@ -122,6 +122,8 @@ pub(crate) async fn self_update_install(
 /// Whether this Linux desktop build should update through `tauri-plugin-updater`.
 #[cfg(target_os = "linux")]
 fn uses_tauri_updater(app: &AppHandle) -> bool {
+    use tauri::Manager as _;
+
     linux_uses_tauri_updater(
         tauri::utils::platform::bundle_type(),
         app.env().appimage.is_some(),
