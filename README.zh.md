@@ -1,4 +1,4 @@
-# <img src="crates/chipacabra-gui/icons/icon.svg" width="40" height="40" alt="Chipacabra 图标" align="absmiddle">&nbsp;Chipacabra
+# <img src="crates/chipacabra-gui/icons/icon.svg" width="40" height="40" alt="Chipacabra 图标" align="absmiddle"> Chipacabra
 
 [English](README.md) · [Русский](README.ru.md) · 简体中文
 
@@ -114,7 +114,7 @@ irm https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.ps1 |
 | `chipacabra-gui-x86_64-apple-darwin.tar.gz` | macOS Intel 桌面应用（`Chipacabra.app`） |
 | `cpc-x86_64-unknown-linux-gnu.tar.gz` | Linux x64 CLI（`cpc`） |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.tar.gz` | Linux x64 桌面应用 |
-| `chipacabra-gui-x86_64-unknown-linux-gnu.AppImage` | Linux x64 桌面应用（`.AppImage`，附带用于 AppImageUpdate / Gear Lever 的 `.zsync`） |
+| `Chipacabra-x86_64.AppImage` | Linux x64 桌面应用（`.AppImage`，附带用于 AppImageUpdate / Gear Lever 的 `.zsync`） |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.deb` | Linux x64 桌面应用（`.deb`） |
 
 解压前请将每个归档哈希与 `SHA256SUMS` 中对应行比对。归档、安装程序、校验和及安装脚本

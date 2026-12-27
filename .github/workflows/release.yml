@@ -147,8 +147,10 @@ jobs:
           TARGET: ${{ matrix.target }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           NO_STRIP: "true"
-          LDAI_UPDATE_INFORMATION: "gh-releases-zsync|Xopoiii|Chipacabra|latest|chipacabra-gui-${{ matrix.target }}.AppImage.zsync"
-        run: ./ui/node_modules/.bin/tauri build --target "$TARGET" --bundles deb,appimage --ci
+        run: |
+          appimage_arch="${TARGET%%-*}"
+          export LDAI_UPDATE_INFORMATION="gh-releases-zsync|Xopoiii|Chipacabra|latest|Chipacabra-${appimage_arch}.AppImage.zsync"
+          ./ui/node_modules/.bin/tauri build --target "$TARGET" --bundles deb,appimage --ci
       - name: Package and smoke test (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -301,7 +303,9 @@ jobs:
             echo "::error::Updater signature was not produced for ${appimage}"
             exit 1
           fi
-          expected_upd_info="gh-releases-zsync|Xopoiii|Chipacabra|latest|chipacabra-gui-${TARGET}.AppImage.zsync"
+          appimage_arch="${TARGET%%-*}"
+          appimage_name="Chipacabra-${appimage_arch}.AppImage"
+          expected_upd_info="gh-releases-zsync|Xopoiii|Chipacabra|latest|${appimage_name}.zsync"
           upd_info=$(readelf -p .upd_info "${appimage}")
           if ! grep -Fq "${expected_upd_info}" <<< "${upd_info}"; then
             echo "::error::AppImage is missing expected .upd_info metadata: ${expected_upd_info}"
@@ -324,13 +328,13 @@ jobs:
           tar -czf "dist/chipacabra-gui-${TARGET}.tar.gz" -C pkg .
           cp "${deb}" "dist/chipacabra-gui-${TARGET}.deb"
           cp "${deb}.sig" "dist/chipacabra-gui-${TARGET}.deb.sig"
-          cp "${appimage}" "dist/chipacabra-gui-${TARGET}.AppImage"
-          cp "${appimage}.sig" "dist/chipacabra-gui-${TARGET}.AppImage.sig"
-          zsyncmake -u "chipacabra-gui-${TARGET}.AppImage" \
-            -o "dist/chipacabra-gui-${TARGET}.AppImage.zsync" \
-            "dist/chipacabra-gui-${TARGET}.AppImage"
-          zsync_header=$(awk 'NF == 0 { exit } { print }' "dist/chipacabra-gui-${TARGET}.AppImage.zsync")
-          if ! grep -Fq "URL: chipacabra-gui-${TARGET}.AppImage" <<< "${zsync_header}"; then
+          cp "${appimage}" "dist/${appimage_name}"
+          cp "${appimage}.sig" "dist/${appimage_name}.sig"
+          zsyncmake -u "${appimage_name}" \
+            -o "dist/${appimage_name}.zsync" \
+            "dist/${appimage_name}"
+          zsync_header=$(awk 'NF == 0 { exit } { print }' "dist/${appimage_name}.zsync")
+          if ! grep -Fq "URL: ${appimage_name}" <<< "${zsync_header}"; then
             echo "::error::Generated .zsync file has unexpected URL header"
             printf '%s\n' "${zsync_header}"
             exit 1
@@ -492,7 +496,7 @@ jobs:
         working-directory: dist
         shell: bash
         run: |
-          LC_ALL=C sha256sum cpc-* chipacabra-gui-* chipacabra-release.json chipacabra-release.json.sig latest.json install.sh install.ps1 \
+          LC_ALL=C sha256sum cpc-* chipacabra-gui-* Chipacabra-*.AppImage* chipacabra-release.json chipacabra-release.json.sig latest.json install.sh install.ps1 \
             | LC_ALL=C sort -k 2 > SHA256SUMS
           cat SHA256SUMS
       - name: Attest build provenance

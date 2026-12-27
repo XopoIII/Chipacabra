@@ -6,6 +6,14 @@ English · Русский · [简体中文](CHANGELOG.zh.md)
 git; последние заметки к релизу также доступны на [английском](RELEASE_NOTES.md),
 [русском](RELEASE_NOTES.ru.md) и [китайском](RELEASE_NOTES.zh.md).
 
+## v0.24.1 - 2026-12-28
+
+### Исправления
+- Изолировано окружение внешних хостовых команд при запуске Linux `.AppImage` (`process_env::apply_host_env`): для дочерних процессов очищаются переменные с путями `$APPDIR` (`LD_LIBRARY_PATH`, `PATH`, `PYTHONHOME`, `PYTHONPATH`, `XDG_DATA_DIRS`, `GTK_*`, `GIO_MODULE_DIR` и служебные маркеры AppImage), при этом окружение самого GUI-процесса не меняется. Это устраняет ошибки `symbol lookup error` в `pacman`, `flatpak`, `fwupdmgr` и падения Python (`pip`, `pipx`) на Arch Linux и других современных дистрибутивах (#7).
+- Исправлено завершение Unix-групп процессов по таймауту (`providers::process::terminate`): добавлена проверка `pid > 1` и разделитель `--` перед отрицательным PGID (`kill -KILL -- -<pid>`), что устраняет баг `getopt` в `procps-ng` на Ubuntu 22.04/Debian, из-за которого отрицательный PID без `--` мог отправить `SIGKILL` в `0` или `-1`.
+- В провайдере `pipx` добавлена проверка кода возврата `pipx list --json` до разбора JSON, чтобы при ошибке показывался реальный stderr вместо `invalid JSON: EOF` (#7).
+- Публикуемый Linux AppImage переименован в `Chipacabra-x86_64.AppImage` (вместе с `.sig`, `.zsync` и встроенными метаданными `gh-releases-zsync`), а заголовок `README` очищен от `&nbsp;` для совместимости с каталогом AppImageHub.
+
 ## v0.24.0 - 2026-12-27
 
 ### Возможности

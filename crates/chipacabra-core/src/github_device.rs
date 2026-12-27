@@ -322,6 +322,7 @@ pub fn open_browser(url: &str) -> Result<(), String> {
         command.arg(url);
         command
     };
+    crate::process_env::apply_host_env(&mut command);
     command
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())

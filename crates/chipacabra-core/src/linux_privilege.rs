@@ -66,8 +66,10 @@ pub fn authorize() -> Result<(), ProviderError> {
         return Ok(());
     }
     if std::io::stdin().is_terminal() {
-        let status = Command::new("sudo")
-            .arg("-v")
+        let mut command = Command::new("sudo");
+        command.arg("-v");
+        crate::process_env::apply_host_env(&mut command);
+        let status = command
             .status()
             .map_err(|error| ProviderError::Unavailable(format!("sudo: {error}")))?;
         if status.success() && sudo_cached() {

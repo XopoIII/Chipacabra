@@ -43,15 +43,10 @@ fn icon_roots() -> Vec<PathBuf> {
         roots.push(data_home.join("icons"));
         roots.push(data_home.join("flatpak/exports/share/icons"));
     }
-    let data_dirs = std::env::var("XDG_DATA_DIRS")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "/usr/local/share:/usr/share".to_owned());
     roots.extend(
-        data_dirs
-            .split(':')
-            .filter(|dir| !dir.trim().is_empty())
-            .map(|dir| PathBuf::from(dir).join("icons")),
+        crate::process_env::xdg_data_dirs()
+            .into_iter()
+            .map(|dir| dir.join("icons")),
     );
     roots.push(PathBuf::from("/var/lib/flatpak/exports/share/icons"));
     roots.push(PathBuf::from("/usr/share/pixmaps"));

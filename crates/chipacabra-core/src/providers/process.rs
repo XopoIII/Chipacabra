@@ -102,9 +102,10 @@ where
     })
 }
 
-/// Applies PATH, piped stdio, and platform process-tree isolation to `command`.
+/// Applies host environment sanitization, PATH, piped stdio, and platform
+/// process-tree isolation to `command`.
 fn prepare_command(command: &mut Command) {
-    crate::process_env::apply_path(command);
+    crate::process_env::apply_host_env(command);
     command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -166,13 +167,21 @@ fn terminate(child: &mut std::process::Child) {
     }
     #[cfg(unix)]
     {
-        let group = format!("-{}", child.id());
-        let _ = Command::new("kill")
-            .args(["-KILL", &group])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
+        let pid = child.id();
+        if pid > 1 {
+            // Pass `--` before the negative PGID so procps-ng's `kill` (e.g.
+            // on Ubuntu 22.04) never parses digits of `-<pid>` as flags or as
+            // `kill(-1)` / `kill(0)`.
+            let group = format!("-{pid}");
+            let mut command = Command::new("kill");
+            crate::process_env::apply_host_env(&mut command);
+            let _ = command
+                .args(["-KILL", "--", &group])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
     }
     let _ = child.kill();
     let _ = child.wait();

@@ -1,4 +1,4 @@
-# <img src="crates/chipacabra-gui/icons/icon.svg" width="40" height="40" alt="Иконка Chipacabra" align="absmiddle">&nbsp;Chipacabra
+# <img src="crates/chipacabra-gui/icons/icon.svg" width="40" height="40" alt="Иконка Chipacabra" align="absmiddle"> Chipacabra
 
 [English](README.md) · Русский · [简体中文](README.zh.md)
 
@@ -155,7 +155,7 @@ irm https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.ps1 |
 | `chipacabra-gui-x86_64-apple-darwin.tar.gz` | macOS Intel, настольное приложение (`Chipacabra.app`) |
 | `cpc-x86_64-unknown-linux-gnu.tar.gz` | Linux x64 CLI (`cpc`) |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.tar.gz` | Linux x64, настольное приложение |
-| `chipacabra-gui-x86_64-unknown-linux-gnu.AppImage` | Linux x64, настольное приложение (`.AppImage`, с `.zsync` для AppImageUpdate / Gear Lever) |
+| `Chipacabra-x86_64.AppImage` | Linux x64, настольное приложение (`.AppImage`, с `.zsync` для AppImageUpdate / Gear Lever) |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.deb` | Linux x64, настольное приложение (`.deb`) |
 
 Перед распаковкой сверьте хеш каждого архива с нужной строкой в `SHA256SUMS`. Архивы,

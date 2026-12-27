@@ -6,6 +6,14 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.1 - 2026-12-28
+
+### Bug fixes
+- Isolated external host commands spawned from the Linux `.AppImage` (`process_env::apply_host_env`) by stripping `$APPDIR`-scoped `LD_LIBRARY_PATH`, `PATH`, `PYTHONHOME`, `PYTHONPATH`, `XDG_DATA_DIRS`, `GTK_*`, `GIO_MODULE_DIR`, and AppImage runtime variables from child commands while keeping the GUI process environment intact, fixing `symbol lookup error` (`pacman`, `flatpak`, `fwupdmgr`) and Python startup crashes (`pip`, `pipx`) on Arch Linux and other newer distributions (#7).
+- Fixed Unix process-group termination (`providers::process::terminate`) to guard `pid > 1` and pass `--` before negative PGIDs (`kill -KILL -- -<pid>`), preventing a `procps-ng` `getopt` bug on Ubuntu 22.04/Debian where negative PIDs without `--` could send `SIGKILL` to `0` or `-1` on command timeout.
+- Fixed `pipx list --json` to check the command exit status before parsing JSON so failed runs report the real stderr message instead of `invalid JSON: EOF` (#7).
+- Renamed the published Linux AppImage artifact to `Chipacabra-x86_64.AppImage` (with matching `.sig`, `.zsync`, and embedded `gh-releases-zsync` metadata) and cleaned up the README heading for AppImageHub catalog compatibility.
+
 ## v0.24.0 - 2026-12-27
 
 ### Features

@@ -2,6 +2,16 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.24.1
+
+Fixes Linux AppImage child-process environment isolation on Arch Linux and other newer distributions, a critical Unix timeout process-group kill bug on Ubuntu 22.04/Debian, `pipx` error reporting, and AppImageHub catalog compatibility.
+
+### Highlights
+
+- **Linux AppImage environment isolation (#7):** External commands spawned by the desktop `.AppImage` (`pacman`, `flatpak`, `fwupdmgr`, `pip`, `pipx`, `xdg-open`, etc.) now run with a clean host environment stripped of `$APPDIR`-scoped `LD_LIBRARY_PATH`, `PYTHONHOME`, `PYTHONPATH`, `PATH`, `XDG_DATA_DIRS`, and GTK/GIO paths, preventing `symbol lookup error` and Python stdlib crashes on distributions newer than Ubuntu 22.04.
+- **Safe Unix timeout termination:** Fixed `kill -KILL -- -<pid>` (with `pid > 1` guard) so `procps-ng` on Ubuntu 22.04/Debian never misparses negative PGIDs as `kill(0)` or `kill(-1)` when a provider command times out.
+- **Clearer `pipx` diagnostics & AppImageHub naming:** `pipx list` now checks command exit status before parsing JSON, and the published AppImage asset is renamed to `Chipacabra-x86_64.AppImage` (in-app updates from `v0.24.0` migrate seamlessly via `latest.json`).
+
 ## Chipacabra v0.24.0
 
 Introduces a unified one-click full update button right next to the Chipacabra logo and version in both GUI and TUI, plus transparent execution and verification plans before every update.

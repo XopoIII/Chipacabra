@@ -168,6 +168,7 @@ pub fn cli_version(path: &Path) -> Result<String, String> {
     let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {
         let mut command = std::process::Command::new(&executable);
+        crate::process_env::apply_host_env(&mut command);
         command
             .arg("--version")
             .stdin(std::process::Stdio::null())
@@ -364,7 +365,9 @@ fn locate_linux_appimage() -> Option<InstalledGui> {
     }
     if let Some(home) = std::env::var_os("HOME") {
         let home = PathBuf::from(home);
+        candidates.push(home.join(".local/bin/Chipacabra-x86_64.AppImage"));
         candidates.push(home.join(".local/bin/Chipacabra.AppImage"));
+        candidates.push(home.join("Applications/Chipacabra-x86_64.AppImage"));
         candidates.push(home.join("Applications/Chipacabra.AppImage"));
     }
     for path in candidates {

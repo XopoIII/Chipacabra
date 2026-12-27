@@ -111,7 +111,15 @@ fn read_list() -> Result<Vec<PipxApp>, ProviderError> {
     let Some(output) = run_pipx(&["list", "--json"], QUERY_TIMEOUT)? else {
         return Ok(Vec::new());
     };
-    parse_list(&stdout(&output))
+    parse_list_output(&output)
+}
+
+/// Validates command exit status and parses `pipx list --json` output.
+fn parse_list_output(output: &Output) -> Result<Vec<PipxApp>, ProviderError> {
+    if !output.status.success() {
+        return Err(failed("pipx list", output));
+    }
+    parse_list(&stdout(output))
         .map_err(|error| ProviderError::Unavailable(format!("pipx list: invalid JSON: {error}")))
 }
 
@@ -238,7 +246,8 @@ pub(crate) fn uninstall_preview(update: &AppUpdate) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_list, parse_pypi_version};
+    use super::{parse_list, parse_list_output, parse_pypi_version};
+    use crate::providers::ProviderError;
 
     #[test]
     fn parses_pipx_list_and_pypi_versions() {
@@ -256,5 +265,28 @@ mod tests {
                 .as_deref(),
             Some("24.8.0")
         );
+    }
+
+    #[test]
+    fn reports_command_failure_before_parsing_pipx_json() {
+        let status = std::process::Command::new(if cfg!(windows) { "cmd" } else { "false" })
+            .args(if cfg!(windows) {
+                &["/C", "exit 1"][..]
+            } else {
+                &[][..]
+            })
+            .status()
+            .expect("non-zero status");
+        let output = std::process::Output {
+            status,
+            stdout: Vec::new(),
+            stderr: b"Fatal Python error: failed to initialize".to_vec(),
+        };
+        let error = parse_list_output(&output).expect_err("non-zero pipx status fails");
+        assert!(matches!(
+            error,
+            ProviderError::CommandFailed { program, stderr, .. }
+                if program == "pipx list" && stderr.contains("Fatal Python error")
+        ));
     }
 }

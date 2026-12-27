@@ -2,6 +2,16 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
+## Chipacabra v0.24.1
+
+修复 Linux `.AppImage` 在 Arch Linux 等较新发行版上的子进程环境污染、Ubuntu 22.04/Debian 上 Unix 超时终止进程组的严重缺陷、`pipx` 错误报告以及 AppImageHub 目录兼容性。
+
+### 主要变化
+
+- **Linux `.AppImage` 环境隔离（#7）：** 桌面 `.AppImage` 启动的外部命令（`pacman`、`flatpak`、`fwupdmgr`、`pip`、`pipx`、`xdg-open` 等）现在会在清理掉 `$APPDIR` 相关的 `LD_LIBRARY_PATH`、`PYTHONHOME`、`PYTHONPATH`、`PATH`、`XDG_DATA_DIRS` 和 GTK/GIO 变量后运行，避免在比 Ubuntu 22.04 更新的发行版上出现 `symbol lookup error` 和 Python 启动崩溃。
+- **安全的 Unix 超时终止：** 修复 `kill -KILL -- -<pid>`（并保护 `pid > 1`），防止 Ubuntu 22.04/Debian 的 `procps-ng` 在子命令超时时将负 PGID 误解析为 `kill(0)` 或 `kill(-1)`。
+- **更准确的 `pipx` 报错与 AppImageHub 命名：** `pipx list` 在解析 JSON 前先检查命令退出状态；发布的 AppImage 资源重命名为 `Chipacabra-x86_64.AppImage`（`v0.24.0` 的应用内更新会通过 `latest.json` 无缝迁移）。
+
 ## Chipacabra v0.24.0
 
 在 GUI 和 TUI 的图标与版本号旁新增统一的一键全量更新按钮，并在每次更新前展示透明的执行与验证计划。

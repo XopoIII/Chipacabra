@@ -33,15 +33,15 @@ GUI_ASSETS = {
     "windows-x86_64": "chipacabra-gui-x86_64-pc-windows-msvc-setup.exe",
     "linux-x86_64": "chipacabra-gui-x86_64-unknown-linux-gnu.tar.gz",
     "linux-x86_64-deb": "chipacabra-gui-x86_64-unknown-linux-gnu.deb",
-    "linux-x86_64-appimage": "chipacabra-gui-x86_64-unknown-linux-gnu.AppImage",
+    "linux-x86_64-appimage": "Chipacabra-x86_64.AppImage",
 }
 
 GUI_PLATFORMS = {
     "darwin-aarch64": "chipacabra-gui-aarch64-apple-darwin.app.tar.gz",
     "darwin-x86_64": "chipacabra-gui-x86_64-apple-darwin.app.tar.gz",
     "windows-x86_64": "chipacabra-gui-x86_64-pc-windows-msvc-setup.exe",
-    "linux-x86_64": "chipacabra-gui-x86_64-unknown-linux-gnu.AppImage",
-    "linux-x86_64-appimage": "chipacabra-gui-x86_64-unknown-linux-gnu.AppImage",
+    "linux-x86_64": "Chipacabra-x86_64.AppImage",
+    "linux-x86_64-appimage": "Chipacabra-x86_64.AppImage",
     "linux-x86_64-deb": "chipacabra-gui-x86_64-unknown-linux-gnu.deb",
 }
 

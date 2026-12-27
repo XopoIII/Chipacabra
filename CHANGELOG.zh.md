@@ -6,6 +6,14 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.1 - 2026-12-28
+
+### 修复
+- 隔离从 Linux `.AppImage` 启动的外部宿主命令环境（`process_env::apply_host_env`）：在子进程中清理指向 `$APPDIR` 的 `LD_LIBRARY_PATH`、`PATH`、`PYTHONHOME`、`PYTHONPATH`、`XDG_DATA_DIRS`、`GTK_*`、`GIO_MODULE_DIR` 以及 AppImage 运行时变量，同时保持 GUI 主进程环境不变，修复 Arch Linux 等较新发行版上 `pacman`、`flatpak`、`fwupdmgr` 的 `symbol lookup error` 以及 `pip`、`pipx` 的 Python 启动崩溃（#7）。
+- 修复 Unix 子进程组超时终止（`providers::process::terminate`）：增加 `pid > 1` 保护并在负 PGID 前传递 `--`（`kill -KILL -- -<pid>`），避免 Ubuntu 22.04/Debian 的 `procps-ng` `getopt` 缺陷在缺少 `--` 时误向 `0` 或 `-1` 发送 `SIGKILL`。
+- 修复 `pipx list --json` 未先检查退出码的问题，失败时直接报告真实 stderr 错误而非 `invalid JSON: EOF`（#7）。
+- 将发布的 Linux AppImage 重命名为 `Chipacabra-x86_64.AppImage`（同步更新 `.sig`、`.zsync` 和内嵌 `gh-releases-zsync` 元数据），并清理 README 标题以符合 AppImageHub 目录规范。
+
 ## v0.24.0 - 2026-12-27
 
 ### 新功能

@@ -188,7 +188,11 @@ pub(super) fn reveal_path(path: &str) -> Result<(), String> {
         .arg(format!("/select,{path}"))
         .status();
     #[cfg(not(any(target_os = "macos", windows)))]
-    let status = std::process::Command::new("xdg-open").arg(path).status();
+    let status = {
+        let mut command = std::process::Command::new("xdg-open");
+        chipacabra_core::process_env::apply_host_env(&mut command);
+        command.arg(path).status()
+    };
 
     match status {
         Ok(code) if code.success() => Ok(()),

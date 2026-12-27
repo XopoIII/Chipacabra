@@ -35,6 +35,7 @@ pub(crate) fn open_url(url: String) -> Result<(), String> {
         command.arg(url);
         command
     };
+    chipacabra_core::process_env::apply_host_env(&mut command);
     command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -74,6 +75,7 @@ pub(crate) fn reveal_path(path: String) -> Result<(), String> {
         command.arg(open_target);
         command
     };
+    chipacabra_core::process_env::apply_host_env(&mut command);
     command
         .stdin(Stdio::null())
         .stdout(Stdio::null())

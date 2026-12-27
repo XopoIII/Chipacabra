@@ -1,4 +1,4 @@
-# <img src="crates/chipacabra-gui/icons/icon.svg" width="40" height="40" alt="Chipacabra icon" align="absmiddle">&nbsp;Chipacabra
+# <img src="crates/chipacabra-gui/icons/icon.svg" width="40" height="40" alt="Chipacabra icon" align="absmiddle"> Chipacabra
 
 English · [Russian](README.ru.md) · [Chinese](README.zh.md)
 
@@ -161,7 +161,7 @@ Prebuilt archives can also be downloaded manually from
 | `chipacabra-gui-x86_64-apple-darwin.tar.gz` | macOS Intel desktop app (`Chipacabra.app`) |
 | `cpc-x86_64-unknown-linux-gnu.tar.gz` | Linux x64 CLI (`cpc`) |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.tar.gz` | Linux x64 desktop app |
-| `chipacabra-gui-x86_64-unknown-linux-gnu.AppImage` | Linux x64 desktop app (`.AppImage`, with `.zsync` for AppImageUpdate / Gear Lever) |
+| `Chipacabra-x86_64.AppImage` | Linux x64 desktop app (`.AppImage`, with `.zsync` for AppImageUpdate / Gear Lever) |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.deb` | Linux x64 desktop app (`.deb`) |
 
 Compare each archive hash with the matching line in `SHA256SUMS` before extracting. The

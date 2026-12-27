@@ -34,7 +34,7 @@ pub mod osv;
 pub mod policy;
 #[cfg(target_os = "macos")]
 pub mod privilege;
-pub(crate) mod process_env;
+pub mod process_env;
 pub mod progress;
 pub mod providers;
 pub mod quarantine;

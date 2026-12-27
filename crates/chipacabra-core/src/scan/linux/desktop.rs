@@ -52,15 +52,10 @@ fn application_dirs() -> Vec<PathBuf> {
         dirs.push(data_home.join("applications"));
         dirs.push(data_home.join("flatpak/exports/share/applications"));
     }
-    let data_dirs = std::env::var("XDG_DATA_DIRS")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "/usr/local/share:/usr/share".to_owned());
     dirs.extend(
-        data_dirs
-            .split(':')
-            .filter(|dir| !dir.trim().is_empty())
-            .map(|dir| PathBuf::from(dir).join("applications")),
+        crate::process_env::xdg_data_dirs()
+            .into_iter()
+            .map(|dir| dir.join("applications")),
     );
     dirs.push(PathBuf::from("/var/lib/flatpak/exports/share/applications"));
     dirs.push(PathBuf::from("/var/lib/snapd/desktop/applications"));

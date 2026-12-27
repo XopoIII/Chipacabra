@@ -267,7 +267,7 @@ pub fn close(blockers: &[Blocker]) -> Result<(), String> {
 #[cfg(target_os = "macos")]
 fn close_one(pid: &str) -> Result<(), String> {
     use crate::providers::process::run_command;
-    let output = run_command("/bin/kill", &["-TERM", pid], CLOSE_TIMEOUT)
+    let output = run_command("/bin/kill", &["-TERM", "--", pid], CLOSE_TIMEOUT)
         .map_err(|error| error.to_string())?;
     if output.status.success() {
         Ok(())
