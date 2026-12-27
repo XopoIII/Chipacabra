@@ -2,6 +2,15 @@
 
 [English](RELEASE_NOTES.md) · Русский · [简体中文](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.23.5
+
+Добавлен официальный Linux x86_64 `.AppImage` со встроенным автообновлением и `zsync`, а также исправлено встроенное автообновление `.deb` на Linux.
+
+### Главное
+
+- **Официальный Linux `.AppImage` с обновлялкой (#3):** в релизах теперь публикуется `chipacabra-gui-x86_64-unknown-linux-gnu.AppImage` (собран на `ubuntu-22.04` / glibc 2.35 для Ubuntu 22.04+, Debian 12+, Mint 21+, Fedora, Arch и других дистрибутивов) вместе с `chipacabra-gui-x86_64-unknown-linux-gnu.AppImage.zsync`. Встроенный апдейтер проверяет подпись Minisign через `tauri-plugin-updater` (`latest.json`), атомарно заменяет `.AppImage` и перезапускает приложение; внешние менеджеры вроде Gear Lever и AppImageUpdate также могут обновлять файл по дельте через встроенные метаданные `gh-releases-zsync`.
+- **Рабочие автообновления `.deb` на Linux:** установленные из `.deb` копии теперь обновляются через `tauri-plugin-updater` (`linux-x86_64-deb` в `latest.json` через `pkexec dpkg -i`), а архивная установка через `install.sh` продолжает использовать подписанный `chipacabra-release.json`.
+
 ## Chipacabra v0.23.4
 
 Исправлена установка обновлений macOS из `.dmg` с симлинком `Applications`, определение версий многокеговых формул Homebrew и подписи системных обновлений с перезагрузкой.

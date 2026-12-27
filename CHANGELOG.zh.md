@@ -6,6 +6,14 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.23.5 - 2026-12-27
+
+### 新功能
+- 新增官方 Linux x86_64 `.AppImage` 桌面版发布包（基于 `ubuntu-22.04` / glibc 2.35 构建以兼容更多发行版），支持双重自动更新：通过 `tauri-plugin-updater`（`latest.json` + 内置 Minisign 公钥）进行应用内签名更新，并内嵌 `gh-releases-zsync` 元数据及 `.AppImage.zsync` 文件供 Gear Lever / AppImageUpdate 增量更新（#3）。
+
+### 修复
+- 修复 Linux `.deb` 安装包的应用内自更新：将 `BundleType::Deb`（与 `AppImage` 一同）路由至 `tauri-plugin-updater`（`latest.json` 中的 `linux-x86_64-deb`，通过 `pkexec dpkg -i` 安装），同时保留 `install.sh` 独立 `.tar.gz` 安装使用已签名的 `chipacabra-release.json` 清单。
+
 ## v0.23.4 - 2026-12-27
 
 ### 修复

@@ -6,6 +6,14 @@ English · Русский · [简体中文](CHANGELOG.zh.md)
 git; последние заметки к релизу также доступны на [английском](RELEASE_NOTES.md),
 [русском](RELEASE_NOTES.ru.md) и [китайском](RELEASE_NOTES.zh.md).
 
+## v0.23.5 - 2026-12-27
+
+### Возможности
+- Добавлен официальный Linux x86_64 `.AppImage` для настольного приложения (сборка на `ubuntu-22.04` с glibc 2.35 для совместимости с широким кругом дистрибутивов) с двойной поддержкой обновлений: встроенные подписанные обновления через `tauri-plugin-updater` (`latest.json` + Minisign) и встроенные метаданные `gh-releases-zsync` с файлом `.AppImage.zsync` для дельта-обновлений в Gear Lever / AppImageUpdate (#3).
+
+### Исправления
+- Исправлено встроенное автообновление Linux-пакета `.deb`: `BundleType::Deb` (вместе с `AppImage`) теперь обновляется через `tauri-plugin-updater` (`linux-x86_64-deb` в `latest.json`, установка через `pkexec dpkg -i`), тогда как архивная установка из `install.sh` (`.tar.gz`) продолжает обновляться через подписанный `chipacabra-release.json`.
+
 ## v0.23.4 - 2026-12-27
 
 ### Исправления

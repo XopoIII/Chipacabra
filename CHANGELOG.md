@@ -6,6 +6,14 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.23.5 - 2026-12-27
+
+### Features
+- Added official Linux x86_64 `.AppImage` desktop releases built on `ubuntu-22.04` (glibc 2.35) for broad distribution compatibility, with dual auto-update support: signed in-app updates via `tauri-plugin-updater` (`latest.json` + embedded Minisign key) and embedded `gh-releases-zsync` metadata with a `.AppImage.zsync` sidecar for Gear Lever / AppImageUpdate delta updates (#3).
+
+### Bug fixes
+- Fixed Linux `.deb` in-app self-updates by routing `BundleType::Deb` (alongside `AppImage`) to `tauri-plugin-updater` (`linux-x86_64-deb` in `latest.json`, installing via `pkexec dpkg -i`) while keeping standalone `install.sh` `.tar.gz` installs on the signed `chipacabra-release.json` manifest.
+
 ## v0.23.4 - 2026-12-27
 
 ### Bug fixes

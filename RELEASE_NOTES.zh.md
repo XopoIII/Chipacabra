@@ -2,6 +2,15 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
+## Chipacabra v0.23.5
+
+新增支持应用内更新与 `zsync` 增量更新的官方 Linux x86_64 `.AppImage` 发布包，并修复 Linux 上 `.deb` 包的应用内自更新。
+
+### 主要变化
+
+- **带自动更新的官方 Linux `.AppImage`（#3）：** 每个版本现在都会发布 `chipacabra-gui-x86_64-unknown-linux-gnu.AppImage`（基于 `ubuntu-22.04` / glibc 2.35 构建，兼容 Ubuntu 22.04+、Debian 12+、Mint 21+、Fedora、Arch 等发行版）及 `chipacabra-gui-x86_64-unknown-linux-gnu.AppImage.zsync`。应用内更新通过 `tauri-plugin-updater`（`latest.json`）校验 Minisign 签名后原子替换 `.AppImage` 并重启；Gear Lever、AppImageUpdate 等外部 AppImage 管理器也可通过内嵌的 `gh-releases-zsync` 元数据进行增量更新。
+- **修复 Linux `.deb` 应用内更新：** `.deb` 安装包现在通过 `tauri-plugin-updater`（`latest.json` 中的 `linux-x86_64-deb`，调用 `pkexec dpkg -i`）完成签名更新，而通过 `install.sh` 安装的独立归档继续使用已签名的 `chipacabra-release.json`。
+
 ## Chipacabra v0.23.4
 
 修复 macOS `.dmg` 镜像中 `Applications` 符号链接导致的安装失败、Homebrew 多 keg 版本识别问题，并优化系统更新重启提示。

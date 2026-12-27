@@ -14,7 +14,7 @@
 > applications with their leftovers and cleans orphaned uninstall entries and broken
 > shortcuts.
 
-Version: 0.23.4. Last verified: 2026-12-27.
+Version: 0.23.5. Last verified: 2026-12-27.
 
 Key facts:
 
@@ -27,7 +27,7 @@ Key facts:
 - GUI: Tauri v2 host with a SolidJS 2 frontend in `crates/chipacabra-gui/ui`; requires
   Node.js 22.12+. Prebuilt desktop packages are published on GitHub Releases
   (`chipacabra.app` tarballs for macOS, a per-user NSIS installer for Windows x64, and Linux
-  x64 archives plus a `.deb`). It
+  x64 archives plus `.AppImage` and `.deb`). It
   shows native icons, release dates, a provider filter, WSL2 sections with background
   progress and a detailed progress window, and uninstall previews with leftover cleanup.
 - Installation: `install.sh` on macOS and Linux and `install.ps1` on Windows verify both
