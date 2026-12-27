@@ -291,6 +291,12 @@ where
     }
 }
 
+/// Reads one environment variable by name for [`sanitize_appimage_env_with`].
+#[cfg(target_os = "linux")]
+fn read_env(name: &str) -> Option<OsString> {
+    std::env::var_os(name)
+}
+
 /// Prepares an external host command with merged `PATH` and, when running from
 /// a Linux `AppImage`, strips `AppImage`-scoped library, Python, GTK and XDG
 /// environment variables so host binaries load host libraries.
@@ -298,7 +304,7 @@ pub fn apply_host_env(command: &mut Command) {
     apply_path(command);
     #[cfg(target_os = "linux")]
     if let Some(appdir) = active_appdir() {
-        sanitize_appimage_env_with(command, &appdir, std::env::var_os);
+        sanitize_appimage_env_with(command, &appdir, read_env);
     }
 }
 
