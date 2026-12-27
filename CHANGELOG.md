@@ -6,6 +6,11 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.23.3 - 2026-12-27
+
+### Bug fixes
+- Fixed Unix subprocess timeouts in `providers::process` deadlocking when a timed-out command (such as a CLI `--version` probe) spawned a descendant process that kept `stdout`/`stderr` pipes open: commands now run in their own process group (`process_group(0)`), timeouts terminate the entire process group (`kill -KILL -<pgid>`), and timeout/cancellation paths no longer block waiting on pipe reader threads.
+
 ## v0.23.2 - 2026-12-27
 
 ### Features

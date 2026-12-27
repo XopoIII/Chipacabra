@@ -2,6 +2,14 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
+## Chipacabra v0.23.3
+
+修复 macOS/Linux 上探测 CLI 版本及执行提供程序命令时的子进程超时死锁问题。
+
+### 主要变化
+
+- **Unix 进程组超时清理：** 子进程现在运行在独立进程组（`process_group(0)`）中，超时或取消时会终止整个进程树（`kill -KILL -<pgid>`），不再因孤儿进程占用管道而卡死。
+
 ## Chipacabra v0.23.2
 
 支持 HTML/Markdown/纯文本发布说明渲染，并优化更新列表多徽章行的版本号换行。

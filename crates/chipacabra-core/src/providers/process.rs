@@ -43,16 +43,7 @@ pub(crate) fn run_observed<F>(
 where
     F: FnMut(ProcessEvent<'_>),
 {
-    crate::process_env::apply_path(&mut command);
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt as _;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
+    prepare_command(&mut command);
     let program = command.get_program().to_string_lossy().into_owned();
     let mut child = command
         .spawn()
@@ -70,15 +61,11 @@ where
     loop {
         if crate::cancel::is_requested() {
             terminate(&mut child);
-            let _ = stdout_thread.join();
-            let _ = stderr_thread.join();
             return Err(ProviderError::Cancelled);
         }
         let elapsed = started.elapsed();
         if elapsed >= timeout {
             terminate(&mut child);
-            let _ = stdout_thread.join();
-            let _ = stderr_thread.join();
             return Err(ProviderError::Timeout);
         }
         let wait = Duration::from_millis(100).min(timeout.saturating_sub(elapsed));
@@ -104,9 +91,7 @@ where
     }
     let status = match status {
         Some(status) => status,
-        None => child.wait().map_err(|error| {
-            ProviderError::Unavailable(format!("{program}: waiting failed: {error}"))
-        })?,
+        None => wait_for_exit(&mut child, &program, started, timeout)?,
     };
     let _ = stdout_thread.join();
     let _ = stderr_thread.join();
@@ -117,6 +102,56 @@ where
     })
 }
 
+/// Applies PATH, piped stdio, and platform process-tree isolation to `command`.
+fn prepare_command(command: &mut Command) {
+    crate::process_env::apply_path(command);
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        command.process_group(0);
+    }
+}
+
+/// Waits for `child` to exit within the remaining budget after its pipes close.
+fn wait_for_exit(
+    child: &mut std::process::Child,
+    program: &str,
+    started: Instant,
+    timeout: Duration,
+) -> Result<std::process::ExitStatus, ProviderError> {
+    loop {
+        if crate::cancel::is_requested() {
+            terminate(child);
+            return Err(ProviderError::Cancelled);
+        }
+        let elapsed = started.elapsed();
+        if elapsed >= timeout {
+            terminate(child);
+            return Err(ProviderError::Timeout);
+        }
+        let wait = Duration::from_millis(100).min(timeout.saturating_sub(elapsed));
+        match child.wait_timeout(wait) {
+            Ok(Some(status)) => return Ok(status),
+            Ok(None) => {}
+            Err(error) => {
+                terminate(child);
+                return Err(ProviderError::Unavailable(format!(
+                    "{program}: waiting failed: {error}"
+                )));
+            }
+        }
+    }
+}
+
 /// Kills a child process and its process tree, then reaps it.
 fn terminate(child: &mut std::process::Child) {
     #[cfg(windows)]
@@ -124,6 +159,16 @@ fn terminate(child: &mut std::process::Child) {
         let pid = child.id().to_string();
         let _ = Command::new("taskkill")
             .args(["/PID", &pid, "/T", "/F"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    #[cfg(unix)]
+    {
+        let group = format!("-{}", child.id());
+        let _ = Command::new("kill")
+            .args(["-KILL", &group])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -169,74 +214,8 @@ pub(crate) fn run_command(
 ///
 /// # Errors
 /// Returns [`ProviderError`] when the command cannot be started or times out.
-pub(crate) fn run(mut command: Command, timeout: Duration) -> Result<Output, ProviderError> {
-    crate::process_env::apply_path(&mut command);
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt as _;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
-    let program = command.get_program().to_string_lossy().into_owned();
-    let mut child = command
-        .spawn()
-        .map_err(|error| ProviderError::Unavailable(format!("{program}: {error}")))?;
-    // Drain both pipes on threads: commands such as `system_profiler -json`
-    // or `brew info --json` print far more than a pipe buffer, and waiting
-    // without reading would deadlock until the timeout kills them.
-    let mut stdout_pipe = child.stdout.take();
-    let mut stderr_pipe = child.stderr.take();
-    let stdout_reader = thread::spawn(move || {
-        let mut bytes = Vec::new();
-        if let Some(pipe) = stdout_pipe.as_mut() {
-            let _ = pipe.read_to_end(&mut bytes);
-        }
-        bytes
-    });
-    let stderr_reader = thread::spawn(move || {
-        let mut bytes = Vec::new();
-        if let Some(pipe) = stderr_pipe.as_mut() {
-            let _ = pipe.read_to_end(&mut bytes);
-        }
-        bytes
-    });
-    let started = Instant::now();
-    let status = loop {
-        if crate::cancel::is_requested() {
-            terminate(&mut child);
-            let _ = stdout_reader.join();
-            let _ = stderr_reader.join();
-            return Err(ProviderError::Cancelled);
-        }
-        let elapsed = started.elapsed();
-        if elapsed >= timeout {
-            terminate(&mut child);
-            let _ = stdout_reader.join();
-            let _ = stderr_reader.join();
-            return Err(ProviderError::Timeout);
-        }
-        let wait = Duration::from_millis(100).min(timeout.saturating_sub(elapsed));
-        match child.wait_timeout(wait) {
-            Ok(Some(status)) => break status,
-            Ok(None) => {}
-            Err(error) => {
-                terminate(&mut child);
-                let _ = stdout_reader.join();
-                let _ = stderr_reader.join();
-                return Err(ProviderError::Unavailable(error.to_string()));
-            }
-        }
-    };
-    let stdout = stdout_reader.join().unwrap_or_default();
-    let stderr = stderr_reader.join().unwrap_or_default();
-    Ok(Output {
-        status,
-        stdout,
-        stderr,
-    })
+pub(crate) fn run(command: Command, timeout: Duration) -> Result<Output, ProviderError> {
+    run_observed(command, timeout, |_| {})
 }
 
 /// Splits a profile argument string into arguments, honoring double quotes.
@@ -328,5 +307,21 @@ mod tests {
             [r"/DIR=C:\Program Files\App\"]
         );
         assert_eq!(split(r"a\\b"), [r"a\\b"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn timeout_kills_child_process_group_holding_pipes() {
+        let mut command = std::process::Command::new("/bin/sh");
+        command.args(["-c", "sleep 60 & sleep 60"]);
+        let started = std::time::Instant::now();
+        let error = super::run(command, std::time::Duration::from_millis(250))
+            .expect_err("command should time out");
+        assert!(matches!(error, crate::providers::ProviderError::Timeout));
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(3),
+            "timed-out process tree held pipes open: {:?}",
+            started.elapsed()
+        );
     }
 }

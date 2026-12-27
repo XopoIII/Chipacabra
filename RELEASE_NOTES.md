@@ -2,6 +2,14 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.23.3
+
+Fixes a macOS/Linux subprocess timeout deadlock during CLI version probing and provider commands.
+
+### Highlights
+
+- **Process-group timeout cleanup on Unix:** Subprocesses now run in their own process group (`process_group(0)`) so timeouts terminate the full process tree (`kill -KILL -<pgid>`) instead of hanging on pipes held open by orphaned child processes.
+
 ## Chipacabra v0.23.2
 
 Formatted HTML/Markdown release notes across GUI, TUI and CLI, plus multi-line badge/version wrapping in Updates.

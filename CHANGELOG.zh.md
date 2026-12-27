@@ -6,6 +6,11 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.23.3 - 2026-12-27
+
+### 修复
+- 修复 Unix 平台上 `providers::process` 子进程超时的死锁问题：当超时命令（例如 CLI `--version` 探测）派生出继续占用 `stdout`/`stderr` 管道的子进程时，现在会在独立进程组（`process_group(0)`）中运行并在超时时终止整个进程组（`kill -KILL -<pgid>`），同时超时/取消路径不再阻塞等待管道读取线程。
+
 ## v0.23.2 - 2026-12-27
 
 ### 新功能
