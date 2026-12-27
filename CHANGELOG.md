@@ -6,6 +6,18 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.23.0 - 2026-12-27
+
+### Features
+- Renamed the product and repository display name to **Chipacabra**, including the macOS app bundle (`Chipacabra.app`), window title, tray menu, TUI/CLI banners, GUI strings and documentation. Technical identifiers, crate names, `cpc` and configuration paths stay lowercase.
+- Added standalone CLI discovery: executables on `PATH` and in user bin directories (including Codex CLI, Claude Code, Gemini CLI, Antigravity CLI and other AI harnesses) appear in the inventory. Popular tools have built-in GitHub repositories; standalone GitHub updates verify SHA-256 and replace the binary atomically.
+- Provider commands now receive an augmented `PATH` with Homebrew, npm, cargo, go, bun, pnpm and other user tool directories, so GUI launches from Finder find them too.
+- macOS builds publish a DMG with drag-to-Applications layout; `install.sh` installs `Chipacabra.app` into `/Applications` with an administrator prompt when needed, removes quarantine after checksum verification, registers it with Launch Services and adds `~/.local/bin` to zsh profiles.
+- Windows NSIS now always creates the desktop shortcut through an installer hook, uses the app icon for installer/uninstaller and sets publisher/description metadata; `install.ps1` verifies and repairs shortcuts and migrates the old lowercase installation.
+
+### Bug fixes
+- Unified all TUI icons to one single-cell ASCII set; the settings gear no longer renders as a wide emoji glued to its label and every icon aligns to the same column.
+
 ## v0.22.0 - 2026-12-26
 
 ### Features
@@ -83,7 +95,7 @@ git; the latest published release notes are also in [English](RELEASE_NOTES.md),
   package manager, Flatpak/Snap commands, or user-local desktop-entry cleanup.
 - Added Linux leftovers, maintenance cache actions, `cpc doctor` checks, and a
   systemd user timer for `cpc schedule`.
-- chipacabra never runs as root on Linux: privileged commands are elevated one at a
+- Chipacabra never runs as root on Linux: privileged commands are elevated one at a
   time through `sudo` (after an interactive `sudo -v` prompt) or `pkexec`.
 - Added the interactive TUI **System** tab and Linux desktop GUI support through
   `pkexec`; CI builds the GUI on Linux and releases publish Linux x64 CLI and GUI
@@ -335,7 +347,7 @@ git; the latest published release notes are also in [English](RELEASE_NOTES.md),
   directories discovered through `CACHEDIR.TAG` under `~/Programming`, `~/Projects`,
   `~/Developer`, `~/src` and `~/code` (override with `CHIPACABRA_PROJECT_ROOTS`),
   Chrome/Brave/Edge caches and browser updater downloads, Zed and TabNine caches,
-  temporary files and user logs older than 7 days, and the chipacabra webview cache.
+  temporary files and user logs older than 7 days, and the Chipacabra webview cache.
   macOS also offers the CoreSimulator dyld cache and system diagnostic logs with one
   administrator prompt.
 - Cleanup previews for age-filtered actions count only files that will actually be
@@ -346,7 +358,7 @@ git; the latest published release notes are also in [English](RELEASE_NOTES.md),
   leftover cleanup notes explain that files stay in quarantine until pruning or
   `cpc undo`.
 - macOS orphan-data detection no longer treats helper or companion bundles of installed
-  applications (Telegram, Bitwarden, Keka and similar) or chipacabra's own data as
+  applications (Telegram, Bitwarden, Keka and similar) or Chipacabra's own data as
   leftovers.
 
 ### CLI
@@ -366,7 +378,7 @@ git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 - Added source cleanup in the Cleanup tab for every active source: Homebrew old versions,
   unused dependencies and cache; npm cache, old npx packages and logs; pip cache; Cargo
   registry and git caches; gem cleanup, RubyGems cache and broken gem installs; App Store
-  cache/downloads; GitHub release cache; and old chipacabra operation logs. Actions show a
+  cache/downloads; GitHub release cache; and old Chipacabra operation logs. Actions show a
   preview, size, confirmation and result.
 - Cleanup now reports live progress in the footer (current item or command line, counters
   and an indeterminate bar when the total is unknown) and can be stopped. Deleting all
@@ -686,7 +698,7 @@ git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 
 ### GitHub authentication and API limits
 
-- GitHub OAuth Device Flow with the built-in chipacabra OAuth App, plus personal access
+- GitHub OAuth Device Flow with the built-in Chipacabra OAuth App, plus personal access
   token fallback; the browser opens automatically with the one-time code.
 - Tokens are stored in macOS Keychain or Windows Credential Manager; `GITHUB_TOKEN` and
   `GH_TOKEN` remain environment fallbacks. Secrets never enter the profile, logs,
@@ -719,7 +731,7 @@ Large release: daily UX, background checks, safer cleanup with undo and new prov
 - **Unmanaged apps** (`cpc scan --unmanaged`, **No update source** section with
   **Find source**).
 - **Tray / menu bar counter**: icon title and tooltip show the update count, menu has
-  **Open chipacabra**, **Check for updates (N)** and **Quit chipacabra**; closing the
+  **Open Chipacabra**, **Check for updates (N)** and **Quit Chipacabra**; closing the
   window hides it to the tray.
 - **`cpc doctor [--json]`**, `cpc check --json` with exit codes 0/10/1, `last-check.json`,
   `history.json` and `cpc history`, daily scheduler (LaunchAgent / Task Scheduler),

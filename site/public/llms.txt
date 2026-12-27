@@ -48,16 +48,16 @@ Key facts:
 
 Docs:
 
-- [Overview](https://xopoiii.github.io/chipacabra/overview/): features, quick start, profile, GUI.
-- [Documentation index](https://xopoiii.github.io/chipacabra/docs/): every guide in one place.
-- [CLI and TUI](https://xopoiii.github.io/chipacabra/cli/): commands, flags, TUI keys, logs.
-- [Profile](https://xopoiii.github.io/chipacabra/profile/): apps.toml schema and learn merging.
-- [Scanning and providers](https://xopoiii.github.io/chipacabra/providers/): scanners, providers, verification.
-- [Desktop GUI and uninstall](https://xopoiii.github.io/chipacabra/gui/): window, WSL sections, previews, Leftovers.
-- [WSL2 updates](https://xopoiii.github.io/chipacabra/wsl/): distros, OS managers, global ecosystems, GitHub rules.
-- [Security and trust](https://xopoiii.github.io/chipacabra/security/): verification policy and reporting.
-- [Building and development](https://xopoiii.github.io/chipacabra/development/): tests, lint gates, rules.
-- [FAQ](https://xopoiii.github.io/chipacabra/faq/): platforms, releases, crates.io, leftovers.
+- [Overview](https://xopoiii.github.io/Chipacabra/overview/): features, quick start, profile, GUI.
+- [Documentation index](https://xopoiii.github.io/Chipacabra/docs/): every guide in one place.
+- [CLI and TUI](https://xopoiii.github.io/Chipacabra/cli/): commands, flags, TUI keys, logs.
+- [Profile](https://xopoiii.github.io/Chipacabra/profile/): apps.toml schema and learn merging.
+- [Scanning and providers](https://xopoiii.github.io/Chipacabra/providers/): scanners, providers, verification.
+- [Desktop GUI and uninstall](https://xopoiii.github.io/Chipacabra/gui/): window, WSL sections, previews, Leftovers.
+- [WSL2 updates](https://xopoiii.github.io/Chipacabra/wsl/): distros, OS managers, global ecosystems, GitHub rules.
+- [Security and trust](https://xopoiii.github.io/Chipacabra/security/): verification policy and reporting.
+- [Building and development](https://xopoiii.github.io/Chipacabra/development/): tests, lint gates, rules.
+- [FAQ](https://xopoiii.github.io/Chipacabra/faq/): platforms, releases, crates.io, leftovers.
 - Russian and Simplified Chinese versions live under `/ru/` and `/zh/`.
 
-Source: https://github.com/Xopoiii/chipacabra
+Source: https://github.com/Xopoiii/Chipacabra

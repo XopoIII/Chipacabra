@@ -5,6 +5,7 @@
 //! verify and run the installer asset.
 
 mod assets;
+mod cli_install;
 pub mod client;
 pub mod gist;
 mod update;
@@ -66,12 +67,22 @@ pub struct RepoPreview {
 impl Github {
     /// Creates the provider from profile rules; other providers' rules are ignored.
     pub fn new(rules: Vec<AppRule>, cache_dir: PathBuf, token: Option<String>) -> Self {
+        let mut rules: Vec<AppRule> = rules
+            .into_iter()
+            .filter(|rule| rule.provider == "github")
+            .collect();
+        for (name, repo) in crate::cli::known_repos() {
+            if rules
+                .iter()
+                .any(|rule| normalize::name(&rule.name) == normalize::name(name))
+            {
+                continue;
+            }
+            rules.push(known_cli_rule(name, repo));
+        }
         Self {
             client: GithubClient::new(cache_dir, token),
-            rules: rules
-                .into_iter()
-                .filter(|rule| rule.provider == "github")
-                .collect(),
+            rules,
         }
     }
 
@@ -129,6 +140,42 @@ impl Github {
             }
         }
         None
+    }
+}
+
+/// Parses a release tag into a version, stripping prefixes such as
+/// `rust-v0.50.0` or `cli/v1.2.3`.
+fn release_version(tag: &str) -> AppVersion {
+    let trimmed = tag.trim();
+    for separator in ['-', '/'] {
+        if let Some((_, tail)) = trimmed.rsplit_once(separator) {
+            let candidate = tail.trim();
+            let numeric = candidate
+                .strip_prefix(['v', 'V'])
+                .unwrap_or(candidate)
+                .starts_with(|c: char| c.is_ascii_digit());
+            if numeric {
+                return AppVersion::parse(candidate);
+            }
+        }
+    }
+    AppVersion::parse(trimmed)
+}
+
+/// Built-in rule for a well-known standalone CLI tool.
+fn known_cli_rule(name: &str, repo: &str) -> AppRule {
+    AppRule {
+        name: name.to_owned(),
+        provider: "github".to_owned(),
+        id: repo.to_owned(),
+        pin: None,
+        asset: None,
+        silent_args: None,
+        sha256: None,
+        skip: Vec::new(),
+        auto: false,
+        assets: BTreeMap::new(),
+        distro: None,
     }
 }
 
@@ -345,7 +392,7 @@ impl Github {
                 return found;
             }
         };
-        let available = AppVersion::parse(&release.tag_name);
+        let available = release_version(&release.tag_name);
         let installed = installed_version_for_release(
             app.version.as_ref(),
             app.meta.bundle_version.as_deref(),

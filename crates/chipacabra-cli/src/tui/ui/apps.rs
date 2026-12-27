@@ -6,6 +6,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Cell, Paragraph, Row, Table, TableState};
 
+use super::icons::SELECTED_SYMBOL;
 use super::sections::{draw_empty, register_table_hits};
 use crate::tui::app::App;
 use crate::tui::format;
@@ -158,7 +159,7 @@ fn draw_apps_table(
     let table = Table::new(rows, widths)
         .header(header)
         .row_highlight_style(theme.row_highlight())
-        .highlight_symbol("▸ ")
+        .highlight_symbol(SELECTED_SYMBOL)
         .block(
             Block::default()
                 .borders(Borders::ALL)

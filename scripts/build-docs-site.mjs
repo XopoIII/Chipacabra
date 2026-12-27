@@ -27,8 +27,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE_DIR = path.join(ROOT, 'site');
 const CONTENT_DIR = path.join(SITE_DIR, 'src', 'content', 'docs');
 const SIDEBAR_FILE = path.join(SITE_DIR, 'src', 'sidebar.generated.mjs');
-const REPOSITORY = 'https://github.com/Xopoiii/chipacabra';
-const RAW = 'https://raw.githubusercontent.com/Xopoiii/chipacabra';
+const REPOSITORY = 'https://github.com/Xopoiii/Chipacabra';
+const RAW = 'https://raw.githubusercontent.com/Xopoiii/Chipacabra';
 const BRANCH = 'main';
 const LOCALES = ['en', 'ru', 'zh'];
 const LOCALE_PREFIX = { en: '', ru: 'ru', zh: 'zh' };
@@ -137,7 +137,7 @@ function resolveLink(source, raw, image) {
 
   if (!target || /^(https?:|mailto:|tel:|data:)/i.test(target)) return raw;
   if (target.startsWith('/')) {
-    fail(`${source}: ${raw} is an absolute link; the site lives under /chipacabra, so write a relative one`);
+    fail(`${source}: ${raw} is an absolute link; the site lives under /Chipacabra, so write a relative one`);
     return raw;
   }
 

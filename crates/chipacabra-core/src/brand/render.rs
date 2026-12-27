@@ -229,7 +229,7 @@ pub fn render_ansi_banner(
     let palette = color.palette();
     let rows = terminal_rows();
     let mut out = String::new();
-    let version_line = format!("chipacabra v{version}");
+    let version_line = format!("Chipacabra v{version}");
 
     for (idx, row) in rows.iter().enumerate() {
         render_ansi_row(&mut out, row, use_rgb.then_some(palette), allow_color);
@@ -412,12 +412,12 @@ mod tests {
 
         let plain_banner = render_ansi_banner("0.22.0", "Personal updater", IconColor::Auto, false);
         assert!(!plain_banner.contains("\x1b["));
-        assert!(plain_banner.contains("chipacabra v0.22.0"));
+        assert!(plain_banner.contains("Chipacabra v0.22.0"));
 
         let auto_banner = render_ansi_banner("0.22.0", "Personal updater", IconColor::Auto, true);
         assert!(auto_banner.contains("\x1b[7m "));
         assert!(!auto_banner.contains('█'));
-        assert!(auto_banner.contains("chipacabra v0.22.0"));
+        assert!(auto_banner.contains("Chipacabra v0.22.0"));
 
         let colored = render_ansi_banner("0.22.0", "Personal updater", IconColor::Coral, true);
         assert!(colored.contains("\x1b[0;48;2;224;108;88m "));

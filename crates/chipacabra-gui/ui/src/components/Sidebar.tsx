@@ -58,8 +58,8 @@ export function Sidebar(props: {
           <BrandMark color={props.iconColor} size={28} badge />
         </span>
         <span class="brand-text">
-          <span class="brand-name">chipacabra</span>
-          <span class="brand-sub">v0.22.0</span>
+          <span class="brand-name">Chipacabra</span>
+          <span class="brand-sub">v0.23.0</span>
         </span>
       </div>
 

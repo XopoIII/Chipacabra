@@ -7,10 +7,17 @@
 ## 安装
 
 README 中的快速开始命令会从 GitHub Releases 同时安装桌面应用和 `cpc` CLI。在 macOS
-上，`chipacabra.app` 会被复制到 `/Applications`（当 `/Applications` 不可写时使用
-`~/Applications`）。在 Windows 上，当前用户的 NSIS 安装程序会创建开始菜单和桌面快捷方式。在 Linux 上，`install.sh` 会把 `cpc` 和 `chipacabra-gui` 安装到 `~/.local/bin`，并在 `~/.local/share/applications` 添加桌面条目；同时也会发布 `.deb` 包。
-安装完成后，两个脚本都会询问要启动桌面应用、`cpc tui` 还是什么都不启动；设置
-`CHIPACABRA_LAUNCH=gui|tui|none` 可跳过询问。macOS 应用仅有 ad-hoc 签名，Windows 安装程序和 Linux 归档未签名，因此 Gatekeeper 和 SmartScreen 可能会警告。
+上，`Chipacabra.app` 会被复制到 `/Applications`；当目录不可写时，脚本会通过标准 macOS
+对话框请求管理员权限，随后移除隔离标记、在 Launch Services 注册并把 `~/.local/bin`
+写入 zsh 配置。同时发布带常规拖拽到“应用程序”布局的 DMG 供手动安装。在 Windows 上，
+当前用户的 NSIS 安装程序会创建开始菜单和桌面快捷方式、在“应用和功能”中注册，并把
+`cpc.exe` 加入用户 `PATH`。在 Linux 上，`install.sh` 会把 `cpc` 和 `chipacabra-gui`
+安装到 `~/.local/bin`，并在 `~/.local/share/applications` 添加桌面条目；同时也会发布
+`.deb` 包。安装完成后，两个脚本都会询问要启动桌面应用、`cpc tui` 还是什么都不启动；
+设置 `CHIPACABRA_LAUNCH=gui|tui|none` 可跳过询问。macOS 应用仅有 ad-hoc 签名，
+Windows 安装程序和 Linux 归档未签名，因此 Gatekeeper 和 SmartScreen 可能会警告。
+没有 Apple Developer ID 时，从浏览器下载的 DMG 中的应用首次启动需在右键菜单选择
+**打开**，或在 **系统设置 → 隐私与安全性 → 仍要打开** 中确认。
 
 ## 构建和运行
 
@@ -24,7 +31,7 @@ cd ..
 ./ui/node_modules/.bin/tauri build      # 打包
 ```
 
-在 Windows cmd 或 PowerShell 中使用 `ui\node_modules\.bin\tauri.cmd dev`。Tauri 配置为 `crates/chipacabra-gui/tauri.conf.json`；启动前会在 `ui/` 中运行 `npm run dev` 或 `npm run build`。打包目标为 `app`：`tauri build` 在 `target/release/bundle/macos` 生成 macOS `.app`；在 Windows 上 `tauri build --bundles nsis` 会在 `target/release/bundle/nsis` 生成 NSIS 安装程序；在 Linux 上 `tauri build --bundles deb` 会在 `target/release/bundle/deb` 生成 `.deb`。
+在 Windows cmd 或 PowerShell 中使用 `ui\node_modules\.bin\tauri.cmd dev`。Tauri 配置为 `crates/chipacabra-gui/tauri.conf.json`；启动前会在 `ui/` 中运行 `npm run dev` 或 `npm run build`。打包目标为 `app` 和 `dmg`：`tauri build --bundles app,dmg` 在 `target/release/bundle/macos` 生成 `Chipacabra.app`，在 `target/release/bundle/dmg` 生成 DMG；在 Windows 上 `tauri build --bundles nsis` 会在 `target/release/bundle/nsis` 生成 NSIS 安装程序；在 Linux 上 `tauri build --bundles deb` 会在 `target/release/bundle/deb` 生成 `.deb`。
 
 前端测试：
 
@@ -48,7 +55,7 @@ npm run test:coverage
 - **Activity** 启动时从 `history.json`（`cpc history`）加载，记录安装、卸载、跳过版本和清理操作，可在 Inspector 查看详情并提供 **Reveal log**。若因进程运行导致安装失败，横幅会标出阻塞进程并提供 **Close & retry**。
 - 点击左侧栏 **Doctor** 打开 **Environment diagnostics**，显示每项 `cpc doctor` 检查状态、详情与 **Check again**；提供方错误以可展开警告条显示。
 - **Settings** 包含 **Appearance**（System / Dark / Light 主题以及像素吉祥物 **图标颜色**：自动单色 / 薄荷绿 / 珊瑚橙 / 电光蓝，实时更新侧栏图标、macOS 程序坞与菜单栏模板图标，以及 Windows/Linux 托盘和窗口图标，并与 TUI 和 CLI 共享）、**Language**（System / English / Russian / Simplified Chinese）、**GitHub**（OAuth Device Flow 登录、个人访问令牌、登录名与 API 配额、退出；令牌仅存于系统钥匙串）、**Sync across machines**（启用或关联私有 GitHub Gist、**Sync now**、**Disconnect** 以及需确认的 **Delete Gist**）和更新：桌面应用本身（Windows/macOS 使用签名的 Tauri updater，Linux 使用已签名发布清单）以及已安装的 `cpc` CLI 可执行文件，均显示当前和可用版本、下载进度及安装按钮。界面默认跟随系统语言，不支持的系统语言回退为英语，手动选择保存在本地；所有 GUI 文本及后端生成的提示会立即更新。在 Linux 上管理员授权使用 `pkexec`（从终端启动时使用 `sudo`）。macOS 上的 **Touch ID** 卡片可在 `/etc/pam.d/sudo_local` 中启用 `pam_tid.so`，让管理员授权和 App Store 更新改用指纹确认；未启用时仍使用密码。选中的 App Store 更新共用一个管理员授权提示，失败的更新保留在列表中并显示包含具体错误的汇总横幅。启用同步后在检查前拉取、在 `learn` 和修改跳过版本后推送；拉取失败显示 **Profile sync failed** 通知且不阻塞更新列表。
-- 应用驻留在系统托盘/菜单栏中并显示实时更新计数：macOS/Linux 面板在图标标题中显示数字，Windows 在工具提示中显示，所有平台的菜单项为 **Check for updates (N)**。左键单击图标会打开并聚焦窗口；菜单包含 **Open chipacabra**、**Check for updates** 和 **Quit chipacabra**。关闭窗口会将其隐藏到托盘而不是退出；请使用托盘菜单中的 **Quit chipacabra** 退出。
+- 应用驻留在系统托盘/菜单栏中并显示实时更新计数：macOS/Linux 面板在图标标题中显示数字，Windows 在工具提示中显示，所有平台的菜单项为 **Check for updates (N)**。左键单击图标会打开并聚焦窗口；菜单包含 **Open Chipacabra**、**Check for updates** 和 **Quit Chipacabra**。关闭窗口会将其隐藏到托盘而不是退出；请使用托盘菜单中的 **Quit Chipacabra** 退出。
 - 配置文件首先读取本地 `apps.toml`，否则在 macOS 上读取 `~/Library/Application Support/dev.chipacabra.gui/apps.toml`。
 
 ## WSL 区域
@@ -59,10 +66,10 @@ WSL2 更新不会混入主机列表。它们显示在下方，按发行版分成
 
 选择卸载会先打开预览和内联确认。清理操作的内联确认把取消叉号放在确认按钮左侧的预留位置，使按钮的位置和尺寸保持不变。
 
-- **Windows**（`portable_plan`）：显示根据 `QuietUninstallString`、MSI 产品代码或适配后的 `UninstallString` 得到的卸载程序命令（`msiexec`、Inno Setup、NSIS，或使用 `Get-AppxPackage ... Remove-AppxPackage` 的 AppX 命令）。卸载程序成功后，chipacabra 会删除仍存在的原卸载注册表键、安装目录（仅严格位于 Program Files / LocalAppData Programs 或 `/Applications` 根目录内）、匹配的顶层临时条目和匹配的 `.lnk` 快捷方式。
+- **Windows**（`portable_plan`）：显示根据 `QuietUninstallString`、MSI 产品代码或适配后的 `UninstallString` 得到的卸载程序命令（`msiexec`、Inno Setup、NSIS，或使用 `Get-AppxPackage ... Remove-AppxPackage` 的 AppX 命令）。卸载程序成功后，Chipacabra 会删除仍存在的原卸载注册表键、安装目录（仅严格位于 Program Files / LocalAppData Programs 或 `/Applications` 根目录内）、匹配的顶层临时条目和匹配的 `.lnk` 快捷方式。
 - **Windows 驱动程序**：当设备绑定了第三方驱动包时，预览会显示 `pnputil /delete-driver <oemNN.inf> /uninstall /force`。如果更新只是没有已安装第三方包的提议，预览会说明确认后将在 Windows Update 中隐藏该提议。两个操作都需要一次 UAC 提示；移除驱动包可能会导致设备在 Windows 重新安装驱动前无法工作。
 - **macOS**：按类型预览发现的残留——缓存、偏好设置、Application Support、容器、Group Containers、应用脚本、已保存状态、HTTP 存储、WebKit 数据、日志、launch agents/daemons、privileged helpers、临时文件、安装收据、隐私权限以及 cask zap 项。有风险的共享项默认不勾选并带有标记；只删除选中的项目，涉及系统文件夹时只请求一次管理员权限。
-- **Linux**：预览显示所属发行版软件包（`dpkg-query -S`、`pacman -Qo` 或 `rpm -qf`），并通过包管理器卸载；Flatpak 应用使用 `flatpak uninstall`，Snap 包使用 `snap remove`，或把 `~/.local` 下的用户级桌面条目和二进制文件移入隔离区。特权命令使用 `sudo` 或 `pkexec`；chipacabra 从不以 root 运行。
+- **Linux**：预览显示所属发行版软件包（`dpkg-query -S`、`pacman -Qo` 或 `rpm -qf`），并通过包管理器卸载；Flatpak 应用使用 `flatpak uninstall`，Snap 包使用 `snap remove`，或把 `~/.local` 下的用户级桌面条目和二进制文件移入隔离区。特权命令使用 `sudo` 或 `pkexec`；Chipacabra 从不以 root 运行。
 - 卸载程序失败会在清理前停止。安全安装根目录之外的路径报告在 `kept_paths`，尽力清理失败报告在 `warnings`。
 
 ## Leftovers 区域

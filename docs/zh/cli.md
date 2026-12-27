@@ -49,7 +49,7 @@ cpc [--profile <路径>] <命令>
 - `cpc upgrade` 需要 `--id`、`--all` 或 `--auto` 之一，可组合使用。`--close-blockers` 会在安装失败时关闭属于该应用的进程并重试一次；在交互式终端中会先询问。不指定时只打印阻塞进程并给出提示。`--allow-publisher-change` 和 `--allow-weaker-evidence` 用于手动确认发布者身份或证据弱于上次已验证版本的安装；自动运行从不接受这些变化。
 - `cpc check` 退出码：`0` 表示没有更新，`10` 表示有可用更新，`1` 表示至少一个来源失败（详情在标准错误）。
 - `cpc schedule enable` 会把配置文件和可执行文件解析为绝对路径，并每天在指定本地时间运行 `<cpc> --profile <路径> auto --mode <模式>`。任务以当前用户身份运行，不需要管理员权限。`cpc auto` 使用与普通检查相同的 `GITHUB_TOKEN`/`GH_TOKEN` 环境变量。在 Linux 上，计划任务是 systemd 用户定时器（`chipacabra.timer`），需要可用的 `systemctl --user` 会话。
-- 在 Linux 上，特权包管理器操作逐条通过 `sudo`（在终端完成交互式 `sudo -v` 授权后）或 `pkexec` 执行；chipacabra 本身从不以 root 运行，非交互运行需要已缓存的 sudo 凭据或 polkit。
+- 在 Linux 上，特权包管理器操作逐条通过 `sudo`（在终端完成交互式 `sudo -v` 授权后）或 `pkexec` 执行；Chipacabra 本身从不以 root 运行，非交互运行需要已缓存的 sudo 凭据或 polkit。
 - `cpc history` 输出以制表符分隔的行：Unix 时间戳、操作（`install`、`uninstall`、`cleanup`）、`ok`/`failed`、名称、详情。历史保存在 `<cache>/chipacabra/history.json`（最近 200 条）。
 - `cpc clean`、`cpc maintenance` 和 `cpc uninstall` 将数据输出到标准输出，进度和警告输出到标准错误。`--dry-run` 只打印计划；非 TTY 环境下修改系统需要 `--yes`。三者都支持 `--json`。
 
@@ -113,7 +113,7 @@ curl	8.5.0-1 -> 8.5.0-2	curl	[wsl:Ubuntu]
 
 ## GitHub 认证
 
-`cpc auth login` 通过内置的 chipacabra OAuth 应用启动 GitHub Device Flow（开发时可用
+`cpc auth login` 通过内置的 Chipacabra OAuth 应用启动 GitHub Device Flow（开发时可用
 `CHIPACABRA_GITHUB_CLIENT_ID` 覆盖公开 client id），打印一次性代码、打开浏览器并等待确认。
 `printf %s "$TOKEN" | cpc auth login --token-stdin` 改为验证 personal access
 token。令牌保存在 macOS Keychain 或 Windows 凭据管理器中；其他系统（包括 Linux）保存到权限为 `0600` 的 `<cache>/chipacabra/github-token`。

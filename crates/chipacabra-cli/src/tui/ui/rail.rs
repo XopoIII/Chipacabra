@@ -6,6 +6,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Paragraph};
 
+use super::icons::{self, SELECTED};
 use super::{SPINNER, brand_ui};
 use crate::tui::app::App;
 use crate::tui::app::doctor::DoctorHealth;
@@ -52,7 +53,7 @@ fn draw_brand(frame: &mut Frame, area: Rect, app: &App, show_mascot: bool) {
     let theme = app.theme();
     let lines = if show_mascot {
         let mut out = brand_ui::mascot_lines(area.width, app.theme_mode(), app.icon_color(), theme);
-        let title = "chipacabra";
+        let title = "Chipacabra";
         let ver = format!(" v{}", env!("CARGO_PKG_VERSION"));
         let label_len = title.len() + ver.len();
         let pad = usize::from(area.width).saturating_sub(label_len) / 2;
@@ -67,7 +68,7 @@ fn draw_brand(frame: &mut Frame, area: Rect, app: &App, show_mascot: bool) {
             Line::from(vec![
                 Span::styled(" cp ", theme.pill_active()),
                 Span::raw(" "),
-                Span::styled("chipacabra", theme.strong()),
+                Span::styled("Chipacabra", theme.strong()),
             ]),
             Line::from(Span::styled(
                 format!("    v{}", env!("CARGO_PKG_VERSION")),
@@ -137,7 +138,7 @@ fn draw_nav_items(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
         hits.push(row_rect, HitTarget::Nav(section));
 
         let active = app.section() == section;
-        let marker = if active { "▸" } else { " " };
+        let marker = if active { SELECTED } else { " " };
         let label = format!(
             "{marker} {} {}",
             section.number(),
@@ -212,7 +213,7 @@ fn draw_rail_footer(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap)
         let version = format!("v{}", update.version());
         frame.render_widget(
             Paragraph::new(Line::from(vec![
-                footer_icon(ICON_UPDATE, theme.fresh),
+                footer_icon(icons::UPDATE, theme.fresh),
                 Span::styled(
                     t_fmt(locale, "nav.selfUpdate", &[("version", &version)]),
                     Style::new().fg(theme.fresh).add_modifier(Modifier::BOLD),
@@ -239,7 +240,7 @@ fn draw_rail_footer(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap)
         };
         frame.render_widget(
             Paragraph::new(Line::from(vec![
-                footer_icon(ICON_UNDO, theme.accent),
+                footer_icon(icons::UNDO, theme.accent),
                 Span::styled(t(locale, "nav.undo"), style),
                 Span::styled(badge, theme.muted()),
             ])),
@@ -259,7 +260,7 @@ fn draw_rail_footer(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap)
         };
         frame.render_widget(
             Paragraph::new(Line::from(vec![
-                footer_icon(ICON_DOCTOR, dot_color),
+                footer_icon(icons::DOCTOR, dot_color),
                 Span::styled(t(locale, "nav.doctor"), Style::new().fg(theme.text)),
                 Span::styled(format!(" {status_text}"), Style::new().fg(dot_color)),
             ])),
@@ -273,23 +274,13 @@ fn draw_rail_footer(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap)
         hits.push(rect, HitTarget::Settings);
         frame.render_widget(
             Paragraph::new(Line::from(vec![
-                footer_icon(ICON_SETTINGS, theme.text_muted),
+                footer_icon(icons::SETTINGS, theme.text_muted),
                 Span::styled(t(locale, "nav.settings"), Style::new().fg(theme.text)),
             ])),
             rect,
         );
     }
 }
-
-/// Update arrow shown in the rail footer.
-const ICON_UPDATE: &str = "↑";
-/// Undo/rollback arrow shown in the rail footer.
-const ICON_UNDO: &str = "↺";
-/// Diagnostics status dot shown in the rail footer.
-const ICON_DOCTOR: &str = "●";
-/// Settings gear; the text variation selector keeps it the same width as the
-/// other footer icons instead of switching terminals to a wide emoji glyph.
-const ICON_SETTINGS: &str = "⚙\u{fe0e}";
 
 /// Builds one fixed-width rail footer icon cell so every action aligns.
 fn footer_icon(glyph: &'static str, color: ratatui::style::Color) -> Span<'static> {
@@ -318,7 +309,8 @@ pub(super) fn draw_top_tabs(frame: &mut Frame, area: Rect, app: &App, hits: &mut
     if let Some(update) = app.available_self_update() {
         let version = format!("v{}", update.version());
         let update_label = format!(
-            " ↑ {} ",
+            " {} {} ",
+            icons::UPDATE,
             t_fmt(locale, "nav.selfUpdate", &[("version", &version)])
         );
         let update_w = crate::tui::format::display_width(&update_label);

@@ -1,9 +1,9 @@
-# <img src="crates/chipacabra-gui/icons/icon.svg" width="40" height="40" alt="chipacabra icon" align="absmiddle">&nbsp;chipacabra
+# <img src="crates/chipacabra-gui/icons/icon.svg" width="40" height="40" alt="Chipacabra icon" align="absmiddle">&nbsp;Chipacabra
 
 English · [Russian](README.ru.md) · [Chinese](README.zh.md)
 
-[![Docs](https://img.shields.io/badge/docs-xopoiii.github.io%2Fchipacabra-a45a1a?style=flat-square)](https://xopoiii.github.io/chipacabra/)
-[![Version](https://img.shields.io/badge/version-0.22.0-61afef?style=flat-square)](CHANGELOG.md)
+[![Docs](https://img.shields.io/badge/docs-xopoiii.github.io%2Fchipacabra-a45a1a?style=flat-square)](https://xopoiii.github.io/Chipacabra/)
+[![Version](https://img.shields.io/badge/version-0.23.0-61afef?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-50a14f?style=flat-square)](LICENSE-MIT)
 
 **A personal-first software updater for Windows, macOS and Linux.** Scans what is actually
@@ -20,7 +20,7 @@ running it, and applies updates from the CLI (`cpc`), interactive TUI, or deskto
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/en/gui-overview-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/en/gui-overview-light.png">
-    <img src="docs/screenshots/en/gui-overview-dark.png" width="840" alt="chipacabra desktop GUI — Updates and Inspector">
+    <img src="docs/screenshots/en/gui-overview-dark.png" width="840" alt="Chipacabra desktop GUI — Updates and Inspector">
   </picture>
   <br>
   <sub>Desktop GUI (One Dark / One Light) — three-pane layout with native app icons, release notes, and package inspector</sub>
@@ -30,7 +30,7 @@ running it, and applies updates from the CLI (`cpc`), interactive TUI, or deskto
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/en/tui-overview-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/en/tui-overview-light.png">
-    <img src="docs/screenshots/en/tui-overview-dark.png" width="840" alt="chipacabra interactive TUI — Updates and live Inspector">
+    <img src="docs/screenshots/en/tui-overview-dark.png" width="840" alt="Chipacabra interactive TUI — Updates and live Inspector">
   </picture>
   <br>
   <sub>Interactive TUI (<code>cpc tui</code>) — adaptive three-zone terminal layout with mouse &amp; keyboard support, live inspector, and Terminal / One Dark / One Light themes</sub>
@@ -67,6 +67,10 @@ running it, and applies updates from the CLI (`cpc`), interactive TUI, or deskto
   distribution packages (`apt`, `dnf`, `pacman`, `zypper`), Flatpak, Snap, and global
   language ecosystems (`npm`, `nvm`, `cargo`, `pip`, `pipx`, `gem`, `go`).
   See [Scanning, providers and verification](docs/providers.md) and [WSL2 updates](docs/wsl.md).
+- **CLI tools and AI harnesses** — discovers standalone executables on `PATH` and in
+  user bin directories (Codex CLI, Claude Code, Gemini CLI, Antigravity CLI and any
+  other CLI tool) and updates them through their package manager or a verified GitHub
+  Releases asset with mandatory SHA-256 and atomic binary replacement.
 - **Verified installers** — SHA-256 + Authenticode on Windows; codesign, Gatekeeper and
   Sparkle EdDSA on macOS; mandatory SHA-256 on Linux, where distribution packages rely on
   repository signatures. Unverifiable downloads are refused.
@@ -86,26 +90,27 @@ running it, and applies updates from the CLI (`cpc`), interactive TUI, or deskto
 
 ## Quick start
 
-Install the latest chipacabra desktop app and `cpc` CLI with one command.
+Install the latest Chipacabra desktop app and `cpc` CLI with one command.
 
 macOS and Linux:
 
 ```sh
-curl -fsSL https://github.com/Xopoiii/chipacabra/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://github.com/Xopoiii/chipacabra/releases/latest/download/install.ps1 | iex
+irm https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.ps1 | iex
 ```
 
 The install scripts verify both archives against `SHA256SUMS` before installing. On
-macOS, `chipacabra.app` goes to `/Applications` (or `~/Applications` when `/Applications`
-is not writable) and `cpc` goes to `~/.local/bin`. On Linux, `cpc` and the desktop GUI
-go to `~/.local/bin` and a desktop entry is added under `~/.local/share/applications`.
-On Windows, the desktop app is
-installed per-user with Start menu and desktop shortcuts, and `cpc.exe` goes to
+macOS, `Chipacabra.app` is installed into `/Applications` (asking for administrator
+rights when needed), registered with Launch Services, and `cpc` goes to `~/.local/bin`
+with the directory added to your zsh profile when missing. On Linux, `cpc` and the
+desktop GUI go to `~/.local/bin` and a desktop entry is added under
+`~/.local/share/applications`. On Windows, the desktop app is installed per-user with
+Start menu and desktop shortcuts, and `cpc.exe` goes to
 `%LOCALAPPDATA%\Programs\chipacabra` (added to the user `PATH`). After installing, the
 script asks what to launch: the desktop app, `cpc tui`, or nothing. To pin a release or
 change locations, set `CHIPACABRA_VERSION=vX.Y.Z`, `CHIPACABRA_INSTALL_DIR`,
@@ -114,25 +119,31 @@ change locations, set `CHIPACABRA_VERSION=vX.Y.Z`, `CHIPACABRA_INSTALL_DIR`,
 file and run it.
 
 Prebuilt archives can also be downloaded manually from
-[GitHub Releases](https://github.com/Xopoiii/chipacabra/releases):
+[GitHub Releases](https://github.com/Xopoiii/Chipacabra/releases):
 
 | Archive | Platform |
 | --- | --- |
 | `cpc-x86_64-pc-windows-msvc.zip` | Windows x64 CLI (`cpc.exe`) |
 | `chipacabra-gui-x86_64-pc-windows-msvc-setup.exe` | Windows x64 desktop app |
 | `cpc-aarch64-apple-darwin.tar.gz` | macOS Apple Silicon CLI (`cpc`) |
-| `chipacabra-gui-aarch64-apple-darwin.tar.gz` | macOS Apple Silicon desktop app (`chipacabra.app`) |
+| `chipacabra-gui-aarch64-apple-darwin.dmg` | macOS Apple Silicon desktop app (DMG) |
+| `chipacabra-gui-aarch64-apple-darwin.tar.gz` | macOS Apple Silicon desktop app (`Chipacabra.app`) |
 | `cpc-x86_64-apple-darwin.tar.gz` | macOS Intel CLI (`cpc`) |
-| `chipacabra-gui-x86_64-apple-darwin.tar.gz` | macOS Intel desktop app (`chipacabra.app`) |
+| `chipacabra-gui-x86_64-apple-darwin.dmg` | macOS Intel desktop app (DMG) |
+| `chipacabra-gui-x86_64-apple-darwin.tar.gz` | macOS Intel desktop app (`Chipacabra.app`) |
 | `cpc-x86_64-unknown-linux-gnu.tar.gz` | Linux x64 CLI (`cpc`) |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.tar.gz` | Linux x64 desktop app |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.deb` | Linux x64 desktop app (`.deb`) |
 
 Compare each archive hash with the matching line in `SHA256SUMS` before extracting. The
 archives, installers, checksums and install scripts carry GitHub build provenance
-attestations (`gh attestation verify <archive> --repo Xopoiii/chipacabra`). They are not
+attestations (`gh attestation verify <archive> --repo Xopoiii/Chipacabra`). They are not
 code-signed or notarized yet, so SmartScreen and Gatekeeper may warn; the macOS app is
-ad-hoc signed only, and the Linux archives and `.deb` packages are unsigned.
+ad-hoc signed only, and the Linux archives and `.deb` packages are unsigned. Without an
+Apple Developer ID, an app copied from a browser-downloaded DMG needs one manual
+confirmation on first launch (right-click **Open**, or **System Settings → Privacy &
+Security → Open Anyway**); the install script removes the quarantine flag after
+verifying the SHA-256 checksum itself.
 
 Building from source requires **Rust 1.98+** (and **Node.js 22.12+** for the desktop GUI).
 
@@ -160,7 +171,7 @@ Private machine rules live in a git-ignored `apps.toml` (see
 ## Documentation
 
 Full guides in English, Russian and Simplified Chinese are published at
-**[xopoiii.github.io/chipacabra](https://xopoiii.github.io/chipacabra/)**:
+**[xopoiii.github.io/Chipacabra](https://xopoiii.github.io/Chipacabra/)**:
 
 | Guide | Covers |
 | --- | --- |

@@ -17,11 +17,13 @@ part of the repository.
 ## Are there signed releases or installers?
 
 Not yet. GitHub Releases attach prebuilt `cpc` CLI archives and desktop GUI packages
-(`chipacabra.app` for macOS, a per-user NSIS installer for Windows, and Linux archives plus a `.deb`) with `SHA256SUMS`
-and GitHub build provenance attestations. Nothing is code-signed or notarized yet; the
-macOS app is ad-hoc signed only and Linux archives are unsigned, so SmartScreen and
-Gatekeeper may warn. Install with the
-Quick start scripts or build from source.
+(`Chipacabra.app` and DMG for macOS, a per-user NSIS installer for Windows, and Linux
+archives plus a `.deb`) with `SHA256SUMS` and GitHub build provenance attestations.
+Nothing is code-signed or notarized yet; the macOS app is ad-hoc signed only and Linux
+archives are unsigned, so SmartScreen and Gatekeeper may warn. Install with the Quick
+start scripts or build from source. A browser-downloaded DMG needs one manual
+confirmation on first launch (**Open** or **Open Anyway**); the install script verifies
+the checksum and removes the quarantine flag itself.
 
 ## Why does `cargo install chipacabra-cli` install an older version?
 
@@ -31,10 +33,12 @@ or build with `cargo build --release`.
 
 ## Do I need to write rules for every app?
 
-No. `winget`, `wsl`, `linux`, `flatpak`, `snap`, `brew`, `appstore`, `sparkle` and the language ecosystems (`npm`,
-`nvm`, `cargo`, `pip`, `pipx`, `gem`, `go`) discover updates on their own, including
-inside WSL2 distributions. Rules are only needed for `github` Releases mappings (host or
-a WSL `distro`) and for pins/silent arguments. Use `cpc learn` to create GitHub rules.
+No. `winget`, `wsl`, `linux`, `flatpak`, `snap`, `brew`, `appstore`, `sparkle`, the
+language ecosystems (`npm`, `nvm`, `cargo`, `pip`, `pipx`, `gem`, `go`) and the CLI
+scanner discover updates on their own, including inside WSL2 distributions for the
+ecosystems. Rules are only needed for `github` Releases mappings (host or a WSL
+`distro`), pins and silent arguments. Popular standalone AI CLIs such as Codex CLI have
+built-in repositories; use `cpc learn` for everything else.
 
 ## How are installers verified?
 
@@ -44,9 +48,9 @@ is mandatory for downloaded GitHub assets, and distribution packages rely on the
 repository signatures. Unverifiable files are deleted and refused. Full details are in
 [Security and trust](security.md).
 
-## Does chipacabra run as root on Linux?
+## Does Chipacabra run as root on Linux?
 
-No. chipacabra runs as a regular user and elevates only individual package-manager
+No. Chipacabra runs as a regular user and elevates only individual package-manager
 commands: `sudo` after an interactive `sudo -v` prompt in a terminal, or `pkexec` on a
 desktop. Running `cpc` itself as root is refused for privileged operations.
 
@@ -71,7 +75,7 @@ Distribution packages are removed through the package manager that owns their de
 entry or executable (`dpkg-query -S`, `pacman -Qo` or `rpm -qf`), Flatpak applications
 with `flatpak uninstall`, and Snap packages with `snap remove`. Desktop entries and
 binaries installed per-user under `~/.local` are moved to quarantine. Privileged
-commands use `sudo` or `pkexec`; chipacabra itself never runs as root.
+commands use `sudo` or `pkexec`; Chipacabra itself never runs as root.
 
 ## What are Leftovers?
 
@@ -98,7 +102,7 @@ Windows installs a driver again.
 
 ## What is the macOS uninstall preview?
 
-Before removing a macOS application, chipacabra lists discovered leftovers (caches,
+Before removing a macOS application, Chipacabra lists discovered leftovers (caches,
 preferences, containers, launch agents/daemons, receipts, temp files, privacy
 permissions and more) with sizes and risk flags. Only selected items are removed, with
 one administrator prompt when system folders are involved.

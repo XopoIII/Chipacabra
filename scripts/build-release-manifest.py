@@ -13,6 +13,9 @@ import json
 import pathlib
 import sys
 
+# Keep lowercase URLs in release manifests so clients built before the
+# repository was renamed to Chipacabra still pass their URL prefix check.
+# GitHub redirects the old repository path to the canonical one.
 REPO = "Xopoiii/chipacabra"
 
 CLI_ASSETS = {

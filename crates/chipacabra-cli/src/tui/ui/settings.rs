@@ -6,6 +6,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap};
 
+use super::icons::{self, SELECTED_SYMBOL};
 use super::{SPINNER, popup_rect};
 use crate::tui::app::App;
 use crate::tui::app::settings::{SettingsItem, SettingsModal, SettingsSubMode};
@@ -32,7 +33,7 @@ pub(super) fn draw_settings(
     if let Some(msg) = &modal.message {
         lines.push(Line::from(""));
         lines.push(Line::from(Span::styled(
-            format!("● {msg}"),
+            format!("{} {msg}", icons::DOT),
             Style::new().fg(theme.accent),
         )));
     }
@@ -49,7 +50,7 @@ pub(super) fn draw_settings(
         .position(|line| {
             line.spans
                 .first()
-                .is_some_and(|span| span.content.starts_with("▸ "))
+                .is_some_and(|span| span.content.starts_with(SELECTED_SYMBOL))
         })
         .unwrap_or(0);
     let visible = usize::from(popup.height.saturating_sub(4));
@@ -93,7 +94,7 @@ fn push_pat_input_lines(theme: Theme, input: &str, lines: &mut Vec<Line<'static>
         theme.strong(),
     )));
     lines.push(Line::from(""));
-    let masked = "•".repeat(input.chars().count());
+    let masked = icons::MASK.repeat(input.chars().count());
     lines.push(Line::from(Span::styled(
         format!("> {masked}_"),
         Style::new().fg(theme.accent),
@@ -161,7 +162,7 @@ fn push_gist_link_lines(
         lines.push(Line::from(Span::styled(
             format!(
                 "{}{}  {}",
-                if active { "▸ " } else { "  " },
+                if active { SELECTED_SYMBOL } else { "  " },
                 gist.id,
                 gist.description.as_deref().unwrap_or("")
             ),
@@ -170,7 +171,7 @@ fn push_gist_link_lines(
     }
     lines.push(Line::from(""));
     lines.push(Line::from(Span::styled(
-        "↑/↓ pick    Enter link & sync    Esc back",
+        "j/k pick    Enter link & sync    Esc back",
         theme.muted(),
     )));
 }
@@ -183,7 +184,7 @@ fn push_settings_row(
     value: String,
     danger: bool,
 ) {
-    let marker = if active { "▸ " } else { "  " };
+    let marker = if active { SELECTED_SYMBOL } else { "  " };
     let style = if active {
         theme.row_highlight()
     } else if danger {

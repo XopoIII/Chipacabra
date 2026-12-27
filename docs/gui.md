@@ -9,15 +9,21 @@ do not enter the core crates.
 ## Installing
 
 The Quick start command in the README installs the desktop app together with the `cpc`
-CLI from GitHub Releases. On macOS, `chipacabra.app` is copied to `/Applications` (or
-`~/Applications` when `/Applications` is not writable). On Windows, the per-user NSIS
-installer creates Start menu and desktop shortcuts. On Linux, `install.sh` installs
-`cpc` and `chipacabra-gui` into `~/.local/bin` and adds a desktop entry under
+CLI from GitHub Releases. On macOS, `Chipacabra.app` is copied to `/Applications`,
+asking for administrator rights through the standard macOS dialog when the folder is not
+writable; the installer then removes the quarantine flag, registers the bundle with
+Launch Services and adds `~/.local/bin` to the zsh profile. A DMG with the usual
+drag-to-Applications layout is also published for manual installation. On Windows, the
+per-user NSIS installer creates both Start menu and desktop shortcuts, registers the app
+in **Apps & features** and adds `cpc.exe` to the user `PATH`. On Linux, `install.sh`
+installs `cpc` and `chipacabra-gui` into `~/.local/bin` and adds a desktop entry under
 `~/.local/share/applications`; a `.deb` package is also published. After installing,
 both scripts ask what to launch: the desktop app, `cpc tui`, or nothing; set
 `CHIPACABRA_LAUNCH=gui|tui|none` to skip the prompt. The macOS app is ad-hoc signed and
 the Windows installer and Linux archives are unsigned, so Gatekeeper and SmartScreen may
-warn.
+warn. Without an Apple Developer ID, the first launch of an app copied from a
+browser-downloaded DMG needs **Open** from the context menu or **System Settings →
+Privacy & Security → Open Anyway**.
 
 ## Building and running
 
@@ -36,9 +42,12 @@ cd ..
 
 On Windows cmd or PowerShell use `ui\node_modules\.bin\tauri.cmd dev`. The Tauri
 configuration is `crates/chipacabra-gui/tauri.conf.json`; it runs `npm run dev` or
-`npm run build` in `ui/` before starting. The bundle target is `app`: `tauri build`
-produces a macOS `.app` in `target/release/bundle/macos`; `tauri build --bundles nsis` on
-Windows produces the NSIS installer in `target/release/bundle/nsis`; `tauri build --bundles deb` on Linux produces a `.deb` in `target/release/bundle/deb`.
+`npm run build` in `ui/` before starting. The bundle targets are `app` and `dmg`:
+`tauri build --bundles app,dmg` produces `Chipacabra.app` in
+`target/release/bundle/macos` and a DMG in `target/release/bundle/dmg`;
+`tauri build --bundles nsis` on Windows produces the NSIS installer in
+`target/release/bundle/nsis`; `tauri build --bundles deb` on Linux produces a `.deb` in
+`target/release/bundle/deb`.
 
 Frontend tests:
 
@@ -140,8 +149,8 @@ npm run test:coverage
 - The app lives in the system tray / menu bar with a live update counter: the icon title
   shows the number on macOS/Linux panels, the tooltip on Windows, and the menu item reads
   **Check for updates (N)** everywhere. Left-clicking the icon opens and focuses the
-  window; its menu has **Open chipacabra**, **Check for updates** and **Quit chipacabra**.
-  Closing the window hides it to the tray instead of quitting; use **Quit chipacabra** in
+  window; its menu has **Open Chipacabra**, **Check for updates** and **Quit Chipacabra**.
+  Closing the window hides it to the tray instead of quitting; use **Quit Chipacabra** in
   the tray menu to exit.
 - The profile is read from a local `apps.toml` when one exists, otherwise from
   `~/Library/Application Support/dev.chipacabra.gui/apps.toml` on macOS.
@@ -170,7 +179,7 @@ to the left of the confirm button, so the button keeps its position and size.
   (`msiexec`, Inno Setup, NSIS, or an AppX command using `Get-AppxPackage ...
   Remove-AppxPackage`). Scoop (`scoop uninstall`), Chocolatey (`choco uninstall`,
   elevated) and MacPorts (`port uninstall`, administrator prompt) packages use their
-  package manager directly. After the uninstaller succeeds, chipacabra removes the original
+  package manager directly. After the uninstaller succeeds, Chipacabra removes the original
   uninstall registry key if it remains, the install directory (only strictly inside
   Program Files / LocalAppData Programs or `/Applications` roots), matching top-level
   temp entries and matching `.lnk` shortcuts.
@@ -190,9 +199,9 @@ to the left of the confirm button, so the button keeps its position and size.
   `pacman -Qo` or `rpm -qf`) and removes it with the package manager, removes Flatpak
   applications with `flatpak uninstall` and Snap packages with `snap remove`, or
   quarantines user-local desktop entries and binaries under `~/.local`. Privileged
-  commands use `sudo` or `pkexec`; chipacabra never runs as root.
+  commands use `sudo` or `pkexec`; Chipacabra never runs as root.
 - **Windows elevation**: when an uninstall entry is machine-wide (HKLM), the uninstaller
-  lives under `Program Files`, or the install directory does, chipacabra runs the
+  lives under `Program Files`, or the install directory does, Chipacabra runs the
   uninstaller and machine-wide cleanup through one elevated PowerShell helper and shows
   a single UAC prompt. An MSI product unknown to Windows Installer (`msiexec` exit code
   1605) falls back to removing the files and uninstall entry directly with a warning.

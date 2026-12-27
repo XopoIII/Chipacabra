@@ -1,12 +1,12 @@
 [package]
 name = "chipacabra-gui"
 description = "Tauri desktop frontend for chipacabra"
-version = "0.22.0"
+version = "0.23.0"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT OR Apache-2.0"
 authors = ["xopoiii"]
-repository = "https://github.com/Xopoiii/chipacabra"
+repository = "https://github.com/Xopoiii/Chipacabra"
 publish = false
 
 # Separate workspace: the GUI pulls heavy platform dependencies (Tauri/WebView)

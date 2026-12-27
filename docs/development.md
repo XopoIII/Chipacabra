@@ -37,8 +37,8 @@ Releases are cut from `main`:
 2. Commit, create an annotated `vX.Y.Z` tag on the release commit and push the tag.
 3. `.github/workflows/release.yml` checks that the tag matches every project version,
    builds `cpc` for Windows x64, macOS arm64/x86_64 and Linux x64 plus the Tauri
-   desktop app (`.app` tarballs on macOS, a per-user NSIS installer on Windows, a
-   tarball and `.deb` on Linux), smoke-tests the
+   desktop app (`Chipacabra.app` tarballs and DMGs on macOS, a per-user NSIS
+   installer on Windows, a tarball and `.deb` on Linux), smoke-tests the
    binaries and bundle metadata, and publishes the archives, `SHA256SUMS`,
    `scripts/install.sh`, `scripts/install.ps1` and GitHub build provenance attestations
    to the GitHub Release. Tags with a pre-release suffix are published as prereleases.

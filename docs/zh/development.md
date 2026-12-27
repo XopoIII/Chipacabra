@@ -28,7 +28,7 @@
 2. 提交，在发布提交上创建带注释的 `vX.Y.Z` 标签并推送标签。
 3. `.github/workflows/release.yml` 会检查标签是否与所有项目版本一致，构建适用于
    Windows x64、macOS arm64/x86_64 和 Linux x64 的 `cpc`，以及 Tauri 桌面应用（macOS
-   上的 `.app` 归档、Windows 上的当前用户 NSIS 安装程序、Linux 上的归档和 `.deb`），
+   上的 `Chipacabra.app` 归档与 DMG、Windows 上的当前用户 NSIS 安装程序、Linux 上的归档和 `.deb`），
    对二进制文件和包元数据做冒烟测试，并将归档、`SHA256SUMS`、`scripts/install.sh`、
    `scripts/install.ps1` 以及
    GitHub 构建来源证明发布到 GitHub Release。带预发布后缀的标签会作为 prerelease

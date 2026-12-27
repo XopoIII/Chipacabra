@@ -2,7 +2,18 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
-## chipacabra v0.22.0
+## Chipacabra v0.23.0
+
+Chipacabra naming, standard installers/shortcuts, unified TUI icons and CLI/AI-harness updates.
+
+### Highlights
+
+- **Chipacabra everywhere:** product, app bundle, shortcuts, window, tray, TUI/CLI banners and documentation now use the **Chipacabra** name; repository URLs point to `Xopoiii/Chipacabra`.
+- **Normal installation:** macOS publishes a DMG and installs `Chipacabra.app` into `/Applications` with an admin prompt, Launch Services registration and zsh `PATH` setup; Windows NSIS always creates desktop and Start menu shortcuts, sets icons/metadata, and `install.ps1` repairs shortcuts and migrates the old installation.
+- **CLI tools and AI harnesses:** standalone executables on `PATH` and in user bin directories (Codex CLI, Claude Code, Gemini CLI, Antigravity CLI and any other CLI) are discovered and shown in Apps/Updates; standalone GitHub updates require SHA-256 and replace binaries atomically. Provider commands get an augmented `PATH` so Finder-launched GUI finds Homebrew/npm tools.
+- **Unified TUI icons:** one ASCII single-cell icon set replaces mixed emoji-width glyphs; the settings icon aligns with its label.
+
+## Chipacabra v0.22.0
 
 New pixel-art Chupacabra mascot and selectable icon colors across GUI, TUI, tray and CLI.
 
@@ -13,7 +24,7 @@ New pixel-art Chupacabra mascot and selectable icon colors across GUI, TUI, tray
 - **Terminal pixel art:** `cpc tui`, `cpc` and `cpc doctor` render the pixel Chupacabra directly in the terminal with truecolor, 16-color ANSI or monochrome half-blocks.
 - **Pending-reboot system updates:** staged macOS updates, Windows updates with `RebootRequired`, and Linux `fwupd` firmware awaiting reboot are explicitly labeled **Restart pending** across GUI, TUI and CLI, excluded from selection, and protected against accidental re-installation.
 
-## chipacabra v0.21.0
+## Chipacabra v0.21.0
 
 Concurrent cleanup and uninstall without blocking unrelated updates.
 
@@ -28,7 +39,7 @@ Concurrent cleanup and uninstall without blocking unrelated updates.
 - Operations touching the same application, the same filesystem path, the same package manager/cache or global system state still wait for the active operation to finish.
 - Destructive actions are validated again by the backend, so stale UI state cannot bypass protection.
 
-## chipacabra v0.20.1
+## Chipacabra v0.20.1
 
 Patch release fixing update detection for macOS system updates, Ruby gems and Homebrew failures.
 
@@ -38,7 +49,7 @@ Patch release fixing update detection for macOS system updates, Ruby gems and Ho
 - Ruby default gems are parsed correctly, so `bundler` is no longer reported as failed after already reaching the offered version.
 - Failed Homebrew upgrades include stdout diagnostics, exposing conflicting files behind link errors.
 
-## chipacabra v0.20.0
+## Chipacabra v0.20.0
 
 System updates section, startup self-update and refreshed dependencies.
 
@@ -51,10 +62,10 @@ System updates section, startup self-update and refreshed dependencies.
 
 ### Important
 
-- Some OS updates need a restart after installation; chipacabra never restarts the machine automatically.
+- Some OS updates need a restart after installation; Chipacabra never restarts the machine automatically.
 - Windows Update and `softwareupdate` installs can take several minutes without per-step progress.
 
-## chipacabra v0.19.1
+## Chipacabra v0.19.1
 
 Patch release with CI and test fixes; user-facing behavior is unchanged.
 
@@ -69,7 +80,7 @@ Patch release with CI and test fixes; user-facing behavior is unchanged.
 
 - No user-facing behavior changed. This release is rebuilt from the green `main` after v0.19.0.
 
-## chipacabra v0.19.0
+## Chipacabra v0.19.0
 
 Signed self-update, publisher continuity, safer cleanup, update policy and advisory lookup.
 
@@ -91,7 +102,7 @@ Signed self-update, publisher continuity, safer cleanup, update policy and advis
 - The CLI release manifest signing key is stored in GitHub Actions secrets; losing it prevents updating existing installations.
 
 
-## chipacabra v0.18.0
+## Chipacabra v0.18.0
 
 Linux support release.
 
@@ -101,7 +112,7 @@ Linux support release.
   packages from `apt`, `dnf`, `pacman` and `zypper` in a separate **System packages**
   category, language ecosystems and GitHub Releases with mandatory SHA-256 checksums.
 - Linux providers install `.deb`/`.rpm` packages through the distribution manager and
-  AppImages, archives, `.sh` installers and binaries into `~/.local`. chipacabra never
+  AppImages, archives, `.sh` installers and binaries into `~/.local`. Chipacabra never
   runs as root: privileged commands use `sudo` (after a terminal prompt) or `pkexec`.
 - Linux leftovers, cache maintenance actions, `cpc doctor` checks, a systemd user timer
   for `cpc schedule`, the TUI **System** tab and the desktop GUI.

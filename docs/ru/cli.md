@@ -69,7 +69,7 @@ cpc [--profile <путь>] <команда>
   `systemctl --user`.
 - В Linux привилегированные операции менеджеров пакетов выполняются по одной команде через
   `sudo` (после интерактивного запроса `sudo -v` в терминале) или `pkexec`; сам
-  chipacabra никогда не работает от root, а неинтерактивному запуску нужны закэшированные
+  Chipacabra никогда не работает от root, а неинтерактивному запуску нужны закэшированные
   права sudo или polkit.
 - `cpc history` печатает строки через табуляцию: unix-время, действие (`install`,
   `uninstall`, `cleanup`), `ok`/`failed`, имя, детали. История хранится в
@@ -186,7 +186,7 @@ Gist, управление ежедневным планировщиком и п
 ## Авторизация GitHub
 
 `cpc auth login` запускает GitHub Device Flow через встроенное OAuth-приложение
-chipacabra (`CHIPACABRA_GITHUB_CLIENT_ID` может переопределить публичный client id
+Chipacabra (`CHIPACABRA_GITHUB_CLIENT_ID` может переопределить публичный client id
 для разработки), печатает одноразовый код, открывает браузер и ждёт подтверждения.
 `printf %s "$TOKEN" | cpc auth login --token-stdin` проверяет и сохраняет
 classic/fine-grained персональный токен. Токен хранится в Keychain macOS или

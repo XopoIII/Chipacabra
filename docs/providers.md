@@ -2,7 +2,7 @@
 
 English · [Russian](ru/providers.md) · [Chinese](zh/providers.md)
 
-chipacabra splits the work in two: a scanner builds the inventory of installed
+Chipacabra splits the work in two: a scanner builds the inventory of installed
 applications, then each provider checks that inventory for newer versions. Updates from
 several providers are merged into one deterministic list.
 
@@ -73,6 +73,24 @@ virtual environments and project-local `node_modules` are never inspected or upd
 Ecosystem packages are shown in **Up to date** when current and are never reported as
 unmanaged; updates use the same skip/profile machinery as other providers.
 
+## CLI tools and AI harnesses
+
+The host CLI scanner complements GUI inventories and package-manager ecosystems. It walks
+`PATH` plus standard user directories (`~/.local/bin`, `~/bin`, `~/.cargo/bin`,
+`~/go/bin`, `~/.bun/bin`, `~/.volta/bin`, pnpm, npm global prefixes, and Homebrew or
+Linuxbrew bin directories) and lists standalone executables — including Codex CLI,
+Claude Code, Gemini CLI, Antigravity CLI and other AI harnesses. Entries owned by a
+package manager (`node_modules`, Homebrew Cellar/Caskroom, pipx/uv environments, Cargo
+and Go bin roots) stay with their manager to avoid duplicates.
+
+Unknown binaries get a bounded `--version` probe with a short timeout. A few popular
+standalone CLIs have built-in GitHub repositories (for example Codex CLI); other CLI
+tools can be mapped with `cpc learn` or **Find source** in the GUI like any unmanaged
+application. Standalone GitHub updates require a SHA-256 rule or GitHub asset digest,
+verify it before installing and atomically replace the real executable, preserving
+permissions. Commands launched by providers receive an augmented `PATH`, so Homebrew,
+npm and user-local tools are also found when the desktop app starts from Finder.
+
 ## System updates
 
 Operating-system updates are kept out of the application update list and shown in a
@@ -81,7 +99,7 @@ Update (OS updates and drivers), macOS `softwareupdate`, Linux distribution pack
 firmware (`fwupd`) and Flatpak runtimes. System updates ignore profile skip rules,
 cannot be uninstalled or skipped, and only require the normal confirmation before
 installation. Installing them uses the platform's own verified mechanism (Windows
-Update Agent, `softwareupdate`, distribution repositories); chipacabra never runs as
+Update Agent, `softwareupdate`, distribution repositories); Chipacabra never runs as
 root and asks for elevation through the existing UAC, `osascript`, `sudo` or `pkexec`
 helpers. Some updates need a restart, which the user performs manually.
 

@@ -12,9 +12,9 @@ Windows（包括 WSL2 发行版内的软件包）、macOS 和 Linux（XDG 桌面
 
 ## 有签名的发布版本或安装程序吗？
 
-还没有。GitHub Releases 会附上预编译的 CLI `cpc` 归档和桌面 GUI 安装包（macOS 的 `chipacabra.app`、Windows 的当前用户 NSIS 安装程序，以及 Linux 归档和 `.deb`），以及 `SHA256SUMS` 和 GitHub
+还没有。GitHub Releases 会附上预编译的 CLI `cpc` 归档和桌面 GUI 安装包（macOS 的 `Chipacabra.app` 与 DMG、Windows 的当前用户 NSIS 安装程序，以及 Linux 归档和 `.deb`），以及 `SHA256SUMS` 和 GitHub
 构建来源证明。它们尚未代码签名或公证；macOS 应用只有 ad-hoc 签名，Linux 归档也未签名，因此 SmartScreen
-和 Gatekeeper 可能会警告。请使用快速开始脚本安装，或从源码构建。
+和 Gatekeeper 可能会警告。请使用快速开始脚本安装，或从源码构建。从浏览器下载的 DMG 首次启动需手动确认一次（**打开** 或 **仍要打开**）；安装脚本会自行校验校验和并移除隔离标记。
 
 ## 为什么 `cargo install chipacabra-cli` 安装的是旧版本？
 
@@ -22,15 +22,15 @@ crates.io 上的 crate 可能落后于仓库，尤其是打标签发布期间。
 
 ## 需要为每个应用写规则吗？
 
-不需要。`winget`、`wsl`、`linux`、`flatpak`、`snap`、`brew`、`appstore`、`sparkle` 以及语言生态（`npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem`、`go`）会自行发现更新，包括 WSL2 发行版内的包。规则只用于 GitHub Releases 映射（主机或带 `distro` 的 WSL 规则）以及固定版本/静默参数。使用 `cpc learn` 创建 GitHub 规则。
+不需要。`winget`、`wsl`、`linux`、`flatpak`、`snap`、`brew`、`appstore`、`sparkle`、语言生态（`npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem`、`go`）以及 CLI 扫描器会自行发现更新（WSL2 内适用于语言生态）。规则只用于 GitHub Releases 映射（主机或带 `distro` 的 WSL 规则）以及固定版本/静默参数。Codex CLI 等流行的独立 AI CLI 已内置仓库；其他工具请使用 `cpc learn`。
 
 ## 安装程序如何验证？
 
 在已知校验和时检查 SHA-256，然后在 Windows 上验证 Authenticode，在 macOS 上验证 codesign + Gatekeeper，Sparkle 更新还会验证 EdDSA 签名。在 Linux 上，下载的 GitHub 资源必须提供匹配的 SHA-256，发行版软件包依赖其仓库签名。无法验证的文件会被删除并拒绝。详情见 [安全与信任](security.md)。
 
-## chipacabra 在 Linux 上以 root 运行吗？
+## Chipacabra 在 Linux 上以 root 运行吗？
 
-不会。chipacabra 以普通用户运行，只为单条包管理器命令提权：在终端完成交互式 `sudo -v` 授权后使用 `sudo`，或在桌面上使用 `pkexec`。以 root 运行 `cpc` 本身时，特权操作会被拒绝。
+不会。Chipacabra 以普通用户运行，只为单条包管理器命令提权：在终端完成交互式 `sudo -v` 授权后使用 `sudo`，或在桌面上使用 `pkexec`。以 root 运行 `cpc` 本身时，特权操作会被拒绝。
 
 ## 运行 `learn` 时配置文件会怎样？
 
@@ -42,7 +42,7 @@ WSL 软件包属于 Linux 发行版，通过其包管理器（`apt`、`dnf`、`p
 
 ## 在 Linux 上如何卸载应用？
 
-发行版软件包通过拥有其桌面条目或可执行文件的包管理器卸载（`dpkg-query -S`、`pacman -Qo` 或 `rpm -qf`），Flatpak 应用使用 `flatpak uninstall`，Snap 包使用 `snap remove`。安装在 `~/.local` 下的用户级桌面条目和二进制文件会移入隔离区。特权命令使用 `sudo` 或 `pkexec`；chipacabra 本身从不以 root 运行。
+发行版软件包通过拥有其桌面条目或可执行文件的包管理器卸载（`dpkg-query -S`、`pacman -Qo` 或 `rpm -qf`），Flatpak 应用使用 `flatpak uninstall`，Snap 包使用 `snap remove`。安装在 `~/.local` 下的用户级桌面条目和二进制文件会移入隔离区。特权命令使用 `sudo` 或 `pkexec`；Chipacabra 本身从不以 root 运行。
 
 ## 什么是 Leftovers？
 
@@ -54,4 +54,4 @@ WSL 软件包属于 Linux 发行版，通过其包管理器（`apt`、`dnf`、`p
 
 ## 什么是 macOS 卸载预览？
 
-在移除 macOS 应用前，chipacabra 会列出发现的残留（缓存、偏好设置、容器、launch agents/daemons、收据、临时文件、隐私权限等）及其大小和风险标记。只删除选中的项目，涉及系统文件夹时只请求一次管理员权限。
+在移除 macOS 应用前，Chipacabra 会列出发现的残留（缓存、偏好设置、容器、launch agents/daemons、收据、临时文件、隐私权限等）及其大小和风险标记。只删除选中的项目，涉及系统文件夹时只请求一次管理员权限。

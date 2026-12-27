@@ -6,6 +6,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap};
 
+use super::icons::{self, SELECTED_SYMBOL};
 use super::popup_rect;
 use crate::tui::app::App;
 use crate::tui::format;
@@ -104,7 +105,7 @@ pub(super) fn draw_quarantine(
     } else {
         for (idx, entry) in modal.entries.iter().enumerate() {
             let active = idx == modal.cursor;
-            let marker = if active { "▸ " } else { "  " };
+            let marker = if active { SELECTED_SYMBOL } else { "  " };
             let when = format::format_timestamp(entry.created_at);
             let style = if active {
                 theme.row_highlight()
@@ -175,7 +176,7 @@ pub(super) fn draw_doctor(
                 "warn" => ("[warn]", theme.warn),
                 _ => ("[fail]", theme.danger),
             };
-            let marker = if active { "▸ " } else { "  " };
+            let marker = if active { SELECTED_SYMBOL } else { "  " };
             let text_style = if active {
                 theme.row_highlight()
             } else {
@@ -199,7 +200,7 @@ pub(super) fn draw_doctor(
         )));
         for error in app.errors() {
             lines.push(Line::from(Span::styled(
-                format!("  ✗ {error}"),
+                format!("  {} {error}", icons::ERROR),
                 Style::new().fg(theme.danger),
             )));
         }
@@ -218,19 +219,19 @@ pub(super) fn draw_doctor(
         )));
         for item in &report.fixed {
             lines.push(Line::from(Span::styled(
-                format!("  ✓ {item}"),
+                format!("  {} {item}", icons::OK),
                 Style::new().fg(theme.fresh),
             )));
         }
         for item in &report.manual {
             lines.push(Line::from(Span::styled(
-                format!("  ▲ {item}"),
+                format!("  {} {item}", icons::WARN),
                 Style::new().fg(theme.warn),
             )));
         }
         for item in &report.failed {
             lines.push(Line::from(Span::styled(
-                format!("  ✗ {item}"),
+                format!("  {} {item}", icons::ERROR),
                 Style::new().fg(theme.danger),
             )));
         }

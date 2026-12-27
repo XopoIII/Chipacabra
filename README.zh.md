@@ -1,9 +1,9 @@
-# <img src="crates/chipacabra-gui/icons/icon.svg" width="40" height="40" alt="chipacabra 图标" align="absmiddle">&nbsp;chipacabra
+# <img src="crates/chipacabra-gui/icons/icon.svg" width="40" height="40" alt="Chipacabra 图标" align="absmiddle">&nbsp;Chipacabra
 
 [English](README.md) · [Русский](README.ru.md) · 简体中文
 
-[![文档](https://img.shields.io/badge/docs-xopoiii.github.io%2Fchipacabra-a45a1a?style=flat-square)](https://xopoiii.github.io/chipacabra/zh/)
-[![版本](https://img.shields.io/badge/version-0.22.0-61afef?style=flat-square)](CHANGELOG.zh.md)
+[![文档](https://img.shields.io/badge/docs-xopoiii.github.io%2Fchipacabra-a45a1a?style=flat-square)](https://xopoiii.github.io/Chipacabra/zh/)
+[![版本](https://img.shields.io/badge/version-0.23.0-61afef?style=flat-square)](CHANGELOG.zh.md)
 [![许可证](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-50a14f?style=flat-square)](LICENSE-MIT)
 
 **面向 Windows、macOS 和 Linux 的个人优先软件更新工具。** 扫描真正已安装的软件，检查你已经在用的更新来源，在运行前验证每个安装程序，并通过 CLI（`cpc`）、交互式 TUI 或桌面 GUI 应用更新。
@@ -15,7 +15,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/zh/gui-overview-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/zh/gui-overview-light.png">
-    <img src="docs/screenshots/zh/gui-overview-dark.png" width="840" alt="chipacabra 桌面 GUI — 更新与检查器">
+    <img src="docs/screenshots/zh/gui-overview-dark.png" width="840" alt="Chipacabra 桌面 GUI — 更新与检查器">
   </picture>
   <br>
   <sub>桌面 GUI（One Dark / One Light）— 三栏布局，支持原生应用图标、发布说明和软件包检查器</sub>
@@ -25,7 +25,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/zh/tui-overview-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/zh/tui-overview-light.png">
-    <img src="docs/screenshots/zh/tui-overview-dark.png" width="840" alt="chipacabra 交互式 TUI — 更新与实时检查器">
+    <img src="docs/screenshots/zh/tui-overview-dark.png" width="840" alt="Chipacabra 交互式 TUI — 更新与实时检查器">
   </picture>
   <br>
   <sub>交互式 TUI（<code>cpc tui</code>）— 自适应三栏终端界面，支持鼠标与键盘操作、实时检查器及 Terminal / One Dark / One Light 主题</sub>
@@ -57,53 +57,58 @@
 ## 核心特性
 
 - **真实清点与多来源检查** — 扫描 Windows、macOS 和 Linux 上实际安装的应用，检查 `winget`、`roblox`、Scoop、Chocolatey、Microsoft Store、Windows Update 驱动、Homebrew、MacPorts、Mac App Store、Sparkle、GitHub Releases、WSL2 发行版、Linux 发行版软件包（`apt`、`dnf`、`pacman`、`zypper`）、Flatpak、Snap 及全局语言生态（`npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem`、`go`）。参见 [扫描、更新来源与验证](docs/zh/providers.md) 与 [WSL2 更新](docs/zh/wsl.md)。
+- **CLI 工具与 AI 助手** — 发现 `PATH` 和用户 bin 目录中的独立可执行文件（Codex CLI、Claude Code、Gemini CLI、Antigravity CLI 及任何其他 CLI），并通过其包管理器或经过验证的 GitHub Releases 资源（强制 SHA-256 与原子替换二进制）更新。
 - **安装前严格验证** — Windows 上验证 SHA-256 和 Authenticode；macOS 上验证 codesign、Gatekeeper 和 Sparkle EdDSA；Linux 上要求 SHA-256。发行版软件包依赖其仓库签名。无法验证的文件一律拒绝运行。参见 [安全与信任](docs/zh/security.md)。
 - **安全卸载与残留清理** — 卸载前预览残留项，清理文件移入隔离区支持撤销（`cpc undo`），并检测孤立卸载条目、损坏快捷方式、自启动项和 WSL 残留（`cpc leftovers`）。
 - **定时任务与配置同步** — 支持每日定时检查（`cpc schedule`）、环境诊断（`cpc doctor`）、操作历史（`cpc history`），以及通过本地路径或私有 GitHub Gist 同步 `apps.toml`（`cpc sync`）。
 
 ## 快速开始
 
-用一条命令安装最新的 chipacabra 桌面应用和 `cpc` CLI。
+用一条命令安装最新的 Chipacabra 桌面应用和 `cpc` CLI。
 
 macOS 和 Linux：
 
 ```sh
-curl -fsSL https://github.com/Xopoiii/chipacabra/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.sh | sh
 ```
 
 Windows（PowerShell）：
 
 ```powershell
-irm https://github.com/Xopoiii/chipacabra/releases/latest/download/install.ps1 | iex
+irm https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.ps1 | iex
 ```
 
-安装脚本会在安装前用 `SHA256SUMS` 校验两个归档。macOS 上会把 `chipacabra.app` 装到
-`/Applications`（当 `/Applications` 不可写时使用 `~/Applications`），把 `cpc` 装到
-`~/.local/bin`。Linux 上会把 `cpc` 和桌面应用装到 `~/.local/bin`，并在 `~/.local/share/applications` 添加桌面条目。Windows 上会为当前用户安装桌面应用并创建开始菜单和桌面快捷方式，把
+安装脚本会在安装前用 `SHA256SUMS` 校验两个归档。macOS 上会把 `Chipacabra.app` 装到
+`/Applications`（需要时会请求管理员权限）并在 Launch Services 注册，把 `cpc` 装到
+`~/.local/bin` 并在缺少时写入 zsh 配置。Linux 上会把 `cpc` 和桌面应用装到 `~/.local/bin`，并在 `~/.local/share/applications` 添加桌面条目。Windows 上会为当前用户安装桌面应用并创建开始菜单和桌面快捷方式，把
 `cpc.exe` 装到 `%LOCALAPPDATA%\Programs\chipacabra`（并加入用户 `PATH`）。安装完成后，
 脚本会询问要启动桌面应用、`cpc tui` 还是什么都不启动。要固定版本或更换目录，请设置
 `CHIPACABRA_VERSION=vX.Y.Z`、`CHIPACABRA_INSTALL_DIR`、`CHIPACABRA_APP_DIR`（macOS）或
 `CHIPACABRA_LAUNCH=gui|tui|none`；`CHIPACABRA_NO_LAUNCH=1` 可跳过询问。若想先检查脚本，
 可先把它下载为文件再运行。
 
-也可以从 [GitHub Releases](https://github.com/Xopoiii/chipacabra/releases) 手动下载预编译归档：
+也可以从 [GitHub Releases](https://github.com/Xopoiii/Chipacabra/releases) 手动下载预编译归档：
 
 | 归档 | 平台 |
 | --- | --- |
 | `cpc-x86_64-pc-windows-msvc.zip` | Windows x64 CLI（`cpc.exe`） |
 | `chipacabra-gui-x86_64-pc-windows-msvc-setup.exe` | Windows x64 桌面应用 |
 | `cpc-aarch64-apple-darwin.tar.gz` | macOS Apple Silicon CLI（`cpc`） |
-| `chipacabra-gui-aarch64-apple-darwin.tar.gz` | macOS Apple Silicon 桌面应用（`chipacabra.app`） |
+| `chipacabra-gui-aarch64-apple-darwin.dmg` | macOS Apple Silicon 桌面应用（DMG） |
+| `chipacabra-gui-aarch64-apple-darwin.tar.gz` | macOS Apple Silicon 桌面应用（`Chipacabra.app`） |
 | `cpc-x86_64-apple-darwin.tar.gz` | macOS Intel CLI（`cpc`） |
-| `chipacabra-gui-x86_64-apple-darwin.tar.gz` | macOS Intel 桌面应用（`chipacabra.app`） |
+| `chipacabra-gui-x86_64-apple-darwin.dmg` | macOS Intel 桌面应用（DMG） |
+| `chipacabra-gui-x86_64-apple-darwin.tar.gz` | macOS Intel 桌面应用（`Chipacabra.app`） |
 | `cpc-x86_64-unknown-linux-gnu.tar.gz` | Linux x64 CLI（`cpc`） |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.tar.gz` | Linux x64 桌面应用 |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.deb` | Linux x64 桌面应用（`.deb`） |
 
 解压前请将每个归档哈希与 `SHA256SUMS` 中对应行比对。归档、安装程序、校验和及安装脚本
-带有 GitHub 构建来源证明（`gh attestation verify <archive> --repo Xopoiii/chipacabra`）。
+带有 GitHub 构建来源证明（`gh attestation verify <archive> --repo Xopoiii/Chipacabra`）。
 它们尚未代码签名或公证，因此 SmartScreen 和 Gatekeeper 可能会提示警告；macOS 应用仅有
-ad-hoc 签名，Linux 归档和 `.deb` 包也未签名。
+ad-hoc 签名，Linux 归档和 `.deb` 包也未签名。没有 Apple Developer ID 时，从浏览器下载的 DMG
+中的应用首次启动需手动确认一次（右键 **打开**，或 **系统设置 → 隐私与安全性 → 仍要打开**）；
+安装脚本在自行校验 SHA-256 后会移除隔离标记。
 
 从源码构建需要 **Rust 1.98+**（桌面 GUI 另需 **Node.js 22.12+**）。
 
@@ -129,7 +134,7 @@ cd crates/chipacabra-gui/ui && npm install && cd ..
 
 ## 文档
 
-完整的英文、俄文和简体中文文档发布于 **[xopoiii.github.io/chipacabra/zh/](https://xopoiii.github.io/chipacabra/zh/)**：
+完整的英文、俄文和简体中文文档发布于 **[xopoiii.github.io/Chipacabra/zh/](https://xopoiii.github.io/Chipacabra/zh/)**：
 
 | 指南 | 内容 |
 | --- | --- |

@@ -3179,7 +3179,7 @@ describe("App (Obsidian Minimal)", () => {
     await flush();
     click(byText(host, "button", "Check for updates"));
     await flush();
-    expect(host.textContent).toContain("chipacabra is up to date");
+    expect(host.textContent).toContain("Chipacabra is up to date");
     invokeMap.self_update_check = vi.fn().mockRejectedValue(new Error("offline"));
     click(byText(host, "button", "Check for updates"));
     await flush();

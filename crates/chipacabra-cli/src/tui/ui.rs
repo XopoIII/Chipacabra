@@ -14,6 +14,7 @@ mod activity;
 mod apps;
 mod brand_ui;
 mod cleanup;
+mod icons;
 mod inspector;
 mod modals;
 mod overlays;
@@ -28,8 +29,7 @@ mod tests;
 mod toolbar;
 mod updates;
 
-/// Spinner frames while a background operation runs.
-pub(super) const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+pub(super) const SPINNER: [&str; 8] = icons::SPINNER;
 
 /// Minimum terminal width for the left Navigation Rail.
 const WIDE_RAIL_WIDTH: u16 = 96;
@@ -169,9 +169,9 @@ fn draw_footer(frame: &mut Frame, area: Rect, app: &App) {
     let (dot, dot_color) = if app.busy() {
         (SPINNER[app.ticks() % SPINNER.len()], theme.accent)
     } else if !app.errors().is_empty() || !app.failed_updates().is_empty() {
-        ("●", theme.danger)
+        (icons::ERROR, theme.danger)
     } else {
-        ("●", theme.fresh)
+        (icons::OK, theme.fresh)
     };
 
     let status_line = Line::from(vec![

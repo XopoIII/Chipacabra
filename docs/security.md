@@ -2,7 +2,7 @@
 
 English · [Russian](ru/security.md) · [Chinese](zh/security.md)
 
-chipacabra runs installers, which makes it equivalent in power to a downloader. Its core
+Chipacabra runs installers, which makes it equivalent in power to a downloader. Its core
 promise is that any installer it downloads must be verified before execution, and that
 anything it cannot verify is refused with a reason. The repository's [`SECURITY.md`](../SECURITY.md)
 is the concise policy; this page explains how it is enforced.
@@ -33,14 +33,14 @@ is the concise policy; this page explains how it is enforced.
 
 Verification also extracts a stable publisher identity: macOS uses the code-signing
 `TeamIdentifier` (or `Developer ID Installer` team for `.pkg`), and Windows uses the
-normalized certificate subject. Before installing an update, chipacabra compares it
+normalized certificate subject. Before installing an update, Chipacabra compares it
 with the signer of the currently installed application and with the local trust ledger
 `<cache>/chipacabra/trust.json`. A different publisher is refused, and the ledger also
 refuses an update whose cryptographic evidence (SHA-256, platform signature or Sparkle
 EdDSA) is weaker than the previous verified release. Certificate renewal with the same
 publisher subject is accepted and recorded with the new thumbprint.
 
-These continuity checks apply to installers chipacabra downloads itself (GitHub
+These continuity checks apply to installers Chipacabra downloads itself (GitHub
 Releases, Roblox, Sparkle, WSL hash-only installs are not publisher-checked). A manual
 `cpc upgrade` can confirm an intended change with `--allow-publisher-change` or
 `--allow-weaker-evidence`; automatic runs never accept these overrides. The ledger is
@@ -56,10 +56,10 @@ and verifies each updater artifact's signature; the desktop app can also update 
 `cpc` binary at its explicit path after the same manifest, checksum and smoke-test checks.
 
 Operating-system updates are executed by the platform's own update mechanism rather than
-downloaded by chipacabra: Windows Update Agent for Windows updates and drivers,
+downloaded by Chipacabra: Windows Update Agent for Windows updates and drivers,
 `softwareupdate` for macOS, distribution repositories for `apt`/`dnf`/`pacman`/`zypper`,
 and `fwupd` for firmware. Trust in those packages comes from the operating system's
-signature policy. chipacabra only orchestrates elevation and never runs as root.
+signature policy. Chipacabra only orchestrates elevation and never runs as root.
 
 Downloaded installers live in a unique temporary directory that is removed on drop,
 whether verification or installation succeeds or fails. macOS `.zip`/`.dmg` installs keep
@@ -117,6 +117,6 @@ credentials.
 ## Reporting a vulnerability
 
 Please report privately through GitHub Security Advisories:
-<https://github.com/Xopoiii/chipacabra/security/advisories/new>. Do not open a public
+<https://github.com/Xopoiii/Chipacabra/security/advisories/new>. Do not open a public
 issue for a vulnerability. There are no supported releases yet; the project is
 personal-first and pre-1.0.

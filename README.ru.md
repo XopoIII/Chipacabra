@@ -1,9 +1,9 @@
-# <img src="crates/chipacabra-gui/icons/icon.svg" width="40" height="40" alt="Иконка chipacabra" align="absmiddle">&nbsp;chipacabra
+# <img src="crates/chipacabra-gui/icons/icon.svg" width="40" height="40" alt="Иконка Chipacabra" align="absmiddle">&nbsp;Chipacabra
 
 [English](README.md) · Русский · [简体中文](README.zh.md)
 
-[![Docs](https://img.shields.io/badge/docs-xopoiii.github.io%2Fchipacabra-a45a1a?style=flat-square)](https://xopoiii.github.io/chipacabra/ru/)
-[![Version](https://img.shields.io/badge/version-0.22.0-61afef?style=flat-square)](CHANGELOG.ru.md)
+[![Docs](https://img.shields.io/badge/docs-xopoiii.github.io%2Fchipacabra-a45a1a?style=flat-square)](https://xopoiii.github.io/Chipacabra/ru/)
+[![Version](https://img.shields.io/badge/version-0.23.0-61afef?style=flat-square)](CHANGELOG.ru.md)
 [![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-50a14f?style=flat-square)](LICENSE-MIT)
 
 **Персональный апдейтер для Windows, macOS и Linux.** Сканирует реально установленное ПО,
@@ -20,7 +20,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ru/gui-overview-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/ru/gui-overview-light.png">
-    <img src="docs/screenshots/ru/gui-overview-dark.png" width="840" alt="Настольный GUI chipacabra — обновления и инспектор">
+    <img src="docs/screenshots/ru/gui-overview-dark.png" width="840" alt="Настольный GUI Chipacabra — обновления и инспектор">
   </picture>
   <br>
   <sub>Настольный GUI (One Dark / One Light) — трёхпанельный интерфейс с нативными иконками, заметками о релизах и инспектором пакетов</sub>
@@ -30,7 +30,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ru/tui-overview-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/ru/tui-overview-light.png">
-    <img src="docs/screenshots/ru/tui-overview-dark.png" width="840" alt="Интерактивный TUI chipacabra — обновления и живой инспектор">
+    <img src="docs/screenshots/ru/tui-overview-dark.png" width="840" alt="Интерактивный TUI Chipacabra — обновления и живой инспектор">
   </picture>
   <br>
   <sub>Интерактивный TUI (<code>cpc tui</code>) — адаптивный трёхпанельный интерфейс в терминале с мышью, живым инспектором и темами Terminal / One Dark / One Light</sub>
@@ -68,6 +68,10 @@
   Flatpak, Snap и глобальные языковые экосистемы (`npm`, `nvm`, `cargo`, `pip`,
   `pipx`, `gem`, `go`). См. [Сканирование, провайдеры и проверка](docs/ru/providers.md) и
   [Обновления WSL2](docs/ru/wsl.md).
+- **CLI-инструменты и AI-харнесы** — находит отдельные исполняемые файлы в `PATH` и
+  пользовательских каталогах (Codex CLI, Claude Code, Gemini CLI, Antigravity CLI и любые
+  другие CLI) и обновляет их через их пакетный менеджер или проверенный ассет GitHub
+  Releases с обязательным SHA-256 и атомарной заменой бинарника.
 - **Проверка каждого установщика** — SHA-256 и Authenticode на Windows; codesign,
   Gatekeeper и Sparkle EdDSA на macOS; обязательный SHA-256 на Linux, где пакеты
   дистрибутивов доверяются по подписям репозиториев. Непроверяемые файлы отклоняются.
@@ -81,27 +85,27 @@
 
 ## Быстрый старт
 
-Установите последнее настольное приложение chipacabra и CLI `cpc` одной командой.
+Установите последнее настольное приложение Chipacabra и CLI `cpc` одной командой.
 
 macOS и Linux:
 
 ```sh
-curl -fsSL https://github.com/Xopoiii/chipacabra/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://github.com/Xopoiii/chipacabra/releases/latest/download/install.ps1 | iex
+irm https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.ps1 | iex
 ```
 
 Скрипты установки перед установкой сверяют оба архива с `SHA256SUMS`. На macOS
-`chipacabra.app` ставится в `/Applications` (или в `~/Applications`, если
-`/Applications` недоступен для записи), а `cpc` — в `~/.local/bin`. В Linux `cpc` и
-настольное приложение ставятся в `~/.local/bin`, а ярлык — в
-`~/.local/share/applications`. На Windows
-настольное приложение ставится для текущего пользователя с ярлыками в меню «Пуск» и на
-рабочем столе, а `cpc.exe` — в `%LOCALAPPDATA%\Programs\chipacabra` (с добавлением в
+`Chipacabra.app` ставится в `/Applications` (при необходимости запрашиваются права
+администратора), регистрируется в Launch Services, а `cpc` — в `~/.local/bin` с
+добавлением каталога в профиль zsh. В Linux `cpc` и настольное приложение ставятся в
+`~/.local/bin`, а ярлык — в `~/.local/share/applications`. На Windows настольное
+приложение ставится для текущего пользователя с ярлыками в меню «Пуск» и на рабочем
+столе, а `cpc.exe` — в `%LOCALAPPDATA%\Programs\chipacabra` (с добавлением в
 пользовательский `PATH`). После установки скрипт спрашивает, что запустить: настольное
 приложение, `cpc tui` или ничего. Чтобы закрепить версию или выбрать другие каталоги,
 задайте `CHIPACABRA_VERSION=vX.Y.Z`, `CHIPACABRA_INSTALL_DIR`, `CHIPACABRA_APP_DIR`
@@ -109,26 +113,31 @@ irm https://github.com/Xopoiii/chipacabra/releases/latest/download/install.ps1 |
 вопрос. Чтобы сначала посмотреть скрипт, скачайте его в файл и запустите.
 
 Готовые архивы также можно скачать вручную со страницы
-[релизов GitHub](https://github.com/Xopoiii/chipacabra/releases):
+[релизов GitHub](https://github.com/Xopoiii/Chipacabra/releases):
 
 | Архив | Платформа |
 | --- | --- |
 | `cpc-x86_64-pc-windows-msvc.zip` | Windows x64 CLI (`cpc.exe`) |
 | `chipacabra-gui-x86_64-pc-windows-msvc-setup.exe` | Windows x64, настольное приложение |
 | `cpc-aarch64-apple-darwin.tar.gz` | macOS Apple Silicon CLI (`cpc`) |
-| `chipacabra-gui-aarch64-apple-darwin.tar.gz` | macOS Apple Silicon, настольное приложение (`chipacabra.app`) |
+| `chipacabra-gui-aarch64-apple-darwin.dmg` | macOS Apple Silicon, настольное приложение (DMG) |
+| `chipacabra-gui-aarch64-apple-darwin.tar.gz` | macOS Apple Silicon, настольное приложение (`Chipacabra.app`) |
 | `cpc-x86_64-apple-darwin.tar.gz` | macOS Intel CLI (`cpc`) |
-| `chipacabra-gui-x86_64-apple-darwin.tar.gz` | macOS Intel, настольное приложение (`chipacabra.app`) |
+| `chipacabra-gui-x86_64-apple-darwin.dmg` | macOS Intel, настольное приложение (DMG) |
+| `chipacabra-gui-x86_64-apple-darwin.tar.gz` | macOS Intel, настольное приложение (`Chipacabra.app`) |
 | `cpc-x86_64-unknown-linux-gnu.tar.gz` | Linux x64 CLI (`cpc`) |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.tar.gz` | Linux x64, настольное приложение |
 | `chipacabra-gui-x86_64-unknown-linux-gnu.deb` | Linux x64, настольное приложение (`.deb`) |
 
 Перед распаковкой сверьте хеш каждого архива с нужной строкой в `SHA256SUMS`. Архивы,
 установщики, контрольные суммы и скрипты установки имеют GitHub attestations
-происхождения сборки (`gh attestation verify <archive> --repo Xopoiii/chipacabra`). Они
+происхождения сборки (`gh attestation verify <archive> --repo Xopoiii/Chipacabra`). Они
 пока не подписаны кодом и не нотаризованы, поэтому SmartScreen и Gatekeeper могут
 предупреждать; приложение для macOS подписано только ad-hoc, а архивы Linux и пакеты
-`.deb` не подписаны.
+`.deb` не подписаны. Без Apple Developer ID приложение из DMG, скачанного через браузер,
+при первом запуске требует одного ручного подтверждения (ПКМ → **Открыть** или
+**Системные настройки → Конфиденциальность и безопасность → Всё равно открыть**);
+скрипт установки снимает карантин сам после проверки SHA-256.
 
 Для сборки из исходников нужен **Rust 1.98+** (и **Node.js 22.12+** для настольного GUI).
 
@@ -156,7 +165,7 @@ cd crates/chipacabra-gui/ui && npm install && cd ..
 ## Документация
 
 Полная документация на английском, русском и упрощённом китайском опубликована на
-**[xopoiii.github.io/chipacabra/ru/](https://xopoiii.github.io/chipacabra/ru/)**:
+**[xopoiii.github.io/Chipacabra/ru/](https://xopoiii.github.io/Chipacabra/ru/)**:
 
 | Раздел | Содержание |
 | --- | --- |

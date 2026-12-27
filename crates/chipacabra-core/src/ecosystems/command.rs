@@ -81,7 +81,7 @@ pub(crate) fn stdout(output: &Output) -> String {
 
 /// Finds an executable on `PATH`, honoring `PATHEXT` on Windows.
 pub(crate) fn find_program(name: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
+    let dirs = crate::process_env::path_dirs();
     #[cfg(windows)]
     let names: Vec<String> = if Path::new(name).extension().is_some() {
         vec![name.to_owned()]
@@ -102,7 +102,7 @@ pub(crate) fn find_program(name: &str) -> Option<PathBuf> {
     };
     #[cfg(not(windows))]
     let names: Vec<String> = vec![name.to_owned()];
-    for dir in std::env::split_paths(&path) {
+    for dir in dirs {
         for candidate in &names {
             let path = dir.join(candidate);
             if path.is_file() {

@@ -83,6 +83,11 @@ pub fn managed_app_source(profile: &Profile, app: &InstalledApp) -> (String, Opt
     if let Some(ecosystem) = &app.meta.ecosystem {
         return (ecosystem.clone(), app.meta.ecosystem_package.clone());
     }
+    if app.meta.cli
+        && let Some(repo) = crate::cli::known_repo(&app.name)
+    {
+        return ("github".to_owned(), Some(repo.to_owned()));
+    }
     platform_app_source(app)
 }
 

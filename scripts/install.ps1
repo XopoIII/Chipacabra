@@ -1,7 +1,7 @@
-# Install the chipacabra desktop app and the `cpc` CLI on Windows x64.
+# Install the Chipacabra desktop app and the `cpc` CLI on Windows x64.
 #
 # Usage:
-#   irm https://github.com/Xopoiii/chipacabra/releases/latest/download/install.ps1 | iex
+#   irm https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.ps1 | iex
 #
 # Environment overrides:
 #   CHIPACABRA_VERSION      Release tag with or without the leading "v" (default: latest)
@@ -12,7 +12,7 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$repo = 'Xopoiii/chipacabra'
+$repo = 'Xopoiii/Chipacabra'
 $baseUrl = if ($env:CHIPACABRA_BASE_URL) { $env:CHIPACABRA_BASE_URL } else { "https://github.com/$repo/releases" }
 if ($env:CHIPACABRA_VERSION) {
     $tag = "v$($env:CHIPACABRA_VERSION.TrimStart('v'))"
@@ -86,13 +86,13 @@ try {
     }
     $guiInstaller = Join-Path $tmpDir $guiArchive
 
-    Write-Host 'Installing the chipacabra desktop app...'
+    Write-Host 'Installing the Chipacabra desktop app...'
     $installerProcess = Start-Process -FilePath $guiInstaller -ArgumentList '/S' -Wait -PassThru
     if ($installerProcess.ExitCode -ne 0) {
         throw "install.ps1: desktop installer exited with code $($installerProcess.ExitCode)"
     }
 
-    $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\chipacabra'
+    $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Chipacabra'
     $guiDir = $null
     if (Test-Path -LiteralPath $uninstallKey) {
         $uninstallEntry = Get-ItemProperty -LiteralPath $uninstallKey -ErrorAction SilentlyContinue
@@ -101,7 +101,7 @@ try {
         }
     }
     if (-not $guiDir) {
-        $guiDir = Join-Path $env:LOCALAPPDATA 'chipacabra'
+        $guiDir = Join-Path $env:LOCALAPPDATA 'Chipacabra'
     }
     if (-not (Test-Path -LiteralPath $guiDir -PathType Container)) {
         throw "install.ps1: desktop app install directory was not found: $guiDir"
@@ -138,7 +138,36 @@ try {
 
     $version = (& $installed --version).Trim()
     Write-Host "Installed $version to $installed"
-    Write-Host "Installed chipacabra desktop app to $guiExe"
+    Write-Host "Installed Chipacabra desktop app to $guiExe"
+
+    $programsDir = [Environment]::GetFolderPath('Programs')
+    $desktopDir = [Environment]::GetFolderPath('Desktop')
+    $shortcutShell = New-Object -ComObject WScript.Shell
+    foreach ($link in @((Join-Path $programsDir 'Chipacabra.lnk'), (Join-Path $desktopDir 'Chipacabra.lnk'))) {
+        if (-not (Test-Path -LiteralPath $link -PathType Leaf)) {
+            $shortcut = $shortcutShell.CreateShortcut($link)
+            $shortcut.TargetPath = $guiExe
+            $shortcut.WorkingDirectory = Split-Path -Parent $guiExe
+            $shortcut.IconLocation = $guiExe
+            $shortcut.Description = 'Chipacabra'
+            $shortcut.Save()
+        }
+    }
+
+    # Best-effort migration from the old lowercase product name.
+    $legacyDir = Join-Path $env:LOCALAPPDATA 'chipacabra'
+    if ((Test-Path -LiteralPath $legacyDir -PathType Container) -and ($legacyDir -ne $guiDir)) {
+        Remove-Item -LiteralPath $legacyDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    $legacyUninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\chipacabra'
+    if (Test-Path -LiteralPath $legacyUninstallKey) {
+        Remove-Item -LiteralPath $legacyUninstallKey -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    foreach ($legacyLink in @((Join-Path $programsDir 'chipacabra.lnk'), (Join-Path $desktopDir 'chipacabra.lnk'))) {
+        if (Test-Path -LiteralPath $legacyLink -PathType Leaf) {
+            Remove-Item -LiteralPath $legacyLink -Force -ErrorAction SilentlyContinue
+        }
+    }
 
     $interactive = $false
     if ([Environment]::UserInteractive) {
@@ -151,7 +180,7 @@ try {
     if (-not $launch -and $interactive) {
         Write-Host ''
         Write-Host 'What do you want to launch?'
-        Write-Host '  1) chipacabra desktop app'
+        Write-Host '  1) Chipacabra desktop app'
         Write-Host '  2) cpc terminal UI (TUI)'
         Write-Host '  3) Nothing'
         $choice = Read-Host 'Choice [1]'

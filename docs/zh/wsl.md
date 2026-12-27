@@ -45,7 +45,7 @@ wsl.exe -d <distro> --exec env LC_ALL=C sh -c <脚本>
 如果 Debian 管理的 Python 依赖导致升级失败（`RECORD file not found`），会使用
 `--ignore-installed` 重试，将新依赖安装到 `/usr/local` 而不删除系统副本。
 
-只会列出和更改全局安装。项目仓库、虚拟环境、项目 `node_modules` 及其他项目本地依赖永远不会被 chipacabra 更新。
+只会列出和更改全局安装。项目仓库、虚拟环境、项目 `node_modules` 及其他项目本地依赖永远不会被 Chipacabra 更新。
 
 检查查询超时为 180 秒；单次更新超时为 15 分钟。
 

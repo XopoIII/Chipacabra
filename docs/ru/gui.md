@@ -9,15 +9,21 @@ Vite в `ui/`. Это отдельный workspace, чтобы зависимо�
 ## Установка
 
 Команда быстрого старта из README устанавливает настольное приложение вместе с CLI
-`cpc` из GitHub Releases. На macOS `chipacabra.app` копируется в `/Applications` (или в
-`~/Applications`, если `/Applications` недоступен для записи). На Windows
-пользовательский установщик NSIS создаёт ярлыки в меню «Пуск» и на рабочем столе. В Linux
+`cpc` из GitHub Releases. На macOS `Chipacabra.app` копируется в `/Applications`; если
+каталог недоступен для записи, скрипт запрашивает права администратора стандартным
+диалогом macOS, затем снимает карантин, регистрирует бандл в Launch Services и
+добавляет `~/.local/bin` в профиль zsh. Для ручной установки также публикуется DMG с
+обычным перетаскиванием в «Программы». На Windows пользовательский установщик NSIS
+создаёт ярлыки в меню «Пуск» и на рабочем столе, регистрирует приложение в
+«Программах и компонентах» и добавляет `cpc.exe` в пользовательский `PATH`. В Linux
 `install.sh` ставит `cpc` и `chipacabra-gui` в `~/.local/bin` и добавляет ярлык в
 `~/.local/share/applications`; также публикуется пакет `.deb`. После установки оба
 скрипта спрашивают, что запустить: настольное приложение, `cpc tui` или ничего;
 `CHIPACABRA_LAUNCH=gui|tui|none` пропускает вопрос. Приложение для macOS
 подписано ad-hoc, а установщик Windows и архивы Linux не подписаны, поэтому Gatekeeper и
-SmartScreen могут предупреждать.
+SmartScreen могут предупреждать. Без Apple Developer ID при первом запуске приложения
+из DMG, скачанного через браузер, нужно один раз выбрать **Открыть** в контекстном меню
+или **Системные настройки → Конфиденциальность и безопасность → Всё равно открыть**.
 
 ## Сборка и запуск
 
@@ -36,9 +42,12 @@ cd ..
 
 В Windows cmd или PowerShell используйте `ui\node_modules\.bin\tauri.cmd dev`. Конфиг
 Tauri — `crates/chipacabra-gui/tauri.conf.json`; перед запуском он выполняет
-`npm run dev` или `npm run build` в `ui/`. Цель бандла — `app`: `tauri build` создаёт
-macOS `.app` в `target/release/bundle/macos`; `tauri build --bundles nsis` в Windows
-создаёт установщик NSIS в `target/release/bundle/nsis`; `tauri build --bundles deb` в Linux создаёт `.deb` в `target/release/bundle/deb`.
+`npm run dev` или `npm run build` в `ui/`. Цели бандла — `app` и `dmg`:
+`tauri build --bundles app,dmg` создаёт `Chipacabra.app` в
+`target/release/bundle/macos` и DMG в `target/release/bundle/dmg`;
+`tauri build --bundles nsis` в Windows создаёт установщик NSIS в
+`target/release/bundle/nsis`; `tauri build --bundles deb` в Linux создаёт `.deb` в
+`target/release/bundle/deb`.
 
 Тесты фронтенда:
 
@@ -139,9 +148,9 @@ npm run test:coverage
 - Приложение живёт в системном трее / меню-баре со счётчиком обновлений: заголовок
   иконки показывает число на панелях macOS/Linux, подсказка — на Windows, а пункт меню
   называется **Check for updates (N)** на всех платформах. Клик по иконке открывает окно
-  и переводит на него фокус; в меню есть **Open chipacabra**, **Check for updates** и
-  **Quit chipacabra**. Закрытие окна скрывает его в трей вместо выхода; для выхода
-  используйте **Quit chipacabra** в меню трея.
+  и переводит на него фокус; в меню есть **Open Chipacabra**, **Check for updates** и
+  **Quit Chipacabra**. Закрытие окна скрывает его в трей вместо выхода; для выхода
+  используйте **Quit Chipacabra** в меню трея.
 - Профиль читается из локального `apps.toml`, если он есть, иначе на macOS — из
   `~/Library/Application Support/dev.chipacabra.gui/apps.toml`.
 
@@ -169,7 +178,7 @@ WSL2-обновления не смешиваются со списком хос
   (`msiexec`, Inno Setup, NSIS или команда AppX через `Get-AppxPackage ...
   Remove-AppxPackage`). Пакеты Scoop (`scoop uninstall`), Chocolatey (`choco uninstall`
   с правами администратора) и MacPorts (`port uninstall` с запросом администратора)
-  удаляются напрямую их менеджером пакетов. После успешного деинсталлятора chipacabra
+  удаляются напрямую их менеджером пакетов. После успешного деинсталлятора Chipacabra
   удаляет оставшийся
   исходный ключ реестра удаления, каталог установки (только строго внутри Program
   Files / LocalAppData Programs или `/Applications`), подходящие временные записи
@@ -190,7 +199,7 @@ WSL2-обновления не смешиваются со списком хос
   `pacman -Qo` или `rpm -qf`) и удаляет его менеджером пакетов, удаляет приложения
   Flatpak через `flatpak uninstall` и пакеты Snap через `snap remove`, либо переносит в
   карантин пользовательские ярлыки и бинарники в `~/.local`. Привилегированные команды
-  используют `sudo` или `pkexec`; chipacabra никогда не работает от root.
+  используют `sudo` или `pkexec`; Chipacabra никогда не работает от root.
 - Упавший деинсталлятор останавливает процесс до очистки. Пути вне безопасных корней
   установки попадают в `kept_paths`, лучшие по возможностям ошибки очистки — в
   `warnings`.

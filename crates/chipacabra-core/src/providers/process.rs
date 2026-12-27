@@ -43,6 +43,7 @@ pub(crate) fn run_observed<F>(
 where
     F: FnMut(ProcessEvent<'_>),
 {
+    crate::process_env::apply_path(&mut command);
     command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -169,6 +170,7 @@ pub(crate) fn run_command(
 /// # Errors
 /// Returns [`ProviderError`] when the command cannot be started or times out.
 pub(crate) fn run(mut command: Command, timeout: Duration) -> Result<Output, ProviderError> {
+    crate::process_env::apply_path(&mut command);
     command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

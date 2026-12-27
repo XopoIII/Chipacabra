@@ -25,7 +25,7 @@ fn available_update() -> AvailableUpdate {
         },
         asset: ManifestAsset {
             name: "cpc-0.20.0-x86_64.zip".to_owned(),
-            url: "https://github.com/Xopoiii/chipacabra/releases/download/v0.20.0/cpc.zip"
+            url: "https://github.com/Xopoiii/Chipacabra/releases/download/v0.20.0/cpc.zip"
                 .to_owned(),
             sha256: "00".repeat(32),
             size: Some(2048),

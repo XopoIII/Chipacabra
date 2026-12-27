@@ -27,20 +27,25 @@ pub fn installed_apps() -> Vec<InstalledApp> {
 
     #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     let apps = with_ecosystem_apps(apps);
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+    let apps = with_cli_apps(apps);
 
     dedupe::dedupe(apps)
 }
 
-/// Adds host ecosystem packages that are not already present by display name.
+/// Adds host ecosystem packages.
+///
+/// Entries are merged later by [`EntryId`], so a CLI package is never hidden
+/// by a GUI application that happens to share its display name.
 #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn with_ecosystem_apps(mut apps: Vec<InstalledApp>) -> Vec<InstalledApp> {
-    use std::collections::BTreeSet;
+    apps.extend(crate::ecosystems::installed_host_apps());
+    apps
+}
 
-    let mut names: BTreeSet<String> = apps.iter().map(|app| normalize::name(&app.name)).collect();
-    for app in crate::ecosystems::installed_host_apps() {
-        if names.insert(normalize::name(&app.name)) {
-            apps.push(app);
-        }
-    }
+/// Adds standalone CLI executables discovered on the user's `PATH`.
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+fn with_cli_apps(mut apps: Vec<InstalledApp>) -> Vec<InstalledApp> {
+    apps.extend(crate::cli::installed_apps());
     apps
 }

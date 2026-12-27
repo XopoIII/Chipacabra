@@ -6,6 +6,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap};
 
+use super::icons::{self, SELECTED_SYMBOL};
 use super::{SPINNER, popup_rect};
 use crate::tui::app::App;
 use crate::tui::app::learn::LearnState;
@@ -89,7 +90,7 @@ fn push_uninstall_row(
 ) {
     let theme = app.theme();
     let active = idx == modal.cursor;
-    let marker = if active { "▸ " } else { "  " };
+    let marker = if active { SELECTED_SYMBOL } else { "  " };
     match row {
         UninstallModalRow::AppHeader {
             name,
@@ -116,7 +117,7 @@ fn push_uninstall_row(
             }
             if let Some(note) = warning {
                 lines.push(Line::from(Span::styled(
-                    format!("    ▲ {note}"),
+                    format!("    {} {note}", icons::WARN),
                     Style::new().fg(theme.warn),
                 )));
             }
@@ -249,7 +250,7 @@ fn learn_state_view(
             let mut lines = vec![
                 Line::from(format!("Asset substring for {app_name} -> {repo}")),
                 Line::from(Span::styled(
-                    "Leave empty to let chipacabra choose the asset automatically.",
+                    "Leave empty to let Chipacabra choose the asset automatically.",
                     theme.muted(),
                 )),
                 Line::from(""),
@@ -314,7 +315,7 @@ fn candidates_view(
             cursor_line = lines.len();
         }
         let active = index == cursor;
-        let marker = if active { "▸ " } else { "  " };
+        let marker = if active { SELECTED_SYMBOL } else { "  " };
         let c = &matched.candidate;
         let lang = c.language.as_deref().unwrap_or("unknown");
         let pushed = c
@@ -322,8 +323,11 @@ fn candidates_view(
             .as_deref()
             .map_or("unknown", |date| date.get(..10).unwrap_or(date));
         let mut text = format!(
-            "{marker}{}  score {}  ★ {}  {lang}  {pushed}",
-            c.full_name, matched.score, c.stars
+            "{marker}{}  score {}  {} {}  {lang}  {pushed}",
+            c.full_name,
+            matched.score,
+            icons::STAR,
+            c.stars
         );
         if c.archived {
             text.push_str("  [archived]");
@@ -356,7 +360,7 @@ fn candidates_view(
                 cursor_line = lines.len();
             }
             let active = index == cursor;
-            let marker = if active { "▸ " } else { "  " };
+            let marker = if active { SELECTED_SYMBOL } else { "  " };
             let ver = pkg.version.as_deref().unwrap_or("unknown");
             let style = if active {
                 theme.row_highlight()
@@ -393,7 +397,7 @@ fn preview_view(
     let tag = preview.latest_tag.as_deref().unwrap_or("none");
     let mut lines = vec![
         Line::from(Span::styled(
-            format!("{}  ★ {}", preview.full_name, preview.stars),
+            format!("{}  {} {}", preview.full_name, icons::STAR, preview.stars),
             theme.strong(),
         )),
         Line::from(Span::styled(
@@ -406,7 +410,7 @@ fn preview_view(
     }
     if let Some(warn) = &preview.warning {
         lines.push(Line::from(Span::styled(
-            format!("▲ {warn}"),
+            format!("{} {warn}", icons::WARN),
             Style::new().fg(theme.warn),
         )));
     }
@@ -429,7 +433,11 @@ fn preview_view(
     lines.push(Line::from(Span::styled(
         format!(
             "{}{auto_label}",
-            if asset_cursor == 0 { "▸ " } else { "  " }
+            if asset_cursor == 0 {
+                SELECTED_SYMBOL
+            } else {
+                "  "
+            }
         ),
         auto_style,
     )));
@@ -445,7 +453,7 @@ fn preview_view(
             Style::new().fg(theme.text)
         };
         lines.push(Line::from(Span::styled(
-            format!("{}{asset}", if active { "▸ " } else { "  " }),
+            format!("{}{asset}", if active { SELECTED_SYMBOL } else { "  " }),
             style,
         )));
     }

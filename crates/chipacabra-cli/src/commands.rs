@@ -380,7 +380,7 @@ pub(crate) fn auto_mode(profile_path: &Path, mode: &str) -> Result<()> {
         } else {
             format!("Installed {}, failed {}", summary.succeeded, summary.failed)
         };
-        let _ = automation::notify("chipacabra", &body);
+        let _ = automation::notify("Chipacabra", &body);
         if summary.failed > 0 {
             bail!("{} upgrade(s) failed", summary.failed);
         }

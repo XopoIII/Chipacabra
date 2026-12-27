@@ -32,7 +32,7 @@ export default defineConfig({
       description:
         'A personal-first software updater for Windows and macOS: scans installed software, matches winget, WSL2, Homebrew, Mac App Store, Sparkle and GitHub Releases, verifies installers and applies updates from CLI, TUI and GUI.',
       favicon: '/favicon.svg',
-      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/Xopoiii/chipacabra' }],
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/Xopoiii/Chipacabra' }],
       lastUpdated: false,
       customCss: ['./src/styles/custom.css'],
       expressiveCode: {

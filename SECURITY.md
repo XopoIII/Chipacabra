@@ -8,13 +8,13 @@ There are no supported releases yet. The project is personal-first and pre-1.0.
 
 Please report privately through GitHub Security Advisories:
 
-<https://github.com/Xopoiii/chipacabra/security/advisories/new>
+<https://github.com/Xopoiii/Chipacabra/security/advisories/new>
 
 Do not open a public issue for a vulnerability.
 
 ## Trust rules for updates
 
-chipacabra runs installers, which makes it equivalent in power to a downloader. Any
+Chipacabra runs installers, which makes it equivalent in power to a downloader. Any
 installer it downloads must be verified before execution:
 
 - SHA-256 against the checksum published by the provider when one is available;
@@ -22,7 +22,7 @@ installer it downloads must be verified before execution:
 - mandatory SHA-256 for Linux downloads (Linux hosts and WSL assets); Linux
   distribution packages are trusted through their repository signatures;
 - refuse to run anything that cannot be verified, and explain why.
-- chipacabra never runs as root on Linux: privileged package-manager commands are
+- Chipacabra never runs as root on Linux: privileged package-manager commands are
   elevated one at a time with `sudo` or `pkexec`.
 
 Profiles (`apps.toml`) are machine-local state and are never committed to this repository.

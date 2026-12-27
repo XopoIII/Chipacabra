@@ -6,6 +6,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
+use super::icons;
 use crate::tui::app::{App, NO_SOURCE_PROVIDER};
 use crate::tui::i18n::{t, t_fmt};
 use crate::tui::model::{GroupMode, HitMap, HitTarget, Section};
@@ -92,8 +93,8 @@ pub(super) fn draw_toolbar(frame: &mut Frame, area: Rect, app: &App, hits: &mut 
     }
 
     // Refresh pill
-    let refresh_label = " ↻ r ";
-    let refresh_w = crate::tui::format::display_width(refresh_label);
+    let refresh_label = format!(" {} r ", icons::REFRESH);
+    let refresh_w = crate::tui::format::display_width(&refresh_label);
     hits.push(Rect::new(x, area.y, refresh_w, 1), HitTarget::Refresh);
     spans.push(Span::styled(refresh_label, theme.pill_muted()));
 
@@ -162,7 +163,11 @@ pub(super) fn active_banner(app: &App) -> Option<(String, bool)> {
 pub(super) fn draw_banner(frame: &mut Frame, area: Rect, app: &App, text: &str, is_error: bool) {
     let theme = app.theme();
     let color = if is_error { theme.danger } else { theme.warn };
-    let icon = if is_error { " ✗ " } else { " ▲ " };
+    let icon = if is_error {
+        format!(" {} ", icons::ERROR)
+    } else {
+        format!(" {} ", icons::WARN)
+    };
     let line = Line::from(vec![
         Span::styled(icon, Style::new().fg(color).add_modifier(Modifier::BOLD)),
         Span::styled(text.to_owned(), Style::new().fg(color)),

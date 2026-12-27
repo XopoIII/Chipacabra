@@ -133,6 +133,9 @@ pub struct AppMeta {
     /// Linux distribution package that owns the desktop entry, when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub linux_package: Option<String>,
+    /// Whether this entry is a command-line tool rather than a GUI app.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub cli: bool,
 }
 
 /// Serde helper that omits `false` flags.
@@ -214,6 +217,8 @@ pub enum InstallSource {
     AppxPackage,
     /// A package manager database.
     PackageManager,
+    /// A standalone command-line executable discovered on `PATH`.
+    CliTool,
     /// A package installed inside a WSL distribution.
     WslPackage,
     /// A Windows device driver update offered by Windows Update.

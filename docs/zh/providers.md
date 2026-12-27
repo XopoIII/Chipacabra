@@ -2,7 +2,7 @@
 
 [English](../providers.md) · [Русский](../ru/providers.md) · 简体中文
 
-chipacabra 把工作分成两部分：扫描器构建已安装应用的清单，然后每个来源检查清单中是否有更新版本。多个来源的更新会合并成一个确定性的列表。
+Chipacabra 把工作分成两部分：扫描器构建已安装应用的清单，然后每个来源检查清单中是否有更新版本。多个来源的更新会合并成一个确定性的列表。
 
 ## Windows 清单
 
@@ -71,12 +71,26 @@ chipacabra 把工作分成两部分：扫描器构建已安装应用的清单，
 | `snap` | Linux | `snap list` 和 `snap refresh --list`。 | 以 root 运行 `snap refresh <名称>`；使用 `snap remove` 卸载。 |
 | `github` | 全部 | 配置文件规则将应用映射到仓库；向 GitHub API 请求最新发布并比较版本。带有 `distro` 的规则针对该 WSL 发行版内的生态包。 | 下载选中的包，检查 SHA-256，验证安装程序并静默运行。对于 WSL 规则，在必需的校验和检查后将 Linux 资源安装到发行版内。在 Linux 主机上则运行带强制校验和的 Linux 资源安装器：软件包通过发行版管理器安装，其他格式安装到 `~/.local`。 |
 
+## CLI 工具与 AI 助手
+
+主机 CLI 扫描器补充 GUI 清单和语言生态。它遍历 `PATH` 与标准用户目录（`~/.local/bin`、
+`~/bin`、`~/.cargo/bin`、`~/go/bin`、`~/.bun/bin`、`~/.volta/bin`、pnpm、npm 全局前缀以及
+Homebrew 或 Linuxbrew 的 bin 目录），列出独立可执行文件——包括 Codex CLI、Claude Code、
+Gemini CLI、Antigravity CLI 和其他 AI 助手。归包管理器所有的条目（`node_modules`、
+Homebrew Cellar/Caskroom、pipx/uv 环境、Cargo 和 Go 的 bin 目录）仍由其管理器负责，避免重复。
+
+未知二进制会进行带短超时的受限 `--version` 探测。少数流行独立 CLI 内置了 GitHub 仓库
+（例如 Codex CLI）；其他 CLI 可像普通无来源应用一样通过 `cpc learn` 或 GUI 的
+**Find source** 关联。独立 GitHub 更新需要 `sha256` 规则或 GitHub 资源摘要，安装前校验
+校验和，并原子替换真实可执行文件同时保留权限。提供程序启动的命令会获得补充后的 `PATH`，
+因此从 Finder 启动桌面应用时也能找到 Homebrew、npm 和用户级工具。
+
 ## 系统更新
 
 操作系统更新不与应用更新列表混合，而是在 TUI 和桌面 GUI 的独立顶级 **System** 分区中显示。
 包括 Windows Update（系统更新和驱动）、macOS `softwareupdate`、Linux 发行版软件包、固件（`fwupd`）
 以及 Flatpak 运行时。系统更新忽略配置文件中的跳过规则，不能跳过或卸载，安装使用平台自身经过验证的机制
-（Windows Update Agent、`softwareupdate`、发行版仓库）；chipacabra 从不以 root 运行，只通过现有的
+（Windows Update Agent、`softwareupdate`、发行版仓库）；Chipacabra 从不以 root 运行，只通过现有的
 UAC、`osascript`、`sudo` 或 `pkexec` 辅助程序请求提权。部分更新需要重启，由用户手动执行。
 
 ### GitHub Releases 细节

@@ -3,6 +3,7 @@
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 
+use super::super::icons;
 use super::kv_line;
 use crate::tui::app::App;
 use crate::tui::i18n::t;
@@ -32,7 +33,7 @@ pub(super) fn maintenance_lines(
     ];
     if action.requires_admin {
         lines.push(Line::from(Span::styled(
-            format!("▲ {}", t(locale, "cleanup.admin")),
+            format!("{} {}", icons::WARN, t(locale, "cleanup.admin")),
             Style::new().fg(theme.warn),
         )));
     }

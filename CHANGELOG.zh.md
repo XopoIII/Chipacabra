@@ -2,7 +2,21 @@
 
 [English](CHANGELOG.md) · [Русский](CHANGELOG.ru.md) · 简体中文
 
-chipacabra 自首个公开版本以来的所有重要变更。发布版本使用 git 标签；最近已发布版本的说明也保存在 [English](RELEASE_NOTES.md)、[Русский](RELEASE_NOTES.ru.md) 和 [简体中文](RELEASE_NOTES.zh.md)。
+All notable changes to chipacabra, from the first public release. Releases are tagged in
+git; the latest published release notes are also in [English](RELEASE_NOTES.md),
+[Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
+
+## v0.23.0 - 2026-12-27
+
+### 新功能
+- 产品与仓库显示名称改为 **Chipacabra**，包括 macOS 应用包（`Chipacabra.app`）、窗口标题、托盘菜单、TUI/CLI 横幅、GUI 文案与文档。技术标识符、crate 名称、`cpc` 和配置路径保持小写。
+- 新增独立 CLI 发现：`PATH` 与用户 bin 目录中的可执行文件（Codex CLI、Claude Code、Gemini CLI、Antigravity CLI 及其他 AI 助手）会出现在清单中。流行工具内置 GitHub 仓库；独立 GitHub 更新会校验 SHA-256 并原子替换二进制。
+- 提供程序命令现在会获得补充的 `PATH`（包含 Homebrew、npm、cargo、go、bun、pnpm 等用户目录），从 Finder 启动 GUI 时也能找到它们。
+- macOS 构建发布带拖拽到“应用程序”布局的 DMG；`install.sh` 会在需要时请求管理员权限将 `Chipacabra.app` 安装到 `/Applications`，校验校验和后移除隔离标记、在 Launch Services 注册，并把 `~/.local/bin` 加入 zsh 配置。
+- Windows NSIS 通过安装 hook 始终创建桌面快捷方式，使用应用图标作为安装/卸载程序图标，并设置发布者与描述元数据；`install.ps1` 会检查并修复快捷方式，并迁移旧的小写安装。
+
+### 修复
+- 将 TUI 图标统一为一套单宽度 ASCII 图标；设置齿轮不再渲染为紧贴文字的宽 emoji，所有图标对齐到同一列。
 
 ## v0.22.0 - 2026-12-26
 
@@ -73,7 +87,7 @@ chipacabra 自首个公开版本以来的所有重要变更。发布版本使用
   条目清理来卸载 Linux 应用。
 - 新增 Linux 残留清理、缓存维护操作、`cpc doctor` 检查和用于 `cpc schedule`
   的 systemd 用户定时器。
-- chipacabra 在 Linux 上从不以 root 运行：特权命令逐条通过 `sudo`（交互式
+- Chipacabra 在 Linux 上从不以 root 运行：特权命令逐条通过 `sudo`（交互式
   `sudo -v` 授权后）或 `pkexec` 提权。
 - 新增 TUI 的 **系统** 标签页和通过 `pkexec` 的 Linux 桌面 GUI 支持；CI 在
   Linux 上构建 GUI，发布版本包含 Linux x64 CLI、GUI 归档和 `.deb`；`install.sh`
@@ -207,11 +221,11 @@ chipacabra 自首个公开版本以来的所有重要变更。发布版本使用
 
 ### 桌面 GUI
 
-- 来源清理现在也覆盖包管理器之外的存储：在 `~/Programming`、`~/Projects`、`~/Developer`、`~/src` 和 `~/code` 下通过 `CACHEDIR.TAG` 发现的 Cargo `target/` 构建目录（可用 `CHIPACABRA_PROJECT_ROOTS` 覆盖）、Chrome/Brave/Edge 缓存和浏览器更新下载、Zed 与 TabNine 缓存、超过 7 天的临时文件和用户日志，以及 chipacabra 的 WebView 缓存。macOS 还提供 CoreSimulator dyld 缓存和系统诊断日志清理，只需一次管理员授权。
+- 来源清理现在也覆盖包管理器之外的存储：在 `~/Programming`、`~/Projects`、`~/Developer`、`~/src` 和 `~/code` 下通过 `CACHEDIR.TAG` 发现的 Cargo `target/` 构建目录（可用 `CHIPACABRA_PROJECT_ROOTS` 覆盖）、Chrome/Brave/Edge 缓存和浏览器更新下载、Zed 与 TabNine 缓存、超过 7 天的临时文件和用户日志，以及 Chipacabra 的 WebView 缓存。macOS 还提供 CoreSimulator dyld 缓存和系统诊断日志清理，只需一次管理员授权。
 - 按文件年龄过滤的清理操作在预览时只统计真正会被删除的文件。即使没有活动的更新来源，清理标签页也会保留来源清理区域，并把残留项体积标为可清理而不是可释放。
 - Cargo 注册表缓存操作还会清理稀疏注册表索引。
 - 隔离区在 CLI 和 GUI 启动时自动按 7 天 / 512 MB 清理，残留项清理说明会提示文件在清理或 `cpc undo` 前仍保留在隔离区。
-- macOS 孤立数据检测不再把已安装应用的 helper/companion bundle（Telegram、Bitwarden、Keka 等）或 chipacabra 自身数据当作残留项。
+- macOS 孤立数据检测不再把已安装应用的 helper/companion bundle（Telegram、Bitwarden、Keka 等）或 Chipacabra 自身数据当作残留项。
 
 ### CLI
 
@@ -225,7 +239,7 @@ chipacabra 自首个公开版本以来的所有重要变更。发布版本使用
 
 ### 桌面 GUI
 
-- 清理标签页为每个活动来源添加清理操作：Homebrew 旧版本、未使用依赖和缓存；npm 缓存、旧 npx 包和日志；pip 缓存；Cargo 注册表和 git 缓存；`gem cleanup`、RubyGems 缓存和损坏的 gem 安装；App Store 缓存和下载；GitHub 发布缓存；以及旧的 chipacabra 操作日志。每个操作都显示预览、大小、确认和结果。
+- 清理标签页为每个活动来源添加清理操作：Homebrew 旧版本、未使用依赖和缓存；npm 缓存、旧 npx 包和日志；pip 缓存；Cargo 注册表和 git 缓存；`gem cleanup`、RubyGems 缓存和损坏的 gem 安装；App Store 缓存和下载；GitHub 发布缓存；以及旧的 Chipacabra 操作日志。每个操作都显示预览、大小、确认和结果。
 - 清理在底栏显示实时进度（当前项目或命令行、计数，以及总量未知时的动画进度条），并可停止。删除所有残留项改为可取消的后端批量操作，带进度和部分结果。
 - 过长的命令输出从尾部截取摘要；Homebrew 部分清理失败时显示简短警告，不再输出整个 `Removing:` 日志。
 - 残留项移到来源清理上方，支持删除全部和按组删除，并在加载清理选项时显示加载占位块。
@@ -412,7 +426,7 @@ chipacabra 自首个公开版本以来的所有重要变更。发布版本使用
 
 ### GitHub 认证与 API 限额
 
-- GitHub OAuth Device Flow（使用内置的 chipacabra OAuth 应用）以及个人访问令牌后备方案；点击登录会自动在浏览器打开并显示一次性代码。
+- GitHub OAuth Device Flow（使用内置的 Chipacabra OAuth 应用）以及个人访问令牌后备方案；点击登录会自动在浏览器打开并显示一次性代码。
 - 令牌保存在 macOS Keychain 或 Windows 凭据管理器中；`GITHUB_TOKEN` 和 `GH_TOKEN` 仍作为环境变量后备。密钥不会进入配置文件、日志、诊断或同步文件。
 - 新的 **Settings** 对话框：GitHub 登录、输入令牌、显示账号登录名和 API 剩余配额、退出登录。
 - 统一的 GitHub 客户端报告认证与限流错误及重置时间；`cpc auth login|status|logout` 和 `cpc doctor` 使用同一账号。
@@ -432,7 +446,7 @@ chipacabra 自首个公开版本以来的所有重要变更。发布版本使用
 - 按规则跳过版本（`cpc skip`/`unskip`、GUI **Skip**、TUI `i`）。
 - 安装失败时检测**阻塞进程**；CLI `--close-blockers`、TUI `c`、GUI **Close & retry**。
 - **没有更新来源的应用**（`cpc scan --unmanaged`，GUI 的 **No update source** 区域和 **Find source**）。
-- **托盘/菜单栏计数器**：图标标题和提示显示更新数量，菜单包含 **Open chipacabra**、**Check for updates (N)** 和 **Quit chipacabra**；关闭窗口会隐藏到托盘。
+- **托盘/菜单栏计数器**：图标标题和提示显示更新数量，菜单包含 **Open Chipacabra**、**Check for updates (N)** 和 **Quit Chipacabra**；关闭窗口会隐藏到托盘。
 - **`cpc doctor [--json]`**、带退出码 0/10/1 的 `cpc check --json`、`last-check.json`、`history.json` 和 `cpc history`、每日定时任务（LaunchAgent / Task Scheduler）、系统通知、`cpc auto --mode notify|auto`、`auto = true` 白名单和 `cpc upgrade --auto`。
 - **隔离区与撤销**：删除的文件和 `.reg` 导出保存在 `<cache>/chipacabra/quarantine/<op-id>/`；`cpc undo [op-id]` 和 GUI **Undo** 可恢复最近一次清理。7 天或 512 MB 后自动清理。
 - **残留说明**：原因、大致大小和风险（`safe`、`review`、`risky`）；`cpc leftovers [--json]`；可发现孤立自启动项和 macOS `~/Library` 数据（仅 review）。

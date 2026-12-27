@@ -1,4 +1,4 @@
-# chipacabra documentation
+# Chipacabra documentation
 
 English · [Russian](ru/README.md) · [Chinese](zh/README.md)
 

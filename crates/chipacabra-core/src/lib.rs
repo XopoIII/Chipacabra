@@ -9,6 +9,7 @@ pub mod blockers;
 pub mod brand;
 pub mod cache;
 pub mod cancel;
+pub(crate) mod cli;
 pub mod config;
 pub mod doctor;
 pub mod download;
@@ -33,6 +34,7 @@ pub mod osv;
 pub mod policy;
 #[cfg(target_os = "macos")]
 pub mod privilege;
+pub(crate) mod process_env;
 pub mod progress;
 pub mod providers;
 pub mod quarantine;

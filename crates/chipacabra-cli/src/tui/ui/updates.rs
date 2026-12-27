@@ -9,6 +9,7 @@ use ratatui::widgets::{
 };
 
 use super::SPINNER;
+use super::icons::{self, COLLAPSED, EXPANDED, SELECTED_SYMBOL};
 use crate::tui::app::{App, UpdateRow, row_update};
 use crate::tui::format::{self, VersionBump};
 use crate::tui::i18n::{Locale, t, t_fmt};
@@ -223,7 +224,7 @@ fn draw_table(
     let table = Table::new(rows, widths)
         .header(header)
         .row_highlight_style(theme.row_highlight())
-        .highlight_symbol("▸ ")
+        .highlight_symbol(SELECTED_SYMBOL)
         .block(block);
     frame.render_stateful_widget(table, area, table_state);
 
@@ -302,7 +303,7 @@ fn build_update_row(app: &App, row: &UpdateRow) -> Option<Row<'static>> {
             count,
             collapsed,
         } => {
-            let arrow = if *collapsed { "▸" } else { "▾" };
+            let arrow = if *collapsed { COLLAPSED } else { EXPANDED };
             Some(
                 Row::new(vec![
                     Cell::from(arrow).style(Style::new().fg(theme.accent)),
@@ -320,7 +321,7 @@ fn build_update_row(app: &App, row: &UpdateRow) -> Option<Row<'static>> {
             count,
             collapsed,
         } => {
-            let arrow = if *collapsed { "▸" } else { "▾" };
+            let arrow = if *collapsed { COLLAPSED } else { EXPANDED };
             Some(
                 Row::new(vec![
                     Cell::from(arrow).style(Style::new().fg(theme.fam_wsl)),
@@ -337,7 +338,7 @@ fn build_update_row(app: &App, row: &UpdateRow) -> Option<Row<'static>> {
             )
         }
         UpdateRow::SkippedHeader { count, collapsed } => {
-            let arrow = if *collapsed { "▸" } else { "▾" };
+            let arrow = if *collapsed { COLLAPSED } else { EXPANDED };
             Some(
                 Row::new(vec![
                     Cell::from(arrow).style(theme.muted()),
@@ -372,11 +373,11 @@ fn build_update_item_row(
     let key = chipacabra_app::update_key(update);
     let selected = app.is_selected(app.section(), &key);
     let is_pending_reboot = update.is_pending_reboot();
-    let (mark, mark_style) = if is_skipped {
+    let (mark, mark_style): (&str, Style) = if is_skipped {
         (" - ", theme.muted())
     } else if is_pending_reboot {
         (
-            " ↻ ",
+            " ~ ",
             Style::new().fg(theme.warn).add_modifier(Modifier::BOLD),
         )
     } else if selected {
@@ -404,7 +405,8 @@ fn build_update_item_row(
         ))
         .style(Style::new().fg(theme.warn))
     } else if update.requires_restart() {
-        Cell::from(format!("[{provider} ↻]")).style(theme.provider_style(&update.provider))
+        Cell::from(format!("[{provider} {}]", icons::REFRESH))
+            .style(theme.provider_style(&update.provider))
     } else {
         Cell::from(format!("[{provider}]")).style(theme.provider_style(&update.provider))
     };

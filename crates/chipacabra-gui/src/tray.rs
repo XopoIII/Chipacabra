@@ -37,9 +37,9 @@ fn check_label(count: usize) -> String {
 /// Tooltip shown when hovering over the tray icon.
 fn tooltip(count: usize) -> String {
     match count {
-        0 => "chipacabra — up to date".to_owned(),
-        1 => "chipacabra — 1 update available".to_owned(),
-        n => format!("chipacabra — {n} updates available"),
+        0 => "Chipacabra — up to date".to_owned(),
+        1 => "Chipacabra — 1 update available".to_owned(),
+        n => format!("Chipacabra — {n} updates available"),
     }
 }
 
@@ -79,9 +79,9 @@ struct TrayMenu {
 
 /// Creates the tray icon, its menu and event handlers.
 pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, MENU_OPEN, "Open chipacabra", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, MENU_OPEN, "Open Chipacabra", true, None::<&str>)?;
     let check = MenuItem::with_id(app, MENU_CHECK, check_label(0), true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, MENU_QUIT, "Quit chipacabra", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, MENU_QUIT, "Quit Chipacabra", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &check, &quit])?;
     let color = saved_icon_color();
     let (tray_icon, as_template) = build_tray_icon(color, true);
@@ -190,8 +190,8 @@ mod tests {
         assert_eq!(check_label(0), "Check for updates");
         assert_eq!(check_label(1), "Check for updates (1 update)");
         assert_eq!(check_label(3), "Check for updates (3 updates)");
-        assert_eq!(tooltip(0), "chipacabra — up to date");
-        assert_eq!(tooltip(1), "chipacabra — 1 update available");
+        assert_eq!(tooltip(0), "Chipacabra — up to date");
+        assert_eq!(tooltip(1), "Chipacabra — 1 update available");
         assert_eq!(tooltip(2), "chipacabra — 2 updates available");
         assert_eq!(title(0), None);
         assert_eq!(title(1).as_deref(), Some("1"));

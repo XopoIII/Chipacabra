@@ -106,10 +106,21 @@ fn key(code: KeyCode) -> KeyEvent {
 }
 
 #[test]
+fn rail_footer_icons_use_the_canonical_ascii_style() {
+    let app = ready_app();
+    let (text, _) = draw_text_sized(&app, 140, 36);
+    assert!(text.contains(" * Settings"));
+    assert!(text.contains(" o Doctor"));
+    assert!(text.contains(" < Undo"));
+    assert!(!text.contains('\u{2699}'));
+    assert!(!text.contains('\u{25cf}'));
+}
+
+#[test]
 fn renders_wide_three_zone_layout_with_rail_and_inspector() {
     let app = ready_app();
     let (text, hits) = draw_text_sized(&app, 140, 36);
-    assert!(text.contains("chipacabra"));
+    assert!(text.contains("Chipacabra"));
     assert!(text.contains("Krita"));
     assert!(text.contains("2.0"));
     assert!(text.contains("winget"));
@@ -216,7 +227,7 @@ fn self_update() -> AvailableUpdate {
         },
         asset: ManifestAsset {
             name: "cpc-0.20.0-x86_64.zip".to_owned(),
-            url: "https://github.com/Xopoiii/chipacabra/releases/download/v0.20.0/cpc.zip"
+            url: "https://github.com/Xopoiii/Chipacabra/releases/download/v0.20.0/cpc.zip"
                 .to_owned(),
             sha256: "00".repeat(32),
             size: Some(2048),

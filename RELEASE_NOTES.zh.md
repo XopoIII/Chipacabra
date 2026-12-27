@@ -2,7 +2,18 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
-## chipacabra v0.22.0
+## Chipacabra v0.23.0
+
+Chipacabra 命名、标准安装程序与快捷方式、统一 TUI 图标以及 CLI/AI 助手更新。
+
+### 主要变化
+
+- **全面使用 Chipacabra：** 产品、应用包、快捷方式、窗口、托盘、TUI/CLI 横幅和文档均使用 **Chipacabra** 名称；仓库链接指向 `Xopoiii/Chipacabra`。
+- **标准安装体验：** macOS 发布 DMG，并通过管理员提示将 `Chipacabra.app` 安装到 `/Applications`，注册 Launch Services 并配置 zsh 的 `PATH`；Windows NSIS 始终创建桌面和开始菜单快捷方式，设置图标与元数据，`install.ps1` 会修复快捷方式并迁移旧安装。
+- **CLI 工具与 AI 助手：** 发现 `PATH` 和用户 bin 目录中的独立可执行文件（Codex CLI、Claude Code、Gemini CLI、Antigravity CLI 及任何其他 CLI），并显示在应用/更新列表中；独立 GitHub 更新要求 SHA-256 并原子替换二进制。提供程序命令获得补充的 `PATH`，因此从 Finder 启动 GUI 也能找到 Homebrew/npm 工具。
+- **统一 TUI 图标：** 用一套 ASCII 单宽度图标替换混合宽度的表情符号，设置图标与标签对齐。
+
+## Chipacabra v0.22.0
 
 全新像素风 Chupacabra 吉祥物，并支持在 GUI、TUI、托盘和 CLI 中切换图标颜色。
 
@@ -13,7 +24,7 @@
 - **终端像素渲染：** `cpc tui`、`cpc` 和 `cpc doctor` 直接在终端中以真彩色、16 色 ANSI 或单色半块字符绘制吉祥物。
 - **等待重启的系统更新：** 已暂存的 macOS 更新、标记了 `RebootRequired` 的 Windows Update 以及等待重启的 Linux `fwupd` 固件在 GUI、TUI 和 CLI 中都会明确显示**等待重启**，不可勾选并防止重复安装。
 
-## chipacabra v0.21.0
+## Chipacabra v0.21.0
 
 并发清理和卸载，不再阻塞不相关的更新。
 
@@ -28,17 +39,17 @@
 - 涉及同一应用、同一路径、同一包管理器/缓存或全局系统状态的操作仍会等待当前操作完成。
 - 破坏性操作会在后端再次校验，避免过期的界面状态绕过保护。
 
-## chipacabra v0.20.1
+## Chipacabra v0.20.1
 
 修复 macOS 系统更新、Ruby gem 和 Homebrew 失败检测的补丁版本。
 
 ### 修复
 
-- macOS 系统更新现在显示已安装的 macOS 或 Safari 版本，并接受包含不换行空格的 `softwareupdate` 标签，因此可以从 chipacabra 安装 macOS 更新。
+- macOS 系统更新现在显示已安装的 macOS 或 Safari 版本，并接受包含不换行空格的 `softwareupdate` 标签，因此可以从 Chipacabra 安装 macOS 更新。
 - Ruby 默认 gem 现在可正确解析，`bundler` 达到所提供版本后不再被报告为失败。
 - Homebrew 升级失败现在包含 stdout 诊断，链接错误会显示冲突文件。
 
-## chipacabra v0.20.0
+## Chipacabra v0.20.0
 
 系统更新分区、启动时自更新以及更新的依赖。
 
@@ -51,10 +62,10 @@
 
 ### 重要
 
-- 部分操作系统更新安装后需要重启；chipacabra 从不自动重启机器。
+- 部分操作系统更新安装后需要重启；Chipacabra 从不自动重启机器。
 - Windows Update 和 `softwareupdate` 安装可能需要数分钟且没有分步进度。
 
-## chipacabra v0.19.1
+## Chipacabra v0.19.1
 
 包含 CI 和测试修复的补丁版本；用户可见行为未改变。
 
@@ -69,7 +80,7 @@
 
 - 未改变用户可见行为。本版本在 v0.19.0 之后基于通过检查的 `main` 重新构建。
 
-## chipacabra v0.19.0
+## Chipacabra v0.19.0
 
 已签名自更新、发布者连续性、更安全的清理、更新策略和漏洞公告查询。
 
@@ -91,7 +102,7 @@
 - CLI 清单签名私钥保存在 GitHub Actions secret 中；丢失后将无法更新已安装的副本。
 
 
-## chipacabra v0.18.0
+## Chipacabra v0.18.0
 
 Linux 支持版本。
 
@@ -101,7 +112,7 @@ Linux 支持版本。
   分类中显示 `apt`、`dnf`、`pacman` 和 `zypper` 系统包、语言生态以及强制
   SHA-256 校验的 GitHub Releases。
 - Linux 来源通过发行版管理器安装 `.deb`/`.rpm`，AppImage、归档、`.sh` 安装程序和
-  二进制文件安装到 `~/.local`。chipacabra 从不以 root 运行：特权命令通过 `sudo`
+  二进制文件安装到 `~/.local`。Chipacabra 从不以 root 运行：特权命令通过 `sudo`
   （终端授权后）或 `pkexec` 执行。
 - Linux 残留清理、缓存维护操作、`cpc doctor` 检查、用于 `cpc schedule` 的 systemd
   用户定时器、TUI 的 **系统** 标签页和桌面 GUI。

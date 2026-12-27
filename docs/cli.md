@@ -71,7 +71,7 @@ the GitHub API and must have a release asset for this platform before a rule is 
   Linux the schedule is a systemd user timer (`chipacabra.timer`) and requires a working
   `systemctl --user` session.
 - On Linux, privileged package-manager operations run one command at a time through
-  `sudo` (after an interactive `sudo -v` prompt in a terminal) or `pkexec`; chipacabra
+  `sudo` (after an interactive `sudo -v` prompt in a terminal) or `pkexec`; Chipacabra
   itself never runs as root, and a non-interactive run needs cached sudo credentials or
   polkit.
 - `cpc history` prints tab-separated lines: unix timestamp, action (`install`,
@@ -188,7 +188,7 @@ prefixes; the path is printed in the TUI on exit.
 
 ## GitHub authentication
 
-`cpc auth login` starts GitHub Device Flow with the built-in chipacabra OAuth App
+`cpc auth login` starts GitHub Device Flow with the built-in Chipacabra OAuth App
 (`CHIPACABRA_GITHUB_CLIENT_ID` can override the public client id for development),
 prints the one-time code, opens the browser and waits for approval. `printf %s "$TOKEN" | cpc auth login
 --token-stdin` validates a classic or fine-grained personal access token instead.

@@ -28,14 +28,19 @@ pub const MAX_SIGNATURE_BYTES: u64 = 16 * 1024;
 pub const PUBLIC_KEY: &str = "RWS4Qzg9B+FI+o7AQdSJO/9qSkOFzlSXud4rx9EvxF68XS0SLrC/hd+8";
 
 /// Default base URL for release metadata.
-pub const RELEASE_BASE_URL: &str = "https://github.com/Xopoiii/chipacabra/releases/latest/download";
+pub const RELEASE_BASE_URL: &str = "https://github.com/Xopoiii/Chipacabra/releases/latest/download";
 
 /// File name of the CLI update manifest in a release.
 pub const MANIFEST_NAME: &str = "chipacabra-release.json";
 
-/// URL prefix allowed for downloaded update assets.
-pub(crate) const ALLOWED_ASSET_PREFIX: &str =
-    "https://github.com/Xopoiii/chipacabra/releases/download/";
+/// URL prefixes allowed for downloaded update assets.
+///
+/// The lowercase prefix keeps releases compatible with clients built before
+/// the repository was renamed to `Chipacabra`.
+pub(crate) const ALLOWED_ASSET_PREFIXES: [&str; 2] = [
+    "https://github.com/Xopoiii/Chipacabra/releases/download/",
+    "https://github.com/Xopoiii/chipacabra/releases/download/",
+];
 
 /// One platform asset inside a release manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -181,7 +186,10 @@ fn validate_manifest(manifest: &ReleaseManifest) -> Result<(), ManifestError> {
 
 /// Validates URL policy, checksum format and size of one manifest asset.
 fn validate_asset(target: &str, asset: &ManifestAsset) -> Result<(), ManifestError> {
-    if !asset.url.starts_with(ALLOWED_ASSET_PREFIX) {
+    if !ALLOWED_ASSET_PREFIXES
+        .iter()
+        .any(|prefix| asset.url.starts_with(prefix))
+    {
         return Err(ManifestError::UnsafeUrl(asset.url.clone()));
     }
     if asset.sha256.len() != 64

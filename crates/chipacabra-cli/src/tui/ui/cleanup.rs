@@ -7,6 +7,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Cell, Paragraph, Row, Table, TableState};
 
 use super::SPINNER;
+use super::icons::SELECTED_SYMBOL;
 use super::sections::{draw_empty, register_table_hits};
 use crate::tui::app::{App, action_key};
 use crate::tui::i18n::{self, t, t_fmt};
@@ -155,7 +156,7 @@ fn draw_leftovers_table(
     let table = Table::new(rows, widths)
         .header(header)
         .row_highlight_style(theme.row_highlight())
-        .highlight_symbol("▸ ")
+        .highlight_symbol(SELECTED_SYMBOL)
         .block(
             Block::default()
                 .borders(Borders::ALL)
@@ -257,7 +258,7 @@ fn draw_maintenance_table(
     let table = Table::new(rows, widths)
         .header(header)
         .row_highlight_style(theme.row_highlight())
-        .highlight_symbol("▸ ")
+        .highlight_symbol(SELECTED_SYMBOL)
         .block(
             Block::default()
                 .borders(Borders::ALL)

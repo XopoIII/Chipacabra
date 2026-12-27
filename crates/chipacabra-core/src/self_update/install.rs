@@ -23,7 +23,10 @@ pub fn download_update_with_progress(
     on_progress: &mut dyn FnMut(u64, Option<u64>),
 ) -> Result<Vec<u8>, SelfUpdateError> {
     let asset = &update.asset;
-    if !asset.url.starts_with(manifest::ALLOWED_ASSET_PREFIX) {
+    if !manifest::ALLOWED_ASSET_PREFIXES
+        .iter()
+        .any(|prefix| asset.url.starts_with(prefix))
+    {
         return Err(ManifestError::UnsafeUrl(asset.url.clone()).into());
     }
     let limit = asset.size.unwrap_or(MAX_ASSET_BYTES).min(MAX_ASSET_BYTES);

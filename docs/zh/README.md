@@ -1,4 +1,4 @@
-# chipacabra 文档
+# Chipacabra 文档
 
 [English](../README.md) · [Русский](../ru/README.md) · 简体中文
 

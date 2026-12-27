@@ -5,6 +5,7 @@ use ratatui::layout::{Constraint, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::widgets::{Block, BorderType, Borders, Cell, Row, Table, TableState};
 
+use super::icons::{self, SELECTED_SYMBOL};
 use super::sections::{draw_empty, register_table_hits};
 use crate::tui::app::App;
 use crate::tui::format;
@@ -45,12 +46,12 @@ pub(super) fn draw_activity(
         .map(|entry| {
             let (result, style) = if entry.ok {
                 (
-                    format!("✓ {}", t(locale, "activity.ok")),
+                    format!("{} {}", icons::OK, t(locale, "activity.ok")),
                     Style::new().fg(theme.fresh),
                 )
             } else {
                 (
-                    format!("✗ {}", t(locale, "activity.failed")),
+                    format!("{} {}", icons::ERROR, t(locale, "activity.failed")),
                     Style::new().fg(theme.danger),
                 )
             };
@@ -73,7 +74,7 @@ pub(super) fn draw_activity(
     let table = Table::new(rows, widths)
         .header(header)
         .row_highlight_style(theme.row_highlight())
-        .highlight_symbol("▸ ")
+        .highlight_symbol(SELECTED_SYMBOL)
         .block(
             Block::default()
                 .borders(Borders::ALL)

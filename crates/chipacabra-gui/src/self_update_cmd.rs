@@ -99,7 +99,7 @@ pub(crate) async fn self_update_install(
 ) -> Result<(), String> {
     let handle = state.operations.begin(
         "self-update",
-        "updating chipacabra",
+        "updating Chipacabra",
         crate::operations::global_claims(),
         Some(&app),
     )?;
