@@ -3319,18 +3319,20 @@ describe("App (Obsidian Minimal)", () => {
     expect(host.textContent).not.toContain("Zed");
   });
 
-  it("auto-checks app and CLI updates, shows a banner and installs with progress", async () => {
+  it("auto-checks app and CLI updates, shows a header update icon and runs full update with progress", async () => {
     const desktopCheck = vi.fn().mockResolvedValue({
       currentVersion: "0.19.1",
       version: "0.20.0",
       notes: "Big release",
       date: "2026-12-26T00:00:00Z",
     });
-    let resolveInstall: (() => void) | undefined;
-    const desktopInstall = vi.fn(
+    let resolveFullInstall:
+      | ((value: { cliUpdated: boolean; guiUpdated: boolean; restarted: boolean }) => void)
+      | undefined;
+    const fullInstall = vi.fn(
       () =>
-        new Promise<void>((resolve) => {
-          resolveInstall = resolve;
+        new Promise<{ cliUpdated: boolean; guiUpdated: boolean; restarted: boolean }>((resolve) => {
+          resolveFullInstall = resolve;
         }),
     );
     const cliCheck = vi.fn().mockResolvedValue({
@@ -3338,11 +3340,9 @@ describe("App (Obsidian Minimal)", () => {
       version: "0.20.0",
       path: "/usr/local/bin/cpc",
     });
-    const cliInstall = vi.fn().mockResolvedValue(undefined);
     invokeMap.self_update_check = desktopCheck;
-    invokeMap.self_update_install = desktopInstall;
+    invokeMap.full_update_install = fullInstall;
     invokeMap.cli_update_check = cliCheck;
-    invokeMap.cli_update_install = cliInstall;
 
     mountApp();
     await flush();
@@ -3350,55 +3350,137 @@ describe("App (Obsidian Minimal)", () => {
     expect(desktopCheck).toHaveBeenCalled();
     expect(cliCheck).toHaveBeenCalled();
 
-    const banner = () => host.querySelector(".self-update-banner");
-    expect(banner()?.textContent).toContain("Update available: v0.20.0");
-    click(byText(host, ".self-update-banner button", "Install and restart"));
-    await flush();
-    expect(desktopInstall).toHaveBeenCalled();
-    expect(banner()?.textContent).toContain("Installing");
-    listeners.get("self-update-progress")?.({
-      payload: { downloaded: 512, total: 1024, source: "app" },
-    });
-    await flush();
-    expect(banner()?.textContent).toContain("50%");
-    expect(banner()?.textContent).toContain("512 B");
-    listeners.get("self-update-progress")?.({
-      payload: { downloaded: 768, total: null, source: "app" },
-    });
-    await flush();
-    expect(banner()?.textContent).toContain("768 B");
-    expect(banner()?.textContent).not.toContain("%");
-    resolveInstall?.();
-    await flush();
-    expect(banner()).toBeNull();
+    const updateBtn = () => host.querySelector(".brand-update-btn");
+    expect(updateBtn()).not.toBeNull();
+    expect(host.querySelector(".brand-sub")?.textContent).toMatch(/^v\d+\.\d+\.\d+/);
+    expect(host.querySelector(".self-update-banner")).toBeNull();
 
-    // Settings shows the CLI update details and installs it.
-    click(host.querySelector('button[aria-label="Settings"]'));
+    click(updateBtn());
     await flush();
-    expect(host.textContent).toContain("cpc CLI");
-    expect(host.textContent).toContain("/usr/local/bin/cpc");
-    expect(host.textContent).toContain("v0.19.1 → v0.20.0");
-    click(byText(host, "button", "Install CLI update"));
+    const modal = () => host.querySelector(".self-update-modal");
+    expect(modal()?.textContent).toContain("Update to v0.20.0");
+    expect(modal()?.textContent).toContain("Chipacabra desktop app");
+    expect(modal()?.textContent).toContain("cpc CLI / TUI");
+    expect(modal()?.textContent).toContain("/usr/local/bin/cpc");
+    expect(modal()?.textContent).toContain("Big release");
+
+    click(byText(host, ".self-update-modal button", "Install and restart"));
     await flush();
-    expect(cliInstall).toHaveBeenCalled();
-    expect(host.textContent).toContain("cpc CLI updated");
+    expect(fullInstall).toHaveBeenCalled();
+    expect(modal()?.textContent).toContain("Updating");
+
+    listeners.get("self-update-progress")?.({
+      payload: { downloaded: 256, total: 512, source: "cli", stage: "downloading" },
+    });
+    await flush();
+    expect(modal()?.textContent).toContain("Updating cpc CLI");
+    expect(modal()?.textContent).toContain("50%");
+
+    listeners.get("self-update-progress")?.({
+      payload: { downloaded: 512, total: 1024, source: "app", stage: "downloading" },
+    });
+    await flush();
+    expect(modal()?.textContent).toContain("Updating Chipacabra");
+    expect(modal()?.textContent).toContain("512 B");
+
+    listeners.get("self-update-progress")?.({
+      payload: { downloaded: 768, total: null, source: "app", stage: "downloading" },
+    });
+    await flush();
+    expect(modal()?.textContent).toContain("768 B");
+
+    listeners.get("self-update-progress")?.({
+      payload: { downloaded: 1024, total: 1024, source: "app", stage: "installing" },
+    });
+    await flush();
+    expect(modal()?.textContent).toContain("Installing verified package");
+
+    resolveFullInstall?.({ cliUpdated: true, guiUpdated: true, restarted: true });
+    await flush();
+    expect(updateBtn()).toBeNull();
+    click(byText(host, ".self-update-modal button", "Close"));
+    await flush();
+    expect(modal()).toBeNull();
   });
 
-  it("dismisses the update banner and keeps automatic self-update failures quiet", async () => {
+  it("handles full update errors, release note links, Escape dismissal and Settings CLI install", async () => {
     invokeMap.self_update_check = vi.fn().mockResolvedValue({
       currentVersion: "0.19.1",
-      version: "0.20.1",
-      notes: null,
-      date: null,
+      version: "0.20.2",
+      notes: "See [release](https://github.com/Xopoiii/Chipacabra/releases)",
+      date: "2026-12-27T00:00:00Z",
     });
-    invokeMap.cli_update_check = vi.fn().mockResolvedValue(null);
+    invokeMap.cli_update_check = vi.fn().mockResolvedValue({
+      currentVersion: "0.19.1",
+      version: "0.20.2",
+      path: "/usr/local/bin/cpc",
+    });
+    const openUrlMock = vi.fn().mockResolvedValue(undefined);
+    invokeMap.open_url = openUrlMock;
+    invokeMap.full_update_install = vi.fn().mockRejectedValue(new Error("network timeout"));
+    invokeMap.cli_update_install = vi.fn().mockResolvedValue(undefined);
+
     mountApp();
     await flush();
     await flush();
-    expect(host.querySelector(".self-update-banner")).not.toBeNull();
-    click(byText(host, ".self-update-banner button", "Dismiss"));
+
+    click(host.querySelector(".brand-update-btn"));
     await flush();
-    expect(host.querySelector(".self-update-banner")).toBeNull();
+    click(host.querySelector(".self-update-notes .notes-link"));
+    await flush();
+    expect(openUrlMock).toHaveBeenCalledWith({
+      url: "https://github.com/Xopoiii/Chipacabra/releases",
+    });
+
+    click(byText(host, ".self-update-modal button", "Install and restart"));
+    await flush();
+    expect(host.querySelector(".self-update-modal")?.textContent).toContain("network timeout");
+    expect(host.querySelector(".self-update-modal")?.textContent).toContain("Try again");
+
+    // Backdrop click closes when not busy.
+    const backdrop = host.querySelector('.modal-backdrop[aria-label="Chipacabra update"]');
+    backdrop?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flush();
+    expect(host.querySelector(".self-update-modal")).toBeNull();
+
+    // Reopen and close via Escape.
+    click(host.querySelector(".brand-update-btn"));
+    await flush();
+    expect(host.querySelector(".self-update-modal")).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flush();
+    expect(host.querySelector(".self-update-modal")).toBeNull();
+
+    // Settings still supports direct CLI update install.
+    click(host.querySelector('button[aria-label="Settings"]'));
+    await flush();
+    click(byText(host, "button", "Install CLI update"));
+    await flush();
+    expect(host.textContent).toContain("cpc CLI updated");
+  });
+
+  it("shows header update icon for CLI-only updates and keeps automatic self-update failures quiet", async () => {
+    invokeMap.self_update_check = vi.fn().mockResolvedValue(null);
+    invokeMap.cli_update_check = vi.fn().mockResolvedValue({
+      currentVersion: "0.19.1",
+      version: "0.20.1",
+      path: "/usr/local/bin/cpc",
+    });
+    invokeMap.full_update_install = vi.fn().mockResolvedValue({
+      cliUpdated: true,
+      guiUpdated: false,
+      restarted: false,
+    });
+    mountApp();
+    await flush();
+    await flush();
+    expect(host.querySelector(".brand-update-btn")).not.toBeNull();
+    click(host.querySelector(".brand-update-btn"));
+    await flush();
+    click(byText(host, ".self-update-modal button", "Install update"));
+    await flush();
+    expect(host.querySelector(".self-update-modal")).toBeNull();
+    expect(host.querySelector(".brand-update-btn")).toBeNull();
 
     dispose?.();
     dispose = undefined;
@@ -3414,7 +3496,7 @@ describe("App (Obsidian Minimal)", () => {
     await flush();
     expect(desktopError).toHaveBeenCalled();
     expect(cliError).toHaveBeenCalled();
-    expect(host.querySelector(".self-update-banner")).toBeNull();
+    expect(host.querySelector(".brand-update-btn")).toBeNull();
     expect(host.querySelector(".notice.error")).toBeNull();
     expect(host.textContent).not.toContain("offline app");
     expect(host.textContent).not.toContain("offline cli");
@@ -3709,6 +3791,95 @@ describe("App (Obsidian Minimal)", () => {
       keys: ["macos-update:macOS Tahoe 26.7.5-25G450"],
       elevateMode: "auto",
     });
+  });
+
+  it("renders execution and verification plans in the Inspector for delegated and direct updates", async () => {
+    invokeMap.check_updates = (): CheckView => ({
+      updates: [
+        {
+          package: "7zip.7zip",
+          provider: "winget",
+          source: "winget",
+          name: "7-Zip",
+          version: "24.09",
+          available: "26.02",
+          currentReleased: null,
+          availableReleased: null,
+          plan: {
+            command: "winget upgrade --id 7zip.7zip --exact --source winget --silent",
+            mechanism: {
+              key: "plan.mechanism.delegated",
+              params: { tool: "winget" },
+              fallback: "Delegated to winget",
+            },
+            verification: [
+              {
+                key: "plan.verify.managerTrust",
+                params: { tool: "winget" },
+                fallback: "Delegated to winget package verification",
+              },
+            ],
+            requiresAdmin: false,
+          },
+        },
+        {
+          package: "BurntSushi/ripgrep",
+          provider: "github",
+          name: "ripgrep",
+          version: "14.1.0",
+          available: "14.1.1",
+          currentReleased: null,
+          availableReleased: null,
+          plan: {
+            command: null,
+            mechanism: {
+              key: "plan.mechanism.directDownload",
+              params: { source: "GitHub Releases (BurntSushi/ripgrep)" },
+              fallback: "Verified direct download from GitHub Releases (BurntSushi/ripgrep)",
+            },
+            verification: [
+              {
+                key: "plan.verify.sha256",
+                fallback: "SHA-256 checksum (when published by source)",
+              },
+              {
+                key: "plan.verify.publisherContinuity",
+                fallback: "Publisher continuity check (trust.json)",
+              },
+            ],
+            requiresAdmin: true,
+          },
+        },
+      ],
+      skipped: [],
+      upToDate: [],
+      errors: [],
+      leftovers: [],
+      unmanaged: [],
+      checkId: 10,
+      wslPending: false,
+    });
+    mountApp();
+    await flush();
+
+    click(byText(host, "button.row-body", "7-Zip"));
+    await flush();
+    expect(host.textContent).toContain("Execution & verification");
+    expect(host.textContent).toContain("winget upgrade --id 7zip.7zip --exact --source winget --silent");
+    expect(host.textContent).toContain("Delegated to winget package verification");
+    const copyUnderlying = host.querySelector<HTMLButtonElement>(
+      'button[aria-label="Copy underlying command"]',
+    );
+    expect(copyUnderlying).not.toBeNull();
+    click(copyUnderlying!);
+    await flush();
+    expect(copyUnderlying?.textContent).toContain("Copied");
+
+    click(byText(host, "button.row-body", "ripgrep"));
+    await flush();
+    expect(host.textContent).toContain("Verified direct download from GitHub Releases (BurntSushi/ripgrep)");
+    expect(host.textContent).toContain("Admin required");
+    expect(host.textContent).toContain("Publisher continuity check (trust.json)");
   });
 
 });

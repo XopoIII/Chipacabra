@@ -6,6 +6,13 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.0 - 2026-12-27
+
+### 新功能
+- 在桌面 GUI 和 TUI 的顶部品牌栏（紧邻 Chipacabra 图标、名称与版本号）新增统一的一键更新图标，替代原有分散的横幅与底部入口。
+- 新增跨平台一键全量自更新（`chipacabra-core::self_update::locate`、`gui_install`、`chipacabra-app::self_update::full`）：无论从 GUI、TUI 点击安装还是运行 `cpc self-update`，都会在 macOS、Windows 和 Linux（独立包、`.deb`、`.AppImage`）上同步更新所有已安装组件（桌面 GUI 与 `cpc` CLI/TUI），提供分步进度、TUI 弹窗鼠标按钮以及 GUI 和 TUI 的自动重启（CLI 仍支持 `--cli-only`）。
+- 在 CLI（`cpc upgrade --dry-run`）、TUI 检查器和 GUI 检查器中新增透明的执行与验证计划，在安装前展示具体的更新机制、命令、管理员权限需求及加密校验步骤。
+
 ## v0.23.5 - 2026-12-27
 
 ### 新功能

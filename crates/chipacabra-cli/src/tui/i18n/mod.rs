@@ -131,6 +131,24 @@ pub(super) fn t_fmt(locale: Locale, key: &str, params: &[(&str, &str)]) -> Strin
     out
 }
 
+/// Resolves a core [`chipacabra_core::i18n::TextMessage`] using the active locale,
+/// falling back to its embedded English string when the key is unknown.
+pub(super) fn t_message(locale: Locale, msg: &chipacabra_core::i18n::TextMessage) -> String {
+    let template = match locale {
+        Locale::En => en::lookup(&msg.key),
+        Locale::Ru => ru::lookup(&msg.key).or_else(|| en::lookup(&msg.key)),
+        Locale::Zh => zh::lookup(&msg.key).or_else(|| en::lookup(&msg.key)),
+    };
+    let Some(template) = template else {
+        return msg.fallback.clone();
+    };
+    let mut out = template.to_owned();
+    for (name, value) in &msg.params {
+        out = out.replace(&format!("{{{name}}}"), value);
+    }
+    out
+}
+
 /// Localized label for a [`ThemeMode`].
 pub(super) fn theme_label(locale: Locale, mode: ThemeMode) -> &'static str {
     match mode {

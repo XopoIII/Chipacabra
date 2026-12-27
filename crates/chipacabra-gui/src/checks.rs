@@ -14,14 +14,23 @@ use crate::{
 
 /// Builds the webview view from one check report.
 pub(crate) fn check_view(
+    profile: &chipacabra_core::config::Profile,
     report: &ops::CheckReport,
     sync_error: Option<chipacabra_core::i18n::TextMessage>,
     check_id: u64,
     wsl_pending: bool,
 ) -> CheckView {
     CheckView {
-        updates: report.updates.iter().map(UpdateView::from).collect(),
-        skipped: report.skipped.iter().map(UpdateView::from).collect(),
+        updates: report
+            .updates
+            .iter()
+            .map(|update| UpdateView::from_with_profile(update, profile))
+            .collect(),
+        skipped: report
+            .skipped
+            .iter()
+            .map(|update| UpdateView::from_with_profile(update, profile))
+            .collect(),
         up_to_date: report.up_to_date.iter().map(UpToDateView::from).collect(),
         errors: report
             .errors
@@ -293,7 +302,7 @@ pub(crate) async fn check_wsl_updates(
                 },
             );
         });
-        let view = check_view(&report, None, check_id, false);
+        let view = check_view(&profile, &report, None, check_id, false);
         Ok::<_, String>((report, view))
     })
     .await

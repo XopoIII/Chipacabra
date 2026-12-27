@@ -12,6 +12,7 @@ use crate::tui::i18n::{self, t};
 use crate::tui::model::{CleanupSubTab, HitMap, Section};
 
 mod maintenance;
+mod plan;
 
 /// Draws the right Inspector panel for the currently highlighted item (or System Overview).
 pub(super) fn draw_inspector(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
@@ -251,6 +252,7 @@ fn update_lines(
         Style::new().fg(theme.accent),
         theme.muted(),
     ));
+    plan::push_execution_plan(app, update, &mut lines);
     push_update_footer(app, update, is_skipped, &mut lines);
     lines
 }

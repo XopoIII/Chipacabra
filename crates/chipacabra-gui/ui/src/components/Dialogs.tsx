@@ -1,5 +1,6 @@
 import { For, Show, createSignal } from "solid-js";
 import Check from "lucide-solid/icons/check";
+import CircleArrowUp from "lucide-solid/icons/circle-arrow-up";
 import CircleHelp from "lucide-solid/icons/circle-question-mark";
 import Copy from "lucide-solid/icons/copy";
 import LoaderCircle from "lucide-solid/icons/loader-circle";
@@ -50,6 +51,7 @@ import {
   touchIdNeedsFullDiskAccess,
 } from "../utils";
 import { BrandMark } from "./BrandMark";
+import { ReleaseNotes } from "./ReleaseNotes";
 
 export function WslProgressDialog(props: {
   open: boolean;
@@ -1559,6 +1561,191 @@ export function BatchUninstallDialog(props: {
             >
               {t("uninstall.batchConfirm", { count: pending().length })}
             </button>
+          </div>
+        </div>
+      </div>
+    </Show>
+  );
+}
+
+export function SelfUpdateDialog(props: {
+  open: boolean;
+  selfUpdate: SelfUpdateInfo | null;
+  cliUpdate: CliUpdateInfo | null;
+  busy: boolean;
+  progress: SelfUpdateProgress | null;
+  error: string | null;
+  message: string | null;
+  onInstall: () => void;
+  onOpenUrl: (url: string) => void;
+  onClose: () => void;
+}) {
+  const targetVersion = () => props.selfUpdate?.version ?? props.cliUpdate?.version ?? "";
+  const willRestart = () => Boolean(props.selfUpdate);
+  const progressPercent = () => {
+    const p = props.progress;
+    if (!p) return null;
+    if (p.stage === "installing") return 100;
+    if (p.total != null && p.total > 0) {
+      return Math.min(100, Math.round((p.downloaded / p.total) * 100));
+    }
+    return null;
+  };
+  const stageLabel = () => {
+    const p = props.progress;
+    if (!p) return t("updateDialog.installing");
+    const prefix = p.source === "cli" ? t("updateDialog.stageCli") : t("updateDialog.stageApp");
+    if (p.stage === "installing") {
+      return `${prefix} ${t("updateDialog.installingPhase")}`;
+    }
+    if (p.total != null && p.total > 0) {
+      const percent = Math.min(100, Math.round((p.downloaded / p.total) * 100));
+      return `${prefix} ${t("selfUpdate.progress", {
+        percent,
+        downloaded: formatBytes(p.downloaded),
+        total: formatBytes(p.total),
+      })}`;
+    }
+    return `${prefix} ${t("selfUpdate.progressUnknown", {
+      downloaded: formatBytes(p.downloaded),
+    })}`;
+  };
+
+  return (
+    <Show when={props.open}>
+      <div
+        class="modal-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("updateDialog.aria")}
+        onClick={(event) => {
+          if (event.target === event.currentTarget && !props.busy) props.onClose();
+        }}
+      >
+        <div class="modal-card compact self-update-modal">
+          <div class="modal-head">
+            <div class="self-update-head-row">
+              <span class="self-update-head-icon" aria-hidden="true">
+                <CircleArrowUp class="icon-svg" />
+              </span>
+              <div>
+                <div class="modal-title">
+                  {t("updateDialog.title", { version: targetVersion() })}
+                </div>
+                <div class="modal-subtitle">{t("updateDialog.subtitle")}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-body">
+            <div class="self-update-components">
+              <div class="self-update-section-label">{t("updateDialog.components")}</div>
+              <Show when={props.selfUpdate}>
+                {(app) => (
+                  <div class="self-update-component">
+                    <span class="self-update-component-name">
+                      {t("updateDialog.appComponent")}
+                    </span>
+                    <span class="mono self-update-component-ver">
+                      v{app().currentVersion} → v{app().version}
+                    </span>
+                  </div>
+                )}
+              </Show>
+              <Show when={props.cliUpdate}>
+                {(cli) => (
+                  <div class="self-update-component">
+                    <span class="self-update-component-info">
+                      <span class="self-update-component-name">
+                        {t("updateDialog.cliComponent")}
+                      </span>
+                      <span class="self-update-component-path mono">{cli().path}</span>
+                    </span>
+                    <span class="mono self-update-component-ver">
+                      v{cli().currentVersion} → v{cli().version}
+                    </span>
+                  </div>
+                )}
+              </Show>
+            </div>
+
+            <Show when={props.selfUpdate?.notes?.trim()}>
+              {(notes) => (
+                <div class="self-update-notes-wrap">
+                  <div class="self-update-section-label">{t("updateDialog.notes")}</div>
+                  <div class="self-update-notes">
+                    <ReleaseNotes text={notes()} onOpenUrl={props.onOpenUrl} />
+                  </div>
+                </div>
+              )}
+            </Show>
+
+            <Show when={props.busy}>
+              <div class="self-update-progress-box">
+                <div class="scan-head">
+                  <span class="scan-stage-label">{stageLabel()}</span>
+                  <Show when={progressPercent() !== null}>
+                    <span class="scan-percent">{progressPercent()}%</span>
+                  </Show>
+                </div>
+                <div
+                  class="progress-track"
+                  role="progressbar"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-valuenow={progressPercent() ?? 0}
+                >
+                  <span
+                    class="progress-fill"
+                    style={{ width: `${progressPercent() ?? 35}%` }}
+                  />
+                </div>
+              </div>
+            </Show>
+
+            <Show when={props.message && !props.busy}>
+              {(msg) => <p class="settings-line muted">{msg()}</p>}
+            </Show>
+
+            <Show when={props.error}>
+              {(err) => (
+                <div class="notice error">
+                  <span class="notice-icon">
+                    <TriangleAlert class="icon-svg" aria-hidden="true" />
+                  </span>
+                  <span class="notice-body">
+                    <span class="notice-text">{err()}</span>
+                  </span>
+                </div>
+              )}
+            </Show>
+          </div>
+
+          <div class="modal-footer">
+            <button
+              class="btn btn-ghost"
+              type="button"
+              disabled={props.busy}
+              onClick={props.onClose}
+            >
+              {t("common.close")}
+            </button>
+            <Show when={props.selfUpdate || props.cliUpdate}>
+              <button
+                class="btn btn-primary"
+                type="button"
+                disabled={props.busy}
+                onClick={props.onInstall}
+              >
+                {props.busy
+                  ? t("updateDialog.installing")
+                  : props.error
+                    ? t("updateDialog.retry")
+                    : willRestart()
+                      ? t("updateDialog.installRestart")
+                      : t("updateDialog.install")}
+              </button>
+            </Show>
           </div>
         </div>
       </div>

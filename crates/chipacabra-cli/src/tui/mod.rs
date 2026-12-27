@@ -48,10 +48,38 @@ pub(super) fn run(
     let result = event_loop(&mut terminal, &mut app);
     let _ = execute!(stdout(), DisableMouseCapture);
     ratatui::restore();
+    if result.is_ok() && app.should_restart() {
+        return restart_into_new_binary();
+    }
     if let Some(path) = app.log_path() {
         println!("log: {}", path.display());
     }
     result
+}
+
+/// Re-launches the updated `cpc` executable with the original arguments.
+fn restart_into_new_binary() -> Result<()> {
+    let exe = std::env::current_exe()?;
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let mut command = std::process::Command::new(&exe);
+    command.args(&args);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        let error = command.exec();
+        Err(anyhow::anyhow!(
+            "failed to restart {}: {error}",
+            exe.display()
+        ))
+    }
+    #[cfg(not(unix))]
+    {
+        let status = command.status()?;
+        if !status.success() {
+            std::process::exit(status.code().unwrap_or(1));
+        }
+        Ok(())
+    }
 }
 
 /// Draws frames, reads keyboard/mouse events and drains background events.

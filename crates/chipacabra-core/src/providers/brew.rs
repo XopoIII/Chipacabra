@@ -229,7 +229,10 @@ fn failure_detail(stdout: &[u8], stderr: &[u8]) -> String {
 }
 
 /// Arguments for one `brew upgrade`, chosen by the update's source.
-fn upgrade_args<'a>(package: &'a str, source: Option<&str>) -> Result<Vec<&'a str>, ProviderError> {
+pub(crate) fn upgrade_args<'a>(
+    package: &'a str,
+    source: Option<&str>,
+) -> Result<Vec<&'a str>, ProviderError> {
     match source {
         Some("cask") => Ok(vec!["upgrade", "--cask", package]),
         None | Some("formula") => Ok(vec!["upgrade", package]),

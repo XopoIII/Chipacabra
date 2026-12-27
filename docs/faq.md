@@ -14,6 +14,45 @@ It was built for personal machines — a Windows PC, a MacBook and Linux desktop
 roadmap commitment. The `apps.toml` profile describes personal machines and is never
 part of the repository.
 
+## How does Chipacabra compare to UniGetUI, Topgrade, or using winget/brew directly?
+
+They solve overlapping but different problems:
+
+- **Where [UniGetUI](https://github.com/marticliment/UniGetUI) is stronger today:**
+  UniGetUI is a mature, supported product backed by Devolutions with Authenticode-signed
+  releases, a large community, and a full package-manager catalog for discovering and
+  installing new software (including `.NET Tool`, `vcpkg`, `PowerShell Gallery`, and
+  bundle export/import). If you primarily want a signed GUI storefront over package
+  managers — especially to recommend to non-technical users — UniGetUI is a great choice.
+- **Where Chipacabra takes a different approach:**
+  - **Inventory-first, not manager-first:** Chipacabra starts by scanning what is
+    actually installed on the machine (Windows Uninstall registry, Program Files,
+    AppX/MSIX, macOS `.app` bundles, XDG `.desktop` entries, and standalone executables /
+    AI CLIs on `PATH`). It finds apps installed manually outside `winget` or `brew` and
+    lets you attach verified GitHub Releases via `cpc learn`.
+  - **Covers sources outside package managers:** GitHub Releases, Sparkle appcasts, Mac
+    App Store, Roblox, WSL2 distributions (system managers + global language ecosystems),
+    and a dedicated **System** tab for Windows Update, Windows drivers, macOS
+    `softwareupdate`, Linux distro packages, and `fwupd` firmware.
+  - **Cryptographic verification for direct downloads:** When updating through `winget`
+    or `brew`, Chipacabra invokes the native CLI directly without proxying or replacing
+    it — run `cpc upgrade --dry-run` or check the Inspector to see the exact command. For
+    direct downloads outside package managers, Chipacabra enforces SHA-256, OS signature
+    checks (`WinVerifyTrust`, `codesign` + `spctl`, Sparkle EdDSA), **publisher
+    continuity** (`trust.json` rejects unexpected signer changes or weaker evidence), and
+    optional release cooldowns (`auto_cooldown_days`).
+  - **Safe cleanup with reversible quarantine:** Detects orphaned uninstall entries,
+    broken shortcuts, autostart leftovers, and orphaned app data (classified as `safe`,
+    `review`, or `risky`), moving cleaned items into a quarantine reversible with
+    `cpc undo`.
+  - **Zero telemetry & lightweight native Rust:** No analytics or opt-out telemetry,
+    deterministic `--json` output for scripting, and one shared Rust core powering CLI,
+    TUI, and Tauri GUI (`cargo install chipacabra-cli` builds directly from source).
+- **Vs Topgrade or raw CLI:** Topgrade blindly runs every updater in sequence; raw
+  `winget`/`brew` only know their own packages. Chipacabra gives you a single unified
+  inventory, dry-run execution plans, release notes, per-version `skip`/`pin`, selective
+  unattended rules (`auto = true` + cooldown), and reversible cleanup.
+
 ## Are there signed releases or installers?
 
 Not yet. GitHub Releases attach prebuilt `cpc` CLI archives and desktop GUI packages

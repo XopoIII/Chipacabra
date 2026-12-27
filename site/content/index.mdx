@@ -1,11 +1,11 @@
 ---
 title: "chipacabra documentation"
-description: "A personal-first software updater for Windows and macOS: scans installed software, verifies installers and applies updates from CLI, TUI and GUI."
+description: "An inventory-first software updater for Windows, macOS and Linux: scans installed apps and standalone CLIs, verifies direct installers, shows exact delegated commands, and applies updates from CLI, TUI and GUI."
 template: splash
 editUrl: https://github.com/Xopoiii/Chipacabra/edit/main/site/content/index.mdx
 hero:
   title: chipacabra
-  tagline: A personal-first software updater for Windows, macOS and Linux. Scans what is installed, checks winget, WSL2, Homebrew, Mac App Store, Sparkle and GitHub Releases, verifies every installer and applies updates from the CLI, TUI or desktop GUI.
+  tagline: An inventory-first software updater for Windows, macOS and Linux. Scans what is actually installed — including apps and AI CLIs outside package managers — transparently delegates to winget, brew, apt and WSL2, verifies every direct installer with publisher continuity, and cleans up leftovers through a reversible quarantine.
   image:
     file: ../../assets/icon.svg
     alt: Pixel-art chipacabra mascot
@@ -19,28 +19,33 @@ hero:
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
 <CardGrid>
-  <Card title="Scans what is really installed">
-    Uninstall registry, install directories and AppX/MSIX packages on Windows; `.app`
-    bundles, Spotlight, `system_profiler`, Homebrew and `pkgutil` receipts on macOS.
+  <Card title="Inventory-first, not manager-first">
+    Scans the Windows Uninstall registry, install directories, AppX/MSIX, macOS `.app`
+    bundles, Linux XDG entries, and standalone executables / AI CLIs on `PATH` — even
+    when installed manually outside `winget` or `brew`.
   </Card>
-  <Card title="Uses the providers you already have">
-    `winget` and WSL2 packages (`apt`, `dnf`, `pacman`, `zypper`) on Windows; Homebrew,
-    Mac App Store, Sparkle and GitHub Releases on macOS and everywhere else.
+  <Card title="Beyond package managers">
+    Checks `winget`, Scoop, Chocolatey, WSL2, Homebrew, MacPorts, Flatpak, Snap and
+    language ecosystems alongside GitHub Releases (`cpc learn`), Sparkle, Mac App Store,
+    OS updates, Windows drivers and `fwupd` firmware.
   </Card>
-  <Card title="Verifies every installer">
-    SHA-256 plus Authenticode on Windows; codesign, Gatekeeper and Sparkle EdDSA on macOS.
-    Anything that cannot be verified is refused with a reason.
+  <Card title="Verified installers & transparent execution">
+    Inspect exact delegated commands and verification chains before running
+    (`cpc upgrade --dry-run` and Inspector). Direct downloads enforce SHA-256,
+    Authenticode / codesign + Gatekeeper / Sparkle EdDSA, and publisher continuity
+    (`trust.json`).
   </Card>
-  <Card title="One list, three frontends">
-    The `cpc` CLI, an interactive ratatui TUI and a Tauri/Solid desktop GUI share the same
-    core; the GUI shows native icons, release dates and WSL2 sections.
+  <Card title="One Rust core, three frontends">
+    The `cpc` CLI, interactive ratatui TUI and Tauri/Solid desktop GUI share one native
+    Rust core with deterministic `--json` output and buildable source (`cargo install`).
   </Card>
-  <Card title="Cleans up uninstalls">
-    Uninstaller, AppX removal, leftover registry keys, safe install directories, temp files
-    and shortcuts. Orphaned entries and broken shortcuts become Leftovers.
+  <Card title="Reversible cleanup & quarantine">
+    Finds orphaned uninstall entries, broken shortcuts, autostart leftovers and orphaned
+    app data with risk ratings; moves cleaned items into a quarantine you can undo with
+    `cpc undo`.
   </Card>
   <Card title="Private by default">
-    MIT/Apache-2.0, no telemetry. The `apps.toml` profile describes your machines and is
+    MIT/Apache-2.0, zero telemetry. The `apps.toml` profile describes your machines and is
     never committed.
   </Card>
 </CardGrid>

@@ -87,14 +87,55 @@ pub fn install_binary_at(target: &Path, bytes: &[u8]) -> Result<(), SelfUpdateEr
     }
     let staged = stage_binary(target, bytes)?;
     smoke_test(&staged, "cpc ")?;
-    std::fs::rename(&staged, target).map_err(|error| {
-        let _ = std::fs::remove_file(&staged);
-        SelfUpdateError::Replace(format!(
-            "cannot replace {}: {error}; staged at {}",
-            target.display(),
-            staged.display()
-        ))
-    })
+    replace_at(&staged, target)
+}
+
+/// Installs a verified desktop binary at `target`, replacing an existing file.
+///
+/// Used by CLI/TUI full updates to replace standalone Linux binaries or
+/// `AppImage` executables without running a headless `--version` smoke test.
+///
+/// # Errors
+/// Returns [`SelfUpdateError`] when staging or replacement fails.
+pub fn install_gui_binary_at(target: &Path, bytes: &[u8]) -> Result<(), SelfUpdateError> {
+    if bytes.len() as u64 > MAX_ASSET_BYTES {
+        return Err(SelfUpdateError::TooLarge("update binary"));
+    }
+    let staged = stage_binary(target, bytes)?;
+    replace_at(&staged, target)
+}
+
+/// Replaces `target` with `staged`, moving aside a locked executable on Windows.
+fn replace_at(staged: &Path, target: &Path) -> Result<(), SelfUpdateError> {
+    if std::fs::rename(staged, target).is_ok() {
+        return Ok(());
+    }
+    #[cfg(windows)]
+    {
+        if let Some(parent) = target.parent() {
+            let name = target
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("cpc.exe");
+            let old = parent.join(format!(".{name}.old-{}", std::process::id()));
+            let _ = std::fs::remove_file(&old);
+            if std::fs::rename(target, &old).is_ok() {
+                if std::fs::rename(staged, target).is_ok() {
+                    let _ = std::fs::remove_file(&old);
+                    return Ok(());
+                }
+                let _ = std::fs::rename(&old, target);
+            }
+        }
+    }
+    let error = std::fs::rename(staged, target).err();
+    let _ = std::fs::remove_file(staged);
+    Err(SelfUpdateError::Replace(format!(
+        "cannot replace {}: {}; staged at {}",
+        target.display(),
+        error.map_or_else(|| "unknown error".to_owned(), |err| err.to_string()),
+        staged.display()
+    )))
 }
 
 /// Replaces the running desktop binary after its signed asset was verified.

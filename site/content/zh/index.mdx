@@ -1,11 +1,11 @@
 ---
 title: "chipacabra 文档"
-description: "面向 Windows 和 macOS 的个人优先软件更新工具：扫描已安装软件，验证安装程序，并从 CLI、TUI 和 GUI 应用更新。"
+description: "面向 Windows、macOS 和 Linux 的本机清单优先软件更新工具：扫描已安装应用与独立 CLI，透明展示底层命令，验证直连安装程序，并通过 CLI、TUI 和 GUI 应用更新。"
 template: splash
 editUrl: https://github.com/Xopoiii/Chipacabra/edit/main/site/content/zh/index.mdx
 hero:
   title: chipacabra
-  tagline: 面向 Windows、macOS 和 Linux 的个人优先软件更新工具。扫描已安装软件，检查 winget、WSL2、Homebrew、Mac App Store、Sparkle 和 GitHub Releases，验证每个安装程序，并从 CLI、TUI 或桌面 GUI 应用更新。
+  tagline: 面向 Windows、macOS 和 Linux 的本机清单优先软件更新工具。先扫描真实已安装软件与独立 AI CLI，透明委托 winget、brew、apt 与 WSL2，对每个直连安装程序验证签名与发布者连续性，并通过可撤销隔离区清理残留。
   image:
     file: ../../../assets/icon.svg
     alt: chipacabra 像素风吉祥物
@@ -19,28 +19,28 @@ hero:
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
 <CardGrid>
-  <Card title="扫描真正安装的内容">
-    Windows 上的 Uninstall 注册表、安装目录和 AppX/MSIX 包；macOS 上的 `.app` 包、
-    Spotlight、`system_profiler`、Homebrew 和 `pkgutil` 安装收据。
+  <Card title="清单优先，而非包管理器优先">
+    扫描 Windows Uninstall 注册表、安装目录与 AppX/MSIX、macOS `.app` 包、Linux XDG
+    条目以及 `PATH` 中的独立可执行文件与 AI CLI — 即使绕过 `winget` 或 `brew` 手动安装也能发现。
   </Card>
-  <Card title="使用你已有的来源">
-    Windows 上的 `winget` 和 WSL2 软件包（`apt`、`dnf`、`pacman`、`zypper`）；macOS
-    和其他地方可用的 Homebrew、Mac App Store、Sparkle 和 GitHub Releases。
+  <Card title="超越包管理器">
+    统一检查 `winget`、Scoop、Chocolatey、WSL2、Homebrew、MacPorts、Flatpak、Snap、
+    语言生态以及 GitHub Releases（`cpc learn`）、Sparkle、Mac App Store、系统更新、Windows 驱动与 `fwupd` 固件。
   </Card>
-  <Card title="验证每个安装程序">
-    Windows 上做 SHA-256 和 Authenticode；macOS 上做 codesign、Gatekeeper 和 Sparkle
-    EdDSA。无法验证的内容会被拒绝并说明原因。
+  <Card title="透明执行与安装前验证">
+    运行前可查看确切底层命令与验证链（`cpc upgrade --dry-run` 与检查器）。直连下载强制校验
+    SHA-256、Authenticode / codesign + Gatekeeper / Sparkle EdDSA 及发布者连续性（`trust.json`）。
   </Card>
-  <Card title="一个列表，三个前端">
-    `cpc` CLI、交互式 ratatui TUI 和 Tauri/Solid 桌面 GUI 共享同一个核心；GUI 显示原生
-    图标、发布日期和 WSL2 区域。
+  <Card title="一套 Rust 核心，三种前端">
+    `cpc` CLI、交互式 ratatui TUI 与 Tauri/Solid 桌面 GUI 共享同一个原生 Rust 核心，提供确定性
+    `--json` 输出并支持从源码构建（`cargo install`）。
   </Card>
-  <Card title="卸载后清理干净">
-    卸载程序、AppX 移除、残留注册表键、安全的安装目录、临时文件和快捷方式。孤立条目
-    和损坏的快捷方式进入 Leftovers。
+  <Card title="可撤销清理与隔离区">
+    发现孤立卸载条目、损坏快捷方式、自启动残留与应用数据残留并标注风险级别；移入隔离区，随时可用
+    `cpc undo` 恢复。
   </Card>
   <Card title="默认私有">
-    MIT/Apache-2.0，无遥测。`apps.toml` 配置文件描述你的机器，永远不会提交。
+    MIT/Apache-2.0，零遥测。`apps.toml` 配置文件描述你的机器，永远不会提交。
   </Card>
 </CardGrid>
 

@@ -162,13 +162,16 @@ pub(crate) fn show(profile_path: &Path, package: &str, json: bool) -> Result<()>
         }
         bail!("no update offered for package {package}");
     };
+    let profile = Profile::load_or_default(profile_path)?;
+    let plan = chipacabra_core::ops::upgrade_plan(&profile, update);
     let security = results.security.get(&update_key(update));
     if json {
         let mut value = serde_json::to_value(update)?;
-        if let Some(info) = security
-            && let Some(object) = value.as_object_mut()
-        {
-            object.insert("security".to_owned(), serde_json::to_value(info)?);
+        if let Some(object) = value.as_object_mut() {
+            object.insert("plan".to_owned(), serde_json::to_value(&plan)?);
+            if let Some(info) = security {
+                object.insert("security".to_owned(), serde_json::to_value(info)?);
+            }
         }
         println!("{}", serde_json::to_string_pretty(&value)?);
         return Ok(());
@@ -187,6 +190,7 @@ pub(crate) fn show(profile_path: &Path, package: &str, json: bool) -> Result<()>
     if let Some(url) = &update.release_url {
         println!("release: {url}");
     }
+    crate::upgrade_plan::print_show_plan(&plan);
     if let Some(notes) = &update.release_notes {
         println!();
         println!(
@@ -246,15 +250,23 @@ pub(crate) fn unskip(profile_path: &Path, package: &str) -> Result<()> {
     Ok(())
 }
 
-/// Installs selected updates.
-pub(crate) fn upgrade(
-    profile_path: &Path,
-    id: Option<&str>,
-    all: bool,
-    auto: bool,
-    close_blockers: bool,
-) -> Result<()> {
-    if !all && !auto && id.is_none() {
+/// Options controlling `cpc upgrade`.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "options mirror the independent CLI flags of cpc upgrade"
+)]
+pub(crate) struct UpgradeOptions<'a> {
+    pub(crate) id: Option<&'a str>,
+    pub(crate) all: bool,
+    pub(crate) auto: bool,
+    pub(crate) dry_run: bool,
+    pub(crate) json: bool,
+    pub(crate) close_blockers: bool,
+}
+
+/// Installs selected updates (or prints the exact execution plan on `--dry-run`).
+pub(crate) fn upgrade(profile_path: &Path, options: UpgradeOptions<'_>) -> Result<()> {
+    if !options.all && !options.auto && options.id.is_none() {
         bail!("pass --id <package>, --all or --auto");
     }
     let profile = Profile::load_or_default(profile_path)?;
@@ -268,18 +280,34 @@ pub(crate) fn upgrade(
     for update in &results.updates {
         let allowed_auto =
             profile.allows_auto_with(update, results.hints.get(&update_key(update)), today);
-        let matched = all || (auto && allowed_auto) || id == Some(update.package.as_str());
+        let matched = options.all
+            || (options.auto && allowed_auto)
+            || options.id == Some(update.package.as_str());
         if !matched {
             continue;
         }
         if update.is_pending_reboot() {
-            println!(
-                "restart pending: {} ({}) is already installed — restart to finish",
-                update.app.name, update.package
-            );
+            if !options.json {
+                println!(
+                    "restart pending: {} ({}) is already installed — restart to finish",
+                    update.app.name, update.package
+                );
+            }
             continue;
         }
         selected.push(update.clone());
+    }
+    if options.dry_run {
+        let items = crate::upgrade_plan::build_items(&profile, &selected);
+        if items.is_empty() && !options.json {
+            if results.errors.is_empty() {
+                println!("nothing to upgrade");
+                return Ok(());
+            }
+            bail!("cannot check every provider");
+        }
+        crate::upgrade_plan::print_plan(&items, options.json)?;
+        return Ok(());
     }
     if selected.is_empty() {
         if results.errors.is_empty() {
@@ -306,6 +334,7 @@ pub(crate) fn upgrade(
         }
         _ => {}
     };
+    let close_blockers = options.close_blockers;
     let mut confirm_blockers = |blockers: &[chipacabra_core::blockers::Blocker]| {
         println!(
             "blocked by: {}",

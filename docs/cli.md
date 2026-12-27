@@ -21,12 +21,12 @@ profile file is treated as an empty profile.
 | `cpc --version` | Prints the version. |
 | `cpc scan [--json]` (alias `cpc apps`) | Lists installed applications. The table is tab-separated: name, version, source, detail. `--json` prints the full inventory JSON. `--unmanaged` keeps only apps no provider or profile rule can update. |
 | `cpc check [--json]` | Runs every configured provider and prints offered updates and cleanup leftovers. `--json` prints the snapshot (with unmanaged apps and error strings). Saves `last-check.json`. Exits 10 when updates are available, 1 when a provider failed, 0 otherwise. |
-| `cpc show <package> [--json]` | Prints release details and notes for one offered update: versions, release date, link and notes. `--json` prints the update as JSON. |
+| `cpc show <package> [--json]` | Prints release details, execution/verification plan and notes for one offered update: versions, release date, link, underlying command or download mechanism, verification checks and notes. `--json` prints the update with its `plan` as JSON. |
 | `cpc skip <package>` | Adds the offered version to the rule's `skip` list in the profile and pushes it when Gist sync is enabled; a newer version is offered again. |
 | `cpc unskip <package>` | Clears skipped versions for rules whose `id` matches the package and pushes the profile when Gist sync is enabled. |
-| `cpc upgrade --id <package>` | Runs `check`, then installs the update whose package id matches. |
-| `cpc upgrade --all` | Runs `check`, then installs every offered update one by one. |
-| `cpc upgrade --auto` | Installs only updates allowed by a matching rule with `auto = true`. |
+| `cpc upgrade --id <package> [--dry-run] [--json]` | Runs `check`, then installs the update whose package id matches (or prints its exact execution and verification plan with `--dry-run`). |
+| `cpc upgrade --all [--dry-run] [--json]` | Runs `check`, then installs every offered update one by one (or previews the plan with `--dry-run`). |
+| `cpc upgrade --auto [--dry-run] [--json]` | Installs only updates allowed by a matching rule with `auto = true` (or previews the plan with `--dry-run`). |
 | `cpc self-update [--check] [--yes] [--json]` | Checks the signed release manifest for a newer `cpc` (Windows, macOS and Linux), downloads the CLI archive, verifies its SHA-256 and Minisign signature and atomically replaces the running binary. `--check` only reports availability and exits 10 when an update exists; non-interactive installs require `--yes`; development builds are refused. |
 | `cpc auto [--mode notify\|auto]` | Unattended scheduled entry point: saves the snapshot, then notifies about available updates (`notify`, default) or installs allowlisted ones and notifies the result (`auto`). |
 | `cpc auth login [--token-stdin]` / `status` / `logout` | Signs in with GitHub Device Flow or a personal access token from stdin, shows the account and API quota, or removes the stored token. |
@@ -55,6 +55,9 @@ the GitHub API and must have a release asset for this platform before a rule is 
   is stored in `assets` under the current `os-arch` key, leaving other platforms
   untouched.
 - `cpc upgrade` requires one of `--id`, `--all` or `--auto`; flags can be combined.
+  `--dry-run` prints the exact delegated command (or direct-download mechanism),
+  elevation requirement and verification chain for every selected update without
+  installing anything; add `--json` for machine-readable output.
   `--allow-publisher-change` and `--allow-weaker-evidence` confirm manual installs whose
   publisher identity or cryptographic evidence is weaker than the previous verified
   release; automatic runs never accept either change.

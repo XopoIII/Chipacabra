@@ -10,11 +10,11 @@ use std::sync::mpsc::Sender;
 use std::thread;
 
 use chipacabra_app::removal::UninstallSelection;
+use chipacabra_app::self_update::FullUpdatePlan;
 use chipacabra_app::{AppEvent, CheckMode, CheckRequest, OperationContext};
 use chipacabra_core::automation::ScheduleMode;
 use chipacabra_core::config::Profile;
 use chipacabra_core::model::{AppUpdate, InstalledApp};
-use chipacabra_core::self_update::AvailableUpdate;
 
 use super::model::{OperationResult, WorkerEvent};
 
@@ -373,22 +373,19 @@ pub(super) fn spawn_schedule_update(
     });
 }
 
-/// Checks whether a newer `cpc` release is available in the background.
+/// Checks whether a newer `cpc` or desktop GUI release is available in the background.
 pub(super) fn spawn_self_update_check(tx: Sender<WorkerEvent>) {
     thread::spawn(move || {
-        let result = chipacabra_app::self_update::check_cli(env!("CARGO_PKG_VERSION"));
+        let result = chipacabra_app::self_update::check_full_from_cli(env!("CARGO_PKG_VERSION"));
         let _ = tx.send(WorkerEvent::SelfUpdateChecked(result));
     });
 }
 
-/// Downloads, verifies and installs a `cpc` update in the background.
-pub(super) fn spawn_self_update_install(update: AvailableUpdate, tx: Sender<WorkerEvent>) {
+/// Downloads, verifies and installs all components in `plan` in the background.
+pub(super) fn spawn_self_update_install(plan: FullUpdatePlan, tx: Sender<WorkerEvent>) {
     thread::spawn(move || {
-        let result = chipacabra_app::self_update::install_cli(&update, &mut |progress| {
-            let _ = tx.send(WorkerEvent::SelfUpdateProgress {
-                downloaded: progress.downloaded,
-                total: progress.total,
-            });
+        let result = chipacabra_app::self_update::install_full_from_cli(&plan, &mut |event| {
+            let _ = tx.send(WorkerEvent::SelfUpdateProgress(event));
         });
         let _ = tx.send(WorkerEvent::SelfUpdateInstalled(result));
     });

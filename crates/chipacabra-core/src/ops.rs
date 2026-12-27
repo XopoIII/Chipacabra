@@ -36,6 +36,7 @@ mod check_stages;
 #[cfg(windows)]
 mod coverage;
 mod learn;
+mod plan;
 mod remove;
 mod up_to_date;
 
@@ -51,6 +52,7 @@ pub use learn::{
     parse_repo_ref, preview_github, search_github, search_winget, unmanaged_apps,
     unmanaged_apps_with_updates, unmanaged_details, unmanaged_reason, unmanaged_reason_message,
 };
+pub use plan::{UpgradePlan, upgrade_plan};
 pub use remove::uninstall_update;
 #[cfg(test)]
 use up_to_date::up_to_date_apps;

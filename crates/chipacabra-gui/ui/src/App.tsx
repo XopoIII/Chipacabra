@@ -1,7 +1,6 @@
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import CircleArrowUp from "lucide-solid/icons/circle-arrow-up";
 import LoaderCircle from "lucide-solid/icons/loader-circle";
 import TriangleAlert from "lucide-solid/icons/triangle-exclamation-point";
 import {
@@ -30,6 +29,7 @@ import type {
   DoctorCheck,
   DoctorFixReport,
   FailedUpdate,
+  FullUpdateOutcome,
   GistSummary,
   GithubStatus,
   GroupMode,
@@ -119,6 +119,7 @@ import { CleanupView } from "./components/CleanupView";
 import {
   BatchUninstallDialog,
   DoctorDialog,
+  SelfUpdateDialog,
   SettingsDialog,
   SourceDialog,
   UninstallDialog,
@@ -133,18 +134,6 @@ const ACTIVITY_LIMIT = 200;
 
 function conflictKey(conflict: SyncConflict): string {
   return `${conflict.provider}\u0000${conflict.distro ?? ""}\u0000${conflict.name}`;
-}
-
-function selfUpdateProgressLabel(progress: SelfUpdateProgress): string {
-  if (progress.total != null && progress.total > 0) {
-    const percent = Math.min(100, Math.round((progress.downloaded / progress.total) * 100));
-    return t("selfUpdate.progress", {
-      percent,
-      downloaded: formatBytes(progress.downloaded),
-      total: formatBytes(progress.total),
-    });
-  }
-  return t("selfUpdate.progressUnknown", { downloaded: formatBytes(progress.downloaded) });
 }
 
 function App() {
@@ -253,6 +242,7 @@ function App() {
   const [doctorFixReport, setDoctorFixReport] = createSignal<DoctorFixReport | null>(null);
   const [doctorFixError, setDoctorFixError] = createSignal<string | null>(null);
   const [settingsOpen, setSettingsOpen] = createSignal(false);
+  const [updateDialogOpen, setUpdateDialogOpen] = createSignal(false);
   const [selfUpdate, setSelfUpdate] = createSignal<SelfUpdateInfo | null>(null);
   const [selfUpdateBusy, setSelfUpdateBusy] = createSignal(false);
   const [selfUpdateMessage, setSelfUpdateMessage] = createSignal<string | null>(null);
@@ -260,7 +250,6 @@ function App() {
   const [selfUpdateProgress, setSelfUpdateProgress] = createSignal<SelfUpdateProgress | null>(
     null,
   );
-  const [selfUpdateDismissed, setSelfUpdateDismissed] = createSignal(false);
   const [cliUpdate, setCliUpdate] = createSignal<CliUpdateInfo | null>(null);
   const [cliUpdateBusy, setCliUpdateBusy] = createSignal(false);
   const [cliUpdateMessage, setCliUpdateMessage] = createSignal<string | null>(null);
@@ -1335,9 +1324,7 @@ function App() {
     try {
       const result = await invoke<SelfUpdateInfo | null>("self_update_check");
       setSelfUpdate(result);
-      if (result) {
-        setSelfUpdateDismissed(false);
-      } else if (manual) {
+      if (!result && manual) {
         setSelfUpdateMessage(t("settings.selfUpdateUpToDate"));
       }
     } catch (error) {
@@ -1355,6 +1342,27 @@ function App() {
       await invoke("self_update_install");
       setSelfUpdate(null);
       setSelfUpdateMessage(t("settings.selfUpdateInstalled"));
+    } catch (error) {
+      setSelfUpdateError(String(error));
+    } finally {
+      setSelfUpdateBusy(false);
+      setSelfUpdateProgress(null);
+    }
+  }
+
+  async function installFullUpdate() {
+    setSelfUpdateBusy(true);
+    setSelfUpdateError(null);
+    setSelfUpdateMessage(null);
+    setSelfUpdateProgress(null);
+    try {
+      const outcome = await invoke<FullUpdateOutcome | undefined>("full_update_install");
+      if (outcome?.cliUpdated || !outcome) setCliUpdate(null);
+      if (outcome?.guiUpdated || !outcome) setSelfUpdate(null);
+      setSelfUpdateMessage(t("updateDialog.done"));
+      if (outcome && !outcome.restarted) {
+        setUpdateDialogOpen(false);
+      }
     } catch (error) {
       setSelfUpdateError(String(error));
     } finally {
@@ -2168,7 +2176,8 @@ function App() {
       return;
     }
     if (event.key === "Escape") {
-      if (settingsOpen()) setSettingsOpen(false);
+      if (updateDialogOpen() && !selfUpdateBusy()) setUpdateDialogOpen(false);
+      else if (settingsOpen()) setSettingsOpen(false);
       else if (doctorOpen()) setDoctorOpen(false);
       else if (wslDetailsOpen()) setWslDetailsOpen(false);
       else if (sourceDialog().open) closeSourceDialog();
@@ -2214,8 +2223,8 @@ function App() {
   track(
     listen<SelfUpdateProgress>("self-update-progress", (event) => {
       const payload = event.payload;
+      setSelfUpdateProgress(payload);
       if (payload.source === "cli") setCliUpdateProgress(payload);
-      else setSelfUpdateProgress(payload);
     }),
   );
   track(
@@ -2459,6 +2468,13 @@ function App() {
         doctorOpen={doctorOpen()}
         onOpenDoctor={() => setDoctorOpen(true)}
         onOpenSettings={openSettings}
+        updateAvailableVersion={selfUpdate()?.version ?? cliUpdate()?.version ?? null}
+        updateBusy={selfUpdateBusy() || cliUpdateBusy()}
+        onOpenUpdate={() => {
+          setSelfUpdateError(null);
+          setSelfUpdateMessage(null);
+          setUpdateDialogOpen(true);
+        }}
       />
 
       <main class="workspace">
@@ -2488,46 +2504,6 @@ function App() {
         />
 
         <div class="stage">
-          <Show when={!selfUpdateDismissed() ? selfUpdate() : null}>
-            {(update) => (
-              <div class="notice ok self-update-banner" role="status">
-                <span class="notice-icon">
-                  <CircleArrowUp class="icon-svg" aria-hidden="true" />
-                </span>
-                <span class="notice-body">
-                  <span class="notice-title">
-                    {t("banner.selfUpdateTitle", { version: update().version })}
-                  </span>
-                  <span class="notice-text">
-                    {selfUpdateBusy() && selfUpdateProgress()
-                      ? selfUpdateProgressLabel(selfUpdateProgress()!)
-                      : t("banner.selfUpdateText", { version: update().version })}
-                  </span>
-                  <span class="notice-actions">
-                    <button
-                      class="btn btn-sm btn-primary"
-                      type="button"
-                      disabled={selfUpdateBusy()}
-                      onClick={() => void installSelfUpdate()}
-                    >
-                      {selfUpdateBusy()
-                        ? t("banner.selfUpdateInstalling")
-                        : t("banner.selfUpdateInstall")}
-                    </button>
-                    <button
-                      class="btn btn-sm"
-                      type="button"
-                      disabled={selfUpdateBusy()}
-                      onClick={() => setSelfUpdateDismissed(true)}
-                    >
-                      {t("banner.dismiss")}
-                    </button>
-                  </span>
-                </span>
-              </div>
-            )}
-          </Show>
-
           <Show when={blocked().length > 0}>
             <div class="notice warning">
               <span class="notice-icon">
@@ -3136,6 +3112,21 @@ function App() {
         onCheckCliUpdate={() => void checkCliUpdate()}
         onInstallCliUpdate={() => void installCliUpdate()}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      <SelfUpdateDialog
+        open={updateDialogOpen()}
+        selfUpdate={selfUpdate()}
+        cliUpdate={cliUpdate()}
+        busy={selfUpdateBusy() || cliUpdateBusy()}
+        progress={selfUpdateProgress()}
+        error={selfUpdateError()}
+        message={selfUpdateMessage()}
+        onInstall={() => void installFullUpdate()}
+        onOpenUrl={(url) => void openExternalUrl(url)}
+        onClose={() => {
+          if (!selfUpdateBusy() && !cliUpdateBusy()) setUpdateDialogOpen(false);
+        }}
       />
 
       <DoctorDialog

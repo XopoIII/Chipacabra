@@ -138,7 +138,7 @@ async fn check_updates(
                 );
             });
             let _ = chipacabra_core::state::CheckSnapshot::from_report(&report).save();
-            let view = checks::check_view(&report, sync_error, check_id, wsl_pending);
+            let view = checks::check_view(&profile, &report, sync_error, check_id, wsl_pending);
             let packages = if cfg!(target_os = "linux") {
                 report.system_packages.clone()
             } else {
@@ -183,6 +183,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .setup(|app| {
             let _ = chipacabra_core::journal::recover_interrupted();
             chipacabra_core::quarantine::prune_defaults();
+            let mut settings = chipacabra_core::gui_settings::load();
+            let running = env!("CARGO_PKG_VERSION");
+            if settings.gui_version.as_deref() != Some(running) {
+                settings.gui_version = Some(running.to_owned());
+                let _ = chipacabra_core::gui_settings::save(&settings);
+            }
             tray::setup(app.handle())?;
             Ok(())
         })
@@ -247,6 +253,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             removal::clean_leftovers,
             self_update_cmd::self_update_check,
             self_update_cmd::self_update_install,
+            self_update_cmd::full_update_install,
             self_update_cmd::cli_update_check,
             self_update_cmd::cli_update_install
         ])

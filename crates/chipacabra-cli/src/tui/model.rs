@@ -1,6 +1,7 @@
 //! Shared state, modal, worker-event and mouse hit-test types for the TUI.
 
 use chipacabra_app::cleanup::LeftoverChoice;
+use chipacabra_app::self_update::{FullInstallOutcome, FullUpdatePlan, UpdateStepEvent};
 use chipacabra_app::settings::SyncInfo;
 use chipacabra_app::{
     AppEvent, BatchUninstallPlan, CheckResults, DoctorFixReport, InstallSummary,
@@ -15,7 +16,6 @@ use chipacabra_core::maintenance::MaintenanceAction;
 use chipacabra_core::matching::RepoMatch;
 use chipacabra_core::ops::PackageCandidate;
 use chipacabra_core::providers::github::RepoPreview;
-use chipacabra_core::self_update::AvailableUpdate;
 use ratatui::layout::Rect;
 
 use super::i18n::{Language, Locale};
@@ -378,16 +378,11 @@ pub(super) enum WorkerEvent {
     /// Scheduler action completed.
     ScheduleUpdated(Result<(String, ScheduleStatus), String>),
     /// Background self-update check finished.
-    SelfUpdateChecked(Result<Option<AvailableUpdate>, String>),
-    /// Background self-update download progress.
-    SelfUpdateProgress {
-        /// Bytes downloaded so far.
-        downloaded: u64,
-        /// Total archive size when known.
-        total: Option<u64>,
-    },
+    SelfUpdateChecked(Result<Option<FullUpdatePlan>, String>),
+    /// Background self-update step progress.
+    SelfUpdateProgress(UpdateStepEvent),
     /// Background self-update install finished.
-    SelfUpdateInstalled(Result<(), String>),
+    SelfUpdateInstalled(Result<FullInstallOutcome, String>),
     /// Mid-operation progress or item result.
     Event(AppEvent),
     /// A mutating operation finished.
@@ -431,6 +426,10 @@ pub(super) enum HitTarget {
     SecondaryAction,
     /// Tertiary action bar button (Uninstall in Updates).
     TertiaryAction,
+    /// Primary install/retry button inside the self-update modal.
+    SelfUpdateInstall,
+    /// Close button inside the self-update modal.
+    SelfUpdateClose,
 }
 
 /// Collection of clickable regions for the most recently drawn frame.

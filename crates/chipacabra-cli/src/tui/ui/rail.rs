@@ -10,7 +10,7 @@ use super::icons::{self, SELECTED};
 use super::{SPINNER, brand_ui};
 use crate::tui::app::App;
 use crate::tui::app::doctor::DoctorHealth;
-use crate::tui::i18n::{t, t_fmt};
+use crate::tui::i18n::t;
 use crate::tui::model::{HitMap, HitTarget, Section};
 
 /// Draws the left Navigation Rail on wide terminals (`>= 96` cols).
@@ -28,13 +28,14 @@ pub(super) fn draw_rail(frame: &mut Frame, area: Rect, app: &App, hits: &mut Hit
         return;
     }
 
-    let footer_height = if app.available_self_update().is_some() {
-        6
+    let footer_height = 5;
+    let has_update = app.available_self_update().is_some();
+    let show_mascot = inner.height >= footer_height + 14 && inner.width >= 13;
+    let brand_height = if show_mascot {
+        if has_update { 9 } else { 8 }
     } else {
-        5
+        3
     };
-    let show_mascot = inner.height >= footer_height + 13 && inner.width >= 13;
-    let brand_height = if show_mascot { 8 } else { 3 };
     let [brand_area, nav_area, _, footer_area] = Layout::vertical([
         Constraint::Length(brand_height),
         Constraint::Length(5),
@@ -43,14 +44,16 @@ pub(super) fn draw_rail(frame: &mut Frame, area: Rect, app: &App, hits: &mut Hit
     ])
     .areas(inner);
 
-    draw_brand(frame, brand_area, app, show_mascot);
+    draw_brand(frame, brand_area, app, show_mascot, hits);
     draw_nav_items(frame, nav_area, app, hits);
     draw_rail_footer(frame, footer_area, app, hits);
 }
 
-/// Draws the pixel-art Chupacabra brand block at the top of the Rail.
-fn draw_brand(frame: &mut Frame, area: Rect, app: &App, show_mascot: bool) {
+/// Draws the pixel-art Chupacabra brand block at the top of the Rail,
+/// including the clickable update badge when a newer release is available.
+fn draw_brand(frame: &mut Frame, area: Rect, app: &App, show_mascot: bool, hits: &mut HitMap) {
     let theme = app.theme();
+    let update = app.available_self_update();
     let lines = if show_mascot {
         let mut out = brand_ui::mascot_lines(area.width, app.theme_mode(), app.icon_color(), theme);
         let title = "Chipacabra";
@@ -62,18 +65,71 @@ fn draw_brand(frame: &mut Frame, area: Rect, app: &App, show_mascot: bool) {
             Span::styled(title, theme.strong()),
             Span::styled(ver, theme.muted()),
         ]));
+        if let Some(plan) = update {
+            let badge = format!(" {} v{} ", icons::UPDATE, plan.version());
+            let badge_w = crate::tui::format::display_width(&badge);
+            let badge_pad = usize::from(area.width).saturating_sub(usize::from(badge_w)) / 2;
+            let badge_y = area.y.saturating_add(out.len() as u16);
+            if badge_y < area.y.saturating_add(area.height) {
+                hits.push(
+                    Rect::new(
+                        area.x.saturating_add(badge_pad as u16),
+                        badge_y,
+                        badge_w.min(area.width),
+                        1,
+                    ),
+                    HitTarget::SelfUpdate,
+                );
+            }
+            out.push(Line::from(vec![
+                Span::raw(" ".repeat(badge_pad)),
+                Span::styled(
+                    badge,
+                    Style::new()
+                        .fg(theme.on_accent)
+                        .bg(theme.fresh)
+                        .add_modifier(Modifier::BOLD),
+                ),
+            ]));
+        }
         out
     } else {
+        let mut ver_spans = vec![Span::styled(
+            format!("    v{}", env!("CARGO_PKG_VERSION")),
+            theme.muted(),
+        )];
+        if let Some(plan) = update {
+            let badge = format!(" {} v{} ", icons::UPDATE, plan.version());
+            let ver_w =
+                crate::tui::format::display_width(&format!("    v{} ", env!("CARGO_PKG_VERSION")));
+            let badge_w = crate::tui::format::display_width(&badge);
+            if area.height >= 2 {
+                hits.push(
+                    Rect::new(
+                        area.x.saturating_add(ver_w),
+                        area.y.saturating_add(1),
+                        badge_w.min(area.width.saturating_sub(ver_w)),
+                        1,
+                    ),
+                    HitTarget::SelfUpdate,
+                );
+            }
+            ver_spans.push(Span::raw(" "));
+            ver_spans.push(Span::styled(
+                badge,
+                Style::new()
+                    .fg(theme.on_accent)
+                    .bg(theme.fresh)
+                    .add_modifier(Modifier::BOLD),
+            ));
+        }
         vec![
             Line::from(vec![
                 Span::styled(" cp ", theme.pill_active()),
                 Span::raw(" "),
                 Span::styled("Chipacabra", theme.strong()),
             ]),
-            Line::from(Span::styled(
-                format!("    v{}", env!("CARGO_PKG_VERSION")),
-                theme.muted(),
-            )),
+            Line::from(ver_spans),
         ]
     };
     frame.render_widget(Paragraph::new(lines), area);
@@ -205,25 +261,6 @@ fn draw_rail_footer(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap)
         y = y.saturating_add(1);
     }
 
-    if let Some(update) = app.available_self_update()
-        && y < max_y
-    {
-        let rect = Rect::new(area.x, y, area.width, 1);
-        hits.push(rect, HitTarget::SelfUpdate);
-        let version = format!("v{}", update.version());
-        frame.render_widget(
-            Paragraph::new(Line::from(vec![
-                footer_icon(icons::UPDATE, theme.fresh),
-                Span::styled(
-                    t_fmt(locale, "nav.selfUpdate", &[("version", &version)]),
-                    Style::new().fg(theme.fresh).add_modifier(Modifier::BOLD),
-                ),
-            ])),
-            rect,
-        );
-        y = y.saturating_add(1);
-    }
-
     if y < max_y {
         let rect = Rect::new(area.x, y, area.width, 1);
         hits.push(rect, HitTarget::Undo);
@@ -307,18 +344,16 @@ pub(super) fn draw_top_tabs(frame: &mut Frame, area: Rect, app: &App, hits: &mut
         spans.push(Span::styled(label, style));
     }
     if let Some(update) = app.available_self_update() {
-        let version = format!("v{}", update.version());
-        let update_label = format!(
-            " {} {} ",
-            icons::UPDATE,
-            t_fmt(locale, "nav.selfUpdate", &[("version", &version)])
-        );
+        let update_label = format!(" {} v{} ", icons::UPDATE, update.version());
         let update_w = crate::tui::format::display_width(&update_label);
         hits.push(Rect::new(x, area.y, update_w, 1), HitTarget::SelfUpdate);
         x = x.saturating_add(update_w);
         spans.push(Span::styled(
             update_label,
-            Style::new().fg(theme.fresh).add_modifier(Modifier::BOLD),
+            Style::new()
+                .fg(theme.on_accent)
+                .bg(theme.fresh)
+                .add_modifier(Modifier::BOLD),
         ));
     }
     let doctor_label = format!(" [d] {} ", t(locale, "nav.doctor"));

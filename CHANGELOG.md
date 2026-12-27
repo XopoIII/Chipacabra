@@ -6,6 +6,13 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.0 - 2026-12-27
+
+### Features
+- Added a unified one-click update indicator directly in the brand header (next to the Chipacabra logo, name and version) across both desktop GUI and TUI, replacing separate banners and footer links.
+- Added full cross-platform self-update orchestration (`chipacabra-core::self_update::locate`, `gui_install`, `chipacabra-app::self_update::full`): clicking Install in GUI, TUI, or running `cpc self-update` now updates every installed component (both desktop GUI and `cpc` CLI/TUI) across macOS, Windows, and Linux (standalone, `.deb`, and `.AppImage`), with step-by-step progress, clickable TUI modal buttons, and automatic restart in both GUI and TUI (`--cli-only` remains available in CLI).
+- Added transparent execution and verification plans across CLI (`cpc upgrade --dry-run`), TUI Inspector, and desktop GUI Inspector showing the exact update mechanism, command, admin requirement, and cryptographic checks before installing any update.
+
 ## v0.23.5 - 2026-12-27
 
 ### Features

@@ -6,7 +6,9 @@
 //! accepted for URLs under the project's release download prefix.
 
 mod archive;
+pub mod gui_install;
 mod install;
+pub mod locate;
 pub mod manifest;
 
 use std::time::Duration;
@@ -17,9 +19,14 @@ use crate::download::read_body_with_progress;
 use crate::providers::ProviderError;
 
 pub use archive::{extract_binary, extract_gui_binary};
+pub use gui_install::install_gui_package;
 pub use install::{
     download_update, download_update_with_progress, install_binary, install_binary_at,
-    install_gui_binary,
+    install_gui_binary, install_gui_binary_at,
+};
+pub use locate::{
+    GuiInstallKind, InstalledCli, InstalledGui, cli_version, locate_cli, locate_cli_path,
+    locate_gui, parse_cli_version,
 };
 pub use manifest::{
     AvailableUpdate, MANIFEST_NAME, ManifestAsset, ManifestError, PUBLIC_KEY, RELEASE_BASE_URL,
@@ -213,7 +220,10 @@ pub fn fetch_gui_update(
 }
 
 /// Fetches and verifies the signed release manifest from `base_url`.
-fn fetch_manifest(public_key: &str, base_url: &str) -> Result<ReleaseManifest, SelfUpdateError> {
+pub fn fetch_manifest(
+    public_key: &str,
+    base_url: &str,
+) -> Result<ReleaseManifest, SelfUpdateError> {
     let agent = metadata_agent();
     let base = base_url.trim_end_matches('/');
     let manifest_url = format!("{base}/{MANIFEST_NAME}");

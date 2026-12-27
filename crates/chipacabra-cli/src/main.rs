@@ -7,6 +7,7 @@ mod profile_cmds;
 mod self_update_cmd;
 mod tools;
 mod tui;
+mod upgrade_plan;
 
 use anyhow::Result;
 use chipacabra_core::config::Profile;
@@ -72,6 +73,12 @@ enum Command {
         /// Upgrade only updates whose profile rule has `auto = true`.
         #[arg(long)]
         auto: bool,
+        /// Show the exact execution and verification plan without installing.
+        #[arg(long)]
+        dry_run: bool,
+        /// Print the dry-run plan as machine-readable JSON.
+        #[arg(long)]
+        json: bool,
         /// Close processes blocking the update and retry once.
         #[arg(long)]
         close_blockers: bool,
@@ -82,7 +89,7 @@ enum Command {
         #[arg(long)]
         allow_weaker_evidence: bool,
     },
-    /// Checks for or installs updates of the cpc CLI itself.
+    /// Checks for or installs updates of Chipacabra (cpc CLI and desktop GUI).
     SelfUpdate {
         /// Only report whether a newer version is available (exit 10 if yes).
         #[arg(long)]
@@ -90,6 +97,9 @@ enum Command {
         /// Skip the confirmation prompt.
         #[arg(long, short = 'y')]
         yes: bool,
+        /// Only update the cpc CLI binary, skipping any installed desktop GUI.
+        #[arg(long)]
+        cli_only: bool,
         /// Print machine-readable JSON.
         #[arg(long)]
         json: bool,
@@ -285,22 +295,15 @@ enum ScheduleAction {
 }
 
 /// Applies explicit trust overrides for one manual upgrade process and runs it.
-#[expect(
-    clippy::fn_params_excessive_bools,
-    reason = "CLI upgrade flags mirror the command line"
-)]
 fn run_upgrade(
     profile: &std::path::Path,
-    id: Option<&str>,
-    all: bool,
-    auto: bool,
-    close_blockers: bool,
+    options: commands::UpgradeOptions<'_>,
     allow_publisher_change: bool,
     allow_weaker_evidence: bool,
 ) -> Result<()> {
     chipacabra_core::trust::set_allow_publisher_change(allow_publisher_change);
     chipacabra_core::trust::set_allow_weaker_evidence(allow_weaker_evidence);
-    commands::upgrade(profile, id, all, auto, close_blockers)
+    commands::upgrade(profile, options)
 }
 
 #[expect(clippy::too_many_lines, reason = "top-level command dispatch")]
@@ -318,19 +321,39 @@ fn main() -> Result<()> {
             id,
             all,
             auto,
+            dry_run,
+            json,
             close_blockers,
             allow_publisher_change,
             allow_weaker_evidence,
         }) => run_upgrade(
             &cli.profile,
-            id.as_deref(),
-            all,
-            auto,
-            close_blockers,
+            commands::UpgradeOptions {
+                id: id.as_deref(),
+                all,
+                auto,
+                dry_run,
+                json,
+                close_blockers,
+            },
             allow_publisher_change,
             allow_weaker_evidence,
         )?,
-        Some(Command::SelfUpdate { check, yes, json }) => self_update_cmd::run(check, yes, json)?,
+        Some(Command::SelfUpdate {
+            check,
+            yes,
+            cli_only,
+            json,
+        }) => self_update_cmd::run(self_update_cmd::SelfUpdateOptions {
+            check_only: check,
+            yes,
+            scope: if cli_only {
+                self_update_cmd::UpdateScope::CliOnly
+            } else {
+                self_update_cmd::UpdateScope::Full
+            },
+            json,
+        })?,
         Some(Command::Auto { mode }) => commands::auto_mode(&cli.profile, &mode)?,
         Some(Command::Auth { action }) => match action {
             AuthAction::Login { token_stdin } => auth_cmds::login(token_stdin)?,

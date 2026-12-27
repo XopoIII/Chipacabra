@@ -26,6 +26,10 @@ pub struct GuiSettings {
     /// Preferred mascot icon color preset (`auto`, `mint`, `coral`, `blue`, `mono`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon_color: Option<String>,
+    /// Last recorded version of the installed desktop GUI, used by CLI/TUI
+    /// full self-update checks when the platform has no bundle metadata.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gui_version: Option<String>,
 }
 
 /// Summary of one completed Gist synchronization stored locally.

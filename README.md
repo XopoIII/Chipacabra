@@ -8,15 +8,17 @@ English · [Russian](README.ru.md) · [Chinese](README.zh.md)
 [![Rust](https://img.shields.io/badge/rust-1.98%2B-dea584?style=flat-square)](rust-toolchain.toml)
 [![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-50a14f?style=flat-square)](LICENSE-MIT)
 
-**A personal-first software updater for Windows, macOS and Linux.** Scans what is actually
-installed, checks the update sources you already use, verifies every installer before
-running it, and applies updates from the CLI (`cpc`), interactive TUI, or desktop GUI.
+**An inventory-first software updater for Windows, macOS and Linux.** Scans what is
+actually installed on the machine (including apps and standalone AI CLIs outside package
+managers), delegates cleanly to the managers you already use, verifies every direct
+installer before running it, cleans up leftovers through a reversible quarantine, and
+runs from CLI (`cpc`), interactive TUI, or desktop GUI — with zero telemetry.
 
 > [!NOTE]
 > Personal project by [@Xopoiii](https://github.com/Xopoiii), built for my own machines
-> first. No support promise, no signed binaries yet — prebuilt desktop app and CLI
-> archives are published on GitHub Releases and the source is built as before; use with
-> caution.
+> first. No support promise, no code-signing certificate yet — prebuilt archives carry
+> `SHA256SUMS` and GitHub build provenance attestations (`gh attestation verify`), and
+> the CLI builds straight from source (`cargo install chipacabra-cli`). Use with caution.
 
 <p align="center">
   <picture>
@@ -73,10 +75,13 @@ running it, and applies updates from the CLI (`cpc`), interactive TUI, or deskto
   user bin directories (Codex CLI, Claude Code, Gemini CLI, Antigravity CLI and any
   other CLI tool) and updates them through their package manager or a verified GitHub
   Releases asset with mandatory SHA-256 and atomic binary replacement.
-- **Verified installers** — SHA-256 + Authenticode on Windows; codesign, Gatekeeper and
-  Sparkle EdDSA on macOS; mandatory SHA-256 on Linux, where distribution packages rely on
-  repository signatures. Unverifiable downloads are refused.
-  See [Security and trust](docs/security.md).
+- **Verified installers & transparent execution** — for package managers (`winget`,
+  `brew`, `apt`, etc.), Chipacabra invokes the native CLI directly and shows the exact
+  command before running (`cpc upgrade --dry-run`, `cpc show`, and Inspector). For direct
+  downloads (GitHub Releases, Sparkle, Roblox, standalone CLIs), it enforces SHA-256,
+  Authenticode / codesign + Gatekeeper / Sparkle EdDSA, and **publisher continuity**
+  (`trust.json`) with optional release cooldown (`auto_cooldown_days`). Unverifiable
+  downloads are refused. See [Security and trust](docs/security.md).
 - **Safe uninstall & cleanup** — previews leftovers before removal, moves cleaned items
   to quarantine (`cpc undo`), and detects orphaned entries, broken shortcuts, autostart
   junk and WSL leftovers (`cpc leftovers`).
@@ -89,6 +94,27 @@ running it, and applies updates from the CLI (`cpc`), interactive TUI, or deskto
 - **Automation & sync** — daily schedule (`cpc schedule`), diagnostics (`cpc doctor`),
   operation history (`cpc history`), and private `apps.toml` profile sync via path or
   private GitHub Gist (`cpc sync`).
+
+## Why Chipacabra? (vs UniGetUI, Topgrade, or raw CLI)
+
+Chipacabra is not a software store or an opaque wrapper around `winget`. If you want an
+established, code-signed package-manager catalog to browse and install new packages,
+[UniGetUI](https://github.com/marticliment/UniGetUI) is mature and a great fit.
+Chipacabra starts from a different model:
+
+- **Real system inventory first** — finds software installed manually outside `winget` or
+  `brew`, plus standalone executables and AI CLIs on `PATH`, and lets you bind them to
+  verified GitHub Releases (`cpc learn`).
+- **Beyond package managers** — covers Sparkle appcasts, Mac App Store, Roblox, WSL2
+  distros, OS updates, Windows drivers, and Linux firmware (`fwupd`) in one place.
+- **Zero-black-box execution & direct-download verification** — inspect the exact
+  delegated command and verification chain via `cpc upgrade --dry-run` or Inspector, with
+  publisher continuity (`trust.json`) and zero telemetry.
+- **Reversible cleanup** — detects orphaned registry entries, broken shortcuts, autostart
+  junk and app data leftovers, moving cleaned items into a quarantine you can roll back
+  with `cpc undo`.
+
+See the full comparison in [FAQ](docs/faq.md#how-does-chipacabra-compare-to-unigetui-topgrade-or-using-wingetbrew-directly).
 
 ## Quick start
 

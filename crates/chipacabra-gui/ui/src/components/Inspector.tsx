@@ -370,6 +370,72 @@ export function Inspector(props: {
                     </div>
                   </div>
 
+                  <Show when={update.plan}>
+                    {(plan) => (
+                      <div class="meta-section">
+                        <span class="meta-heading">{t("inspector.execution")}</span>
+                        <Show
+                          when={plan().command}
+                          fallback={
+                            <div class="notes-card">
+                              <span class="notes-content">
+                                {resolveText(plan().mechanism, plan().mechanism.fallback)}
+                              </span>
+                            </div>
+                          }
+                        >
+                          {(cmd) => (
+                            <div class="cli-box">
+                              <span class="cli-code" title={cmd()}>
+                                {cmd()}
+                              </span>
+                              <button
+                                class="meta-link-btn"
+                                type="button"
+                                aria-label={t("inspector.copyCommand")}
+                                onClick={() => copyValue("underlying", cmd())}
+                              >
+                                <span class="btn-icon">
+                                  <Show
+                                    when={copiedKey() === "underlying"}
+                                    fallback={<Copy class="icon-svg" />}
+                                  >
+                                    <Check class="icon-svg" />
+                                  </Show>
+                                </span>
+                                {copiedKey() === "underlying"
+                                  ? t("common.copied")
+                                  : t("common.copy")}
+                              </button>
+                            </div>
+                          )}
+                        </Show>
+                        <Show when={plan().requiresAdmin || plan().verification.length > 0}>
+                          <div class="meta-table">
+                            <Show when={plan().requiresAdmin}>
+                              <div class="meta-row">
+                                <span class="meta-key">{t("inspector.elevation")}</span>
+                                <span class="meta-val">
+                                  <span class="chip warn">{t("inspector.adminRequired")}</span>
+                                </span>
+                              </div>
+                            </Show>
+                            <Show when={plan().verification.length > 0}>
+                              <div class="meta-row">
+                                <span class="meta-key">{t("inspector.verification")}</span>
+                                <span class="meta-val">
+                                  {plan()
+                                    .verification.map((item) => resolveText(item, item.fallback))
+                                    .join(" · ")}
+                                </span>
+                              </div>
+                            </Show>
+                          </div>
+                        </Show>
+                      </div>
+                    )}
+                  </Show>
+
                   <div class="meta-section">
                     <span class="meta-heading">{t("inspector.cliEquivalent")}</span>
                     <div class="cli-box">

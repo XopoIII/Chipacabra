@@ -25,6 +25,9 @@ impl App {
                 MouseEventKind::Down(MouseButton::Left) if !inside_modal => {
                     self.dismiss_modal_on_outside_click();
                 }
+                MouseEventKind::Down(MouseButton::Left) if inside_modal => {
+                    self.handle_modal_click(event.column, event.row);
+                }
                 _ => {}
             }
             return;
@@ -59,6 +62,18 @@ impl App {
     fn repeat_modal_key(&mut self, code: KeyCode) {
         for _ in 0..3 {
             self.on_key(KeyEvent::new(code, KeyModifiers::NONE));
+        }
+    }
+
+    /// Dispatches clicks on interactive buttons inside an open modal.
+    fn handle_modal_click(&mut self, column: u16, row: u16) {
+        let Some(target) = self.hit_map.hit(column, row).cloned() else {
+            return;
+        };
+        match target {
+            HitTarget::SelfUpdateInstall => self.trigger_self_update_primary(),
+            HitTarget::SelfUpdateClose => self.close_self_update_modal(),
+            _ => {}
         }
     }
 
@@ -110,6 +125,8 @@ impl App {
             HitTarget::PrimaryAction => self.trigger_primary_action(),
             HitTarget::SecondaryAction => self.trigger_secondary_action(),
             HitTarget::TertiaryAction => self.trigger_tertiary_action(),
+            HitTarget::SelfUpdateInstall => self.trigger_self_update_primary(),
+            HitTarget::SelfUpdateClose => self.close_self_update_modal(),
         }
     }
 }

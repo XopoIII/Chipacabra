@@ -21,7 +21,6 @@ fn update(name: &str, package: &str, version: Option<&str>, available: &str) -> 
             source: InstallSource::PackageManager,
             install: InstallInfo::default(),
             uninstall: None,
-
             meta: chipacabra_core::model::AppMeta::default(),
         },
         package: package.to_owned(),
@@ -111,6 +110,7 @@ fn maps_updates_to_camel_case_views() {
             "installerVersion": null,
             "executableVersion": null,
             "origin": "application",
+            "plan": serde_json::to_value(chipacabra_core::ops::upgrade_plan(&Profile::default(), &zip)).expect("plan"),
         })
     );
 

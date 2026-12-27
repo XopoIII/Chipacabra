@@ -31,6 +31,13 @@ export type ActiveOperation = {
   global: boolean;
 };
 
+export type UpgradePlanView = {
+  command?: string | null;
+  mechanism: TextMessage;
+  verification: TextMessage[];
+  requiresAdmin: boolean;
+};
+
 export type UpdateView = {
   package: string;
   provider: string;
@@ -54,6 +61,7 @@ export type UpdateView = {
   installerVersion?: string | null;
   executableVersion?: string | null;
   origin?: UpdateOrigin;
+  plan?: UpgradePlanView;
 };
 
 export type UpToDateView = {
@@ -556,10 +564,19 @@ export type SelfUpdateInfo = {
 
 export type SelfUpdateSource = "app" | "cli";
 
+export type SelfUpdateStage = "downloading" | "installing";
+
 export type SelfUpdateProgress = {
   downloaded: number;
   total: number | null;
   source?: SelfUpdateSource;
+  stage?: SelfUpdateStage;
+};
+
+export type FullUpdateOutcome = {
+  cliUpdated: boolean;
+  guiUpdated: boolean;
+  restarted: boolean;
 };
 
 export type CliUpdateInfo = {

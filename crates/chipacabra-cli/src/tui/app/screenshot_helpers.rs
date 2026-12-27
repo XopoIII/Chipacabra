@@ -1,6 +1,7 @@
 //! Test-only state setters used by the headless TUI screenshot exporter.
 
 use chipacabra_app::CheckResults;
+use chipacabra_app::self_update::FullUpdatePlan;
 use chipacabra_app::settings::SyncInfo;
 use chipacabra_core::automation::ScheduleStatus;
 use chipacabra_core::doctor::Check;
@@ -69,6 +70,8 @@ impl App {
         self.quarantine_modal = None;
         self.detail = None;
         self.confirm = None;
+        self.self_update.modal = None;
+        self.self_update.available = None;
         self.cursors[section.number().saturating_sub(1)] = cursor;
         self.inspector.scroll = 0;
     }
@@ -100,5 +103,17 @@ impl App {
             message: None,
             device_context: None,
         });
+    }
+
+    /// Seeds an available self-update plan and optionally opens its modal.
+    pub(in crate::tui) fn set_screenshot_self_update(
+        &mut self,
+        plan: FullUpdatePlan,
+        open_modal: bool,
+    ) {
+        self.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(plan))));
+        if open_modal {
+            self.open_self_update_modal();
+        }
     }
 }

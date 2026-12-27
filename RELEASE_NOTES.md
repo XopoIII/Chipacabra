@@ -2,6 +2,16 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.24.0
+
+Introduces a unified one-click full update button right next to the Chipacabra logo and version in both GUI and TUI, plus transparent execution and verification plans before every update.
+
+### Highlights
+
+- **Header update icon & one-click full self-update (GUI & TUI):** When a newer Chipacabra release is available, a clean update icon appears directly beside the logo, title and version in both the desktop GUI and the TUI. Clicking it opens a compact update dialog that updates **both** the desktop app and `cpc` CLI/TUI together across macOS, Windows, and Linux (standalone, `.deb`, and `.AppImage`), then automatically restarts into the new version.
+- **Full `cpc self-update` support:** `cpc self-update` now also updates an installed desktop GUI alongside `cpc` by default (pass `--cli-only` to update only the CLI).
+- **Execution & verification plans:** CLI (`cpc upgrade --dry-run`), TUI Inspector, and GUI Inspector now display the exact upgrade mechanism, command, elevation requirements, and cryptographic verification steps before running an update.
+
 ## Chipacabra v0.23.5
 
 Adds official Linux x86_64 `.AppImage` releases with built-in and `zsync` auto-updates, and fixes in-app `.deb` self-updates on Linux.

@@ -11,7 +11,6 @@ use chipacabra_core::doctor::Check;
 use chipacabra_core::journal::InterruptedBatch;
 use chipacabra_core::maintenance::MaintenanceAction;
 use chipacabra_core::quarantine::Manifest;
-use chipacabra_core::self_update::AvailableUpdate;
 use chipacabra_core::state::HistoryEntry;
 
 use super::i18n::{Language, Locale};
@@ -45,7 +44,7 @@ pub(super) use rows::{
     AppRow, NO_SOURCE_PROVIDER, UpdateRow, action_key, provider_counts, row_update,
     update_in_section,
 };
-use self_update::SelfUpdateModal;
+use self_update::SelfUpdateState;
 use settings::SettingsModal;
 use uninstall::UninstallModal;
 
@@ -85,9 +84,7 @@ pub(super) struct App {
     quarantine_modal: Option<QuarantineModal>,
     doctor_modal: Option<DoctorModal>,
     settings_modal: Option<SettingsModal>,
-    self_update_modal: Option<SelfUpdateModal>,
-    self_update_available: Option<AvailableUpdate>,
-    self_update_auto_checked_at: Option<Instant>,
+    self_update: SelfUpdateState,
     blockers: Vec<chipacabra_core::blockers::Blocker>,
     maintenance_actions: Vec<MaintenanceAction>,
     maintenance_loading: bool,
@@ -157,9 +154,7 @@ impl App {
             quarantine_modal: None,
             doctor_modal: None,
             settings_modal: None,
-            self_update_modal: None,
-            self_update_available: None,
-            self_update_auto_checked_at: None,
+            self_update: SelfUpdateState::default(),
             blockers: Vec::new(),
             maintenance_actions: Vec::new(),
             maintenance_loading: false,
@@ -182,6 +177,11 @@ impl App {
             #[cfg(test)]
             workers_enabled: true,
         }
+    }
+
+    /// Active machine profile used for rule and plan lookups.
+    pub(super) fn profile(&self) -> &Profile {
+        &self.profile
     }
 
     /// Whether background workers may be spawned (disabled in isolated tests).
@@ -397,7 +397,7 @@ impl App {
             || self.uninstall_modal.is_some()
             || self.learn.is_some()
             || self.settings_modal.is_some()
-            || self.self_update_modal.is_some()
+            || self.self_update.modal.is_some()
             || self.doctor_modal.is_some()
             || self.quarantine_modal.is_some()
             || self.detail.is_some()

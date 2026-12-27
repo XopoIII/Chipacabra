@@ -92,8 +92,11 @@ npm run test:coverage
   major bumps highlighted.
 - The **Inspector** displays rich package details from `chipacabra-core`: publisher,
   provider and package ID (one-click copy), discovery source, bundle ID, install path
-  with **Reveal in file manager**, raw versions when build metadata is present, a
-  copyable `cpc update` CLI command, and inline release notes with **Open release page**.
+  with **Reveal in file manager**, raw versions when build metadata is present, an
+  **Execution & verification** section showing the exact underlying delegated command
+  (copyable, e.g. `winget upgrade --id ...` or `brew upgrade --cask ...`) or direct
+  download mechanism plus the verification chain and elevation requirement, a copyable
+  `cpc upgrade` CLI command, and inline release notes with **Open release page**.
   Both pending updates and **Up to date** apps can be uninstalled from the Inspector.
 - **Apps** combines **Up to date**, **WSL2** and **No source** behind a segmented filter
   (`All` / `Up to date` / `WSL2` or **System** on Linux / `No source`); the toolbar provider

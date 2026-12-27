@@ -33,6 +33,9 @@ export function Sidebar(props: {
   doctorOpen: boolean;
   onOpenDoctor: () => void;
   onOpenSettings: () => void;
+  updateAvailableVersion?: string | null;
+  updateBusy?: boolean;
+  onOpenUpdate?: () => void;
 }) {
   const doctorState = () => {
     if (props.doctorChecks.some((check) => check.status === "fail")) return "bad";
@@ -59,8 +62,32 @@ export function Sidebar(props: {
         </span>
         <span class="brand-text">
           <span class="brand-name">Chipacabra</span>
-          <span class="brand-sub">v0.23.5</span>
+          <span class="brand-sub">v0.24.0</span>
         </span>
+        <Show when={(props.updateAvailableVersion || props.updateBusy) && props.onOpenUpdate}>
+          <button
+            class={`brand-update-btn${props.updateBusy ? " busy" : ""}`}
+            type="button"
+            aria-label={
+              props.updateBusy
+                ? t("brand.updatingTitle")
+                : t("brand.updateAria", { version: props.updateAvailableVersion ?? "" })
+            }
+            title={
+              props.updateBusy
+                ? t("brand.updatingTitle")
+                : t("brand.updateTitle", { version: props.updateAvailableVersion ?? "" })
+            }
+            onClick={() => props.onOpenUpdate?.()}
+          >
+            <Show
+              when={!props.updateBusy}
+              fallback={<LoaderCircle class="icon-svg spinner" aria-hidden="true" />}
+            >
+              <CircleArrowUp class="icon-svg" aria-hidden="true" />
+            </Show>
+          </button>
+        </Show>
       </div>
 
       <nav class="nav-list">

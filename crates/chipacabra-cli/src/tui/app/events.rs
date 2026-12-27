@@ -96,9 +96,7 @@ impl App {
             WorkerEvent::SyncInfoUpdated(result) => self.on_sync_info_updated(result),
             WorkerEvent::ScheduleUpdated(result) => self.on_schedule_updated(result),
             WorkerEvent::SelfUpdateChecked(result) => self.on_self_update_checked(result),
-            WorkerEvent::SelfUpdateProgress { downloaded, total } => {
-                self.on_self_update_progress(downloaded, total);
-            }
+            WorkerEvent::SelfUpdateProgress(event) => self.on_self_update_progress(event),
             WorkerEvent::SelfUpdateInstalled(result) => self.on_self_update_installed(result),
             WorkerEvent::Event(event) => self.apply_app_event(event),
             WorkerEvent::Finished(result) => self.apply_finished(result),

@@ -1,11 +1,11 @@
 ---
 title: "Документация chipacabra"
-description: "Персональный апдейтер для Windows и macOS: сканирует установленное ПО, проверяет установщики и ставит обновления из CLI, TUI и GUI."
+description: "Апдейтер от реального инвентаря для Windows, macOS и Linux: сканирует установленное ПО и автономные CLI, показывает точные команды, проверяет прямые установщики и ставит обновления из CLI, TUI и GUI."
 template: splash
 editUrl: https://github.com/Xopoiii/Chipacabra/edit/main/site/content/ru/index.mdx
 hero:
   title: chipacabra
-  tagline: Персональный апдейтер для Windows, macOS и Linux. Сканирует установленное ПО, проверяет winget, WSL2, Homebrew, Mac App Store, Sparkle и GitHub Releases, верифицирует каждый установщик и ставит обновления из CLI, TUI или настольного GUI.
+  tagline: Апдейтер от реального инвентаря для Windows, macOS и Linux. Находит реально установленное ПО и автономные AI CLI мимо пакетных менеджеров, прозрачно делегирует обновления winget, brew, apt и WSL2, проверяет каждый прямой установщик по подписи и издателю и убирает остатки в обратимый карантин.
   image:
     file: ../../../assets/icon.svg
     alt: Пиксельный маскот chipacabra
@@ -19,29 +19,33 @@ hero:
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
 <CardGrid>
-  <Card title="Сканирует то, что реально установлено">
-    Реестр Uninstall, каталоги установки и пакеты AppX/MSIX на Windows; `.app`-бандлы,
-    Spotlight, `system_profiler`, Homebrew и чеки `pkgutil` на macOS.
+  <Card title="От реального инвентаря, а не от менеджера">
+    Сканирует реестр Uninstall, каталоги установки, AppX/MSIX на Windows, `.app`-бандлы
+    на macOS, XDG на Linux и автономные бинарники / AI CLI в `PATH` — даже если софт
+    ставился вручную мимо `winget` или `brew`.
   </Card>
-  <Card title="Использует ваши провайдеры">
-    `winget` и пакеты WSL2 (`apt`, `dnf`, `pacman`, `zypper`) на Windows; Homebrew,
-    Mac App Store, Sparkle и GitHub Releases на macOS и везде остальном.
+  <Card title="Шире пакетных менеджеров">
+    Объединяет `winget`, Scoop, Chocolatey, WSL2, Homebrew, MacPorts, Flatpak, Snap и
+    языковые экосистемы с GitHub Releases (`cpc learn`), Sparkle, Mac App Store,
+    обновлениями ОС, драйверами Windows и прошивками `fwupd`.
   </Card>
-  <Card title="Проверяет каждый установщик">
-    SHA-256 и Authenticode на Windows; codesign, Gatekeeper и Sparkle EdDSA на macOS.
-    Всё, что не удалось проверить, отклоняется с указанием причины.
+  <Card title="Прозрачный запуск и проверка установщиков">
+    Показывает точную делегируемую команду и цепочку верификации до запуска
+    (`cpc upgrade --dry-run` и Inspector). Для прямых загрузок обязательны SHA-256,
+    Authenticode / codesign + Gatekeeper / Sparkle EdDSA и непрерывность издателя
+    (`trust.json`).
   </Card>
-  <Card title="Один список, три фронтенда">
+  <Card title="Одно ядро на Rust, три фронтенда">
     CLI `cpc`, интерактивный TUI на ratatui и настольный GUI на Tauri/Solid используют
-    одно ядро; GUI показывает нативные иконки, даты выхода и секции WSL2.
+    одно нативное ядро с детерминированным `--json` и сборкой из исходников (`cargo install`).
   </Card>
-  <Card title="Убирает остатки после удаления">
-    Деинсталлятор, удаление AppX, оставшиеся ключи реестра, безопасные каталоги установки,
-    временные файлы и ярлыки. Осиротевшие записи и битые ярлыки попадают в Leftovers.
+  <Card title="Обратимая очистка и карантин">
+    Находит осиротевшие записи удаления, битые ярлыки, автозапуск и остатки данных с
+    оценкой риска; переносит удалённое в карантин с откатом через `cpc undo`.
   </Card>
   <Card title="Приватность по умолчанию">
-    MIT/Apache-2.0, без телеметрии. Профиль `apps.toml` описывает ваши машины и никогда
-    не коммитится.
+    MIT/Apache-2.0, нулевая телеметрия. Профиль `apps.toml` описывает ваши машины и
+    никогда не коммитится.
   </Card>
 </CardGrid>
 

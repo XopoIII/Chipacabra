@@ -130,13 +130,6 @@ pub(super) fn active_banner(app: &App) -> Option<(String, bool)> {
             false,
         ));
     }
-    if let Some(update) = app.available_self_update() {
-        let version = format!("v{}", update.version());
-        return Some((
-            t_fmt(locale, "banner.selfUpdate", &[("version", &version)]),
-            false,
-        ));
-    }
     if let Some(batch) = app.interrupted() {
         let done = batch.completed.to_string();
         let total = batch.total.to_string();

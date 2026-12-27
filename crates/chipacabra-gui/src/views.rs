@@ -1,5 +1,6 @@
 //! Serializable view models sent from the Tauri host to the webview.
 
+use chipacabra_core::config::Profile;
 use chipacabra_core::i18n::TextMessage;
 use chipacabra_core::leftovers::{Leftover, LeftoverKind, LeftoverRisk};
 use chipacabra_core::model::{AppUpdate, InstallSource, InstalledApp, Scope, UpdateOrigin};
@@ -144,10 +145,13 @@ pub(crate) struct UpdateView {
     pub(crate) executable_version: Option<String>,
     /// Whether the update targets an application or the operating system.
     pub(crate) origin: UpdateOrigin,
+    /// Exact execution and verification plan for installing this update.
+    pub(crate) plan: ops::UpgradePlan,
 }
 
-impl From<&AppUpdate> for UpdateView {
-    fn from(update: &AppUpdate) -> Self {
+impl UpdateView {
+    /// Builds a view from an update and the active profile (for SHA-256 rules).
+    pub(crate) fn from_with_profile(update: &AppUpdate, profile: &Profile) -> Self {
         let wsl_distro = update.scope.wsl_distro().map(str::to_owned);
         let manager = wsl_distro.as_ref().and_then(|_| update.source.clone());
         Self {
@@ -182,7 +186,14 @@ impl From<&AppUpdate> for UpdateView {
             installer_version: update.app.reported_versions.installer.clone(),
             executable_version: update.app.reported_versions.executable.clone(),
             origin: update.origin(),
+            plan: ops::upgrade_plan(profile, update),
         }
+    }
+}
+
+impl From<&AppUpdate> for UpdateView {
+    fn from(update: &AppUpdate) -> Self {
+        Self::from_with_profile(update, &Profile::default())
     }
 }
 
@@ -441,6 +452,11 @@ mod tests {
         let json = serde_json::to_value(UpdateView::from(&update)).expect("view serializes");
         assert_eq!(json["origin"], "system");
         assert_eq!(json["provider"], "windows-update");
+        assert_eq!(json["plan"]["requiresAdmin"], true);
+        assert_eq!(
+            json["plan"]["mechanism"]["key"],
+            "plan.mechanism.windowsUpdate"
+        );
         assert_eq!(update.origin(), UpdateOrigin::System);
     }
 }

@@ -10,6 +10,20 @@ Windows（包括 WSL2 发行版内的软件包）、macOS 和 Linux（XDG 桌面
 
 它是为个人机器打造的——一台 Windows PC、一台 MacBook 和 Linux 桌面。不承诺支持，也不承诺路线图。`apps.toml` 配置文件描述个人机器，永远不会进入仓库。
 
+## Chipacabra 与 UniGetUI、Topgrade 或直接使用 winget/brew 有何不同？
+
+这些工具部分重叠，但解决的是不同问题：
+
+- **[UniGetUI](https://github.com/marticliment/UniGetUI) 目前更有优势的地方：**
+  UniGetUI 是由 Devolutions 支持的成熟产品，拥有 Authenticode 签名发布包、庞大社区以及完整的包管理器目录，适合浏览、搜索和安装新软件（支持 `.NET Tool`、`vcpkg`、`PowerShell Gallery` 以及软件包清单导入导出）。如果你主要需要一个带签名的包管理器图形商店，尤其是推荐给普通用户，UniGetUI 是很好的选择。
+- **Chipacabra 的不同之处：**
+  - **清单优先，而非包管理器优先：** Chipacabra 先扫描机器上真实安装的软件（Windows Uninstall 注册表、Program Files、AppX/MSIX、macOS `.app` 包、XDG `.desktop` 以及 `PATH` 中的独立工具和 AI CLI），能发现绕过 `winget` 或 `brew` 手动安装的应用，并通过 `cpc learn` 绑定到经验证的 GitHub Releases。
+  - **覆盖包管理器之外的来源：** GitHub Releases、Sparkle appcast、Mac App Store、Roblox、WSL2 发行版（系统包管理器 + 全局语言生态），以及独立的 **System** 分区覆盖 Windows Update、Windows 驱动、macOS `softwareupdate`、Linux 发行版软件包与 `fwupd` 固件。
+  - **透明执行与直连下载验证：** 通过 `winget` 或 `brew` 更新时，Chipacabra 不会代理或替换它们，而是直接运行原生 CLI 命令（可通过 `cpc upgrade --dry-run` 或检查器提前查看）。对于包管理器之外的直连下载，强制检查 SHA-256、平台签名（`WinVerifyTrust`、`codesign` + `spctl`、Sparkle EdDSA）、**发布者连续性**（`trust.json` 拒绝意外更换签名者或证据降级）以及可选版本冷静期（`auto_cooldown_days`）。
+  - **可撤销的残留清理：** 检测孤立卸载项、损坏快捷方式、自启动项和孤立应用数据（区分 `safe`/`review`/`risky`），移入隔离区并支持 `cpc undo` 恢复。
+  - **零遥测与原生 Rust：** 无分析上报或默认开启的遥测，提供确定性 `--json` 输出，同一套 Rust 核心驱动 CLI、TUI 和 Tauri GUI（`cargo install chipacabra-cli` 可直接从源码编译安装）。
+- **对比 Topgrade 或原生 CLI：** Topgrade 按顺序批量执行各类更新器，原生 `winget`/`brew` 只了解自身管理的包；Chipacabra 提供统一清单、`--dry-run` 执行计划、发布说明、按版本 `skip`/`pin`、精细自动更新策略（`auto = true` + 冷静期）以及可撤销清理。
+
 ## 有签名的发布版本或安装程序吗？
 
 还没有。GitHub Releases 会附上预编译的 CLI `cpc` 归档和桌面 GUI 安装包（macOS 的 `Chipacabra.app` 与 DMG、Windows 的当前用户 NSIS 安装程序，以及 Linux 归档、`.AppImage` 和 `.deb`），以及 `SHA256SUMS` 和 GitHub

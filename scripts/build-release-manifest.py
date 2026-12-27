@@ -26,13 +26,14 @@ CLI_ASSETS = {
 }
 
 # Desktop assets inside the signed CLI manifest, used by standalone Linux
-# tarball installs (`install.sh`) where the Tauri updater has no archive
-# installer. Packaged Linux builds (AppImage and `.deb`) use `latest.json`.
+# tarball installs (`install.sh`) and by CLI/TUI full self-updates across OSes.
 GUI_ASSETS = {
     "darwin-aarch64": "chipacabra-gui-aarch64-apple-darwin.app.tar.gz",
     "darwin-x86_64": "chipacabra-gui-x86_64-apple-darwin.app.tar.gz",
     "windows-x86_64": "chipacabra-gui-x86_64-pc-windows-msvc-setup.exe",
     "linux-x86_64": "chipacabra-gui-x86_64-unknown-linux-gnu.tar.gz",
+    "linux-x86_64-deb": "chipacabra-gui-x86_64-unknown-linux-gnu.deb",
+    "linux-x86_64-appimage": "chipacabra-gui-x86_64-unknown-linux-gnu.AppImage",
 }
 
 GUI_PLATFORMS = {

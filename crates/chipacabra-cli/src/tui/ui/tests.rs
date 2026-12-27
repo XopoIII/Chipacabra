@@ -1,13 +1,16 @@
 //! Render tests for wide 3-zone, narrow responsive, modals, themes and mouse hits.
 
 use chipacabra_app::CheckResults;
+use chipacabra_app::self_update::{FullUpdatePlan, GuiComponentUpdate};
 use chipacabra_core::config::Profile;
 use chipacabra_core::leftovers::{Leftover, LeftoverKind, LeftoverRisk};
 use chipacabra_core::model::{
     AppMeta, AppUpdate, EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions, Scope,
 };
 use chipacabra_core::ops::UpToDateApp;
-use chipacabra_core::self_update::{AvailableUpdate, ManifestAsset, ReleaseManifest};
+use chipacabra_core::self_update::{
+    AvailableUpdate, GuiInstallKind, InstalledGui, ManifestAsset, ReleaseManifest,
+};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -216,23 +219,45 @@ fn renders_apps_cleanup_doctor_settings_and_help_modals() {
     assert!(text.contains("Shortcuts"));
 }
 
-fn self_update() -> AvailableUpdate {
-    AvailableUpdate {
-        manifest: ReleaseManifest {
-            schema: 1,
-            version: "0.20.0".to_owned(),
-            published_at: Some("2026-12-20T00:00:00Z".to_owned()),
-            assets: std::collections::BTreeMap::new(),
-            gui_assets: std::collections::BTreeMap::new(),
-        },
-        asset: ManifestAsset {
-            name: "cpc-0.20.0-x86_64.zip".to_owned(),
-            url: "https://github.com/Xopoiii/Chipacabra/releases/download/v0.20.0/cpc.zip"
-                .to_owned(),
-            sha256: "00".repeat(32),
-            size: Some(2048),
-        },
-        target: "x86_64-pc-windows-msvc".to_owned(),
+fn self_update() -> FullUpdatePlan {
+    let manifest = ReleaseManifest {
+        schema: 1,
+        version: "0.24.0".to_owned(),
+        published_at: Some("2026-12-27T00:00:00Z".to_owned()),
+        assets: std::collections::BTreeMap::new(),
+        gui_assets: std::collections::BTreeMap::new(),
+    };
+    FullUpdatePlan {
+        version: "0.24.0".to_owned(),
+        published_at: Some("2026-12-27T00:00:00Z".to_owned()),
+        cli: Some(AvailableUpdate {
+            manifest: manifest.clone(),
+            asset: ManifestAsset {
+                name: "cpc-0.24.0-x86_64.zip".to_owned(),
+                url: "https://github.com/Xopoiii/Chipacabra/releases/download/v0.24.0/cpc.zip"
+                    .to_owned(),
+                sha256: "00".repeat(32),
+                size: Some(2048),
+            },
+            target: "x86_64-pc-windows-msvc".to_owned(),
+        }),
+        gui: Some(GuiComponentUpdate {
+            installed: InstalledGui {
+                kind: GuiInstallKind::MacAppBundle,
+                path: std::path::PathBuf::from("/Applications/Chipacabra.app"),
+                version: Some("0.23.5".to_owned()),
+            },
+            update: AvailableUpdate {
+                manifest,
+                asset: ManifestAsset {
+                    name: "chipacabra-gui-aarch64-apple-darwin.app.tar.gz".to_owned(),
+                    url: "https://github.com/Xopoiii/Chipacabra/releases/download/v0.24.0/chipacabra-gui-aarch64-apple-darwin.app.tar.gz".to_owned(),
+                    sha256: "11".repeat(32),
+                    size: Some(4096),
+                },
+                target: "darwin-aarch64".to_owned(),
+            },
+        }),
     }
 }
 
@@ -273,20 +298,42 @@ fn system_section_renders_only_system_updates_without_skip_or_uninstall() {
 }
 
 #[test]
-fn available_self_update_shows_banner_rail_action_and_modal() {
+fn available_self_update_shows_brand_badge_and_clickable_modal() {
     let mut app = ready_app();
     app.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(self_update()))));
     let (text, hits) = draw_text_sized(&app, 140, 36);
-    assert!(text.contains("Update available"));
-    assert!(text.contains("v0.20.0"));
+    assert!(text.contains("v0.24.0"));
     assert!(
-        hits.targets
-            .iter()
-            .any(|(_, target)| matches!(target, HitTarget::SelfUpdate))
+        !text.contains("press U"),
+        "redundant workspace banner removed"
     );
+    let badge_hit = hits
+        .targets
+        .iter()
+        .find(|(_, target)| matches!(target, HitTarget::SelfUpdate))
+        .expect("header update badge is clickable");
+    assert!(
+        badge_hit.0.y < 12,
+        "update badge renders in top brand block, got y={}",
+        badge_hit.0.y
+    );
+
     app.on_key(key(KeyCode::Char('U')));
-    let (text, _) = draw_text_sized(&app, 140, 36);
-    assert!(text.contains("Self-update"));
-    assert!(text.contains("0.20.0"));
-    assert!(text.contains("cpc-0.20.0-x86_64.zip"));
+    let (text, modal_hits) = draw_text_sized(&app, 140, 36);
+    assert!(text.contains("Chipacabra Update"));
+    assert!(text.contains("0.24.0"));
+    assert!(text.contains("Chipacabra GUI"));
+    assert!(text.contains("cpc-0.24.0-x86_64.zip"));
+    assert!(
+        modal_hits
+            .targets
+            .iter()
+            .any(|(_, target)| matches!(target, HitTarget::SelfUpdateInstall))
+    );
+    assert!(
+        modal_hits
+            .targets
+            .iter()
+            .any(|(_, target)| matches!(target, HitTarget::SelfUpdateClose))
+    );
 }

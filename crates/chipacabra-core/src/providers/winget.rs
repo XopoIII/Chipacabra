@@ -33,7 +33,7 @@ mod provider;
 pub use provider::Winget;
 
 /// Builds the `winget upgrade` arguments for one update.
-fn upgrade_args(update: &AppUpdate) -> Vec<&str> {
+pub(crate) fn upgrade_args(update: &AppUpdate) -> Vec<&str> {
     let mut args = vec!["upgrade", "--id", update.package.as_str(), "--exact"];
     if let Some(source) = update.source.as_deref() {
         // Without the source winget may match a same-named package from another source.

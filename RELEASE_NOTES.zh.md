@@ -2,6 +2,16 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
+## Chipacabra v0.24.0
+
+在 GUI 和 TUI 的图标与版本号旁新增统一的一键全量更新按钮，并在每次更新前展示透明的执行与验证计划。
+
+### 主要变化
+
+- **顶部更新图标与一键全量自更新（GUI 与 TUI）：** 检测到新版本时，桌面 GUI 和 TUI 都会在品牌图标、名称和版本号旁显示紧凑的更新图标。点击即可打开更新弹窗，在 macOS、Windows 和 Linux（独立包、`.deb`、`.AppImage`）上一键同时更新桌面应用与 `cpc` CLI/TUI，完成后自动重启进入新版本。
+- **完整的 `cpc self-update`：** `cpc self-update` 默认同步更新已安装的桌面 GUI 和 `cpc`（可使用 `--cli-only` 仅更新 CLI）。
+- **执行与验证计划：** CLI（`cpc upgrade --dry-run`）、TUI 检查器和 GUI 检查器现在会在执行更新前清楚展示更新机制、命令、权限需求及签名校验步骤。
+
 ## Chipacabra v0.23.5
 
 新增支持应用内更新与 `zsync` 增量更新的官方 Linux x86_64 `.AppImage` 发布包，并修复 Linux 上 `.deb` 包的应用内自更新。

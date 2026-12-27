@@ -186,3 +186,28 @@ fn parses_storage_command() {
         other => panic!("unexpected command {other:?}"),
     }
 }
+
+#[test]
+fn parses_upgrade_dry_run_command() {
+    let cli = Cli::try_parse_from(["cpc", "upgrade", "--all", "--dry-run", "--json"])
+        .expect("upgrade dry-run parses");
+    match cli.command {
+        Some(Command::Upgrade {
+            id,
+            all,
+            auto,
+            dry_run,
+            json,
+            close_blockers,
+            ..
+        }) => {
+            assert!(id.is_none());
+            assert!(all);
+            assert!(!auto);
+            assert!(dry_run);
+            assert!(json);
+            assert!(!close_blockers);
+        }
+        other => panic!("unexpected command {other:?}"),
+    }
+}

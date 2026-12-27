@@ -18,12 +18,12 @@ cpc [--profile <路径>] <命令>
 | `cpc --version` | 打印版本。 |
 | `cpc scan [--json]`（别名 `cpc apps`） | 列出已安装的应用。表格以制表符分隔：名称、版本、来源、详情。`--json` 输出完整清单 JSON。`--unmanaged` 只保留没有来源或配置规则可更新的应用。 |
 | `cpc check [--json]` | 运行所有已配置的来源，打印可用更新和待清理残留。`--json` 输出快照（含无更新来源的应用和错误字符串）。写入 `last-check.json`。有可用更新时退出码为 10，有来源失败时为 1，否则为 0。 |
-| `cpc show <包> [--json]` | 打印某个可用更新的发布详情和更新说明：版本、发布日期、链接和说明。`--json` 以 JSON 输出该更新。 |
+| `cpc show <包> [--json]` | 打印某个可用更新的发布详情、执行与验证计划及更新说明：版本、发布日期、链接、底层命令或下载方式、验证链和说明。`--json` 输出含 `plan` 的 JSON。 |
 | `cpc skip <包>` | 将当前提供的版本加入配置规则的 `skip` 列表，并在启用 Gist 同步时推送；出现更新版本时会再次提示。 |
 | `cpc unskip <包>` | 清空 `id` 与该包匹配的规则的跳过列表。 |
-| `cpc upgrade --id <包>` | 先运行 `check`，然后安装包 id 匹配的那个更新。 |
-| `cpc upgrade --all` | 先运行 `check`，然后逐个安装所有可用更新。 |
-| `cpc upgrade --auto` | 只安装匹配规则中 `auto = true` 的更新。 |
+| `cpc upgrade --id <包> [--dry-run] [--json]` | 先运行 `check`，然后安装包 id 匹配的那个更新（使用 `--dry-run` 时仅打印确切执行与验证计划而不安装）。 |
+| `cpc upgrade --all [--dry-run] [--json]` | 先运行 `check`，然后逐个安装所有可用更新（或使用 `--dry-run` 预览计划）。 |
+| `cpc upgrade --auto [--dry-run] [--json]` | 只安装匹配规则中 `auto = true` 的更新（或使用 `--dry-run` 预览计划）。 |
 | `cpc self-update [--check] [--yes] [--json]` | 检查已签名发布清单中的新版 `cpc`（Windows、macOS 和 Linux），下载 CLI 归档，验证 SHA-256 和 Minisign 签名，并原子替换当前二进制文件。`--check` 只报告是否有更新并在有更新时以 10 退出；非交互安装需要 `--yes`；开发构建会被拒绝。 |
 | `cpc auto [--mode notify\|auto]` | 定时运行入口：保存快照，然后通知可用更新（`notify`，默认），或安装允许的更新并通知结果（`auto`）。 |
 | `cpc auth login [--token-stdin]` / `status` / `logout` | 使用 GitHub Device Flow 或从 stdin 读取个人令牌登录，查看账号和 API 配额，或删除已存储的令牌。 |
@@ -46,7 +46,7 @@ cpc [--profile <路径>] <命令>
 
 - `cpc learn` 会先检查已安装应用自带的 `app-update.yml`（若其中声明 `provider: github` 以及 `owner`/`repo`）；仓库仍会通过 GitHub API 验证，并且只有在当前平台有发布资源后才会保存规则。
 - `cpc learn` 还接受 `--asset <子串>`（安装包名称过滤）和 `--silent-args <参数>`（静默安装参数）。显式 `--asset` 保存在当前 `os-arch` 键下的 `assets` 中，不影响其他平台。
-- `cpc upgrade` 需要 `--id`、`--all` 或 `--auto` 之一，可组合使用。`--close-blockers` 会在安装失败时关闭属于该应用的进程并重试一次；在交互式终端中会先询问。不指定时只打印阻塞进程并给出提示。`--allow-publisher-change` 和 `--allow-weaker-evidence` 用于手动确认发布者身份或证据弱于上次已验证版本的安装；自动运行从不接受这些变化。
+- `cpc upgrade` 需要 `--id`、`--all` 或 `--auto` 之一，可组合使用。`--dry-run` 会为每个选中的更新打印确切的底层命令（或直连下载方式）、提权需求与验证链而不执行安装；加上 `--json` 输出结构化 JSON。`--close-blockers` 会在安装失败时关闭属于该应用的进程并重试一次；在交互式终端中会先询问。不指定时只打印阻塞进程并给出提示。`--allow-publisher-change` 和 `--allow-weaker-evidence` 用于手动确认发布者身份或证据弱于上次已验证版本的安装；自动运行从不接受这些变化。
 - `cpc check` 退出码：`0` 表示没有更新，`10` 表示有可用更新，`1` 表示至少一个来源失败（详情在标准错误）。
 - `cpc schedule enable` 会把配置文件和可执行文件解析为绝对路径，并每天在指定本地时间运行 `<cpc> --profile <路径> auto --mode <模式>`。任务以当前用户身份运行，不需要管理员权限。`cpc auto` 使用与普通检查相同的 `GITHUB_TOKEN`/`GH_TOKEN` 环境变量。在 Linux 上，计划任务是 systemd 用户定时器（`chipacabra.timer`），需要可用的 `systemctl --user` 会话。
 - 在 Linux 上，特权包管理器操作逐条通过 `sudo`（在终端完成交互式 `sudo -v` 授权后）或 `pkexec` 执行；Chipacabra 本身从不以 root 运行，非交互运行需要已缓存的 sudo 凭据或 polkit。

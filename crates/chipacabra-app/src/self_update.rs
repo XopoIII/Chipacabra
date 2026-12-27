@@ -3,7 +3,14 @@
 //! Updates are always selected from the Minisign-signed release manifest and
 //! verified by size and SHA-256 before anything is installed.
 
+mod full;
+
 use std::path::Path;
+
+pub use full::{
+    FullInstallOutcome, FullUpdatePlan, GuiComponentUpdate, UpdateComponent, UpdateStage,
+    UpdateStepEvent, check_full_from_cli, install_full_from_cli, plan_from_manifest,
+};
 
 use chipacabra_core::self_update::{
     AvailableUpdate, PUBLIC_KEY, RELEASE_BASE_URL, SelfUpdateError, download_update_with_progress,

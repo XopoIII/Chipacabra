@@ -8,11 +8,15 @@ mod fixtures;
 
 use std::path::PathBuf;
 
+use chipacabra_app::self_update::{FullUpdatePlan, GuiComponentUpdate};
 use chipacabra_app::settings::SyncInfo;
 use chipacabra_core::automation::ScheduleStatus;
 use chipacabra_core::config::Profile;
 use chipacabra_core::github_device::GithubStatus;
 use chipacabra_core::gui_settings::LastSync;
+use chipacabra_core::self_update::{
+    AvailableUpdate, GuiInstallKind, InstalledGui, ManifestAsset, ReleaseManifest,
+};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::style::{Color, Modifier};
@@ -214,6 +218,64 @@ fn export_tui_screenshot_frames() {
         );
         lang_map.insert(
             "tui-settings".to_owned(),
+            render_frame_json(&app, ThemeMode::OneDark),
+        );
+
+        let demo_manifest = ReleaseManifest {
+            schema: 1,
+            version: "0.24.0".to_owned(),
+            published_at: Some("2026-12-27".to_owned()),
+            assets: std::collections::BTreeMap::new(),
+            gui_assets: std::collections::BTreeMap::new(),
+        };
+        let demo_plan = FullUpdatePlan {
+            version: "0.24.0".to_owned(),
+            published_at: Some("2026-12-27".to_owned()),
+            cli: Some(AvailableUpdate {
+                manifest: demo_manifest.clone(),
+                asset: ManifestAsset {
+                    name: "cpc-aarch64-apple-darwin.tar.gz".to_owned(),
+                    url: "https://github.com/Xopoiii/Chipacabra/releases/download/v0.24.0/cpc-aarch64-apple-darwin.tar.gz".to_owned(),
+                    sha256: "a".repeat(64),
+                    size: Some(4_200_000),
+                },
+                target: "aarch64-apple-darwin".to_owned(),
+            }),
+            gui: Some(GuiComponentUpdate {
+                installed: InstalledGui {
+                    kind: GuiInstallKind::MacAppBundle,
+                    path: PathBuf::from("/Applications/Chipacabra.app"),
+                    version: Some(env!("CARGO_PKG_VERSION").to_owned()),
+                },
+                update: AvailableUpdate {
+                    manifest: demo_manifest,
+                    asset: ManifestAsset {
+                        name: "chipacabra-gui-aarch64-apple-darwin.app.tar.gz".to_owned(),
+                        url: "https://github.com/Xopoiii/Chipacabra/releases/download/v0.24.0/chipacabra-gui-aarch64-apple-darwin.app.tar.gz".to_owned(),
+                        sha256: "b".repeat(64),
+                        size: Some(9_600_000),
+                    },
+                    target: "darwin-aarch64".to_owned(),
+                },
+            }),
+        };
+
+        app.set_screenshot_theme_locale(ThemeMode::OneDark, locale);
+        app.set_screenshot_view(
+            Section::Updates,
+            AppsSubTab::All,
+            CleanupSubTab::Leftovers,
+            GroupMode::Flat,
+            1,
+        );
+        app.set_screenshot_self_update(demo_plan.clone(), false);
+        lang_map.insert(
+            "tui-update-badge".to_owned(),
+            render_frame_json(&app, ThemeMode::OneDark),
+        );
+        app.set_screenshot_self_update(demo_plan, true);
+        lang_map.insert(
+            "tui-update-modal".to_owned(),
             render_frame_json(&app, ThemeMode::OneDark),
         );
 

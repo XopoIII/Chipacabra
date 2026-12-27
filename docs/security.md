@@ -7,6 +7,19 @@ promise is that any installer it downloads must be verified before execution, an
 anything it cannot verify is refused with a reason. The repository's [`SECURITY.md`](../SECURITY.md)
 is the concise policy; this page explains how it is enforced.
 
+## Execution transparency
+
+Chipacabra does not replace or proxy package managers like `winget`, `brew` or `apt`:
+it invokes their native CLI commands directly and lets you inspect the exact command
+(or direct-download mechanism), elevation requirement and verification chain before
+running anything:
+
+- `cpc upgrade --all --dry-run` (or `--id <pkg> --dry-run --json`) prints the full plan
+  without executing any command or downloading any installer.
+- `cpc show <pkg>` prints the execution plan alongside release details.
+- Both the TUI and desktop GUI **Inspector** display the underlying command (copyable in
+  the GUI) and every trust check that will run.
+
 ## Installer verification
 
 1. **SHA-256** — when a checksum is known (the profile's `sha256` field or the digest

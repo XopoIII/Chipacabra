@@ -59,7 +59,7 @@ impl App {
             self.on_learn_key(key);
         } else if self.settings_modal.is_some() {
             self.on_settings_key(key);
-        } else if self.self_update_modal.is_some() {
+        } else if self.self_update.modal.is_some() {
             self.on_self_update_key(key);
         } else if self.doctor_modal.is_some() {
             self.on_doctor_modal_key(key);

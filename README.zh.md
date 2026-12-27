@@ -8,10 +8,10 @@
 [![Rust](https://img.shields.io/badge/rust-1.98%2B-dea584?style=flat-square)](rust-toolchain.toml)
 [![许可证](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-50a14f?style=flat-square)](LICENSE-MIT)
 
-**面向 Windows、macOS 和 Linux 的个人优先软件更新工具。** 扫描真正已安装的软件，检查你已经在用的更新来源，在运行前验证每个安装程序，并通过 CLI（`cpc`）、交互式 TUI 或桌面 GUI 应用更新。
+**面向 Windows、macOS 和 Linux 的本机清单优先软件更新工具。** 先扫描机器上真正已安装的软件（包括包管理器之外的应用和独立 AI CLI），透明委托给你已在使用的包管理器，在运行前验证每个直连安装程序，通过可撤销隔离区清理残留，并支持 CLI（`cpc`）、交互式 TUI 或桌面 GUI — 零遥测。
 
 > [!NOTE]
-> 这是 [@Xopoiii](https://github.com/Xopoiii) 的个人项目，首先为自己的机器而做。不承诺支持，暂不提供签名二进制包——桌面应用和 CLI 的预编译归档会发布到 GitHub Releases，也可照旧从源码构建；请谨慎使用。
+> 这是 [@Xopoiii](https://github.com/Xopoiii) 的个人项目，首先为自己的机器而做。不承诺支持，暂未购买代码签名证书——预编译归档附带 `SHA256SUMS` 与 GitHub 构建来源证明（`gh attestation verify`），CLI 也可直接从源码构建（`cargo install chipacabra-cli`）；请谨慎使用。
 
 <p align="center">
   <picture>
@@ -60,9 +60,20 @@
 
 - **真实清点与多来源检查** — 扫描 Windows、macOS 和 Linux 上实际安装的应用，检查 `winget`、`roblox`、Scoop、Chocolatey、Microsoft Store、Windows Update 驱动、Homebrew、MacPorts、Mac App Store、Sparkle、GitHub Releases、WSL2 发行版、Linux 发行版软件包（`apt`、`dnf`、`pacman`、`zypper`）、Flatpak、Snap 及全局语言生态（`npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem`、`go`）。参见 [扫描、更新来源与验证](docs/zh/providers.md) 与 [WSL2 更新](docs/zh/wsl.md)。
 - **CLI 工具与 AI 助手** — 发现 `PATH` 和用户 bin 目录中的独立可执行文件（Codex CLI、Claude Code、Gemini CLI、Antigravity CLI 及任何其他 CLI），并通过其包管理器或经过验证的 GitHub Releases 资源（强制 SHA-256 与原子替换二进制）更新。
-- **安装前严格验证** — Windows 上验证 SHA-256 和 Authenticode；macOS 上验证 codesign、Gatekeeper 和 Sparkle EdDSA；Linux 上要求 SHA-256。发行版软件包依赖其仓库签名。无法验证的文件一律拒绝运行。参见 [安全与信任](docs/zh/security.md)。
+- **安装前严格验证与透明执行** — 对于包管理器（`winget`、`brew`、`apt` 等），Chipacabra 直接调用原生 CLI，并在运行前展示确切命令（`cpc upgrade --dry-run`、`cpc show` 与检查器）。对于直连下载（GitHub Releases、Sparkle、Roblox、独立 CLI），强制验证 SHA-256、Authenticode / codesign + Gatekeeper / Sparkle EdDSA 及**发布者连续性**（`trust.json`），支持可选冷静期（`auto_cooldown_days`）；无法验证的文件一律拒绝运行。参见 [安全与信任](docs/zh/security.md)。
 - **安全卸载与残留清理** — 卸载前预览残留项，清理文件移入隔离区支持撤销（`cpc undo`），并检测孤立卸载条目、损坏快捷方式、自启动项和 WSL 残留（`cpc leftovers`）。
 - **定时任务与配置同步** — 支持每日定时检查（`cpc schedule`）、环境诊断（`cpc doctor`）、操作历史（`cpc history`），以及通过本地路径或私有 GitHub Gist 同步 `apps.toml`（`cpc sync`）。
+
+## 为什么选择 Chipacabra？（对比 UniGetUI、Topgrade 或原生 CLI）
+
+Chipacabra 不是软件商店，也不是对 `winget` 的黑盒封装。如果你需要一个成熟、经过代码签名的包管理器商店来浏览并安装新软件，[UniGetUI](https://github.com/marticliment/UniGetUI) 非常出色。Chipacabra 解决的是不同的问题：
+
+- **从真实本机清单出发** — 发现绕过 `winget` 或 `brew` 手动安装的应用，以及 `PATH` 中的独立工具与 AI CLI，并可通过 `cpc learn` 绑定到经验证的 GitHub Releases。
+- **超越包管理器** — 在同一处覆盖 Sparkle、Mac App Store、Roblox、WSL2 发行版、系统更新、Windows 驱动与 Linux 固件（`fwupd`）。
+- **透明执行与直连验证** — 通过 `cpc upgrade --dry-run` 或检查器查看确切的底层命令与验证链，强制发布者连续性（`trust.json`），零遥测。
+- **可撤销清理** — 发现孤立注册表项、损坏快捷方式、自启动残留和应用数据残留，移入隔离区并支持 `cpc undo` 一键恢复。
+
+完整对比见 [FAQ](docs/zh/faq.md#chipacabra-与-unigetuitopgrade-或直接使用-wingetbrew-有何不同)。
 
 ## 快速开始
 

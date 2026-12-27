@@ -5,30 +5,12 @@
 //! installs (`install.sh`) and every `cpc` CLI update use the signed release
 //! manifest shared with the CLI through `chipacabra_app::self_update`.
 
-use std::path::{Path, PathBuf};
-use std::sync::mpsc;
-use std::time::Duration;
-
 use chipacabra_app::self_update::DownloadProgress;
+use chipacabra_core::self_update::locate_cli;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
-/// Timeout for querying an installed `cpc --version`.
-const VERSION_TIMEOUT: Duration = Duration::from_secs(8);
-
-/// File name of the installed `cpc` executable on Windows.
-#[cfg(windows)]
-const CLI_BINARY_NAME: &str = "cpc.exe";
-
-/// File name of the installed `cpc` executable on Unix platforms.
-#[cfg(not(windows))]
-const CLI_BINARY_NAME: &str = "cpc";
-
-/// Creation flag that hides the console window of a spawned helper process.
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
-/// Update information shown in the Settings dialog and update banner.
+/// Update information shown in the update dialog and Settings.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SelfUpdateView {
@@ -54,7 +36,19 @@ pub(crate) struct CliUpdateView {
     path: String,
 }
 
-/// Download progress emitted while installing a desktop or CLI update.
+/// Result returned when a full self-update finishes without restarting GUI.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct FullUpdateOutcome {
+    /// Whether the installed `cpc` CLI binary was updated.
+    cli_updated: bool,
+    /// Whether the desktop GUI application was updated.
+    gui_updated: bool,
+    /// Whether the GUI is restarting into a newly installed version.
+    restarted: bool,
+}
+
+/// Download or install progress emitted while updating the desktop app or CLI.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SelfUpdateProgress {
@@ -64,16 +58,19 @@ struct SelfUpdateProgress {
     total: Option<u64>,
     /// What is being updated: `app` or `cli`.
     source: String,
+    /// Current phase: `downloading` or `installing`.
+    stage: String,
 }
 
-/// Emits one self-update download progress event.
-fn emit_progress(app: &AppHandle, source: &str, downloaded: u64, total: Option<u64>) {
+/// Emits one self-update progress event.
+fn emit_progress(app: &AppHandle, source: &str, stage: &str, downloaded: u64, total: Option<u64>) {
     let _ = app.emit(
         "self-update-progress",
         SelfUpdateProgress {
             downloaded,
             total,
             source: source.to_owned(),
+            stage: stage.to_owned(),
         },
     );
 }
@@ -107,16 +104,96 @@ pub(crate) async fn self_update_install(
         crate::operations::global_claims(),
         Some(&app),
     )?;
-    #[cfg(target_os = "linux")]
-    let result = if uses_tauri_updater(&app) {
-        install_desktop_plugin(app).await
-    } else {
-        install_desktop_linux(app).await
-    };
-    #[cfg(not(target_os = "linux"))]
-    let result = install_desktop_plugin(app).await;
+    let result = install_desktop_update(app).await;
     drop(handle);
     result
+}
+
+/// Performs a full one-click update of all installed Chipacabra components:
+/// updates `cpc` CLI first (if installed and outdated), then updates the
+/// desktop GUI and restarts it when needed.
+#[tauri::command]
+pub(crate) async fn full_update_install(
+    app: AppHandle,
+    state: State<'_, crate::AppState>,
+) -> Result<FullUpdateOutcome, String> {
+    let handle = state.operations.begin(
+        "self-update",
+        "updating Chipacabra",
+        crate::operations::global_claims(),
+        Some(&app),
+    )?;
+    let result = run_full_update(app).await;
+    drop(handle);
+    result
+}
+
+/// Executes the CLI-then-GUI full update sequence.
+async fn run_full_update(app: AppHandle) -> Result<FullUpdateOutcome, String> {
+    let cli_app = app.clone();
+    let cli_updated = tauri::async_runtime::spawn_blocking(move || maybe_update_cli(&cli_app))
+        .await
+        .map_err(|error| format!("CLI update task failed: {error}"))??;
+
+    let gui_available = self_update_check(app.clone()).await?.is_some();
+    if gui_available {
+        install_desktop_update(app).await?;
+        return Ok(FullUpdateOutcome {
+            cli_updated,
+            gui_updated: true,
+            restarted: true,
+        });
+    }
+
+    if !cli_updated {
+        return Err("no update available".to_owned());
+    }
+
+    Ok(FullUpdateOutcome {
+        cli_updated: true,
+        gui_updated: false,
+        restarted: false,
+    })
+}
+
+/// Installs the desktop update via the platform's active backend, then restarts.
+async fn install_desktop_update(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        if uses_tauri_updater(&app) {
+            install_desktop_plugin(app).await
+        } else {
+            install_desktop_linux(app).await
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        install_desktop_plugin(app).await
+    }
+}
+
+/// Updates `cpc` CLI if it is installed on disk and behind the latest release.
+///
+/// Returns `Ok(false)` when `cpc` is absent or already up to date.
+fn maybe_update_cli(app: &AppHandle) -> Result<bool, String> {
+    let Some(installed) = locate_cli()? else {
+        return Ok(false);
+    };
+    let Some(update) = chipacabra_app::self_update::check_cli(&installed.version)? else {
+        return Ok(false);
+    };
+    let events_app = app.clone();
+    emit_progress(&events_app, "cli", "downloading", 0, update.asset.size);
+    let mut progress = |DownloadProgress { downloaded, total }| {
+        let stage = if total.is_some_and(|size| size > 0 && downloaded >= size) {
+            "installing"
+        } else {
+            "downloading"
+        };
+        emit_progress(&events_app, "cli", stage, downloaded, total);
+    };
+    chipacabra_app::self_update::install_cli_at(&update, &installed.path, &mut progress)?;
+    Ok(true)
 }
 
 /// Whether this Linux desktop build should update through `tauri-plugin-updater`.
@@ -170,8 +247,14 @@ async fn install_desktop_linux(app: AppHandle) -> Result<(), String> {
         let current = env!("CARGO_PKG_VERSION");
         let update = chipacabra_app::self_update::check_gui(current)?
             .ok_or_else(|| "no update available".to_owned())?;
+        emit_progress(&progress_app, "app", "downloading", 0, update.asset.size);
         let mut progress = |DownloadProgress { downloaded, total }| {
-            emit_progress(&progress_app, "app", downloaded, total);
+            let stage = if total.is_some_and(|size| size > 0 && downloaded >= size) {
+                "installing"
+            } else {
+                "downloading"
+            };
+            emit_progress(&progress_app, "app", stage, downloaded, total);
         };
         chipacabra_app::self_update::install_gui(&update, &mut progress)
     })
@@ -209,15 +292,18 @@ async fn install_desktop_plugin(app: AppHandle) -> Result<(), String> {
     let Some(update) = updater.check().await.map_err(|error| error.to_string())? else {
         return Err("no update available".to_owned());
     };
-    let events_app = app.clone();
+    let download_app = app.clone();
+    let finish_app = app.clone();
     let mut downloaded = 0u64;
     update
         .download_and_install(
             move |chunk, total| {
                 downloaded = downloaded.saturating_add(u64::try_from(chunk).unwrap_or(u64::MAX));
-                emit_progress(&events_app, "app", downloaded, total);
+                emit_progress(&download_app, "app", "downloading", downloaded, total);
             },
-            || {},
+            move || {
+                emit_progress(&finish_app, "app", "installing", 0, None);
+            },
         )
         .await
         .map_err(|error| error.to_string())?;
@@ -253,146 +339,37 @@ pub(crate) async fn cli_update_install(
 
 /// Locates `cpc`, reads its version and checks the signed release manifest.
 fn check_cli_update() -> Result<Option<CliUpdateView>, String> {
-    let path = locate_cli().ok_or_else(|| "cpc CLI was not found".to_owned())?;
-    let current_version = cli_version(&path)?;
-    let update = chipacabra_app::self_update::check_cli(&current_version)?;
+    let installed = locate_cli()?.ok_or_else(|| "cpc CLI was not found".to_owned())?;
+    let update = chipacabra_app::self_update::check_cli(&installed.version)?;
     Ok(update.map(|update| CliUpdateView {
-        current_version,
+        current_version: installed.version,
         version: update.version().to_owned(),
-        path: path.display().to_string(),
+        path: installed.path.display().to_string(),
     }))
 }
 
 /// Locates `cpc`, re-checks the manifest and installs the update at its path.
 fn install_cli_update(app: &AppHandle) -> Result<(), String> {
-    let path = locate_cli().ok_or_else(|| "cpc CLI was not found".to_owned())?;
-    let current_version = cli_version(&path)?;
-    let update = chipacabra_app::self_update::check_cli(&current_version)?
+    let installed = locate_cli()?.ok_or_else(|| "cpc CLI was not found".to_owned())?;
+    let update = chipacabra_app::self_update::check_cli(&installed.version)?
         .ok_or_else(|| "no CLI update available".to_owned())?;
     let events_app = app.clone();
+    emit_progress(&events_app, "cli", "downloading", 0, update.asset.size);
     let mut progress = |DownloadProgress { downloaded, total }| {
-        emit_progress(&events_app, "cli", downloaded, total);
+        let stage = if total.is_some_and(|size| size > 0 && downloaded >= size) {
+            "installing"
+        } else {
+            "downloading"
+        };
+        emit_progress(&events_app, "cli", stage, downloaded, total);
     };
-    chipacabra_app::self_update::install_cli_at(&update, &path, &mut progress)
-}
-
-/// Finds the installed `cpc` executable next to the app, in its default
-/// install directory or on `PATH`.
-fn locate_cli() -> Option<PathBuf> {
-    cli_candidates()
-        .into_iter()
-        .find(|candidate| candidate.is_file())
-        .or_else(|| {
-            path_entries()
-                .into_iter()
-                .map(|directory| directory.join(CLI_BINARY_NAME))
-                .find(|candidate| candidate.is_file())
-        })
-}
-
-/// Well-known install locations for the `cpc` executable.
-fn cli_candidates() -> Vec<PathBuf> {
-    let mut candidates = Vec::new();
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(directory) = exe.parent()
-    {
-        candidates.push(directory.join(CLI_BINARY_NAME));
-    }
-    #[cfg(windows)]
-    {
-        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-            candidates.push(
-                PathBuf::from(local)
-                    .join("Programs")
-                    .join("chipacabra")
-                    .join(CLI_BINARY_NAME),
-            );
-        }
-    }
-    #[cfg(not(windows))]
-    {
-        if let Some(home) = std::env::var_os("HOME") {
-            candidates.push(
-                PathBuf::from(home)
-                    .join(".local")
-                    .join("bin")
-                    .join(CLI_BINARY_NAME),
-            );
-        }
-    }
-    candidates
-}
-
-/// Directories listed in `PATH`.
-fn path_entries() -> Vec<PathBuf> {
-    std::env::var_os("PATH")
-        .map(|paths| std::env::split_paths(&paths).collect())
-        .unwrap_or_default()
-}
-
-/// Reads the version reported by `path --version` with a short timeout.
-fn cli_version(path: &Path) -> Result<String, String> {
-    let executable = path.to_path_buf();
-    let (sender, receiver) = mpsc::channel();
-    std::thread::spawn(move || {
-        let mut command = std::process::Command::new(&executable);
-        command
-            .arg("--version")
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt as _;
-            command.creation_flags(CREATE_NO_WINDOW);
-        }
-        let result = command
-            .output()
-            .map_err(|error| format!("cannot run {}: {error}", executable.display()));
-        let _ = sender.send(result);
-    });
-    let output = receiver
-        .recv_timeout(VERSION_TIMEOUT)
-        .map_err(|_| format!("{} --version timed out", path.display()))??;
-    if !output.status.success() {
-        return Err(format!(
-            "{} --version exited with {}",
-            path.display(),
-            output.status
-        ));
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
-    parse_cli_version(&text)
-        .ok_or_else(|| format!("unexpected cpc --version output: {}", text.trim()))
-}
-
-/// Extracts the version from `cpc --version` output such as `cpc 0.19.1`.
-fn parse_cli_version(output: &str) -> Option<String> {
-    output.lines().find_map(|line| {
-        let version = line.trim().strip_prefix("cpc ")?.trim();
-        if version.is_empty() || version.contains(char::is_whitespace) {
-            return None;
-        }
-        Some(version.to_owned())
-    })
+    chipacabra_app::self_update::install_cli_at(&update, &installed.path, &mut progress)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{linux_uses_tauri_updater, parse_cli_version};
+    use super::linux_uses_tauri_updater;
     use tauri::utils::config::BundleType;
-
-    #[test]
-    fn parses_cpc_version_output() {
-        assert_eq!(parse_cli_version("cpc 0.19.1\n").as_deref(), Some("0.19.1"));
-        assert_eq!(
-            parse_cli_version("warning line\r\n  cpc 1.2.3  \r\n").as_deref(),
-            Some("1.2.3")
-        );
-        assert_eq!(parse_cli_version("chipacabra 0.19.1"), None);
-        assert_eq!(parse_cli_version("cpc "), None);
-        assert_eq!(parse_cli_version("cpc 0.19.1 extra"), None);
-    }
 
     #[test]
     fn selects_tauri_updater_for_linux_appimage_and_deb_only() {
