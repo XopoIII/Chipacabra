@@ -192,7 +192,7 @@ mod tests {
         assert_eq!(check_label(3), "Check for updates (3 updates)");
         assert_eq!(tooltip(0), "Chipacabra — up to date");
         assert_eq!(tooltip(1), "Chipacabra — 1 update available");
-        assert_eq!(tooltip(2), "Chipacabra - 2 updates available");
+        assert_eq!(tooltip(2), "Chipacabra — 2 updates available");
         assert_eq!(title(0), None);
         assert_eq!(title(1).as_deref(), Some("1"));
         assert_eq!(title(12).as_deref(), Some("12"));
