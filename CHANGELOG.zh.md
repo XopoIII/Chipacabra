@@ -6,6 +6,13 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.23.4 - 2026-12-27
+
+### 修复
+- 修复 macOS 上 `.dmg` / `.zip` 应用安装器（`providers::mac_install`）跟随挂载镜像中符号链接（如 `Applications -> /Applications`）导致旧应用移走后 `ditto` 报错 `Cannot get the real path for source` 的问题：现在通过 `DirEntry::file_type()` 跳过符号链接，并优先选择路径最浅的匹配 `.app`。
+- 修复 Homebrew formula 多版本共存时的版本识别（`scan::macos` 和 `providers::brew`）：Cellar 中存在多个 keg 时，现在优先使用 `linked_keg` 或最新已安装版本，而不是最早的旧版本。
+- 优化 GUI 和 TUI 中系统更新的重启提示（将“需要重启”改为“安装后需重启”，并在详情面板补充不会自动重启的说明），与已准备就绪的“等待重启”状态清晰区分。
+
 ## v0.23.3 - 2026-12-27
 
 ### 修复

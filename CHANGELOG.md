@@ -6,6 +6,13 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.23.4 - 2026-12-27
+
+### Bug fixes
+- Fixed macOS `.dmg` and `.zip` app installation (`providers::mac_install`) following symlinks such as `Applications -> /Applications` inside mounted disk images, which caused `ditto` to fail with `Cannot get the real path for source` after moving the existing bundle aside. Bundle discovery now ignores symlinks via `DirEntry::file_type()` and prefers the shallowest matching `.app`.
+- Fixed Homebrew formula version detection (`scan::macos` and `providers::brew`) picking the oldest leftover keg instead of `linked_keg` / the newest installed keg when multiple versions exist in the Cellar.
+- Clarified system update badges and Inspector notes in the GUI and TUI (`Restart after install` instead of `Restart required`, plus a non-auto-restart note) to clearly distinguish installable updates from already-staged `Restart pending` updates.
+
 ## v0.23.3 - 2026-12-27
 
 ### Bug fixes

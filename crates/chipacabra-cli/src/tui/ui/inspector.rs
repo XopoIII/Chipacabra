@@ -195,6 +195,11 @@ fn update_lines(
             t(locale, "inspector.restartPendingNote"),
             Style::new().fg(theme.warn),
         )));
+    } else if update.requires_restart() {
+        lines.push(Line::from(Span::styled(
+            t(locale, "inspector.restartRequiredNote"),
+            theme.muted(),
+        )));
     }
     lines.push(Line::from(""));
     lines.push(kv_line(

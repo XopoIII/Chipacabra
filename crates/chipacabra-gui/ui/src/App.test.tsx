@@ -3667,7 +3667,7 @@ describe("App (Obsidian Minimal)", () => {
     await flush();
 
     expect(host.textContent).toContain("Restart pending");
-    expect(host.textContent).toContain("Restart required");
+    expect(host.textContent).toContain("Restart after install");
 
     const stagedCheck = host.querySelector<HTMLButtonElement>(
       'button[aria-label="Select macOS 27.3.1"]',
@@ -3695,6 +3695,7 @@ describe("App (Obsidian Minimal)", () => {
 
     click(byText(host, "button.row-body", "macOS Tahoe 26.7.5"));
     await flush();
+    expect(host.textContent).toContain("A restart will be required after installation.");
     const regularBtn = host.querySelector<HTMLButtonElement>(
       ".inspector-actions button.btn-primary",
     );

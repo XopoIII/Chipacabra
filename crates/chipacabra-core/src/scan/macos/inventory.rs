@@ -230,13 +230,18 @@ pub(super) fn parse_brew_formulae(text: &str) -> Vec<BrewFormula> {
         .iter()
         .filter_map(|item| {
             let name = item.get("name").and_then(serde_json::Value::as_str)?;
-            let version = item
-                .get("installed")
-                .and_then(serde_json::Value::as_array)
-                .and_then(|installed| installed.first())
-                .and_then(|entry| entry.get("version"))
+            let linked = item
+                .get("linked_keg")
                 .and_then(serde_json::Value::as_str)
                 .and_then(normalize::non_empty);
+            let version = linked.or_else(|| {
+                item.get("installed")
+                    .and_then(serde_json::Value::as_array)
+                    .and_then(|installed| installed.last())
+                    .and_then(|entry| entry.get("version"))
+                    .and_then(serde_json::Value::as_str)
+                    .and_then(normalize::non_empty)
+            });
             Some(BrewFormula {
                 name: name.to_owned(),
                 version,

@@ -255,7 +255,7 @@ struct Outdated {
 struct OutdatedItem {
     /// Formula name or cask token.
     name: String,
-    /// Installed versions, newest keg first.
+    /// Installed versions, oldest keg first (Homebrew JSON order).
     #[serde(default)]
     installed_versions: Vec<String>,
     /// Version Homebrew offers.
@@ -352,7 +352,7 @@ fn compact(value: &str) -> String {
 
 /// An entry for a Homebrew package the macOS scanner does not know as an app.
 fn synthesized(kind: Kind, item: &OutdatedItem) -> InstalledApp {
-    let installed = item.installed_versions.first();
+    let installed = item.installed_versions.last();
     InstalledApp {
         entry_id: EntryId::new(format!(
             "brew:{}:{}",

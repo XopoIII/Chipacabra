@@ -197,10 +197,17 @@ fn parses_brew_inventory() {
     );
     assert_eq!(fallback.casks[0].version.as_deref(), Some("2.15.0"));
 
-    let formulae =
-        parse_brew_formulae(r#"{"formulae":[{"name":"git","installed":[{"version":"2.50.0"}]}]}"#);
-    assert_eq!(formulae.len(), 1);
+    let formulae = parse_brew_formulae(
+        r#"{"formulae":[
+            {"name":"git","installed":[{"version":"2.50.0"}]},
+            {"name":"batt","linked_keg":"0.10.0","installed":[{"version":"0.8.0"},{"version":"0.10.0"}]},
+            {"name":"vale","linked_keg":null,"installed":[{"version":"3.32.0"},{"version":"3.33.1"}]}
+        ]}"#,
+    );
+    assert_eq!(formulae.len(), 3);
     assert_eq!(formulae[0].version.as_deref(), Some("2.50.0"));
+    assert_eq!(formulae[1].version.as_deref(), Some("0.10.0"));
+    assert_eq!(formulae[2].version.as_deref(), Some("3.33.1"));
 }
 
 #[test]

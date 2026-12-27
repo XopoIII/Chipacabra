@@ -140,8 +140,11 @@ pub(super) fn lookup(key: &str) -> Option<&'static str> {
         "inspector.installed" => "Installed",
         "inspector.available" => "Available",
         "update.restartPending" => "restart pending",
-        "update.restartRequired" => "restart required",
+        "update.restartRequired" => "restart after install",
         "inspector.restartPendingNote" => "Installed — restart your computer to finish.",
+        "inspector.restartRequiredNote" => {
+            "A restart will be required after installation; Chipacabra never restarts automatically."
+        }
         "inspector.released" => "Released",
         "inspector.package" => "Package ID",
         "inspector.provider" => "Provider",

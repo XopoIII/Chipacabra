@@ -127,13 +127,18 @@ fn builds_cask_and_formula_upgrade_arguments() {
 #[test]
 fn synthesizes_missing_formula_entries() {
     let item = OutdatedItem {
-        name: "git".to_owned(),
-        installed_versions: vec!["2.44.0".to_owned()],
-        current_version: "2.45.0".to_owned(),
+        name: "vale".to_owned(),
+        installed_versions: vec!["3.32.0".to_owned(), "3.33.1".to_owned()],
+        current_version: "3.33.2".to_owned(),
         pinned: false,
     };
     let entry = synthesized(Kind::Formula, &item);
-    assert_eq!(entry.name, "git");
-    assert_eq!(entry.entry_id.as_str(), "brew:formula:git");
+    assert_eq!(entry.name, "vale");
+    assert_eq!(entry.entry_id.as_str(), "brew:formula:vale");
     assert_eq!(entry.source, InstallSource::PackageManager);
+    assert_eq!(
+        entry.version.as_ref().map(ToString::to_string),
+        Some("3.33.1".to_owned())
+    );
+    assert_eq!(entry.reported_versions.installer.as_deref(), Some("3.33.1"));
 }

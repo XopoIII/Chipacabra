@@ -240,6 +240,11 @@ export function Inspector(props: {
                       <span class="notes-content">{t("inspector.restartPendingNote")}</span>
                     </div>
                   </Show>
+                  <Show when={restartRequired}>
+                    <div class="notes-card">
+                      <span class="notes-content">{t("inspector.restartRequiredNote")}</span>
+                    </div>
+                  </Show>
 
                   <div class="inspector-actions">
                     <Show

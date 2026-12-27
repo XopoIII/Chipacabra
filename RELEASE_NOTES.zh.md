@@ -2,6 +2,16 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
+## Chipacabra v0.23.4
+
+修复 macOS `.dmg` 镜像中 `Applications` 符号链接导致的安装失败、Homebrew 多 keg 版本识别问题，并优化系统更新重启提示。
+
+### 主要变化
+
+- **macOS DMG 符号链接修复：** `.dmg`/`.zip` 安装器查找 `.app` 时不再跟随符号链接（例如 `Applications -> /Applications`），避免 Sparkle/GitHub 更新时 `ditto` 报错。
+- **准确的 Homebrew formula 版本：** Cellar 中保留多个旧 keg 时，现在优先显示当前激活的 `linked_keg`（或最新 keg），不再误报旧版本。
+- **更清晰的重启提示：** 尚未安装的系统更新现在显示**“安装后需重启”**并在详情面板说明不会自动重启，与已准备就绪的**“等待重启”**状态明确区分。
+
 ## Chipacabra v0.23.3
 
 修复 macOS/Linux 上探测 CLI 版本及执行提供程序命令时的子进程超时死锁问题。

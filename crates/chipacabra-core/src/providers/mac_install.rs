@@ -184,6 +184,12 @@ fn find_app(root: &Path, destination: Option<&Path>) -> Result<PathBuf, Provider
     let wanted = destination.and_then(|path| path.file_name());
     let mut candidates = Vec::new();
     collect_apps(root, 2, &mut candidates);
+    candidates.sort_by(|left, right| {
+        left.components()
+            .count()
+            .cmp(&right.components().count())
+            .then_with(|| left.cmp(right))
+    });
     if let Some(wanted) = wanted
         && let Some(found) = candidates
             .iter()
@@ -191,26 +197,26 @@ fn find_app(root: &Path, destination: Option<&Path>) -> Result<PathBuf, Provider
     {
         return Ok(found.clone());
     }
-    candidates
-        .into_iter()
-        .min_by_key(|path| path.components().count())
-        .ok_or_else(|| {
-            ProviderError::Unavailable("the downloaded archive contains no .app bundle".to_owned())
-        })
+    candidates.into_iter().next().ok_or_else(|| {
+        ProviderError::Unavailable("the downloaded archive contains no .app bundle".to_owned())
+    })
 }
 
-/// Collects `.app` bundles below `dir` up to a small depth.
+/// Collects `.app` bundles below `dir` up to a small depth without following symlinks.
 fn collect_apps(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
-        let path = entry.path();
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if !path.is_dir() || name.starts_with('.') {
+        if !file_type.is_dir() || name.starts_with('.') {
             continue;
         }
+        let path = entry.path();
         if path
             .extension()
             .and_then(|extension| extension.to_str())
@@ -317,20 +323,63 @@ fn quit_app(bundle_id: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::collect_apps;
-    use std::path::Path;
+    use super::{collect_apps, find_app};
+    use std::path::{Path, PathBuf};
+
+    fn temp_root(label: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "chipacabra-macinstall-{label}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("temp root creates");
+        root
+    }
 
     #[test]
     fn finds_nested_app_bundles_but_skips_hidden_ones() {
-        let root =
-            std::env::temp_dir().join(format!("chipacabra-macinstall-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
+        let root = temp_root("nested");
         let app = root.join("Nested/Tool.app");
         std::fs::create_dir_all(&app).expect("app dir creates");
         std::fs::create_dir_all(root.join(".hidden/Hidden.app")).expect("hidden creates");
         let mut found = Vec::new();
         collect_apps(Path::new(&root), 2, &mut found);
         assert_eq!(found, [app]);
+        std::fs::remove_dir_all(root).expect("temp cleans up");
+    }
+
+    #[test]
+    fn prefers_shallowest_matching_bundle() {
+        let root = temp_root("shallow");
+        let top = root.join("Tool.app");
+        std::fs::create_dir_all(&top).expect("top creates");
+        std::fs::create_dir_all(root.join("Nested/Tool.app")).expect("nested creates");
+        let found = find_app(&root, Some(Path::new("/Applications/Tool.app"))).expect("app found");
+        assert_eq!(found, top);
+        std::fs::remove_dir_all(root).expect("temp cleans up");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn ignores_symlinked_applications_dir_and_bundles() {
+        let root = temp_root("symlink");
+        let mount = root.join("mnt");
+        let external = root.join("external-apps");
+        let real_app = mount.join("Status Trio.app");
+        std::fs::create_dir_all(&real_app).expect("real app creates");
+        std::fs::create_dir_all(external.join("Status Trio.app")).expect("external app creates");
+        std::fs::create_dir_all(external.join("Other.app")).expect("other app creates");
+        std::os::unix::fs::symlink(&external, mount.join("Applications"))
+            .expect("applications symlink creates");
+        std::os::unix::fs::symlink(external.join("Other.app"), mount.join("Alias.app"))
+            .expect("bundle symlink creates");
+
+        let mut found = Vec::new();
+        collect_apps(&mount, 2, &mut found);
+        assert_eq!(found, std::slice::from_ref(&real_app));
+        let picked =
+            find_app(&mount, Some(Path::new("/Applications/Status Trio.app"))).expect("app picked");
+        assert_eq!(picked, real_app);
         std::fs::remove_dir_all(root).expect("temp cleans up");
     }
 }

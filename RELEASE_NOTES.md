@@ -2,6 +2,16 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.23.4
+
+Fixes macOS `.dmg` app updates failing on `Applications` symlinks, multi-keg Homebrew version reporting, and restart-after-install labels for OS updates.
+
+### Highlights
+
+- **macOS DMG symlink fix:** `.dmg` and `.zip` installers no longer follow symlinks such as `Applications -> /Applications` when locating the `.app` bundle to copy, preventing `ditto` failures during Sparkle/GitHub app updates.
+- **Accurate Homebrew formula versions:** When multiple kegs remain in the Homebrew Cellar, Chipacabra now reports the active `linked_keg` (or newest keg) instead of the oldest leftover version.
+- **Clearer restart badges:** Installable OS updates now display **Restart after install** with an Inspector note clarifying that Chipacabra never restarts automatically, distinguishing them from already-staged **Restart pending** updates.
+
 ## Chipacabra v0.23.3
 
 Fixes a macOS/Linux subprocess timeout deadlock during CLI version probing and provider commands.

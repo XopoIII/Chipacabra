@@ -140,8 +140,11 @@ pub(super) fn lookup(key: &str) -> Option<&'static str> {
         "inspector.installed" => "Установлена",
         "inspector.available" => "Доступна",
         "update.restartPending" => "ждёт перезагрузку",
-        "update.restartRequired" => "нужна перезагрузка",
+        "update.restartRequired" => "перезагрузка после установки",
         "inspector.restartPendingNote" => "Установлено — перезагрузите компьютер для завершения.",
+        "inspector.restartRequiredNote" => {
+            "После установки потребуется перезагрузка; Chipacabra не перезагружает систему автоматически."
+        }
         "inspector.released" => "Релиз",
         "inspector.package" => "ID пакета",
         "inspector.provider" => "Провайдер",
