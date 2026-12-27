@@ -215,7 +215,7 @@ jobs:
             echo "::error::NSIS installer was not produced"
             exit 1
           fi
-          lower_name=$(basename "${installer}" | tr 'A-Z' 'a-z')
+          lower_name=$(basename "${installer}" | tr '[:upper:]' '[:lower:]')
           case "${lower_name}" in
             "chipacabra_${VERSION}_"*-setup.exe) ;;
             *)
