@@ -163,7 +163,7 @@ function linkifyText(text: string): NoteInline[] {
 export function parseInlineMarkdown(input: string): NoteInline[] {
   const tokens: NoteInline[] = [];
   const pattern =
-    /(`[^`\n]+`)|(\[([^\]\n]+)\]\(((?:[^()\s]+|\([^()\s]*\))+)\))|(\*\*([^*\n]+)\*\*|__([^_\n]+)__)|(~~([^~\n]+)~~)|(\*([^*\n]+)\*)/g;
+    /(`[^`\n]+`)|(\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\))|(\*\*([^*\n]+)\*\*|__([^_\n]+)__)|(~~([^~\n]+)~~)|(\*([^*\n]+)\*)/g;
   let lastIndex = 0;
   for (const match of input.matchAll(pattern)) {
     const start = match.index ?? 0;
@@ -195,9 +195,21 @@ export function parseInlineMarkdown(input: string): NoteInline[] {
   return tokens;
 }
 
+/** Strips HTML comments repeatedly so nested or split comment tokens cannot survive. */
+function stripHtmlComments(input: string): string {
+  let current = input;
+  for (;;) {
+    const start = current.indexOf("<!--");
+    if (start === -1) return current;
+    const end = current.indexOf("-->", start + 4);
+    if (end === -1) return current;
+    current = current.slice(0, start) + current.slice(end + 3);
+  }
+}
+
 /** Parses Markdown and plain text release notes into structured blocks. */
 function parseMarkdownBlocks(raw: string): NoteBlock[] {
-  const cleaned = decodeHtmlEntities(raw.replace(/<!--[\s\S]*?-->/g, "")).replace(/\r\n?/g, "\n");
+  const cleaned = decodeHtmlEntities(stripHtmlComments(raw)).replace(/\r\n?/g, "\n");
   const lines = cleaned.split("\n");
   const blocks: NoteBlock[] = [];
   let index = 0;
