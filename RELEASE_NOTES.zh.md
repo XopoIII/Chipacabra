@@ -2,6 +2,16 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
+## Chipacabra v0.24.3
+
+修复了将无关二进制误识别为 Antigravity CLI 的内置 CLI 检测问题，并让 Windows/Linux 任务栏图标与其他原生应用图标大小一致。
+
+### 亮点
+
+- **消除虚假的 Antigravity CLI 更新：** 内置 CLI 来源现在按可执行文件名（`agy`、`codex`、`claude`、`opencode`）而不是显示名称匹配。第三方 `antigravity.exe`（Antigravity Client）会显示为普通 CLI，不再收到会覆盖它的 `agy` 更新；直接安装 `agy` 也会拒绝替换非 `agy` 目标。
+- **更新后开始菜单名称首字母大写：** Windows 开始菜单和桌面快捷方式会在安装和更新时重新创建为 `Chipacabra.lnk`，迁移旧的小写 `chipacabra.lnk` 快捷方式；`install.ps1` 不再在清理旧名称时删除刷新后的快捷方式。
+- **更大的任务栏/窗口吉祥物图标：** Windows 和 Linux 的标准应用图标底板中的吉祥物现已填满底板，与其他已打开程序在任务栏中的视觉大小一致，并重新生成了 PNG/ICO 资源。
+
 ## Chipacabra v0.24.2
 
 修复当前运行的应用本身没有新版本时，TUI 和 GUI 头部仍显示多余自更新提示的问题。

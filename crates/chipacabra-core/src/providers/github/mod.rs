@@ -329,7 +329,10 @@ impl Github {
             return found;
         };
         let app = if self.builtin_cli_names.contains(&key) {
-            matches.iter().copied().find(|app| app.meta.cli)
+            matches
+                .iter()
+                .copied()
+                .find(|app| crate::cli::known_repo_for_app(app) == Some(rule.id.as_str()))
         } else {
             matches.first().copied()
         };

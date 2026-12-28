@@ -6,6 +6,13 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.3 - 2026-12-28
+
+### Bug fixes
+- Fixed standalone CLI matching to identify built-in tools by executable stem (`agy`, `codex`, `claude`, `opencode`) instead of display name. A third-party `antigravity.exe` binary is no longer mislabelled as Google Antigravity CLI, so it no longer receives a phantom `1.0.82 -> 1.6.4` update from the official `agy` manifest; direct CLI installs additionally refuse to overwrite any target not named `agy`.
+- Recreated Windows Start Menu and Desktop shortcuts as `Chipacabra.lnk` on install and update, migrating existing lowercase `chipacabra.lnk` shortcuts left by older releases, and fixed `install.ps1` deleting the refreshed shortcuts during legacy cleanup.
+- Enlarged the mascot inside the standard Windows/Linux app icon tile so the window and taskbar icon matches native icon sizes instead of looking smaller than other open programs, and regenerated the bundled PNG/ICO assets.
+
 ## v0.24.2 - 2026-12-28
 
 ### Bug fixes

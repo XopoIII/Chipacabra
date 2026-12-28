@@ -39,7 +39,7 @@ fn inside_inset_rounded_rect(px: u32, py: u32, margin: u32, tile_side: u32, radi
 /// - [`BadgeLayout::MacOsDock`]: Apple HIG `824/1024` squircle (~10% outer margin),
 ///   matching native macOS Dock icon scale.
 /// - [`BadgeLayout::Standard`]: Windows 11 & Linux GNOME/Freedesktop `896/1024`
-///   (`112/128`) tile with crisp integer pixel blocks.
+///   (`112/128`) tile with crisp `64/1024` (`8/128`) pixel cells filling the tile.
 pub fn render_badge_rgba(size: u32, layout: BadgeLayout, mode: RenderMode) -> Vec<u8> {
     let side = size.max(16);
     let mut buf = vec![0_u8; (side as usize) * (side as usize) * 4];
@@ -50,7 +50,7 @@ pub fn render_badge_rgba(size: u32, layout: BadgeLayout, mode: RenderMode) -> Ve
 
     let (margin, radius_pct, cell_divisor) = match layout {
         BadgeLayout::MacOsDock => ((side * 100 + 512) / 1024, 225_u32, 23_u32),
-        BadgeLayout::Standard => ((side * 64 + 512) / 1024, 210_u32, 21_u32),
+        BadgeLayout::Standard => ((side * 64 + 512) / 1024, 210_u32, 16_u32),
     };
     let tile_side = side.saturating_sub(margin * 2).max(1);
     let radius = (tile_side * radius_pct) / 1000;
@@ -143,7 +143,7 @@ fn write_rgba(buf: &mut [u8], side: u32, x: u32, y: u32, rgb: Rgb) {
 /// Renders a crisp `1024×1024` desktop app icon SVG matching the requested platform layout.
 ///
 /// - [`BadgeLayout::MacOsDock`]: `824×824` squircle (`x=100, rx=186`) with `44×44` cells.
-/// - [`BadgeLayout::Standard`]: `896×896` tile (`x=64, rx=188`) with `48×48` cells.
+/// - [`BadgeLayout::Standard`]: `896×896` tile (`x=64, rx=188`) with `64×64` cells.
 pub fn render_app_icon_svg(layout: BadgeLayout, mode: RenderMode) -> String {
     let bg = match mode {
         RenderMode::Color(p) => p.tile_bg.hex(),
@@ -151,7 +151,7 @@ pub fn render_app_icon_svg(layout: BadgeLayout, mode: RenderMode) -> String {
     };
     let (margin, tile, rx, cell) = match layout {
         BadgeLayout::MacOsDock => (100_usize, 824_usize, 186_usize, 44_usize),
-        BadgeLayout::Standard => (64_usize, 896_usize, 188_usize, 48_usize),
+        BadgeLayout::Standard => (64_usize, 896_usize, 188_usize, 64_usize),
     };
     let origin_x = (1024 - WIDTH * cell) / 2;
     let origin_y = (1024 - HEIGHT * cell) / 2;
@@ -389,6 +389,30 @@ mod tests {
         assert_eq!(mac_dock[(10 * 256 + 10) * 4 + 3], 0);
         // Center tile is opaque.
         assert_eq!(mac_dock[(128 * 256 + 128) * 4 + 3], 0xff);
+
+        // The Windows/Linux window icon fills the tile (104/128 px wide mascot)
+        // so it matches native taskbar icon sizes instead of looking shrunken.
+        let win_icon = render_badge_rgba(
+            128,
+            BadgeLayout::Standard,
+            IconColor::Mint.resolve_badge(true),
+        );
+        let body = IconColor::Mint.palette().body;
+        let mut min_x = 128;
+        let mut max_x = 0;
+        for y in 0..128 {
+            for x in 0..128 {
+                let idx = (y * 128 + x) * 4;
+                if win_icon[idx] == body.0
+                    && win_icon[idx + 1] == body.1
+                    && win_icon[idx + 2] == body.2
+                {
+                    min_x = min_x.min(x);
+                    max_x = max_x.max(x);
+                }
+            }
+        }
+        assert_eq!((min_x, max_x), (12, 115));
     }
 
     #[test]

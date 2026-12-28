@@ -7,7 +7,7 @@ pub(super) fn friendly_name(stem: &str) -> Option<String> {
         "codex" => "Codex CLI",
         "claude" => "Claude Code",
         "gemini" => "Gemini CLI",
-        "agy" | "antigravity" | "antigravity-cli" => "Antigravity CLI",
+        "agy" => "Antigravity CLI",
         "opencode" => "OpenCode",
         "aider" | "aider-chat" => "Aider",
         "cursor-agent" => "Cursor CLI",
@@ -25,43 +25,58 @@ pub(super) fn friendly_name(stem: &str) -> Option<String> {
     Some(name.to_owned())
 }
 
-/// Known GitHub repository hosting standalone CLI binary releases for a CLI display name.
-pub(crate) fn known_repo(name: &str) -> Option<&'static str> {
-    match name {
-        "Codex CLI" => Some("openai/codex"),
-        "Claude Code" => Some("anthropics/claude-code"),
-        "OpenCode" => Some("sst/opencode"),
-        _ => None,
-    }
+/// Built-in GitHub repository rules: executable stem, display name, repository.
+const GITHUB_REPOS: [(&str, &str, &str); 3] = [
+    ("codex", "Codex CLI", "openai/codex"),
+    ("claude", "Claude Code", "anthropics/claude-code"),
+    ("opencode", "OpenCode", "sst/opencode"),
+];
+
+/// Display names paired with built-in GitHub repositories.
+pub(super) fn known_repo_rules() -> impl Iterator<Item = (&'static str, &'static str)> {
+    GITHUB_REPOS.iter().map(|(_, name, repo)| (*name, *repo))
 }
 
-/// Known direct-manifest identifier for a standalone CLI tool not hosted on GitHub Releases.
-pub(crate) fn direct_cli_id(name: &str) -> Option<&'static str> {
-    match name {
-        "Antigravity CLI" => Some("agy"),
+/// Built-in GitHub repository for a known CLI executable stem.
+pub(super) fn known_repo_for_stem(stem: &str) -> Option<&'static str> {
+    let lower = stem.to_ascii_lowercase();
+    GITHUB_REPOS
+        .iter()
+        .find(|(known, _, _)| *known == lower)
+        .map(|(_, _, repo)| *repo)
+}
+
+/// Built-in direct-manifest identifier for a known CLI executable stem.
+pub(super) fn direct_cli_id_for_stem(stem: &str) -> Option<&'static str> {
+    match stem.to_ascii_lowercase().as_str() {
+        "agy" => Some("agy"),
         _ => None,
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{direct_cli_id, friendly_name, known_repo};
+    use super::{direct_cli_id_for_stem, friendly_name, known_repo_for_stem};
 
     #[test]
     fn maps_popular_cli_names() {
         assert_eq!(friendly_name("codex").as_deref(), Some("Codex CLI"));
         assert_eq!(friendly_name("claude").as_deref(), Some("Claude Code"));
         assert_eq!(friendly_name("agy").as_deref(), Some("Antigravity CLI"));
-        assert_eq!(
-            friendly_name("antigravity-cli").as_deref(),
-            Some("Antigravity CLI")
-        );
+        assert_eq!(friendly_name("antigravity"), None);
+        assert_eq!(friendly_name("antigravity-cli"), None);
         assert_eq!(friendly_name("mytool"), None);
-        assert_eq!(known_repo("Codex CLI"), Some("openai/codex"));
-        assert_eq!(known_repo("Claude Code"), Some("anthropics/claude-code"));
-        assert_eq!(known_repo("OpenCode"), Some("sst/opencode"));
-        assert_eq!(known_repo("Aider"), None);
-        assert_eq!(direct_cli_id("Antigravity CLI"), Some("agy"));
-        assert_eq!(direct_cli_id("Codex CLI"), None);
+        assert_eq!(known_repo_for_stem("codex"), Some("openai/codex"));
+        assert_eq!(
+            known_repo_for_stem("claude"),
+            Some("anthropics/claude-code")
+        );
+        assert_eq!(known_repo_for_stem("opencode"), Some("sst/opencode"));
+        assert_eq!(known_repo_for_stem("antigravity"), None);
+        assert_eq!(known_repo_for_stem("Codex"), Some("openai/codex"));
+        assert_eq!(direct_cli_id_for_stem("agy"), Some("agy"));
+        assert_eq!(direct_cli_id_for_stem("AGY"), Some("agy"));
+        assert_eq!(direct_cli_id_for_stem("antigravity"), None);
+        assert_eq!(direct_cli_id_for_stem("codex"), None);
     }
 }

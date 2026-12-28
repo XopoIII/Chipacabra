@@ -208,13 +208,13 @@ where
 /// Whether the host inventory contains a standalone CLI covered by a built-in GitHub repo.
 fn has_known_github_cli(apps: &[InstalledApp]) -> bool {
     apps.iter()
-        .any(|app| app.meta.cli && crate::cli::known_repo(&app.name).is_some())
+        .any(|app| crate::cli::known_repo_for_app(app).is_some())
 }
 
 /// Whether the host inventory contains a standalone CLI covered by a direct manifest.
 fn has_direct_cli(apps: &[InstalledApp]) -> bool {
     apps.iter()
-        .any(|app| app.meta.cli && crate::cli::direct_cli_id(&app.name).is_some())
+        .any(|app| crate::cli::direct_cli_id_for_app(app).is_some())
 }
 
 /// Runs every configured provider stage, optionally including WSL2.

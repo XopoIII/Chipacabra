@@ -239,15 +239,16 @@ fn learn_with_explicit_repo_preserves_other_fields() {
 
 #[test]
 fn known_cli_tools_are_managed_and_appear_up_to_date_with_empty_profile() {
-    let cli_app = |name: &str| {
+    let cli_app = |name: &str, executable: &str| {
         let mut app = scanned(InstallSource::CliTool, name);
         app.meta.cli = true;
+        app.install.executable = Some(std::path::PathBuf::from(executable));
         app
     };
-    let codex = cli_app("Codex CLI");
-    let claude = cli_app("Claude Code");
-    let agy = cli_app("Antigravity CLI");
-    let custom = cli_app("my-custom-cli");
+    let codex = cli_app("Codex CLI", "codex");
+    let claude = cli_app("Claude Code", "claude");
+    let agy = cli_app("Antigravity CLI", "agy");
+    let custom = cli_app("my-custom-cli", "my-custom-cli");
     let apps = vec![codex, claude, agy, custom.clone()];
     let profile = Profile::default();
 

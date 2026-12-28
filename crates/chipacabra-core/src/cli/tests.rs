@@ -59,6 +59,56 @@ fn scans_standalone_cli_and_probes_its_version() {
 }
 
 #[test]
+fn keeps_third_party_antigravity_distinct_from_agy() {
+    let dir = std::env::temp_dir()
+        .join(format!("chipacabra-cli-antigravity-{}", std::process::id()))
+        .join("bin");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    #[cfg(windows)]
+    {
+        std::fs::write(dir.join("agy.cmd"), "@echo off\r\necho 1.6.4\r\n").expect("write agy shim");
+        std::fs::write(
+            dir.join("antigravity.cmd"),
+            "@echo off\r\necho antigravity 1.0.82\r\n",
+        )
+        .expect("write antigravity shim");
+    }
+    #[cfg(not(windows))]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let agy = dir.join("agy");
+        std::fs::write(&agy, "#!/bin/sh\necho 1.6.4\n").expect("write agy");
+        std::fs::set_permissions(&agy, std::fs::Permissions::from_mode(0o755)).expect("chmod agy");
+        let antigravity = dir.join("antigravity");
+        std::fs::write(&antigravity, "#!/bin/sh\necho antigravity 1.0.82\n")
+            .expect("write antigravity");
+        std::fs::set_permissions(&antigravity, std::fs::Permissions::from_mode(0o755))
+            .expect("chmod antigravity");
+    }
+    let apps = scan_dirs(std::slice::from_ref(&dir));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let agy = apps
+        .iter()
+        .find(|app| app.name == "Antigravity CLI")
+        .expect("agy app");
+    assert_eq!(crate::cli::direct_cli_id_for_app(agy), Some("agy"));
+
+    let foreign = apps
+        .iter()
+        .find(|app| app.name == "antigravity")
+        .expect("antigravity app");
+    assert_eq!(
+        foreign.version.as_ref().map(ToString::to_string),
+        Some("1.0.82".to_owned())
+    );
+    assert_eq!(crate::cli::direct_cli_id_for_app(foreign), None);
+    assert_eq!(crate::cli::known_repo_for_app(foreign), None);
+    assert!(!crate::cli::is_known_managed(foreign));
+}
+
+#[test]
 fn strips_windows_executable_extensions() {
     if cfg!(windows) {
         assert_eq!(

@@ -18,25 +18,35 @@ use probe::probe_version;
 
 /// Known CLI display names paired with their GitHub release repositories.
 pub(crate) fn known_repos() -> Vec<(&'static str, &'static str)> {
-    ["Codex CLI", "Claude Code", "OpenCode"]
-        .into_iter()
-        .filter_map(|name| known::known_repo(name).map(|repo| (name, repo)))
-        .collect()
+    known::known_repo_rules().collect()
 }
 
-/// Built-in GitHub repository for a known CLI display name.
-pub(crate) fn known_repo(name: &str) -> Option<&'static str> {
-    known::known_repo(name)
+/// Lowercased executable stem for a CLI path, without the Windows extension.
+pub(crate) fn executable_stem(path: &Path) -> Option<String> {
+    file_stem(path).map(|stem| stem.to_ascii_lowercase())
 }
 
-/// Built-in direct-manifest identifier for a known standalone CLI tool.
-pub(crate) fn direct_cli_id(name: &str) -> Option<&'static str> {
-    known::direct_cli_id(name)
+/// Executable stem of a discovered CLI application.
+fn app_stem(app: &InstalledApp) -> Option<String> {
+    if !app.meta.cli {
+        return None;
+    }
+    executable_stem(app.install.executable.as_deref()?)
+}
+
+/// Built-in GitHub repository covering a discovered CLI application.
+pub(crate) fn known_repo_for_app(app: &InstalledApp) -> Option<&'static str> {
+    known::known_repo_for_stem(&app_stem(app)?)
+}
+
+/// Built-in direct-manifest identifier covering a discovered CLI application.
+pub(crate) fn direct_cli_id_for_app(app: &InstalledApp) -> Option<&'static str> {
+    known::direct_cli_id_for_stem(&app_stem(app)?)
 }
 
 /// Whether a discovered CLI application is covered by a built-in update source.
 pub(crate) fn is_known_managed(app: &InstalledApp) -> bool {
-    app.meta.cli && (known_repo(&app.name).is_some() || direct_cli_id(&app.name).is_some())
+    known_repo_for_app(app).is_some() || direct_cli_id_for_app(app).is_some()
 }
 
 /// Maximum executables inspected per directory (deterministic alphabetical cap).

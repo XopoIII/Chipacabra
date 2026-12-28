@@ -6,6 +6,13 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.3 - 2026-12-28
+
+### 修复
+- 修复了独立 CLI 匹配逻辑：内置工具现在按可执行文件名（`agy`、`codex`、`claude`、`opencode`）识别，而不是按显示名称识别。第三方 `antigravity.exe`（Antigravity Client）不再被误标为 Google Antigravity CLI，也不会再收到来自官方 `agy` 清单的虚假 `1.0.82 -> 1.6.4` 更新；直接安装 `agy` 时也会拒绝覆盖非 `agy` 目标。
+- Windows 开始菜单和桌面快捷方式现在会在安装和更新时重新创建为 `Chipacabra.lnk`，迁移旧版本留下的小写 `chipacabra.lnk` 快捷方式；修复了 `install.ps1` 在清理旧名称时删除已刷新快捷方式的问题。
+- 放大了 Windows/Linux 标准应用图标底板内的吉祥物，使窗口和任务栏图标与其他已打开程序的原生图标大小一致，并重新生成了内置 PNG/ICO 资源。
+
 ## v0.24.2 - 2026-12-28
 
 ### 修复

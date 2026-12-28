@@ -4,7 +4,7 @@
 //! JSON manifest (`version`, `url`, `sha512`), verifying the HTTPS origin and
 //! SHA-512 checksum before atomically replacing the binary.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -117,6 +117,7 @@ impl CliDirect {
         let target = update.app.install.executable.as_deref().ok_or_else(|| {
             ProviderError::Unavailable("CLI executable path is unknown".to_owned())
         })?;
+        ensure_agy_target(target)?;
         let bytes = download_with_progress(&manifest.url, &mut *progress)?;
         progress(ProgressEvent::stage(InstallStage::Verifying));
         verify_sha512(&bytes, &manifest.sha512)?;
@@ -153,7 +154,7 @@ impl Provider for CliDirect {
             if !app.meta.cli {
                 continue;
             }
-            if crate::cli::direct_cli_id(&app.name) == Some("agy") {
+            if crate::cli::direct_cli_id_for_app(app) == Some("agy") {
                 let part = self.check_agy(app);
                 found.updates.extend(part.updates);
                 found.errors.extend(part.errors);
@@ -181,6 +182,17 @@ impl Provider for CliDirect {
             ))),
         }
     }
+}
+
+/// Refuses to replace any executable that is not named `agy`.
+fn ensure_agy_target(target: &Path) -> Result<(), ProviderError> {
+    if crate::cli::executable_stem(target).as_deref() != Some("agy") {
+        return Err(ProviderError::Unavailable(format!(
+            "refusing to replace non-agy executable {}",
+            target.display()
+        )));
+    }
+    Ok(())
 }
 
 /// Platform key expected by the Antigravity CLI manifest endpoint.
@@ -255,11 +267,7 @@ fn verify_sha512(bytes: &[u8], expected: &str) -> Result<(), ProviderError> {
 }
 
 /// Fetches a JSON document with `ETag` revalidation.
-fn fetch_cached_json(
-    url: &str,
-    cache_path: &std::path::Path,
-    label: &str,
-) -> Result<String, ProviderError> {
+fn fetch_cached_json(url: &str, cache_path: &Path, label: &str) -> Result<String, ProviderError> {
     let cached = cache::load(cache_path);
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(METADATA_TIMEOUT))
@@ -341,10 +349,28 @@ fn download_with_progress(url: &str, progress: ProgressSink<'_>) -> Result<Vec<u
 #[cfg(test)]
 mod tests {
     use super::{
-        AgyManifest, agy_platform_key, asset_name_from_url, validate_agy_manifest, verify_sha512,
+        AgyManifest, agy_platform_key, asset_name_from_url, ensure_agy_target,
+        validate_agy_manifest, verify_sha512,
     };
     use crate::providers::ProviderError;
     use sha2::{Digest as _, Sha512};
+    use std::path::Path;
+
+    #[test]
+    fn refuses_to_replace_non_agy_executable() {
+        #[cfg(windows)]
+        let (agy, foreign) = (
+            Path::new(r"C:\Users\me\AppData\Local\agy\bin\agy.exe"),
+            Path::new(r"C:\Users\me\.antigravity\bin\antigravity.exe"),
+        );
+        #[cfg(not(windows))]
+        let (agy, foreign) = (
+            Path::new("/Users/me/.local/bin/agy"),
+            Path::new("/Users/me/.antigravity/bin/antigravity"),
+        );
+        assert!(ensure_agy_target(agy).is_ok());
+        assert!(ensure_agy_target(foreign).is_err());
+    }
 
     #[test]
     fn validates_agy_manifest_origin_and_sha512() {

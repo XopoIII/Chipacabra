@@ -2,6 +2,16 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.24.3
+
+Fixes built-in CLI detection that misidentified unrelated binaries as Antigravity CLI, and makes the Windows/Linux taskbar icon match native app icon sizes.
+
+### Highlights
+
+- **No more phantom Antigravity CLI update:** Built-in CLI sources now match executables by file stem (`agy`, `codex`, `claude`, `opencode`) rather than display name. A third-party `antigravity.exe` (Antigravity Client) is shown as a regular CLI instead of being offered an `agy` update that would overwrite it, and direct `agy` installs refuse to replace non-`agy` targets.
+- **Capitalized Start Menu shortcuts after updates:** Windows Start Menu and Desktop shortcuts are recreated as `Chipacabra.lnk` on install and update, migrating older lowercase `chipacabra.lnk` shortcuts; `install.ps1` no longer deletes the refreshed shortcuts while cleaning up legacy names.
+- **Larger taskbar/window mascot:** The mascot now fills the standard app icon tile on Windows and Linux, matching the visual scale of other open programs in the taskbar, with regenerated PNG/ICO assets.
+
 ## Chipacabra v0.24.2
 
 Hides redundant self-update version badges in the TUI and GUI when the running app itself has no newer release available.

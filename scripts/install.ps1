@@ -143,15 +143,18 @@ try {
     $programsDir = [Environment]::GetFolderPath('Programs')
     $desktopDir = [Environment]::GetFolderPath('Desktop')
     $shortcutShell = New-Object -ComObject WScript.Shell
+    # Remove first so an old lowercase `chipacabra.lnk` is recreated as `Chipacabra.lnk`
+    # (Windows paths are case-insensitive, otherwise the existing casing is kept).
     foreach ($link in @((Join-Path $programsDir 'Chipacabra.lnk'), (Join-Path $desktopDir 'Chipacabra.lnk'))) {
-        if (-not (Test-Path -LiteralPath $link -PathType Leaf)) {
-            $shortcut = $shortcutShell.CreateShortcut($link)
-            $shortcut.TargetPath = $guiExe
-            $shortcut.WorkingDirectory = Split-Path -Parent $guiExe
-            $shortcut.IconLocation = $guiExe
-            $shortcut.Description = 'Chipacabra'
-            $shortcut.Save()
+        if (Test-Path -LiteralPath $link -PathType Leaf) {
+            Remove-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
         }
+        $shortcut = $shortcutShell.CreateShortcut($link)
+        $shortcut.TargetPath = $guiExe
+        $shortcut.WorkingDirectory = Split-Path -Parent $guiExe
+        $shortcut.IconLocation = $guiExe
+        $shortcut.Description = 'Chipacabra'
+        $shortcut.Save()
     }
 
     # Best-effort migration from the old lowercase product name.
@@ -162,11 +165,6 @@ try {
     $legacyUninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\chipacabra'
     if (Test-Path -LiteralPath $legacyUninstallKey) {
         Remove-Item -LiteralPath $legacyUninstallKey -Recurse -Force -ErrorAction SilentlyContinue
-    }
-    foreach ($legacyLink in @((Join-Path $programsDir 'chipacabra.lnk'), (Join-Path $desktopDir 'chipacabra.lnk'))) {
-        if (Test-Path -LiteralPath $legacyLink -PathType Leaf) {
-            Remove-Item -LiteralPath $legacyLink -Force -ErrorAction SilentlyContinue
-        }
     }
 
     $interactive = $false
