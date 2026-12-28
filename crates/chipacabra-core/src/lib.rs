@@ -19,6 +19,7 @@ pub mod gist_sync;
 pub mod github_auth;
 pub mod github_device;
 pub mod gui_settings;
+pub mod guidance;
 pub mod i18n;
 pub mod icon;
 pub mod journal;

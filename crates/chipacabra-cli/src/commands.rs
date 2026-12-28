@@ -174,10 +174,12 @@ pub(crate) fn show(profile_path: &Path, package: &str, json: bool) -> Result<()>
     let profile = Profile::load_or_default(profile_path)?;
     let plan = chipacabra_core::ops::upgrade_plan(&profile, update);
     let security = results.security.get(&update_key(update));
+    let blockers = chipacabra_app::updates::detect_blockers(update);
     if json {
         let mut value = serde_json::to_value(update)?;
         if let Some(object) = value.as_object_mut() {
             object.insert("plan".to_owned(), serde_json::to_value(&plan)?);
+            object.insert("blockers".to_owned(), serde_json::to_value(&blockers)?);
             if let Some(info) = security {
                 object.insert("security".to_owned(), serde_json::to_value(info)?);
             }
@@ -200,6 +202,9 @@ pub(crate) fn show(profile_path: &Path, package: &str, json: bool) -> Result<()>
         println!("release: {url}");
     }
     crate::upgrade_plan::print_show_plan(&plan);
+    if !blockers.is_empty() {
+        println!("{}", chipacabra_core::blockers::message(&blockers));
+    }
     if let Some(notes) = &update.release_notes {
         println!();
         println!(

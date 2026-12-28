@@ -47,18 +47,27 @@ where
         context,
         events,
         confirm_blockers,
-        false,
+        InstallBatchPolicy::default(),
     )
 }
 
-/// Installs updates and optionally stops the batch after the first failure.
+/// Policy flags for an install batch.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct InstallBatchPolicy {
+    /// Stop the batch after the first failed update.
+    pub stop_on_error: bool,
+    /// Detect blocking processes before an update is attempted.
+    pub preflight_blockers: bool,
+}
+
+/// Installs updates with an explicit batch policy.
 pub fn install_batch_with_blockers_and_policy<F>(
     profile: &Profile,
     updates: &[AppUpdate],
     context: &OperationContext,
     events: EventSink<'_>,
     mut confirm_blockers: F,
-    stop_on_error: bool,
+    policy: InstallBatchPolicy,
 ) -> InstallSummary
 where
     F: FnMut(&[Blocker]) -> bool,
@@ -70,9 +79,17 @@ where
             context,
             events,
             &mut confirm_blockers,
-            stop_on_error,
+            policy,
         )
     })
+}
+
+/// Appends a platform recovery hint to privileged-file errors.
+pub(crate) fn with_recovery_hint(message: String) -> String {
+    match chipacabra_core::guidance::recovery_hint(&message) {
+        Some(hint) if !message.contains(hint) => format!("{message} — {hint}"),
+        _ => message,
+    }
 }
 
 /// Writes one line when an operation log is available.
@@ -174,10 +191,14 @@ where
         log,
         &format!(
             "blocked by: {}",
-            chipacabra_core::blockers::describe(&blockers)
+            chipacabra_core::blockers::message(&blockers)
         ),
     );
     if !confirm_blockers(&blockers) {
+        log_line(
+            log,
+            &format!("blockers left running: {}", chipacabra_core::blockers::HINT),
+        );
         return false;
     }
     match chipacabra_core::blockers::close(&blockers) {
@@ -192,21 +213,62 @@ where
     }
 }
 
-/// Runs one item, retrying once when blockers can be closed.
+/// Detects blockers before an attempt and offers to close them once.
+fn preflight_blockers<F>(
+    update: &AppUpdate,
+    log: &mut Option<OperationLog>,
+    confirm_blockers: &mut F,
+) -> bool
+where
+    F: FnMut(&[Blocker]) -> bool,
+{
+    let blockers = chipacabra_core::blockers::detect(update);
+    if blockers.is_empty() {
+        return false;
+    }
+    log_line(
+        log,
+        &format!(
+            "blockers detected before install: {}",
+            chipacabra_core::blockers::message(&blockers)
+        ),
+    );
+    if confirm_blockers(&blockers) {
+        match chipacabra_core::blockers::close(&blockers) {
+            Ok(()) => log_line(log, "closed blockers before install"),
+            Err(error) => log_line(log, &format!("cannot close blockers: {error}")),
+        }
+    } else {
+        log_line(
+            log,
+            &format!("blockers left running: {}", chipacabra_core::blockers::HINT),
+        );
+    }
+    true
+}
+
+/// Runs one item, optionally preflighting blockers and retrying once.
 fn install_item<F>(
     spec: &ItemSpec<'_>,
     log: &mut Option<OperationLog>,
     events: &mut dyn FnMut(AppEvent),
     confirm_blockers: &mut F,
+    policy: InstallBatchPolicy,
 ) -> Result<(), ProviderError>
 where
     F: FnMut(&[Blocker]) -> bool,
 {
     let mut attempt = 0usize;
+    let mut preflighted = false;
     loop {
         attempt += 1;
+        if attempt == 1 && policy.preflight_blockers {
+            preflighted = preflight_blockers(spec.update, log, confirm_blockers);
+        }
         let outcome = run_attempt(spec, log, events);
-        if !retry_after_blockers(spec.update, attempt, &outcome, log, confirm_blockers) {
+        if preflighted
+            || !retry_after_blockers(spec.update, attempt, &outcome, log, confirm_blockers)
+        {
             return outcome;
         }
     }
@@ -219,7 +281,7 @@ fn install_batch_scoped<F>(
     context: &OperationContext,
     events: EventSink<'_>,
     confirm_blockers: &mut F,
-    stop_on_error: bool,
+    policy: InstallBatchPolicy,
 ) -> InstallSummary
 where
     F: FnMut(&[Blocker]) -> bool,
@@ -265,7 +327,7 @@ where
             key: &key,
             label: &label,
         };
-        let outcome = install_item(&spec, &mut log, events, confirm_blockers);
+        let outcome = install_item(&spec, &mut log, events, confirm_blockers, policy);
         let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         journal.current = None;
         journal.completed = journal.completed.saturating_add(1);
@@ -289,7 +351,7 @@ where
             Err(error) => {
                 failed += 1;
                 let detect_blockers = error_allows_blockers(&error);
-                let message = error.to_string();
+                let message = with_recovery_hint(error.to_string());
                 log_line(
                     &mut log,
                     &format!("failed {label}: {message} ({}s)", elapsed_ms / 1000),
@@ -297,7 +359,7 @@ where
                 let result = result_for(update, Err(message), detect_blockers, elapsed_ms);
                 append_install_history(update, &result);
                 events(AppEvent::InstallResult(result));
-                if stop_on_error {
+                if policy.stop_on_error {
                     break;
                 }
             }

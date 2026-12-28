@@ -78,6 +78,7 @@ pub(crate) fn upgrade(profile_path: &Path, options: UpgradeOptions<'_>) -> Resul
         }
         return Ok(());
     }
+    authorize_privileged_updates(&selected)?;
     let selected_count = selected.len();
     let json = options.json;
     let (summary, result_rows) = execute_batch(&profile, &selected, &options, &context);
@@ -122,6 +123,7 @@ fn execute_batch(
                     "package": result.package,
                     "ok": result.ok,
                     "error": result.error,
+                    "blockers": result.blockers,
                     "elapsedMs": result.elapsed_ms,
                 }));
             } else if result.ok {
@@ -133,6 +135,9 @@ fn execute_batch(
                     result.package,
                     result.error.as_deref().unwrap_or("unknown error")
                 );
+                if !result.blockers.is_empty() {
+                    eprintln!("{}", chipacabra_core::blockers::message(&result.blockers));
+                }
             }
         }
         _ => {}
@@ -154,16 +159,35 @@ fn execute_batch(
         }
         should_close
     };
+    let policy = chipacabra_app::install::InstallBatchPolicy {
+        stop_on_error: options.stop_on_error,
+        preflight_blockers: true,
+    };
     let summary = chipacabra_app::install::install_batch_with_blockers_and_policy(
         profile,
         selected,
         context,
         &mut sink,
         &mut confirm_blockers,
-        options.stop_on_error,
+        policy,
     );
     drop(sink);
     (summary, result_rows)
+}
+
+/// Asks for one administrator authorisation before a privileged Linux batch.
+fn authorize_privileged_updates(updates: &[chipacabra_core::model::AppUpdate]) -> Result<()> {
+    #[cfg(target_os = "linux")]
+    if updates
+        .iter()
+        .any(|update| matches!(update.provider.as_str(), "linux" | "snap" | "firmware"))
+    {
+        chipacabra_core::linux_privilege::authorize()
+            .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = updates;
+    Ok(())
 }
 
 /// Picks updates matching selection flags, shared filters and reboot state.

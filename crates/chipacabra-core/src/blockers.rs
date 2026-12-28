@@ -22,6 +22,9 @@ const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 /// Pause after closing processes so they can release their files.
 const CLOSE_GRACE: Duration = Duration::from_millis(600);
 
+/// Actionable suffix printed after blocker names.
+pub const HINT: &str = "close the blocking process(es) and retry, or pass --close-blockers";
+
 /// One process that keeps the application's files busy.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Blocker {
@@ -44,6 +47,11 @@ pub fn describe(blockers: &[Blocker]) -> String {
         .map(ToString::to_string)
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// Formats blockers with the recovery hint for logs and terminal output.
+pub fn message(blockers: &[Blocker]) -> String {
+    format!("blocked by: {} — {HINT}", describe(blockers))
 }
 
 /// Path whose contents belong to the application: bundle, executable directory

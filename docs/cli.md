@@ -21,7 +21,7 @@ profile file is treated as an empty profile.
 | `cpc --version` | Prints the version. |
 | `cpc scan [--json]` (alias `cpc apps`) | Lists installed applications. The table is tab-separated: name, version, source, detail. `--json` prints the full inventory JSON. `--unmanaged` keeps only apps no provider or profile rule can update. |
 | `cpc check [--provider <p>]... [--only <id>]... [--exclude <id>]... [--json]` | Runs every configured provider and prints offered updates and cleanup leftovers. Filters narrow reported updates and the exit status; `--json` prints the filtered snapshot in the versioned envelope. Saves `last-check.json`. Exits 10 when matching updates are available, 1 when a provider failed, 0 otherwise. |
-| `cpc show <package> [--json]` | Prints release details, execution/verification plan and notes for one offered update: versions, release date, link, underlying command or download mechanism, verification checks and notes. `--json` prints the update with its `plan` as JSON. |
+| `cpc show <package> [--json]` | Prints release details, execution/verification plan, preflight blocking processes and notes for one offered update: versions, release date, link, underlying command or download mechanism, verification checks and notes. `--json` prints the update with its `plan` and `blockers` as JSON. |
 | `cpc skip <package>` | Adds the offered version to the rule's `skip` list in the profile and pushes it when Gist sync is enabled; a newer version is offered again. |
 | `cpc unskip <package>` | Clears skipped versions for rules whose `id` matches the package and pushes the profile when Gist sync is enabled. |
 | `cpc upgrade --id <package> [filters] [--dry-run] [--json]` | Runs `check`, then installs the update whose package id matches (or prints its exact execution and verification plan with `--dry-run`). |
@@ -75,13 +75,25 @@ the GitHub API and must have a release asset for this platform before a rule is 
   publisher identity or cryptographic evidence is weaker than the previous verified
   release; automatic runs never accept either change.
   `--close-blockers` closes processes belonging to the application when an install
-  fails and retries once; on an interactive terminal it asks first. Without it, the
-  blocking processes are printed with a hint.
+  fails and retries once; on an interactive terminal it asks first. Before each item
+  `cpc upgrade` also detects processes blocking its files and offers to close them once
+  (the prompt is skipped when `--close-blockers` or `--yes` is set); declined blockers
+  stay running and produce a recovery hint. Failed items in text and JSON output include
+  the blocking process names and hint. Unattended `cpc auto` never closes blockers
+  automatically.
+- Permission and elevation failures carry a platform recovery hint: on macOS grant App
+  Management or Full Disk Access in System Settings; on Windows accept UAC or run from an
+  elevated terminal; on Linux authorise with `sudo` in a terminal or install polkit.
+  Privileged Linux CLI batches (`upgrade`, `maintenance`, `uninstall`) ask for `sudo -v`
+  once before the first privileged step; on Windows run `cpc` from an elevated terminal
+  for machine-wide updates or use the desktop app, whose elevated helper uses one UAC
+  prompt per batch.
 - Every `--json` command prints one versioned envelope:
   `{"schema": "chipacabra.cli.v1", "command": "<command>", "data": ...}`. The `data`
   payload keeps the command-specific shape: for example the check snapshot, the dry-run
-  plan array, or the upgrade batch summary with `selected`, `total`, `succeeded`,
-  `failed`, `skipped`, `cancelled`, `logPath` and `results`.
+  plan array, `show` with `plan` and `blockers`, or the upgrade batch summary with
+  `selected`, `total`, `succeeded`, `failed`, `skipped`, `cancelled`, `logPath` and
+  per-item `results` (including `blockers`).
 - Exit codes: `cpc check` uses `0` (no matching updates), `10` (matching updates
   available) and `1` (at least one provider failed, details on standard error).
   `cpc self-update --check` exits `10` when an update exists. `cpc doctor` and mutating
@@ -95,10 +107,9 @@ the GitHub API and must have a release asset for this platform before a rule is 
   token in the environment the scheduler inherits (or omit it, which still works). On
   Linux the schedule is a systemd user timer (`chipacabra.timer`) and requires a working
   `systemctl --user` session.
-- On Linux, privileged package-manager operations run one command at a time through
-  `sudo` (after an interactive `sudo -v` prompt in a terminal) or `pkexec`; Chipacabra
-  itself never runs as root, and a non-interactive run needs cached sudo credentials or
-  polkit.
+- On Linux, privileged package-manager operations run through `sudo` (after one
+  interactive `sudo -v` prompt in a terminal) or `pkexec`; Chipacabra itself never runs
+  as root, and a non-interactive run needs cached sudo credentials or polkit.
 - `cpc history` prints tab-separated lines: unix timestamp, action (`install`,
   `uninstall`, `cleanup`), `ok`/`failed`, name, detail. History is kept in
   `<cache>/chipacabra/history.json` (last 200 entries).

@@ -6,6 +6,7 @@ mod commands;
 mod completion_cmds;
 mod filters;
 mod json_output;
+mod maintenance_cmd;
 mod profile_cmds;
 mod self_update_cmd;
 mod tools;
@@ -434,7 +435,7 @@ fn main() -> Result<()> {
             json,
         }) => {
             filter.only.extend(ids);
-            actions_cmds::run_maintenance(&filter, dry_run, yes, json)?;
+            maintenance_cmd::run_maintenance(&filter, dry_run, yes, json)?;
         }
         Some(Command::Uninstall {
             target,

@@ -255,6 +255,19 @@ fn install_helpers_classify_blockers_and_summaries() {
     let summary = InstallSummary::default();
     assert_eq!(summary.succeeded, 0);
     assert!(!summary.cancelled);
+    assert!(!crate::install::InstallBatchPolicy::default().stop_on_error);
+    assert!(!crate::install::InstallBatchPolicy::default().preflight_blockers);
+}
+
+#[test]
+fn permission_errors_get_recovery_hints() {
+    let hinted = crate::install::with_recovery_hint("Permission denied (os error 13)".to_owned());
+    assert!(hinted.starts_with("Permission denied (os error 13)"));
+    assert!(hinted.len() > "Permission denied (os error 13)".len());
+    assert_eq!(
+        crate::install::with_recovery_hint("boom".to_owned()),
+        "boom"
+    );
 }
 
 #[test]
