@@ -4,7 +4,7 @@ English · [Russian](ru/development.md) · [Chinese](zh/development.md)
 
 ## Requirements
 
-- Rust 1.98 or newer (edition 2024). The GUI crate declares its own rust-version.
+- Rust 1.101 or newer (edition 2024). The GUI crate declares its own rust-version.
 - Node.js 22.12 or newer for the GUI and the documentation site; CI uses Node 24 for the
   GUI and the current LTS for the site.
 - Platform tools: WebView2 on Windows, Xcode command line tools on macOS, and

@@ -4,7 +4,7 @@
 
 ## 要求
 
-- Rust 1.98 或更高版本（edition 2024）。GUI crate 声明了自己的 rust-version。
+- Rust 1.101 或更高版本（edition 2024）。GUI crate 声明了自己的 rust-version。
 - GUI 和文档站点需要 Node.js 22.12 或更高版本；CI 对 GUI 使用 Node 24，对站点使用当前 LTS。
 - 平台工具：Windows 上的 WebView2，macOS 上用于 GUI 的 Xcode 命令行工具；Linux 上
   需要 `libwebkit2gtk-4.1-dev`、`libgtk-3-dev`、`libayatana-appindicator3-dev`、

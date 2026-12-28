@@ -5,7 +5,7 @@
 [![发布版本](https://img.shields.io/github/v/release/XopoIII/Chipacabra?style=flat-square&color=61afef)](https://github.com/XopoIII/Chipacabra/releases)
 [![crates.io](https://img.shields.io/crates/v/chipacabra-cli?style=flat-square&color=fc8d62)](https://crates.io/crates/chipacabra-cli)
 [![CI](https://img.shields.io/github/actions/workflow/status/XopoIII/Chipacabra/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/XopoIII/Chipacabra/actions/workflows/ci.yml)
-[![Rust](https://img.shields.io/badge/rust-1.98%2B-dea584?style=flat-square)](rust-toolchain.toml)
+[![Rust](https://img.shields.io/badge/rust-1.101%2B-dea584?style=flat-square)](rust-toolchain.toml)
 [![许可证](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-50a14f?style=flat-square)](LICENSE-MIT)
 
 **面向 Windows、macOS 和 Linux 的本机清单优先软件更新工具。** 先扫描机器上真正已安装的软件（包括包管理器之外的应用和独立 AI CLI），透明委托给你已在使用的包管理器，在运行前验证每个直连安装程序，通过可撤销隔离区清理残留，并支持 CLI（`cpc`）、交互式 TUI 或桌面 GUI — 零遥测。
@@ -124,7 +124,7 @@ ad-hoc 签名，Linux 归档、`.AppImage` 和 `.deb` 包也未签名。没有 A
 中的应用首次启动需手动确认一次（右键 **打开**，或 **系统设置 → 隐私与安全性 → 仍要打开**）；
 安装脚本在自行校验 SHA-256 后会移除隔离标记。
 
-从源码构建需要 **Rust 1.98+**（桌面 GUI 另需 **Node.js 22.12+**）。
+从源码构建需要 **Rust 1.101+**（桌面 GUI 另需 **Node.js 22.12+**）。
 
 ```sh
 # 从源码安装 CLI（`cpc`）

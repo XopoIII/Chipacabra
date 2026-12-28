@@ -4,7 +4,7 @@
 
 ## Требования
 
-- Rust 1.98 или новее (edition 2024). Крейт GUI объявляет свою rust-version.
+- Rust 1.101 или новее (edition 2024). Крейт GUI объявляет свою rust-version.
 - Node.js 22.12 или новее для GUI и сайта документации; в CI для GUI используется
   Node 24, для сайта — текущий LTS.
 - Платформенные инструменты: WebView2 на Windows, Xcode command line tools на macOS, а

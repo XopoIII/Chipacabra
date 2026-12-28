@@ -5,7 +5,7 @@
 [![Релиз](https://img.shields.io/github/v/release/XopoIII/Chipacabra?style=flat-square&color=61afef)](https://github.com/XopoIII/Chipacabra/releases)
 [![crates.io](https://img.shields.io/crates/v/chipacabra-cli?style=flat-square&color=fc8d62)](https://crates.io/crates/chipacabra-cli)
 [![CI](https://img.shields.io/github/actions/workflow/status/XopoIII/Chipacabra/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/XopoIII/Chipacabra/actions/workflows/ci.yml)
-[![Rust](https://img.shields.io/badge/rust-1.98%2B-dea584?style=flat-square)](rust-toolchain.toml)
+[![Rust](https://img.shields.io/badge/rust-1.101%2B-dea584?style=flat-square)](rust-toolchain.toml)
 [![Лицензия](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-50a14f?style=flat-square)](LICENSE-MIT)
 
 **Апдейтер от реального инвентаря для Windows, macOS и Linux.** Сканирует всё, что
@@ -168,7 +168,7 @@ irm https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.ps1 |
 **Системные настройки → Конфиденциальность и безопасность → Всё равно открыть**);
 скрипт установки снимает карантин сам после проверки SHA-256.
 
-Для сборки из исходников нужен **Rust 1.98+** (и **Node.js 22.12+** для настольного GUI).
+Для сборки из исходников нужен **Rust 1.101+** (и **Node.js 22.12+** для настольного GUI).
 
 ```sh
 # Установка CLI (`cpc`) из исходников
