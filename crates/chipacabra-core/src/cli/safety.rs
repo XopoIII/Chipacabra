@@ -5,7 +5,7 @@
 //! rejected before anything is spawned. Candidate paths inside Chipacabra's
 //! own installation directory are rejected as well.
 
-use std::path::{Component, Path};
+use std::path::Path;
 
 /// Known executable stems that are never standalone CLI tools.
 const IGNORED_STEMS: &[&str] = &[
@@ -94,12 +94,11 @@ pub(super) fn is_own_path(path: &Path) -> bool {
 
 /// Whether any path component names Chipacabra's installation directory.
 fn has_own_component(path: &Path) -> bool {
-    path.components().any(|component| match component {
-        Component::Normal(part) => part.to_str().is_some_and(|part| {
-            let lower = part.to_ascii_lowercase();
-            matches!(lower.as_str(), "chipacabra" | "chipacabra.app")
-        }),
-        _ => false,
+    path.to_string_lossy().split(['/', '\\']).any(|part| {
+        matches!(
+            part.to_ascii_lowercase().as_str(),
+            "chipacabra" | "chipacabra.app"
+        )
     })
 }
 

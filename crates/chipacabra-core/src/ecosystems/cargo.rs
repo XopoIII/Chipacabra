@@ -238,16 +238,19 @@ pub(crate) fn managed_bin_paths() -> std::collections::BTreeSet<String> {
 /// Normalized path key for comparing executable paths.
 fn normalize_bin_path(path: &Path) -> String {
     let resolved = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    let mut text = resolved.to_string_lossy().into_owned();
     #[cfg(windows)]
-    {
+    let resolved = {
+        let mut text = resolved.to_string_lossy().into_owned();
         if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
             text = format!(r"\\{rest}");
         } else if let Some(rest) = text.strip_prefix(r"\\?\") {
             text = rest.to_owned();
         }
-    }
-    text.replace('\\', "/").to_ascii_lowercase()
+        text
+    };
+    #[cfg(not(windows))]
+    let resolved = resolved.to_string_lossy().into_owned();
+    resolved.replace('\\', "/").to_ascii_lowercase()
 }
 
 /// Builds the inventory row for one parsed Cargo install.
@@ -267,7 +270,8 @@ fn installed_package(install: &CrateInstall) -> InstalledPackage {
     }
 }
 
-/// Converts parsed Cargo metadata into inventory rows.
+/// Converts parsed Cargo metadata into inventory rows (used by WSL scans).
+#[cfg(windows)]
 pub(crate) fn installed_from(installs: Vec<CrateInstall>) -> Vec<InstalledPackage> {
     installs.iter().map(installed_package).collect()
 }
