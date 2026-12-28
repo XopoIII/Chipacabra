@@ -196,6 +196,7 @@ fn platform_tools() -> Vec<Check> {
         check_tool("dnf", "DNF", "dnf", &["--version"], true),
         check_tool("pacman", "Pacman", "pacman", &["--version"], true),
         check_tool("zypper", "Zypper", "zypper", &["--version"], true),
+        check_tool("apk", "APK", "apk", &["--version"], true),
         check_tool("flatpak", "Flatpak", "flatpak", &["--version"], true),
         check_tool("snap", "Snap", "snap", &["version"], true),
         check_privileges(),

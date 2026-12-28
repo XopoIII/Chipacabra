@@ -6,7 +6,7 @@ English · [Russian](ru/faq.md) · [Chinese](zh/faq.md)
 
 Windows (including packages inside WSL2 distributions), macOS and Linux (desktop
 applications from XDG desktop entries, Flatpak, Snap, distribution packages from `apt`,
-`dnf`, `pacman` and `zypper`, GitHub releases and language ecosystems).
+`dnf`, `pacman`, `zypper` and `apk`, GitHub releases and language ecosystems).
 
 ## Why is it "personal-first"?
 
@@ -103,7 +103,7 @@ desktop. Running `cpc` itself as root is refused for privileged operations.
 ## How are WSL packages uninstalled?
 
 WSL packages belong to a Linux distribution and are removed through its package
-manager (`apt`, `dnf`, `pacman`, `zypper`) as root or through its ecosystem tool (`npm`,
+manager (`apt`, `dnf`, `pacman`, `zypper`, `apk`) as root or through its ecosystem tool (`npm`,
 `nvm`, `cargo`, `pip`, `pipx`, `gem`, `go`) as the default user. The preview shows the
 command that will run inside the distribution. Only global packages are listed or
 updated; project checkouts and local dependencies are left alone. GitHub-installed WSL
@@ -113,7 +113,7 @@ packages are managed manually. Removed packages whose configuration files remain
 ## How are applications uninstalled on Linux?
 
 Distribution packages are removed through the package manager that owns their desktop
-entry or executable (`dpkg-query -S`, `pacman -Qo` or `rpm -qf`), Flatpak applications
+entry or executable (`dpkg-query -S`, `pacman -Qo`, `rpm -qf` or `apk info -W`), Flatpak applications
 with `flatpak uninstall`, and Snap packages with `snap remove`. Desktop entries and
 binaries installed per-user under `~/.local` are moved to quarantine. Privileged
 commands use `sudo` or `pkexec`; Chipacabra itself never runs as root.

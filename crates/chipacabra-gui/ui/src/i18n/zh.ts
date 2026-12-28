@@ -226,6 +226,8 @@ const zh: Record<keyof typeof en, string> = {
   "maintenance.wsl.pacman.cache.desc": "运行 pacman -Sc，删除缓存的软件包归档。",
   "maintenance.wsl.zypper.cache.title": "WSL2 Zypper 软件包缓存",
   "maintenance.wsl.zypper.cache.desc": "运行 zypper clean --all，删除缓存的软件包和元数据。",
+  "maintenance.wsl.apk.cache.title": "WSL2 APK 软件包缓存",
+  "maintenance.wsl.apk.cache.desc": "在发行版内运行 apk cache clean，删除缓存的软件包和仓库索引。",
 
   "maintenance.linux.apt.cache.title": "APT 软件包缓存",
 
@@ -250,6 +252,10 @@ const zh: Record<keyof typeof en, string> = {
   "maintenance.linux.zypper.cache.title": "Zypper 软件包缓存",
 
   "maintenance.linux.zypper.cache.desc": "运行 zypper clean --all 以删除缓存的软件包和元数据。",
+
+  "maintenance.linux.apk.cache.title": "APK 软件包缓存",
+
+  "maintenance.linux.apk.cache.desc": "运行 apk cache clean 以删除缓存的软件包和仓库索引。",
 
   "maintenance.flatpak.unused.title": "未使用的 Flatpak 运行时",
 

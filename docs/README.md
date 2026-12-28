@@ -11,7 +11,7 @@ English · [Russian](ru/README.md) · [Chinese](zh/README.md)
   providers check and verify updates.
 - [`gui.md`](gui.md) — the Tauri/Solid desktop window, building it, WSL and Linux system
   sections and uninstall previews on Windows, macOS and Linux.
-- [`wsl.md`](wsl.md) — WSL2 distribution discovery, `apt`/`dnf`/`pacman`/`zypper`,
+- [`wsl.md`](wsl.md) — WSL2 distribution discovery, `apt`/`dnf`/`pacman`/`zypper`/`apk`,
   non-interactive root upgrades and error handling.
 - [`security.md`](security.md) — installer verification, temporary files, the profile as
   executable input and how to report a vulnerability.

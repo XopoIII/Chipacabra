@@ -4,7 +4,7 @@
 
 ## 支持哪些平台？
 
-Windows（包括 WSL2 发行版内的软件包）、macOS 和 Linux（XDG 桌面条目、Flatpak、Snap、`apt`/`dnf`/`pacman`/`zypper` 发行版软件包、GitHub 发布和语言生态）。
+Windows（包括 WSL2 发行版内的软件包）、macOS 和 Linux（XDG 桌面条目、Flatpak、Snap、`apt`/`dnf`/`pacman`/`zypper`/`apk` 发行版软件包、GitHub 发布和语言生态）。
 
 ## 为什么是“个人优先”？
 
@@ -52,11 +52,11 @@ Windows（包括 WSL2 发行版内的软件包）、macOS 和 Linux（XDG 桌面
 
 ## WSL 软件包如何卸载？
 
-WSL 软件包属于 Linux 发行版，通过其包管理器（`apt`、`dnf`、`pacman`、`zypper`）以 root 身份或通过生态工具（`npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem`、`go`）以默认用户身份卸载。GUI 会显示将在发行版内运行的命令。只列出和更新全局包；项目仓库及本地依赖不会被改动。通过 GitHub 安装的 WSL 包需手动管理。
+WSL 软件包属于 Linux 发行版，通过其包管理器（`apt`、`dnf`、`pacman`、`zypper`、`apk`）以 root 身份或通过生态工具（`npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem`、`go`）以默认用户身份卸载。GUI 会显示将在发行版内运行的命令。只列出和更新全局包；项目仓库及本地依赖不会被改动。通过 GitHub 安装的 WSL 包需手动管理。
 
 ## 在 Linux 上如何卸载应用？
 
-发行版软件包通过拥有其桌面条目或可执行文件的包管理器卸载（`dpkg-query -S`、`pacman -Qo` 或 `rpm -qf`），Flatpak 应用使用 `flatpak uninstall`，Snap 包使用 `snap remove`。安装在 `~/.local` 下的用户级桌面条目和二进制文件会移入隔离区。特权命令使用 `sudo` 或 `pkexec`；Chipacabra 本身从不以 root 运行。
+发行版软件包通过拥有其桌面条目或可执行文件的包管理器卸载（`dpkg-query -S`、`pacman -Qo`、`rpm -qf` 或 `apk info -W`），Flatpak 应用使用 `flatpak uninstall`，Snap 包使用 `snap remove`。安装在 `~/.local` 下的用户级桌面条目和二进制文件会移入隔离区。特权命令使用 `sudo` 或 `pkexec`；Chipacabra 本身从不以 root 运行。
 
 ## 什么是 Leftovers？
 

@@ -6,7 +6,7 @@ On Windows the `wsl` provider checks packages inside every registered WSL2 distr
 No profile rules are needed for OS packages or language ecosystems: distributions,
 package managers and ecosystem tools are discovered automatically. A GitHub Releases
 rule with `distro = "<name>"` can target one distribution explicitly. On a Linux host
-the same `apt`/`dnf`/`pacman`/`zypper` support runs locally through the `linux`
+the same `apt`/`dnf`/`pacman`/`zypper`/`apk` support runs locally through the `linux`
 provider; see [Scanning, providers and verification](providers.md#linux-inventory).
 
 ## Discovery
@@ -14,8 +14,8 @@ provider; see [Scanning, providers and verification](providers.md#linux-inventor
 - WSL2 distributions are read from the current user's registry key
   `Software\Microsoft\Windows\CurrentVersion\Lxss`; only entries with `Version = 2` are
   included, sorted by name.
-- Inside each distribution a probe runs `command -v` for `apt-get`, `dnf`, `pacman` and
-  `zypper`. Every installed manager is checked in a stable order.
+- Inside each distribution a probe runs `command -v` for `apt-get`, `dnf`, `pacman`,
+  `zypper` and `apk`. Every installed manager is checked in a stable order.
 - Language ecosystems run as the distribution's default user from `$HOME`, with common
   user paths (`~/.local/bin`, `~/.cargo/bin`, `~/go/bin`, `/usr/local/go/bin`,
   `~/.npm-global/bin`) prepended to `PATH`. Windows interop binaries under `/mnt` and
@@ -42,6 +42,7 @@ wsl.exe -u root -d <distro> --exec env ...
 | `dnf` | `dnf -q --color=never check-update` (exit code 100 means updates) plus installed versions. | `dnf -y --color=never upgrade <package>`. | `dnf -y --color=never remove <package>`. |
 | `pacman` | `pacman -Qu` | Full `pacman -Syu --noconfirm`; partial Arch upgrades are unsupported, so one row upgrades the system. | `pacman -R --noconfirm <package>`. |
 | `zypper` | `zypper --xmlout --non-interactive list-updates` | `zypper --non-interactive --auto-agree-with-licenses update <package>`. | `zypper --non-interactive remove <package>`. |
+| `apk` | `apk version -l '<'` | `apk --no-interactive upgrade <package>`. | `apk --no-interactive del <package>`. |
 
 Ecosystem commands run as the default user through `sh` (bash for nvm) with
 `LC_ALL=C`:
@@ -113,6 +114,8 @@ Residual packages are listed in the **Leftovers** section next to Windows orphan
   `pacman -Rns --noconfirm <package>`.
 - dnf (`repoquery --unneeded`) and zypper (`packages --unneeded`) are checked best-effort
   when the command is available; otherwise no leftovers are reported for that manager.
+- apk reports no residual configuration files or orphaned packages; its package cache is
+  handled by Cleanup (`apk cache clean`).
 
 WSL leftovers use `wsl:<distro>:<manager>:<kind>:<package>` ids and the CLI prints them
 as `leftover` lines with kind `wsl-config` or `wsl-orphan`.
@@ -123,7 +126,8 @@ The **Cleanup** tab includes a WSL2 source group for every registered distributi
 It probes the distribution's OS package managers and global user ecosystem tools, then
 offers cache and old-install actions with command previews and approximate sizes:
 APT (`apt-get clean`, `apt-get autoremove --purge`), DNF (`dnf clean all`,
-`dnf autoremove`), Pacman (`pacman -Sc`), Zypper (`zypper clean --all`), plus npm
+`dnf autoremove`), Pacman (`pacman -Sc`), Zypper (`zypper clean --all`), APK
+(`apk cache clean`), plus npm
 (cache, old npx packages, logs), nvm download cache, pip cache, uv cache, pnpm store,
 Cargo registry/git caches, gem cleanup/cache, Go build/module caches and goimports cache.
 OS manager actions run as root inside the distribution; ecosystem actions run as the

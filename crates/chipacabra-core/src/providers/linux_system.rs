@@ -10,7 +10,7 @@ use crate::version::AppVersion;
 /// Provider identifier for host system packages.
 pub(crate) const PROVIDER_ID: &str = "linux";
 
-/// Provider for `apt`, `dnf`, `pacman` and `zypper` packages on the host.
+/// Provider for `apt`, `dnf`, `pacman`, `zypper` and `apk` packages on the host.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LinuxSystem;
 

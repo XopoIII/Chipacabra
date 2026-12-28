@@ -167,6 +167,7 @@ fn package_owner(manager: PackageManager, path: &Path) -> Option<String> {
         PackageManager::Dnf | PackageManager::Zypper => {
             ("rpm", vec!["-qf", "--qf", "%{NAME}\n", &path_text])
         }
+        PackageManager::Apk => ("apk", vec!["info", "-W", &path_text]),
     };
     let output = run_query(program, &args)?;
     if !output.status.success() {
@@ -177,6 +178,7 @@ fn package_owner(manager: PackageManager, path: &Path) -> Option<String> {
         PackageManager::Apt => parse_dpkg_owner(&text),
         PackageManager::Pacman => parse_pacman_owner(&text),
         PackageManager::Dnf | PackageManager::Zypper => parse_rpm_owner(&text),
+        PackageManager::Apk => parse_apk_owner(&text),
     }?;
     system::valid_package_name(&package).then_some(package)
 }
@@ -209,6 +211,15 @@ fn parse_rpm_owner(text: &str) -> Option<String> {
     (!line.contains(' ')).then(|| line.to_owned())
 }
 
+/// Parses `apk info -W` output (`/path is owned by package-version-rN`).
+fn parse_apk_owner(text: &str) -> Option<String> {
+    let line = text.lines().map(str::trim).find(|line| !line.is_empty())?;
+    let (_, rest) = line.split_once(" is owned by ")?;
+    let token = rest.split_whitespace().next()?;
+    let (package, _) = system::split_apk_token(token)?;
+    Some(package.to_owned())
+}
+
 /// Desktop-entry files the user owns under `~/.local`.
 fn user_local_files(app: &InstalledApp) -> Vec<PathBuf> {
     let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
@@ -234,7 +245,7 @@ fn user_local_files(app: &InstalledApp) -> Vec<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_dpkg_owner, parse_pacman_owner, parse_rpm_owner};
+    use super::{parse_apk_owner, parse_dpkg_owner, parse_pacman_owner, parse_rpm_owner};
 
     #[test]
     fn parses_ownership_query_outputs() {
@@ -249,6 +260,14 @@ mod tests {
         assert_eq!(
             parse_pacman_owner("/usr/bin/bash is owned by bash 5.2.037-1\n"),
             Some("bash".to_owned())
+        );
+        assert_eq!(
+            parse_apk_owner("/usr/bin/tree is owned by tree-2.2.1-r0\n"),
+            Some("tree".to_owned())
+        );
+        assert_eq!(
+            parse_apk_owner("ERROR: /nonexistent: Could not find owner package\n"),
+            None
         );
         assert_eq!(parse_rpm_owner("bash\n"), Some("bash".to_owned()));
         assert_eq!(

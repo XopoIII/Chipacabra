@@ -31,7 +31,7 @@ Chipacabra 不会替换或代理 `winget`、`brew`、`apt` 等包管理器：它
 
 CLI 更新清单（`chipacabra-release.json`）使用内置 Minisign 公钥对清单原始字节进行验证；只接受项目 GitHub Releases 前缀下的发布下载 URL，所选归档必须在解压和 `--version` 冒烟测试前匹配已签名的 SHA-256 和大小。清单覆盖 Windows、macOS 和 Linux 的 `cpc` 二进制，以及独立 Linux 归档安装的桌面应用。Windows、macOS 以及 Linux `.AppImage`/`.deb` 安装包中的桌面应用通过 Tauri updater 插件使用同一个签名密钥，并验证每个更新产物的签名；`.AppImage` 还内嵌了 `gh-releases-zsync` 元数据并附带 `.zsync` 文件供外部 AppImage 管理器使用。独立 Linux 归档安装和 `cpc` 更新继续使用已签名清单与 SHA-256 校验。
 
-操作系统更新由平台自身的更新机制执行，而不是由 Chipacabra 下载：Windows 更新和驱动使用 Windows Update Agent，macOS 使用 `softwareupdate`，Linux 发行版软件包使用 `apt`/`dnf`/`pacman`/`zypper` 仓库，固件使用 `fwupd`。对这些包的信任来自操作系统的签名策略。Chipacabra 只协调提权，从不以 root 运行。
+操作系统更新由平台自身的更新机制执行，而不是由 Chipacabra 下载：Windows 更新和驱动使用 Windows Update Agent，macOS 使用 `softwareupdate`，Linux 发行版软件包使用 `apt`/`dnf`/`pacman`/`zypper`/`apk` 仓库，固件使用 `fwupd`。对这些包的信任来自操作系统的签名策略。Chipacabra 只协调提权，从不以 root 运行。
 
 下载的安装程序位于唯一的临时目录中，无论验证或安装成功还是失败都会在结束后删除。macOS `.zip`/`.dmg` 安装会保留旧包直到新副本成功替换，失败时恢复旧包。
 

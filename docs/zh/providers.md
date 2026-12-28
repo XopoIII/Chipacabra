@@ -26,7 +26,7 @@ Chipacabra 把工作分成两部分：扫描器构建已安装应用的清单，
 
 - 来自 `$XDG_DATA_HOME/applications`（默认 `~/.local/share/applications`）、`$XDG_DATA_DIRS/applications` 以及 Flatpak 和 Snap 导出目录的 **XDG 桌面条目**。相同 id 的条目按优先级保留第一个；跳过 `NoDisplay`、`Hidden`、非应用和过时条目。
 - Flatpak 应用从 `flatpak list` 补充信息，Snap 包从 `snap list` 补充；它们的标识分别为 `flatpak:<id>` 和 `snap:<名称>`。
-- 系统软件包（`apt`、`dnf`、`pacman`、`zypper`）单独列在 **系统软件包** 分类中，包含已安装和可升级版本。
+- 系统软件包（`apt`、`dnf`、`pacman`、`zypper`、`apk`）单独列在 **系统软件包** 分类中，包含已安装和可升级版本。
 - 发行版软件包通过拥有桌面条目或可执行文件的包管理器卸载。`cpc` 从不以 root 运行：特权命令逐条通过 `sudo`（在终端完成 `sudo -v` 授权后）或 `pkexec` 执行。
 
 在 Windows、macOS 和 Linux 上，扫描器也会列出语言生态包；在 WSL2 内会对每个发行版检查相同的生态（见 [WSL2 更新](wsl.md)）。
@@ -49,7 +49,7 @@ Chipacabra 把工作分成两部分：扫描器构建已安装应用的清单，
 | `scoop` | Windows | 从 `~/scoop/apps/*/current/manifest.json` 和 `$SCOOP_GLOBAL` 发现包，并用 `scoop status` 检查过期包；未安装 Scoop 时返回空结果。 | 通过 `cmd /C scoop` 执行 `scoop update <名称>` 和 `scoop uninstall <名称>`。 |
 | `chocolatey` | Windows | 从 Chocolatey `lib` 目录（`.nuspec`）发现包，并运行 `choco outdated -r --no-progress`；跳过固定版本的包。 | 通过一次 UAC 提权执行 `choco upgrade`/`uninstall`。 |
 | `msstore` | Windows | `winget upgrade --source msstore --include-unknown --disable-interactivity`，只保留 `msstore` 行（不做 UI 自动化）；显式配置规则从公开的 Microsoft Store 显示目录解析最新的兼容包版本，失败时回退到 `winget show`。 | `winget install --id <id> --exact --source msstore --silent ...`（Store 会就地更新已安装的包）。 |
-| `wsl` | Windows | 每个 WSL2 发行版：全局系统包（`apt`、`dnf`、`pacman`、`zypper`）和全局语言生态（`npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem`、`go`）；跳过项目本地包。见 [WSL2 更新](wsl.md)。 | 在发行版内非交互升级：系统管理器以 root 运行，生态以默认用户运行。 |
+| `wsl` | Windows | 每个 WSL2 发行版：全局系统包（`apt`、`dnf`、`pacman`、`zypper`、`apk`）和全局语言生态（`npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem`、`go`）；跳过项目本地包。见 [WSL2 更新](wsl.md)。 | 在发行版内非交互升级：系统管理器以 root 运行，生态以默认用户运行。 |
 | `npm` | 全部 | 对系统 npm 和每个 nvm 管理的 Node 版本运行 `npm outdated -g --depth=0 --json`。 | `npm install -g <包>@latest`；使用 `npm uninstall -g` 卸载。 |
 | `nvm` | 全部 | 将已安装的 nvm Node 版本与 `nodejs.org/dist/index.json` 的最新 LTS 比较。 | `nvm install --reinstall-packages-from=<旧> <新>`，必要时更新 default 别名。 |
 | `cargo` | 全部 | 读取 Cargo 元数据文件并将注册表 crate 与 crates.io 比较。 | `cargo install --force <crate>`（或 `--git <url>`）；使用 `cargo uninstall` 卸载。 |
@@ -64,7 +64,7 @@ Chipacabra 把工作分成两部分：扫描器构建已安装应用的清单，
 | `macports` | macOS | 通过 `port -q installed` 发现已安装端口，并用 `port -q outdated` 检查（`名称 已安装 < 可用`）；未安装 MacPorts 时返回空结果。 | 验证端口名后通过 `osascript`（`with administrator privileges`）以管理员身份运行 `port upgrade <名称>` 和 `port uninstall <名称>`。 |
 | `sparkle` | macOS | 从 `Info.plist` 读取 `SUFeedURL` 和 `SUPublicEDKey`（以及 Ghostty 等由 delegate 提供的已知 feed），获取 appcast（ETag 缓存、重试和过期缓存回退），选择与本机 OS 版本、通道和硬件兼容的最新条目。 | 下载归档、验证 EdDSA 签名并安装归档。 |
 | `macos-update` | macOS | 在 C 区域设置下运行 `/usr/sbin/softwareupdate --list`；解析标题、版本、推荐和需要重启标志。 | 通过一次 `osascript` 管理员提示运行 `softwareupdate --install <label>`。不会自动重启 Mac。 |
-| `linux` | Linux | 检测 `apt`、`dnf`、`pacman` 和 `zypper`；检查 `apt-get --just-print upgrade`、`dnf check-update`、`pacman -Qu` 或 `zypper list-updates`。已安装的包列在 **系统软件包** 分类中，升级显示在 **System** 分区。 | 通过发行版管理器非交互升级，一次运行一条特权命令。 |
+| `linux` | Linux | 检测 `apt`、`dnf`、`pacman`、`zypper` 和 `apk`；检查 `apt-get --just-print upgrade`、`dnf check-update`、`pacman -Qu`、`zypper list-updates` 或 `apk version -l '<'`。已安装的包列在 **系统软件包** 分类中，升级显示在 **System** 分区。 | 通过发行版管理器非交互升级，一次运行一条特权命令。 |
 | `flatpak` | Linux | `flatpak list --app` 和 `flatpak remote-ls --app --updates`。 | `flatpak update --noninteractive -y <id>`；使用 `flatpak uninstall` 卸载。 |
 | `firmware` | Linux | `fwupdmgr get-updates --json`；将提供固件发布的设备与已安装版本匹配。 | 刷新元数据并以 root 身份通过 `sudo` 或 `pkexec` 运行 `fwupdmgr update -y --no-reboot-check <device>`。 |
 | `flatpak-runtime` | Linux | `flatpak list --runtime` 和 `flatpak remote-ls --runtime --updates`；按完整引用匹配运行时并显示在 System 分区。 | `flatpak update --noninteractive -y <ref>`。 |

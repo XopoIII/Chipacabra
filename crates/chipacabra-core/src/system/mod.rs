@@ -1,6 +1,6 @@
 //! Linux system-package management shared by WSL2 distributions and Linux hosts.
 //!
-//! The package-manager adapters (`apt`, `dnf`, `pacman`, `zypper`) and the
+//! The package-manager adapters (`apt`, `dnf`, `pacman`, `zypper`, `apk`) and the
 //! Linux asset installer are written once and run through a [`Target`]:
 //! inside a WSL2 distribution on Windows, or directly on a Linux host.
 
@@ -29,6 +29,8 @@ pub(crate) use linux_install::install_asset;
 pub(crate) use managers::ResidualKind;
 #[cfg(target_os = "linux")]
 pub(crate) use managers::failed;
+#[cfg(target_os = "linux")]
+pub(crate) use managers::split_apk_token;
 pub(crate) use managers::{
     InstalledSystemPackage, PackageManager, PackageUpdate, context_error, detect, display_name,
     valid_package_name,

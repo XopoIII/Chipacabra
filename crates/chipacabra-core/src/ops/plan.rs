@@ -354,6 +354,7 @@ fn linux_manager_command(manager: &str, package: &str) -> Option<String> {
         "zypper" => Some(format!(
             "zypper --non-interactive --auto-agree-with-licenses update {pkg}"
         )),
+        "apk" => Some(format!("apk --no-interactive upgrade {pkg}")),
         _ => None,
     }
 }

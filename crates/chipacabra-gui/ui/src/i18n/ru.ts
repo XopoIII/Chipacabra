@@ -226,6 +226,8 @@ const ru: Record<keyof typeof en, string> = {
   "maintenance.wsl.pacman.cache.desc": "Выполняет pacman -Sc и удаляет кэшированные архивы пакетов.",
   "maintenance.wsl.zypper.cache.title": "Кэш пакетов Zypper в WSL2",
   "maintenance.wsl.zypper.cache.desc": "Выполняет zypper clean --all и удаляет кэш пакетов и метаданных.",
+  "maintenance.wsl.apk.cache.title": "Кэш пакетов APK в WSL2",
+  "maintenance.wsl.apk.cache.desc": "Выполняет apk cache clean внутри дистрибутива и удаляет кэш пакетов и индексы репозиториев.",
 
   "maintenance.linux.apt.cache.title": "Кэш пакетов APT",
 
@@ -250,6 +252,10 @@ const ru: Record<keyof typeof en, string> = {
   "maintenance.linux.zypper.cache.title": "Кэш пакетов Zypper",
 
   "maintenance.linux.zypper.cache.desc": "Запускает zypper clean --all, чтобы удалить кэшированные пакеты и метаданные.",
+
+  "maintenance.linux.apk.cache.title": "Кэш пакетов APK",
+
+  "maintenance.linux.apk.cache.desc": "Запускает apk cache clean, чтобы удалить кэшированные пакеты и индексы репозиториев.",
 
   "maintenance.flatpak.unused.title": "Неиспользуемые среды Flatpak",
 

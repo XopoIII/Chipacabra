@@ -98,6 +98,16 @@ fn linux_actions() -> Vec<MaintenanceAction> {
                     true,
                 ));
             }
+            PackageManager::Apk => {
+                actions.push(action(
+                    "linux.apk.cache",
+                    "linux",
+                    "cache",
+                    Some("sudo apk cache clean"),
+                    vec!["/var/cache/apk".into()],
+                    true,
+                ));
+            }
         }
     }
     actions
@@ -204,6 +214,7 @@ fn command_for(action_id: &str) -> Option<Command> {
         "linux.dnf.autoremove" => ("dnf", vec!["-y", "autoremove"], true, Vec::new()),
         "linux.pacman.cache" => ("pacman", vec!["-Sc", "--noconfirm"], true, Vec::new()),
         "linux.zypper.cache" => ("zypper", vec!["clean", "--all"], true, Vec::new()),
+        "linux.apk.cache" => ("apk", vec!["cache", "clean"], true, Vec::new()),
         "flatpak.unused" => (
             "flatpak",
             vec!["uninstall", "--unused", "-y", "--noninteractive"],

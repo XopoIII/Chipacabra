@@ -72,7 +72,7 @@ sidecar for external AppImage managers. The desktop app can also update an insta
 
 Operating-system updates are executed by the platform's own update mechanism rather than
 downloaded by Chipacabra: Windows Update Agent for Windows updates and drivers,
-`softwareupdate` for macOS, distribution repositories for `apt`/`dnf`/`pacman`/`zypper`,
+`softwareupdate` for macOS, distribution repositories for `apt`/`dnf`/`pacman`/`zypper`/`apk`,
 and `fwupd` for firmware. Trust in those packages comes from the operating system's
 signature policy. Chipacabra only orchestrates elevation and never runs as root.
 

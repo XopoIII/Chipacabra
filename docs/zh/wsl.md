@@ -2,12 +2,12 @@
 
 [English](../wsl.md) · [Русский](../ru/wsl.md) · 简体中文
 
-在 Windows 上，`wsl` 来源检查每个已注册 WSL2 发行版内的软件包。系统软件包和语言生态无需配置规则：发行版、包管理器和生态工具会自动发现。带有 `distro = "<名称>"` 的 GitHub Releases 规则可以明确指定一个发行版。在 Linux 主机上，相同的 `apt`/`dnf`/`pacman`/`zypper` 支持通过 `linux` 来源在本地运行；参见 [扫描、更新来源与验证](providers.md#linux-清单)。
+在 Windows 上，`wsl` 来源检查每个已注册 WSL2 发行版内的软件包。系统软件包和语言生态无需配置规则：发行版、包管理器和生态工具会自动发现。带有 `distro = "<名称>"` 的 GitHub Releases 规则可以明确指定一个发行版。在 Linux 主机上，相同的 `apt`/`dnf`/`pacman`/`zypper`/`apk` 支持通过 `linux` 来源在本地运行；参见 [扫描、更新来源与验证](providers.md#linux-清单)。
 
 ## 发现
 
 - 从当前用户的注册表键 `Software\Microsoft\Windows\CurrentVersion\Lxss` 读取 WSL2 发行版；只包含 `Version = 2` 的条目，按名称排序。
-- 在每个发行版内运行探测，对 `apt-get`、`dnf`、`pacman` 和 `zypper` 执行 `command -v`。每个已安装的包管理器按稳定顺序检查。
+- 在每个发行版内运行探测，对 `apt-get`、`dnf`、`pacman`、`zypper` 和 `apk` 执行 `command -v`。每个已安装的包管理器按稳定顺序检查。
 - 语言生态以发行版默认用户身份从 `$HOME` 运行，并在 `PATH` 前添加常见用户路径（`~/.local/bin`、`~/.cargo/bin`、`~/go/bin`、`/usr/local/go/bin`、`~/.npm-global/bin`）。会忽略 `/mnt` 下的 Windows 互操作二进制文件和项目内的 `node_modules`，清除项目环境覆盖（`VIRTUAL_ENV`、`PYTHONPATH`、bundler 变量、`GOWORK`），并且 `pip` 只使用全局基础 Python 解释器（跳过虚拟环境）。支持：全局 `npm` 包（系统 npm 以及每个 nvm 管理的 Node 版本）、`nvm` Node 版本、`cargo install` 程序、全局 `pip` 包、`pipx` 环境、Ruby gem 以及通过 `go install` 安装的 Go 工具。
 - 项目仓库及其本地依赖永远不会被检查或更新；项目内的 git 仓库和虚拟环境由开发者自行管理。
 
@@ -25,6 +25,7 @@ wsl.exe -u root -d <distro> --exec env ...
 | `dnf` | `dnf -q --color=never check-update`（退出码 100 表示有更新）以及已安装版本。 | `dnf -y --color=never upgrade <包>`。 | `dnf -y --color=never remove <包>`。 |
 | `pacman` | `pacman -Qu` | 完整执行 `pacman -Syu --noconfirm`；Arch 不支持部分升级，因此一行会更新整个系统。 | `pacman -R --noconfirm <包>`。 |
 | `zypper` | `zypper --xmlout --non-interactive list-updates` | `zypper --non-interactive --auto-agree-with-licenses update <包>`。 | `zypper --non-interactive remove <包>`。 |
+| `apk` | `apk version -l '<'` | `apk --no-interactive upgrade <包>`。 | `apk --no-interactive del <包>`。 |
 
 生态命令以默认用户身份通过 `sh`（nvm 使用 bash）运行，并设置 `LC_ALL=C`：
 
@@ -68,6 +69,7 @@ WSL 软件包在 GUI 中与主机应用一样有卸载操作。预览会显示�
 - **apt orphaned packages**（`apt-get --just-print autoremove`，显示为 `WSL orphan`）：不再被任何已安装包需要的自动依赖；清理会 purge 该包。
 - **pacman orphans**（`pacman -Qtdq`，显示为 `WSL orphan`）：清理运行 `pacman -Rns --noconfirm <包>`。
 - dnf（`repoquery --unneeded`）和 zypper（`packages --unneeded`）在命令可用时尽力检查；否则不报告该管理器的残留。
+- apk 不报告残留配置文件或孤立包；其软件包缓存通过 `apk cache clean` 清理。
 
 WSL 残留使用 `wsl:<发行版>:<管理器>:<类型>:<包>` 形式的 id，CLI 将其打印为 `leftover` 行，类型为 `wsl-config` 或 `wsl-orphan`。
 

@@ -105,6 +105,20 @@ fn wsl_plan_prefixes_wsl_and_marks_repo_signatures() {
 }
 
 #[test]
+fn apk_wsl_plan_uses_noninteractive_upgrade() {
+    let mut update = sample_update("wsl", "busybox", Some("apk"));
+    update.scope = Scope::Wsl {
+        distro: "Alpine".to_owned(),
+    };
+    let plan = upgrade_plan(&Profile::default(), &update);
+    assert_eq!(
+        plan.command.as_deref(),
+        Some("wsl -d Alpine -u root -- apk --no-interactive upgrade busybox")
+    );
+    assert_eq!(plan.verification[0].key, "plan.verify.repoSignatures");
+}
+
+#[test]
 fn sparkle_and_windows_update_have_distinct_verification() {
     let sparkle = sample_update("sparkle", "Ghostty", None);
     let sparkle_plan = upgrade_plan(&Profile::default(), &sparkle);

@@ -1,5 +1,6 @@
-//! Package-manager adapters for `apt`, `dnf`, `pacman` and `zypper`.
+//! Package-manager adapters for `apt`, `dnf`, `pacman`, `zypper` and `apk`.
 
+mod apk;
 mod apt;
 mod dnf;
 mod pacman;
@@ -86,10 +87,12 @@ pub(crate) enum PackageManager {
     Pacman,
     /// openSUSE `zypper`.
     Zypper,
+    /// Alpine `apk`.
+    Apk,
 }
 
 /// Script printed by the probe; only its stdout is parsed.
-const PROBE: &str = "for m in apt-get dnf pacman zypper; do command -v \"$m\" >/dev/null 2>&1 && echo \"$m\"; done; exit 0";
+const PROBE: &str = "for m in apt-get dnf pacman zypper apk; do command -v \"$m\" >/dev/null 2>&1 && echo \"$m\"; done; exit 0";
 
 /// Architecture suffixes stripped from dnf package ids for display.
 const DNF_ARCHES: [&str; 8] = [
@@ -104,6 +107,7 @@ impl PackageManager {
             Self::Dnf => "dnf",
             Self::Pacman => "pacman",
             Self::Zypper => "zypper",
+            Self::Apk => "apk",
         }
     }
 
@@ -114,6 +118,7 @@ impl PackageManager {
             "dnf" => Some(Self::Dnf),
             "pacman" => Some(Self::Pacman),
             "zypper" => Some(Self::Zypper),
+            "apk" => Some(Self::Apk),
             _ => None,
         }
     }
@@ -125,6 +130,7 @@ impl PackageManager {
             Self::Dnf => dnf::check(target),
             Self::Pacman => pacman::check(target),
             Self::Zypper => zypper::check(target),
+            Self::Apk => apk::check(target),
         }
     }
 
@@ -138,6 +144,7 @@ impl PackageManager {
             Self::Dnf => dnf::installed(target),
             Self::Pacman => pacman::installed(target),
             Self::Zypper => zypper::installed(target),
+            Self::Apk => apk::installed(target),
         }
     }
 
@@ -154,6 +161,7 @@ impl PackageManager {
             Self::Dnf => dnf::update_with_progress(target, package, progress),
             Self::Pacman => pacman::update_with_progress(target, package, progress),
             Self::Zypper => zypper::update_with_progress(target, package, progress),
+            Self::Apk => apk::update_with_progress(target, package, progress),
         }
     }
 
@@ -165,6 +173,7 @@ impl PackageManager {
             Self::Dnf => dnf::uninstall(target, package),
             Self::Pacman => pacman::uninstall(target, package),
             Self::Zypper => zypper::uninstall(target, package),
+            Self::Apk => apk::uninstall(target, package),
         }
     }
 
@@ -175,6 +184,7 @@ impl PackageManager {
             Self::Dnf => format!("dnf -y remove {package}"),
             Self::Pacman => format!("pacman -R --noconfirm {package}"),
             Self::Zypper => format!("zypper --non-interactive remove {package}"),
+            Self::Apk => format!("apk --no-interactive del {package}"),
         }
     }
 
@@ -185,6 +195,7 @@ impl PackageManager {
             Self::Dnf => dnf::residuals(target),
             Self::Pacman => pacman::residuals(target),
             Self::Zypper => zypper::residuals(target),
+            Self::Apk => apk::residuals(target),
         }
     }
 
@@ -201,6 +212,7 @@ impl PackageManager {
             (Self::Pacman, _) => pacman::clean_residual(target, package),
             (Self::Dnf, _) => dnf::uninstall(target, package),
             (Self::Zypper, _) => zypper::uninstall(target, package),
+            (Self::Apk, _) => apk::clean_residual(target, package),
         }
     }
 
@@ -235,6 +247,7 @@ fn parse_probe(text: &str) -> Vec<PackageManager> {
             "dnf" => Some(PackageManager::Dnf),
             "pacman" => Some(PackageManager::Pacman),
             "zypper" => Some(PackageManager::Zypper),
+            "apk" => Some(PackageManager::Apk),
             _ => None,
         };
         if let Some(manager) = manager
@@ -245,6 +258,21 @@ fn parse_probe(text: &str) -> Vec<PackageManager> {
     }
     managers.sort();
     managers
+}
+
+/// Splits an apk `name-version-rN` token into its package name and version.
+pub(crate) fn split_apk_token(token: &str) -> Option<(&str, &str)> {
+    let (name_and_version, release) = token.rsplit_once('-')?;
+    let (package, version) = name_and_version.rsplit_once('-')?;
+    let release_digits = release.strip_prefix('r')?;
+    if package.is_empty()
+        || version.is_empty()
+        || release_digits.is_empty()
+        || !release_digits.chars().all(|digit| digit.is_ascii_digit())
+    {
+        return None;
+    }
+    Some((package, &token[package.len() + 1..]))
 }
 
 /// Whether a package name is safe to pass as a single non-option argument.
@@ -304,15 +332,34 @@ pub(crate) fn context_error(
 
 #[cfg(test)]
 mod tests {
-    use super::{PackageManager, display_name, parse_probe, valid_package_name};
+    use super::{PackageManager, display_name, parse_probe, split_apk_token, valid_package_name};
 
     #[test]
     fn detects_managers_in_stable_order() {
         assert_eq!(
-            parse_probe("zypper\napt-get\n\nunknown\napt-get\n"),
-            [PackageManager::Apt, PackageManager::Zypper]
+            parse_probe("zypper\napk\napt-get\n\nunknown\napt-get\n"),
+            [
+                PackageManager::Apt,
+                PackageManager::Zypper,
+                PackageManager::Apk
+            ]
         );
         assert_eq!(parse_probe(""), Vec::<PackageManager>::new());
+    }
+
+    #[test]
+    fn splits_apk_package_tokens() {
+        assert_eq!(
+            split_apk_token("libapk2-2.14.13-r0"),
+            Some(("libapk2", "2.14.13-r0"))
+        );
+        assert_eq!(
+            split_apk_token("alpine-baselayout-data-3.8.0-r0"),
+            Some(("alpine-baselayout-data", "3.8.0-r0"))
+        );
+        assert_eq!(split_apk_token("single"), None);
+        assert_eq!(split_apk_token("name-1.0-r"), None);
+        assert_eq!(split_apk_token("name-1.0-x0"), None);
     }
 
     #[test]

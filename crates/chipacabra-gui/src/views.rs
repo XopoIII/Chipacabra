@@ -109,7 +109,7 @@ pub(crate) struct UpdateView {
     pub(crate) source: Option<String>,
     /// WSL distribution name when the update is inside WSL2.
     pub(crate) wsl_distro: Option<String>,
-    /// Package manager inside WSL (`apt`, `dnf`, `pacman`, `zypper`).
+    /// Package manager inside WSL (`apt`, `dnf`, `pacman`, `zypper`, `apk`).
     pub(crate) manager: Option<String>,
     /// Variant of the package, such as an nvm-managed Node version.
     pub(crate) target: Option<String>,

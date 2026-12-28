@@ -46,6 +46,7 @@ fn manager_actions(manager: &str) -> &'static [(&'static str, &'static str)] {
         "dnf" => &[("dnf.cache", "cache"), ("dnf.autoremove", "old")],
         "pacman" => &[("pacman.cache", "cache")],
         "zypper" => &[("zypper.cache", "cache")],
+        "apk" => &[("apk.cache", "cache")],
         _ => &[],
     }
 }
@@ -222,6 +223,7 @@ mod tests {
             manager_actions("apt"),
             [("apt.cache", "cache"), ("apt.autoremove", "old")]
         );
+        assert_eq!(manager_actions("apk"), [("apk.cache", "cache")]);
         assert_eq!(manager_actions("unknown"), []);
         assert!(tool_actions("pip").contains(&("pip.cache", "cache")));
         assert!(tool_actions("go").contains(&("go.modcache", "cache")));

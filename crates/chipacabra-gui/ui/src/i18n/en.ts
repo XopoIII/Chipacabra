@@ -225,6 +225,8 @@ const en = {
   "maintenance.wsl.pacman.cache.desc": "Runs pacman -Sc to remove cached package archives.",
   "maintenance.wsl.zypper.cache.title": "WSL2 Zypper package cache",
   "maintenance.wsl.zypper.cache.desc": "Runs zypper clean --all to remove cached packages and metadata.",
+  "maintenance.wsl.apk.cache.title": "WSL2 APK package cache",
+  "maintenance.wsl.apk.cache.desc": "Runs apk cache clean inside the distribution to remove cached packages and repository indexes.",
 
   "maintenance.linux.apt.cache.title": "APT package cache",
 
@@ -249,6 +251,10 @@ const en = {
   "maintenance.linux.zypper.cache.title": "Zypper package cache",
 
   "maintenance.linux.zypper.cache.desc": "Runs zypper clean --all to remove cached packages and metadata.",
+
+  "maintenance.linux.apk.cache.title": "APK package cache",
+
+  "maintenance.linux.apk.cache.desc": "Runs apk cache clean to remove cached packages and repository indexes.",
 
   "maintenance.flatpak.unused.title": "Unused Flatpak runtimes",
 

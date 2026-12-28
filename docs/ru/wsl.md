@@ -6,7 +6,7 @@
 WSL2-дистрибутива. Для системных пакетов и языковых экосистем правила профиля не нужны:
 дистрибутивы, менеджеры пакетов и инструменты экосистем обнаруживаются автоматически.
 Правило GitHub Releases с `distro = "<имя>"` может явно нацеливаться на один
-дистрибутив. На Linux-хосте та же поддержка `apt`/`dnf`/`pacman`/`zypper` работает
+дистрибутив. На Linux-хосте та же поддержка `apt`/`dnf`/`pacman`/`zypper`/`apk` работает
 локально через провайдер `linux`; см. [Сканирование, провайдеры и проверка](providers.md#инвентарь-linux).
 
 ## Обнаружение
@@ -15,7 +15,7 @@ WSL2-дистрибутива. Для системных пакетов и яз�
   `Software\Microsoft\Windows\CurrentVersion\Lxss`; включаются только записи с
   `Version = 2`, отсортированные по имени.
 - Внутри каждого дистрибутива проба запускает `command -v` для `apt-get`, `dnf`,
-  `pacman` и `zypper`. Каждый найденный менеджер проверяется в стабильном порядке.
+  `pacman`, `zypper` и `apk`. Каждый найденный менеджер проверяется в стабильном порядке.
 - Языковые экосистемы запускаются от пользователя дистрибутива по умолчанию из `$HOME`,
   с добавлением в начало `PATH` пользовательских путей (`~/.local/bin`, `~/.cargo/bin`,
   `~/go/bin`, `/usr/local/go/bin`, `~/.npm-global/bin`). Бинарники Windows из `/mnt` и
@@ -44,6 +44,7 @@ wsl.exe -u root -d <distro> --exec env ...
 | `dnf` | `dnf -q --color=never check-update` (код 100 означает наличие обновлений) плюс установленные версии. | `dnf -y --color=never upgrade <пакет>`. | `dnf -y --color=never remove <пакет>`. |
 | `pacman` | `pacman -Qu` | Полное `pacman -Syu --noconfirm`; частичные обновления Arch не поддерживаются, поэтому одна строка обновляет систему. | `pacman -R --noconfirm <пакет>`. |
 | `zypper` | `zypper --xmlout --non-interactive list-updates` | `zypper --non-interactive --auto-agree-with-licenses update <пакет>`. | `zypper --non-interactive remove <пакет>`. |
+| `apk` | `apk version -l '<'` | `apk --no-interactive upgrade <пакет>`. | `apk --no-interactive del <пакет>`. |
 
 Команды экосистем выполняются от пользователя по умолчанию через `sh` (для nvm —
 bash) с `LC_ALL=C`:
@@ -111,6 +112,8 @@ Windows:
 - dnf (`repoquery --unneeded`) и zypper (`packages --unneeded`) проверяются по
   возможности, когда команда доступна; иначе остатки для этого менеджера не
   показываются.
+- apk не сообщает об остаточных конфигурационных файлах или осиротевших пакетах;
+  его кэш очищается через `apk cache clean`.
 
 WSL-остатки используют id `wsl:<дистрибутив>:<менеджер>:<вид>:<пакет>`, а CLI печатает
 их строками `leftover` с видом `wsl-config` или `wsl-orphan`.

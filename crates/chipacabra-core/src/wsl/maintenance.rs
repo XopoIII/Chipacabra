@@ -20,7 +20,7 @@ const ACTION_TIMEOUT: Duration = Duration::from_mins(15);
 /// Detected cleanup sources and their approximate sizes in one distribution.
 #[derive(Debug, Default)]
 pub(crate) struct WslCleanupProbe {
-    /// Detected package managers (`apt`, `dnf`, `pacman`, `zypper`).
+    /// Detected package managers (`apt`, `dnf`, `pacman`, `zypper`, `apk`).
     pub(crate) managers: Vec<&'static str>,
     /// Detected user ecosystem tools (`npm`, `pip`, `cargo`, `gem`, `go`).
     pub(crate) tools: Vec<&'static str>,
@@ -29,7 +29,7 @@ pub(crate) struct WslCleanupProbe {
 }
 
 /// Root probe printing available package managers and OS cache sizes.
-const ROOT_PROBE: &str = r#"for m in apt-get dnf pacman zypper; do
+const ROOT_PROBE: &str = r#"for m in apt-get dnf pacman zypper apk; do
   command -v "$m" >/dev/null 2>&1 && printf 'manager %s\n' "$m"
 done
 size_line() {
@@ -41,6 +41,7 @@ size_line apt.cache /var/cache/apt/archives
 size_line dnf.cache /var/cache/dnf
 size_line pacman.cache /var/cache/pacman/pkg
 size_line zypper.cache /var/cache/zypp/packages
+size_line apk.cache /var/cache/apk
 exit 0
 "#;
 
@@ -129,6 +130,11 @@ fn action_spec(key: &str) -> Option<ActionSpec> {
             root: true,
             script: "exec zypper --non-interactive clean --all",
             preview: "zypper --non-interactive clean --all",
+        },
+        "apk.cache" => ActionSpec {
+            root: true,
+            script: "exec apk cache clean",
+            preview: "apk cache clean",
         },
         "npm.cache" => ActionSpec {
             root: false,
@@ -286,6 +292,7 @@ fn known_manager(value: &str) -> Option<&'static str> {
         "dnf" => Some("dnf"),
         "pacman" => Some("pacman"),
         "zypper" => Some("zypper"),
+        "apk" => Some("apk"),
         _ => None,
     }
 }
@@ -307,11 +314,12 @@ fn known_tool(value: &str) -> Option<&'static str> {
 
 /// Maps a probe size key to its static action suffix.
 fn known_size_key(value: &str) -> Option<&'static str> {
-    const KEYS: [&str; 17] = [
+    const KEYS: [&str; 18] = [
         "apt.cache",
         "dnf.cache",
         "pacman.cache",
         "zypper.cache",
+        "apk.cache",
         "npm.cache",
         "npm.npx",
         "npm.logs",
@@ -392,10 +400,11 @@ mod tests {
     fn parses_probe_output_and_sizes() {
         let mut probe = WslCleanupProbe::default();
         parse_probe_output(
-            "manager apt-get\nmanager pacman\ntool pip\ntool npm\ntool uv\ntool pnpm\nsize apt.cache 2048\nsize uv.cache 1024\nsize pnpm.store 512\nsize unknown 5\n",
+            "manager apt-get\nmanager pacman\nmanager apk\ntool pip\ntool npm\ntool uv\ntool pnpm\nsize apt.cache 2048\nsize apk.cache 64\nsize uv.cache 1024\nsize pnpm.store 512\nsize unknown 5\n",
             &mut probe,
         );
-        assert_eq!(probe.managers, ["apt", "pacman"]);
+        assert_eq!(probe.managers, ["apt", "pacman", "apk"]);
+        assert_eq!(probe.sizes.get("apk.cache"), Some(&65_536));
         assert_eq!(probe.tools, ["pip", "npm", "uv", "pnpm"]);
         assert_eq!(probe.sizes.get("apt.cache"), Some(&2_097_152));
         assert_eq!(probe.sizes.get("uv.cache"), Some(&1_048_576));
@@ -416,6 +425,10 @@ mod tests {
         assert_eq!(
             preview("Ubuntu", "pnpm.store").as_deref(),
             Some("wsl.exe -d Ubuntu -- pnpm store prune")
+        );
+        assert_eq!(
+            preview("Alpine", "apk.cache").as_deref(),
+            Some("wsl.exe -d Alpine -- apk cache clean")
         );
         assert_eq!(preview("Ubuntu", "missing"), None);
     }
