@@ -37,11 +37,8 @@ pub struct AppStore {
 impl AppStore {
     /// Creates a provider caching lookup responses under `cache_dir`.
     pub fn new(cache_dir: PathBuf) -> Self {
-        let config = ureq::Agent::config_builder()
-            .timeout_global(Some(TIMEOUT))
-            .build();
         Self {
-            agent: ureq::Agent::new_with_config(config),
+            agent: crate::network::agent(TIMEOUT),
             cache_dir,
         }
     }

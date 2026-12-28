@@ -120,7 +120,23 @@ credentials.
 - All GitHub API calls go through one client that sends the token only to GitHub and
   reports authentication and rate-limit errors without echoing the secret.
 - HTTP responses are cached under `<cache>/chipacabra/` for ETag revalidation; a cache
-  miss or a failed write only costs a request.
+  miss or a failed write only costs a request. If GitHub returns a server error or the
+  connection fails while a cached response exists, the last cached response is used so a
+  flaky network does not hide updates; authentication, rate-limit and not-found errors
+  are never hidden.
+- Proxies: every HTTP client honors `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `NO_PROXY`
+  and their lower-case variants; on Windows the per-user system proxy is used when no
+  proxy environment variable is set. Proxy URLs may contain credentials, but
+  `cpc doctor` masks them.
+- Mirrors/endpoints in `[network]` (GitHub API/Enterprise base, npm registry, pip index,
+  PyPI JSON base, crates.io-compatible API, Go module proxy, OSV API) are validated at
+  profile load. Plain `http://` is accepted only for loopback; remote endpoints require
+  `https://`; embedded credentials in endpoint URLs are rejected. A configured endpoint
+  is used as-is and never silently replaced by a public default. A mirror or proxy can
+  see request metadata and serve different release metadata, but installer trust still
+  requires the configured SHA-256 and platform signature/publisher checks above, and
+  mirror metadata cannot bypass verification. Prefer endpoints you control. `[network]`
+  is machine-local and is not synced with profiles.
 - Provider commands run with timeouts; on Linux the single `sudo -v` authorisation
   prompt is the only interactive step. No telemetry is collected and nothing is uploaded.
   If `security_advisories = true` is explicitly enabled in `[policy]`, exact package

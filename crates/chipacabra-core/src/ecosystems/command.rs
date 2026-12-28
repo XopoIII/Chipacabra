@@ -38,16 +38,27 @@ pub(crate) fn run_tool(
     args: &[&str],
     timeout: Duration,
 ) -> Result<Option<Output>, ProviderError> {
+    run_tool_env(program, args, timeout, &[])
+}
+
+/// Runs a resolved tool with extra environment variables for mirror settings.
+pub(crate) fn run_tool_env(
+    program: &Path,
+    args: &[&str],
+    timeout: Duration,
+    envs: &[(&str, &str)],
+) -> Result<Option<Output>, ProviderError> {
     #[cfg(windows)]
     let mut command = Command::new("cmd");
     #[cfg(windows)]
     command.arg("/C").arg(program).args(args);
     #[cfg(not(windows))]
-    let command = {
-        let mut command = Command::new(program);
-        command.args(args);
-        command
-    };
+    let mut command = Command::new(program);
+    #[cfg(not(windows))]
+    command.args(args);
+    for (name, value) in envs {
+        command.env(name, value);
+    }
     match run(command, timeout) {
         Ok(output) => Ok(Some(output)),
         Err(ProviderError::Unavailable(_)) => Ok(None),
@@ -115,11 +126,7 @@ pub(crate) fn find_program(name: &str) -> Option<PathBuf> {
 
 /// Fetches a UTF-8 HTTP document with a bounded timeout.
 pub(crate) fn get_text(url: &str, timeout: Duration) -> Result<String, String> {
-    let config = ureq::Agent::config_builder()
-        .timeout_global(Some(timeout))
-        .http_status_as_error(false)
-        .build();
-    let agent = ureq::Agent::new_with_config(config);
+    let agent = crate::network::agent_status(timeout);
     let mut response = agent
         .get(url)
         .header("User-Agent", "chipacabra")

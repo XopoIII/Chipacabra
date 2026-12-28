@@ -27,7 +27,7 @@ cpc [--profile <路径>] <命令>
 | `cpc self-update [--check] [--yes] [--json]` | 检查已签名发布清单中的新版 `cpc`（Windows、macOS 和 Linux），下载 CLI 归档，验证 SHA-256 和 Minisign 签名，并原子替换当前二进制文件。`--check` 只报告是否有更新并在有更新时以 10 退出；非交互安装需要 `--yes`；开发构建会被拒绝。 |
 | `cpc auto [--mode notify\|auto]` | 定时运行入口：保存快照，然后通知可用更新（`notify`，默认），或安装允许的更新并通知结果（`auto`）。 |
 | `cpc auth login [--token-stdin]` / `status` / `logout` | 使用 GitHub Device Flow 或从 stdin 读取个人令牌登录，查看账号和 API 配额，或删除已存储的令牌。 |
-| `cpc doctor [--fix] [--json]` | 检查解析出的配置文件路径以及已加载、被忽略和冲突的配置文件，来源工具、GitHub 账号、缓存、最近快照和定时任务。`--fix` 应用安全的自动修复（缓存目录、默认通知计划、后续检查、macOS 的 `mas`）。有失败项时退出码为 1。 |
+| `cpc doctor [--fix] [--json]` | 检查解析出的配置文件路径以及已加载、被忽略和冲突的配置文件、生效的网络端点和代理设置、来源工具、GitHub 账号、缓存、最近快照和定时任务。`--fix` 应用安全的自动修复（缓存目录、默认通知计划、后续检查、macOS 的 `mas`）。有失败项时退出码为 1。 |
 | `cpc leftovers [--json]` | 不运行来源检查，直接扫描并打印清理残留：名称、类型、风险、大小、原因和 id。`--json` 输出完整 JSON 数组。 |
 | `cpc clean [--id <id>]... [--all] [--include-review] [--dry-run] [--yes] [--json]`（别名 `cleanup`） | 显示残留清理计划并在确认后把所选项目移入隔离区。未选择时只打印计划；`--all` 选择安全项目，`--include-review` 加入 review 风险项目；显式 `--id` 可在确认后选择任意项目，包括 risky 项。`--all` 永远不会选择 risky 项目（包含文档、数据库、密钥或可执行文件的孤立文件夹）。隔离失败会保留项目。非交互终端需要 `--yes`。 |
 | `cpc maintenance [--provider <p>]... [--only <id>]... [--exclude <id>]... [--dry-run] [--yes] [--json]` | 预览并运行来源缓存清理操作（`brew.cleanup`、`npm.cache`、`storage.*`、`chipacabra.logs`、`linux.*`、`flatpak.unused`、WSL 缓存等）。`--id <id>` 仍是 `--only` 的别名。未指定 `--provider` 时预览所有已知来源。 |

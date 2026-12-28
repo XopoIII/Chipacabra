@@ -7,8 +7,11 @@ use crate::model::AppUpdate;
 use crate::providers::ProviderError;
 use crate::version::AppVersion;
 
+use crate::network::Network;
+
 use super::command::{
-    HTTP_TIMEOUT, QUERY_TIMEOUT, UPDATE_TIMEOUT, failed, find_program, get_text, run_tool, stdout,
+    HTTP_TIMEOUT, QUERY_TIMEOUT, UPDATE_TIMEOUT, failed, find_program, get_text, run_tool_env,
+    stdout,
 };
 use super::{EcosystemCheck, InstalledPackage, OutdatedPackage, package_entry_id};
 
@@ -25,10 +28,19 @@ pub(crate) struct PipxApp {
 
 /// Runs pipx arguments when pipx is available.
 fn run_pipx(args: &[&str], timeout: std::time::Duration) -> Result<Option<Output>, ProviderError> {
+    run_pipx_env(args, timeout, &[])
+}
+
+/// Runs pipx with extra environment variables such as a configured index URL.
+fn run_pipx_env(
+    args: &[&str],
+    timeout: std::time::Duration,
+    envs: &[(&str, &str)],
+) -> Result<Option<Output>, ProviderError> {
     let Some(program) = find_program("pipx") else {
         return Ok(None);
     };
-    run_tool(&program, args, timeout)
+    run_tool_env(&program, args, timeout, envs)
 }
 
 /// Parses `pipx list --json`.
@@ -91,8 +103,8 @@ pub(crate) fn parse_pypi_version(text: &str) -> Result<Option<String>, serde_jso
 }
 
 /// Fetches the latest `PyPI` version of `package`.
-fn fetch_latest(package: &str) -> Result<Option<String>, ProviderError> {
-    let url = format!("https://pypi.org/pypi/{package}/json");
+fn fetch_latest(package: &str, network: &Network) -> Result<Option<String>, ProviderError> {
+    let url = network.pypi_json_url(package);
     let body = match get_text(&url, HTTP_TIMEOUT) {
         Ok(body) => body,
         Err(error) if error.contains("HTTP 404") => return Ok(None),
@@ -147,7 +159,7 @@ pub(crate) fn installed_from(apps: Vec<PipxApp>) -> Vec<InstalledPackage> {
 }
 
 /// Checks pipx applications against `PyPI`.
-pub(crate) fn check() -> EcosystemCheck {
+pub(crate) fn check(network: &Network) -> EcosystemCheck {
     let apps = match read_list() {
         Ok(apps) => apps,
         Err(error) => {
@@ -157,18 +169,23 @@ pub(crate) fn check() -> EcosystemCheck {
             };
         }
     };
-    check_apps(apps)
+    check_apps_with_network(apps, network)
 }
 
-/// Checks parsed pipx environments against `PyPI`.
+/// Checks parsed pipx environments using default endpoints.
 pub(crate) fn check_apps(apps: Vec<PipxApp>) -> EcosystemCheck {
+    check_apps_with_network(apps, &Network::default())
+}
+
+/// Checks parsed pipx environments against configured `PyPI` endpoints.
+pub(crate) fn check_apps_with_network(apps: Vec<PipxApp>, network: &Network) -> EcosystemCheck {
     let mut found = EcosystemCheck::default();
     let mut latest_cache: BTreeMap<String, Option<String>> = BTreeMap::new();
     for app in apps {
         let latest = if let Some(cached) = latest_cache.get(&app.package) {
             cached.clone()
         } else {
-            match fetch_latest(&app.package) {
+            match fetch_latest(&app.package, network) {
                 Ok(latest) => {
                     latest_cache.insert(app.package.clone(), latest.clone());
                     latest
@@ -200,14 +217,15 @@ pub(crate) fn check_apps(apps: Vec<PipxApp>) -> EcosystemCheck {
 }
 
 /// Upgrades one pipx environment.
-pub(crate) fn update(update: &AppUpdate) -> Result<(), ProviderError> {
+pub(crate) fn update(update: &AppUpdate, network: &Network) -> Result<(), ProviderError> {
     let app = update.package.as_str();
     if !valid_name(app) {
         return Err(ProviderError::Unavailable(format!(
             "pipx: invalid environment name {app:?}"
         )));
     }
-    let Some(output) = run_pipx(&["upgrade", app], UPDATE_TIMEOUT)? else {
+    let envs = network.pip_env();
+    let Some(output) = run_pipx_env(&["upgrade", app], UPDATE_TIMEOUT, &envs)? else {
         return Err(ProviderError::Unavailable(
             "pipx is not available".to_owned(),
         ));

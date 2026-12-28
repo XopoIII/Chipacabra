@@ -6,9 +6,14 @@ use crate::model::AppUpdate;
 use crate::providers::ProviderError;
 use crate::version::AppVersion;
 
-use super::command::{
-    CHECK_TIMEOUT, QUERY_TIMEOUT, UPDATE_TIMEOUT, failed, find_program, run_tool, stdout,
-};
+use crate::network::Network;
+
+mod run;
+
+pub(crate) use run::run_pip;
+use run::{run_pip_env, run_pip_via_interpreter};
+
+use super::command::{CHECK_TIMEOUT, QUERY_TIMEOUT, UPDATE_TIMEOUT, failed, stdout};
 use super::{EcosystemCheck, InstalledPackage, OutdatedPackage, package_entry_id};
 
 /// One outdated pip distribution.
@@ -20,65 +25,6 @@ pub(crate) struct PipOutdated {
     pub(crate) installed: String,
     /// Latest version on the package index.
     pub(crate) available: String,
-}
-
-/// Runs pip arguments using the first available interpreter or pip script.
-pub(crate) fn run_pip(
-    args: &[&str],
-    timeout: std::time::Duration,
-) -> Result<Option<Output>, ProviderError> {
-    let mut candidates: Vec<(std::path::PathBuf, Vec<String>)> = Vec::new();
-    for program in ["python", "python3"] {
-        if let Some(path) = find_program(program) {
-            let prefix = vec!["-m".to_owned(), "pip".to_owned()];
-            candidates.push((path, prefix));
-        }
-    }
-    for program in ["pip3", "pip"] {
-        if let Some(path) = find_program(program)
-            && !candidates.iter().any(|(existing, _)| existing == &path)
-        {
-            candidates.push((path, Vec::new()));
-        }
-    }
-    run_pip_candidates(candidates, args, timeout)
-}
-
-/// Runs pip through a Python interpreter as `python -m pip`.
-///
-/// Newer pip releases refuse to modify themselves when invoked through the
-/// `pip` launcher and ask the caller to run `python -m pip` instead.
-fn run_pip_via_interpreter(
-    args: &[&str],
-    timeout: std::time::Duration,
-) -> Result<Option<Output>, ProviderError> {
-    let prefix = vec!["-m".to_owned(), "pip".to_owned()];
-    let candidates: Vec<(std::path::PathBuf, Vec<String>)> = ["python", "python3"]
-        .iter()
-        .filter_map(|program| find_program(program).map(|path| (path, prefix.clone())))
-        .collect();
-    run_pip_candidates(candidates, args, timeout)
-}
-
-/// Runs the first pip candidate that succeeds, keeping the last failure.
-fn run_pip_candidates(
-    candidates: Vec<(std::path::PathBuf, Vec<String>)>,
-    args: &[&str],
-    timeout: std::time::Duration,
-) -> Result<Option<Output>, ProviderError> {
-    let mut last_failure = None;
-    for (program, prefix) in candidates {
-        let mut all: Vec<String> = prefix;
-        all.extend(args.iter().map(|arg| (*arg).to_owned()));
-        let borrowed: Vec<&str> = all.iter().map(String::as_str).collect();
-        if let Some(output) = run_tool(&program, &borrowed, timeout)? {
-            if output.status.success() {
-                return Ok(Some(output));
-            }
-            last_failure = Some(output);
-        }
-    }
-    Ok(last_failure)
 }
 
 /// Whether pip asks to be rerun as `python -m pip` to modify itself.
@@ -134,15 +80,16 @@ pub(crate) fn unsupported_break_switch(output: &Output) -> bool {
 fn run_pip_mutating(
     args: &[&str],
     timeout: std::time::Duration,
+    envs: &[(&str, &str)],
 ) -> Result<Option<Output>, ProviderError> {
     let flagged = with_break_system_packages(args);
     let refs: Vec<&str> = flagged.iter().map(String::as_str).collect();
-    let output = run_pip_with_interpreter_fallback(&refs, timeout)?;
+    let output = run_pip_with_interpreter_fallback(&refs, timeout, envs)?;
     if output
         .as_ref()
         .is_some_and(|out| !out.status.success() && unsupported_break_switch(out))
     {
-        return run_pip_with_interpreter_fallback(args, timeout);
+        return run_pip_with_interpreter_fallback(args, timeout, envs);
     }
     Ok(output)
 }
@@ -151,12 +98,13 @@ fn run_pip_mutating(
 fn run_pip_with_interpreter_fallback(
     args: &[&str],
     timeout: std::time::Duration,
+    envs: &[(&str, &str)],
 ) -> Result<Option<Output>, ProviderError> {
-    let output = run_pip(args, timeout)?;
+    let output = run_pip_env(args, timeout, envs)?;
     if output
         .as_ref()
         .is_some_and(|out| !out.status.success() && needs_interpreter(out))
-        && let Some(retry) = run_pip_via_interpreter(args, timeout)?
+        && let Some(retry) = run_pip_via_interpreter(args, timeout, envs)?
     {
         return Ok(Some(retry));
     }
@@ -257,8 +205,9 @@ pub(crate) fn installed() -> Vec<InstalledPackage> {
 }
 
 /// Checks outdated pip distributions on the host.
-pub(crate) fn check() -> EcosystemCheck {
-    let output = match run_pip(
+pub(crate) fn check(network: &Network) -> EcosystemCheck {
+    let envs = network.pip_env();
+    let output = match run_pip_env(
         &[
             "list",
             "--outdated",
@@ -266,6 +215,7 @@ pub(crate) fn check() -> EcosystemCheck {
             "--disable-pip-version-check",
         ],
         CHECK_TIMEOUT,
+        &envs,
     ) {
         Ok(Some(output)) => output,
         Ok(None) => return EcosystemCheck::default(),
@@ -421,16 +371,18 @@ fn verify_pip_version(name: &str, available: &str) -> Result<(), ProviderError> 
 }
 
 /// Upgrades one pip distribution.
-pub(crate) fn update(update: &AppUpdate) -> Result<(), ProviderError> {
+pub(crate) fn update(update: &AppUpdate, network: &Network) -> Result<(), ProviderError> {
     let name = update.package.as_str();
     if !valid_name(name) {
         return Err(ProviderError::Unavailable(format!(
             "pip: invalid distribution name {name:?}"
         )));
     }
+    let envs = network.pip_env();
     let Some(output) = run_pip_mutating(
         &["install", "--upgrade", "--disable-pip-version-check", name],
         UPDATE_TIMEOUT,
+        &envs,
     )?
     else {
         return Err(ProviderError::Unavailable(
@@ -450,6 +402,7 @@ pub(crate) fn update(update: &AppUpdate) -> Result<(), ProviderError> {
                 name,
             ],
             UPDATE_TIMEOUT,
+            &envs,
         )?
         else {
             return Err(ProviderError::Unavailable(
@@ -473,7 +426,7 @@ pub(crate) fn uninstall(update: &AppUpdate) -> Result<(), ProviderError> {
             "pip: invalid distribution name {name:?}"
         )));
     }
-    let Some(output) = run_pip_mutating(&["uninstall", "-y", name], UPDATE_TIMEOUT)? else {
+    let Some(output) = run_pip_mutating(&["uninstall", "-y", name], UPDATE_TIMEOUT, &[])? else {
         return Err(ProviderError::Unavailable(
             "pip is not available".to_owned(),
         ));

@@ -63,6 +63,36 @@ sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 - 主配置文件和片段中的字符串值可以用 `${NAME}` 引用环境变量（例如 `asset = "${CHIPACABRA_ASSET}"` 或 `silent_args = "/D=${INSTALL_DIR}"`）。展开只执行一次；未定义的变量或格式错误的 `${...}` 会报错并指出变量名、字段路径（例如 `apps[0].id`）和文件路径。其他 `$` 文本保持原样。
 - 修改规则的操作（`cpc learn`、`skip`/`unskip` 以及 GUI/TUI 操作）写入主配置文件；片段文件永远不会被重写。`cpc sync` 只同步主配置文件，因此片段保持为本机局部配置。
 
+## 网络、代理与镜像
+
+可选的顶层 `[network]` 表用于按生态系统配置镜像和端点。配置加载时会校验这些值；无效值会以 `network.<字段>` 报错，而不会悄悄回退到公共端点。端点必须使用 `https://`（仅 loopback 主机允许明文 `http://`），不能包含凭据、查询或片段。
+
+```toml
+[network]
+github_api = "https://github.example.com/api/v3"  # GitHub Enterprise / API 镜像
+npm_registry = "https://registry.example.com"     # 作为 npm_config_registry 传给 npm
+pip_index = "https://pypi.example.com/simple"     # 作为 PIP_INDEX_URL 传给 pip/pipx
+pypi_json = "https://pypi.example.com/pypi"       # pipx 直接元数据查询
+cargo_registry = "https://crates.example.com/api/v1" # 兼容 crates.io 的元数据 API
+go_proxy = "https://goproxy.example.com"          # 作为 GOPROXY 传给 Go 更新
+osv_api = "https://osv.example.com"               # OSV 漏洞查询 API 基址
+```
+
+| 字段 | 默认值 | 使用者 |
+| --- | --- | --- |
+| `github_api` | `https://api.github.com` | GitHub Releases/get、`learn` 搜索、Gist 同步、doctor 登录检查 |
+| `npm_registry` | 未设置（npm 配置） | `npm outdated`、`npm install -g` |
+| `pip_index` | 未设置（pip 配置） | `pip list --outdated`、`pip install`、`pipx upgrade` |
+| `pypi_json` | `https://pypi.org/pypi` | pipx 直接版本元数据查询 |
+| `cargo_registry` | `https://crates.io/api/v1` | 兼容 crates.io 的版本检查 |
+| `go_proxy` | `https://proxy.golang.org` | 版本检查与 `go install` 的 `GOPROXY` |
+| `osv_api` | `https://api.osv.dev` | OSV 批量查询端点（`/v1/querybatch`） |
+
+- HTTP 客户端遵循 `HTTPS_PROXY`、`HTTP_PROXY`、`ALL_PROXY`、`NO_PROXY` 及其小写变体；Windows 上未设置代理环境变量时使用当前用户的系统代理。`cpc doctor` 不会打印代理凭据。
+- 未设置 npm/pip/Go 镜像字段时，不会改动管理器自己的配置，因此私有 `.npmrc`、pip 配置、Cargo registry 替换和 Git 凭据仍然可用。设置 `npm_registry`/`pip_index`/`go_proxy` 时，配置值会显式传给对应命令。
+- `cargo_registry` 只改变用于检查更新的兼容 crates.io 的元数据端点。crate 安装使用 Cargo 自身的 registry 配置，Chipacabra 不会自动更新从私有或 git 来源安装的 crate（它们会显示为由其来源管理）。
+- `[network]` 是本机配置，不会通过 `cpc sync` 或 Gist 同步。WSL2 内的生态系统命令使用发行版内部配置，而不是主机的 `[network]` 表。
+
 ## 自动更新策略
 
 可选的顶层 `[policy]` 仅控制 `auto = true` 的无人值守安装；手动 `cpc upgrade --all`/`--id` 和 GUI 选择不受限制。

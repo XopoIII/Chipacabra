@@ -168,6 +168,7 @@ pub fn merge_profiles_with(
         Ok(Profile {
             apps: rules,
             policy,
+            network: crate::network::NetworkConfig::default(),
         })
     } else {
         Err(conflicts)

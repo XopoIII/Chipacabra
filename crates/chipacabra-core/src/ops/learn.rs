@@ -306,7 +306,8 @@ pub fn learn_github(
             parse_repo_ref(repo).ok_or_else(|| LearnError::InvalidRepo(repo.to_owned()))?;
         (parsed, false, false)
     } else if let Some(hint) = installed.and_then(metadata_repo_hint)
-        && let Ok(preview) = github_provider(profile).preview_repo(&hint)
+        && let Ok(provider) = github_provider(profile)
+        && let Ok(preview) = provider.preview_repo(&hint)
         && preview.latest_tag.is_some()
         && preview.selected_asset.is_some()
     {
@@ -369,7 +370,7 @@ pub fn search_github(
         .find(|app| normalize::name(&app.name) == normalized)
         .cloned()
         .unwrap_or_else(|| synthetic_app(name));
-    let provider = github_provider(profile);
+    let provider = github_provider(profile).map_err(LearnError::Provider)?;
     if let Some(hint) = metadata_repo_hint(&app)
         && let Ok(preview) = provider.preview_repo(&hint)
     {
@@ -406,6 +407,7 @@ pub use packages::{PackageCandidate, learn_package, search_winget};
 pub fn preview_github(input: &str) -> Result<crate::providers::github::RepoPreview, LearnError> {
     let repo = parse_repo_ref(input).ok_or_else(|| LearnError::InvalidRepo(input.to_owned()))?;
     github_provider(&Profile::default())
+        .map_err(LearnError::Provider)?
         .preview_repo(&repo)
         .map_err(LearnError::Provider)
 }

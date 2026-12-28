@@ -234,11 +234,7 @@ fn sleep_checking_cancel(delay: Duration, cancelled: &dyn Fn() -> bool) -> Resul
 
 /// Builds the ureq agent used by device-flow requests.
 fn flow_agent() -> ureq::Agent {
-    let config = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(20)))
-        .http_status_as_error(false)
-        .build();
-    ureq::Agent::new_with_config(config)
+    crate::network::agent_status(Duration::from_secs(20))
 }
 
 /// Builds an authentication status from a successful user lookup and quota.
@@ -260,10 +256,20 @@ fn build_status(
 
 /// Fetches the current authentication status using a bounded timeout.
 pub fn status_with_timeout(timeout: Duration) -> GithubStatus {
+    status_with_network(timeout, &crate::network::Network::default())
+}
+
+/// Fetches the current authentication status against configured endpoints.
+pub fn status_with_network(timeout: Duration, network: &crate::network::Network) -> GithubStatus {
     let Some((token, source)) = github_auth::resolve_token() else {
         return GithubStatus::default();
     };
-    let client = GithubClient::new_with_timeout(cache::cache_dir(), Some(token), timeout);
+    let client = GithubClient::with_api_base_and_timeout(
+        cache::cache_dir(),
+        Some(token),
+        timeout,
+        network.github_api(),
+    );
     match client.user() {
         Ok(user) => {
             let rate = client.rate_limit().ok();

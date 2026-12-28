@@ -195,7 +195,10 @@ where
             .any(|rule| rule.provider == "github" && rule.distro.is_some())
         {
             progress("Checking WSL2 GitHub releases", 94);
-            extend(&mut report, github_provider(profile).check_wsl());
+            match github_provider(profile) {
+                Ok(provider) => extend(&mut report, provider.check_wsl()),
+                Err(error) => report.errors.push(error),
+            }
         }
     }
     progress("Combining WSL2 results", 96);
@@ -304,7 +307,7 @@ fn run_provider_stages<F>(
         );
     }
     #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
-    run_ecosystem_stages(&mut runner, apps, report);
+    run_ecosystem_stages(&mut runner, profile, apps, report);
     run_cli_and_github_stages(
         &mut runner,
         profile,
@@ -335,20 +338,19 @@ fn run_cli_and_github_stages<F: FnMut(&str, u8)>(
         );
     }
     if github {
-        if include_wsl {
-            runner.check(
-                "Checking GitHub releases",
-                &github_provider(profile),
-                apps,
-                report,
-            );
-        } else {
-            runner.check(
-                "Checking GitHub releases",
-                &GithubHost(github_provider(profile)),
-                apps,
-                report,
-            );
+        match github_provider(profile) {
+            Ok(provider) if include_wsl => {
+                runner.check("Checking GitHub releases", &provider, apps, report);
+            }
+            Ok(provider) => {
+                runner.check(
+                    "Checking GitHub releases",
+                    &GithubHost(provider),
+                    apps,
+                    report,
+                );
+            }
+            Err(error) => report.errors.push(error),
         }
     }
 }
@@ -357,6 +359,7 @@ fn run_cli_and_github_stages<F: FnMut(&str, u8)>(
 #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn run_ecosystem_stages<F: FnMut(&str, u8)>(
     runner: &mut StageRunner<'_, F>,
+    profile: &Profile,
     apps: &[InstalledApp],
     report: &mut CheckReport,
 ) {
@@ -369,8 +372,24 @@ fn run_ecosystem_stages<F: FnMut(&str, u8)>(
         ("gem", "Checking Ruby gems"),
         ("go", "Checking Go tools"),
     ];
+    let network = match crate::network::Network::resolve(&profile.network) {
+        Ok(network) => network,
+        Err(error) => {
+            report
+                .errors
+                .push(crate::providers::ProviderError::Unavailable(
+                    error.to_string(),
+                ));
+            return;
+        }
+    };
     for (ecosystem, label) in ECOSYSTEM_STAGES {
-        runner.check(label, &EcosystemProvider::new(ecosystem), apps, report);
+        runner.check(
+            label,
+            &EcosystemProvider::new(ecosystem, network.clone()),
+            apps,
+            report,
+        );
     }
 }
 
@@ -379,7 +398,15 @@ fn enrich_osv(profile: &Profile, report: &mut CheckReport) {
     if profile.policy.security_advisories != Some(true) {
         return;
     }
-    let warnings = crate::osv::enrich(&report.updates, &mut report.hints, None);
+    let network = match crate::network::Network::resolve(&profile.network) {
+        Ok(network) => network,
+        Err(error) => {
+            report.warnings.push(error.to_string());
+            return;
+        }
+    };
+    let warnings =
+        crate::osv::enrich_with_network(&report.updates, &mut report.hints, None, &network);
     report.warnings.extend(warnings);
 }
 

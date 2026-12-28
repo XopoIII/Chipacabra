@@ -6,7 +6,6 @@ use std::time::Duration;
 use serde::Deserialize;
 
 use crate::cache::{self, HttpCacheEntry};
-use crate::matching::RepoCandidate;
 use crate::providers::ProviderError;
 
 /// Timeout for one API call.
@@ -112,11 +111,14 @@ pub struct GithubClient {
     agent: ureq::Agent,
     token: Option<String>,
     cache_dir: PathBuf,
+    api_base: String,
 }
 
 pub(super) mod parsing;
+pub use parsing::format_reset;
 pub(super) use parsing::parse_latest_release;
-use parsing::{parse_release, parse_releases};
+pub(crate) use parsing::status_error;
+use parsing::{parse_release, parse_releases, parsed_search};
 
 impl GithubClient {
     /// Creates a client caching responses under `cache_dir`.
@@ -126,22 +128,44 @@ impl GithubClient {
 
     /// Creates a client with an explicit timeout for one request.
     pub fn new_with_timeout(cache_dir: PathBuf, token: Option<String>, timeout: Duration) -> Self {
-        let config = ureq::Agent::config_builder()
-            .timeout_global(Some(timeout))
-            .http_status_as_error(false)
-            .build();
+        Self::with_api_base_and_timeout(
+            cache_dir,
+            token,
+            timeout,
+            crate::network::DEFAULT_GITHUB_API,
+        )
+    }
+
+    /// Creates a client using a custom GitHub API base URL.
+    pub fn with_api_base(cache_dir: PathBuf, token: Option<String>, api_base: &str) -> Self {
+        Self::with_api_base_and_timeout(cache_dir, token, TIMEOUT, api_base)
+    }
+
+    /// Creates a client with a custom timeout and API base URL.
+    pub fn with_api_base_and_timeout(
+        cache_dir: PathBuf,
+        token: Option<String>,
+        timeout: Duration,
+        api_base: &str,
+    ) -> Self {
         Self {
-            agent: ureq::Agent::new_with_config(config),
+            agent: crate::network::agent_status(timeout),
             token,
             cache_dir,
+            api_base: api_base.trim_end_matches('/').to_owned(),
         }
+    }
+
+    /// Joins a path onto the configured API base URL.
+    fn api_url(&self, path: &str) -> String {
+        crate::network::join_url(&self.api_base, path)
     }
 
     /// Returns the authenticated GitHub user, validating the token.
     pub fn user(&self) -> Result<UserInfo, ProviderError> {
         let mut request = self
             .agent
-            .get("https://api.github.com/user")
+            .get(self.api_url("user"))
             .header("User-Agent", USER_AGENT)
             .header("Accept", "application/vnd.github+json");
         if let Some(token) = &self.token {
@@ -171,7 +195,7 @@ impl GithubClient {
     pub fn rate_limit(&self) -> Result<RateLimitInfo, ProviderError> {
         let mut request = self
             .agent
-            .get("https://api.github.com/rate_limit")
+            .get(self.api_url("rate_limit"))
             .header("User-Agent", USER_AGENT)
             .header("Accept", "application/vnd.github+json");
         if let Some(token) = &self.token {
@@ -200,7 +224,7 @@ impl GithubClient {
 
     /// Fetches repository metadata for `owner/repo`.
     pub fn repo(&self, package: &str) -> Result<RepoInfo, ProviderError> {
-        let url = format!("https://api.github.com/repos/{package}");
+        let url = self.api_url(&format!("repos/{package}"));
         let body = self.get_json(package, &url, "repo")?;
         serde_json::from_str(&body).map_err(|error| {
             ProviderError::Unavailable(format!("github {package} repository: {error}"))
@@ -209,38 +233,35 @@ impl GithubClient {
 
     /// Fetches the latest release of `owner/repo`, honoring the `ETag` cache.
     pub fn latest_release(&self, package: &str) -> Result<Release, ProviderError> {
-        let url = format!("https://api.github.com/repos/{package}/releases/latest");
+        let url = self.api_url(&format!("repos/{package}/releases/latest"));
         let body = self.get_json_maybe(package, &url, "latest")?;
         parse_latest_release(package, body)
     }
 
     /// Fetches recent releases of `owner/repo`, honoring the `ETag` cache.
     pub fn releases(&self, package: &str) -> Result<Vec<Release>, ProviderError> {
-        let url = format!("https://api.github.com/repos/{package}/releases?per_page=100");
+        let url = self.api_url(&format!("repos/{package}/releases?per_page=100"));
         let body = self.get_json(package, &url, "releases")?;
         parse_releases(package, &body)
     }
 
     /// Fetches one release by tag, honoring the `ETag` cache.
     pub fn release_by_tag(&self, package: &str, tag: &str) -> Result<Release, ProviderError> {
-        let url = format!("https://api.github.com/repos/{package}/releases/tags/{tag}");
+        let url = self.api_url(&format!("repos/{package}/releases/tags/{tag}"));
         let body = self.get_json(package, &url, &cache_variant(tag))?;
         parse_release(package, &body)
     }
 
     /// Searches repositories by text, most starred first.
-    pub fn search_repositories(&self, query: &str) -> Result<Vec<RepoCandidate>, ProviderError> {
-        #[derive(Deserialize)]
-        struct SearchResponse {
-            #[serde(default)]
-            items: Vec<RepoCandidate>,
-        }
-
+    pub fn search_repositories(
+        &self,
+        query: &str,
+    ) -> Result<Vec<crate::matching::RepoCandidate>, ProviderError> {
         let cache_path = self.search_cache_path(query);
         let cached = cache::load(&cache_path);
         let mut request = self
             .agent
-            .get("https://api.github.com/search/repositories")
+            .get(self.api_url("search/repositories"))
             .header("User-Agent", USER_AGENT)
             .header("Accept", "application/vnd.github+json")
             .query("q", query)
@@ -253,9 +274,17 @@ impl GithubClient {
         if let Some(token) = &self.token {
             request = request.header("Authorization", format!("Bearer {token}"));
         }
-        let mut response = request.call().map_err(|error| {
-            ProviderError::Unavailable(format!("github search {query:?}: {error}"))
-        })?;
+        let mut response = match request.call() {
+            Ok(response) => response,
+            Err(error) => {
+                if let Some(cached) = cached {
+                    return parsed_search(&cached.body, query);
+                }
+                return Err(ProviderError::Unavailable(format!(
+                    "github search {query:?}: {error}"
+                )));
+            }
+        };
         let status = response.status();
         let body = if status == ureq::http::StatusCode::NOT_MODIFIED {
             cached.map(|entry| entry.body).ok_or_else(|| {
@@ -265,6 +294,11 @@ impl GithubClient {
             })?
         } else {
             if !status.is_success() {
+                if status.is_server_error()
+                    && let Some(cached) = cached
+                {
+                    return parsed_search(&cached.body, query);
+                }
                 return Err(status_error(
                     status.as_u16(),
                     response.headers(),
@@ -288,12 +322,7 @@ impl GithubClient {
             );
             body
         };
-        let parsed: SearchResponse = serde_json::from_str(&body).map_err(|error| {
-            ProviderError::Unavailable(format!(
-                "github search {query:?}: invalid response: {error}"
-            ))
-        })?;
-        Ok(parsed.items)
+        parsed_search(&body, query)
     }
 
     /// Downloads an asset into memory.
@@ -374,6 +403,11 @@ impl GithubClient {
                     return Ok(None);
                 }
                 if !status.is_success() {
+                    if status.is_server_error()
+                        && let Some(cached) = cached
+                    {
+                        return Ok(Some(cached.body));
+                    }
                     return Err(status_error(
                         status.as_u16(),
                         response.headers(),
@@ -398,9 +432,14 @@ impl GithubClient {
                 );
                 Ok(Some(body))
             }
-            Err(error) => Err(ProviderError::Unavailable(format!(
-                "github {package}: {error}"
-            ))),
+            Err(error) => cached.map_or_else(
+                || {
+                    Err(ProviderError::Unavailable(format!(
+                        "github {package}: {error}"
+                    )))
+                },
+                |entry| Ok(Some(entry.body)),
+            ),
         }
     }
 
@@ -423,46 +462,6 @@ impl GithubClient {
             .join("github")
             .join(format!("{file}--{variant}.json"))
     }
-}
-
-/// Maps a non-success GitHub HTTP status to a user-facing error.
-pub(crate) fn status_error(
-    status: u16,
-    headers: &ureq::http::HeaderMap,
-    context: &str,
-) -> ProviderError {
-    if status == 401 {
-        return ProviderError::Unauthorized(format!(
-            "{context}: GitHub token is missing, invalid or expired"
-        ));
-    }
-    let remaining = header_number(headers, "x-ratelimit-remaining");
-    let reset = header_number(headers, "x-ratelimit-reset");
-    let retry_after = header_number(headers, "retry-after");
-    if status == 429 || (status == 403 && (remaining == Some(0) || retry_after.is_some())) {
-        let suffix = reset.map_or_else(String::new, |epoch| {
-            format!("; resets at {}", format_reset(epoch))
-        });
-        return ProviderError::RateLimited(format!("{context}{suffix}"));
-    }
-    if status == 404 {
-        return ProviderError::NotFound(context.to_owned());
-    }
-    ProviderError::Unavailable(format!("{context}: HTTP {status}"))
-}
-
-/// Reads a numeric response header.
-fn header_number(headers: &ureq::http::HeaderMap, name: &str) -> Option<u64> {
-    headers
-        .get(name)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.trim().parse().ok())
-}
-
-/// Formats a Unix timestamp as UTC `HH:MM`.
-pub fn format_reset(epoch: u64) -> String {
-    let seconds = epoch % 86_400;
-    format!("{:02}:{:02} UTC", seconds / 3600, (seconds % 3600) / 60)
 }
 
 /// Safe, short cache-key variant for a release tag.

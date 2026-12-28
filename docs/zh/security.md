@@ -53,7 +53,9 @@ CLI 更新清单（`chipacabra-release.json`）使用内置 Minisign 公钥对�
 - GitHub 凭据通过 `cpc auth login` / GUI 设置面板保存在 macOS Keychain 或 Windows 凭据管理器中；在 Linux 上写入权限为 `0600` 的 `<cache>/chipacabra/github-token`。`GITHUB_TOKEN` 和 `GH_TOKEN` 仍作为环境变量后备。令牌绝不会写入 `apps.toml`、日志、诊断或同步文件。
 - OAuth Device Flow 请求 `gist read:user` scope，使同一次登录可以通过私有 Gist 同步配置并读取账号登录名。也可以改用 PAT（Gist 同步需要 `gist` scope）。
 - 所有 GitHub API 请求都经过同一个客户端，令牌只发送给 GitHub，认证和限流错误不会回显密钥。
-- HTTP 响应缓存在 `<cache>/chipacabra/` 中用于 ETag 重新验证；缓存未命中或写入失败只会多发一次请求。
+- HTTP 响应缓存在 `<cache>/chipacabra/` 中用于 ETag 重新验证；缓存未命中或写入失败只会多发一次请求。如果 GitHub 返回服务器错误或连接失败且已有缓存响应，会使用最后一次缓存的响应，避免不稳定的网络隐藏更新；认证错误、限流和未找到错误绝不会被隐藏。
+- 代理：所有 HTTP 客户端都遵循 `HTTPS_PROXY`、`HTTP_PROXY`、`ALL_PROXY`、`NO_PROXY` 及其小写变体；Windows 上未设置代理环境变量时使用当前用户的系统代理。代理 URL 可能包含凭据，但 `cpc doctor` 会将其遮罩。
+- `[network]` 中的镜像和端点（GitHub API/Enterprise 基址、npm registry、pip index、PyPI JSON 基址、兼容 crates.io 的 API、Go module proxy、OSV API）在加载配置时会校验。明文 `http://` 仅允许 loopback；远程端点必须使用 `https://`；端点 URL 中不允许嵌入凭据。已配置的端点按原样使用，绝不会悄悄替换为公共默认值。镜像或代理可以看到请求元数据并提供不同的发布元数据，但安装程序信任仍要求上述配置的 SHA-256 以及平台签名/发布者校验，因此镜像元数据无法绕过验证。请优先使用你控制的端点。`[network]` 是本机配置，不会随配置文件同步。
 - 来源命令带超时运行；在 Linux 上唯一的交互步骤是 `sudo -v` 授权提示。不收集遥测，也不会上传任何内容。如果在 `[policy]` 中显式启用 `security_advisories = true`，过时生态包（`npm`、`cargo`、`pip`/`pipx`、`gem`、`go`，包括 WSL 内）的精确包名和版本会发送到 `https://api.osv.dev/v1/querybatch`；结果在本地缓存 24 小时，该选项默认关闭。OSV 查询失败只会成为警告，绝不会隐藏更新。
 
 ## 报告漏洞

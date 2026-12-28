@@ -233,10 +233,7 @@ fn flavor_from_package(package: &str) -> Option<Flavor> {
 
 /// Builds a metadata HTTP agent.
 fn api_agent() -> ureq::Agent {
-    let config = ureq::Agent::config_builder()
-        .timeout_global(Some(TIMEOUT))
-        .build();
-    ureq::Agent::new_with_config(config)
+    crate::network::agent(TIMEOUT)
 }
 
 /// Fetches the current LIVE deployment for one flavor.
@@ -305,10 +302,7 @@ fn release_url(version: &str) -> Option<String> {
 /// Downloads an installer into memory, reporting transfer progress.
 #[cfg(windows)]
 fn download(url: &str, progress: crate::progress::ProgressSink<'_>) -> Result<Vec<u8>, String> {
-    let config = ureq::Agent::config_builder()
-        .timeout_global(Some(DOWNLOAD_TIMEOUT))
-        .build();
-    let agent = ureq::Agent::new_with_config(config);
+    let agent = crate::network::agent(DOWNLOAD_TIMEOUT);
     let mut response = agent
         .get(url)
         .header("User-Agent", "chipacabra")

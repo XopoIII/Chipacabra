@@ -35,11 +35,8 @@ pub(super) struct StoreCatalog {
 impl StoreCatalog {
     /// Creates a catalog client caching product responses under `cache_dir`.
     pub(super) fn new(cache_dir: PathBuf) -> Self {
-        let config = ureq::Agent::config_builder()
-            .timeout_global(Some(TIMEOUT))
-            .build();
         Self {
-            agent: ureq::Agent::new_with_config(config),
+            agent: crate::network::agent(TIMEOUT),
             cache_dir,
         }
     }

@@ -29,6 +29,7 @@ pub mod linux_privilege;
 pub mod maintenance;
 pub mod matching;
 pub mod model;
+pub mod network;
 pub mod oplog;
 pub mod ops;
 pub mod osv;

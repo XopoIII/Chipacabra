@@ -5,8 +5,11 @@ use std::path::{Path, PathBuf};
 use crate::providers::ProviderError;
 use crate::version::AppVersion;
 
+use crate::network::Network;
+
 use super::command::{
-    CHECK_TIMEOUT, QUERY_TIMEOUT, UPDATE_TIMEOUT, failed, find_program, run_tool, stdout,
+    CHECK_TIMEOUT, QUERY_TIMEOUT, UPDATE_TIMEOUT, failed, find_program, run_tool, run_tool_env,
+    stdout,
 };
 use super::nvm;
 use super::{EcosystemCheck, InstalledPackage, OutdatedPackage, package_entry_id};
@@ -193,11 +196,13 @@ fn run_installed(env: &NpmEnv) -> Result<PackageVersions, ProviderError> {
 }
 
 /// Lists outdated packages for one npm environment.
-fn run_outdated(env: &NpmEnv) -> Result<Vec<NpmOutdated>, ProviderError> {
-    let Some(output) = run_tool(
+fn run_outdated(env: &NpmEnv, network: &Network) -> Result<Vec<NpmOutdated>, ProviderError> {
+    let mirror = network.npm_env();
+    let Some(output) = run_tool_env(
         &env.program,
         &["outdated", "-g", "--depth=0", "--json", "--loglevel=error"],
         CHECK_TIMEOUT,
+        &mirror,
     )?
     else {
         return Ok(Vec::new());
@@ -243,14 +248,14 @@ pub(crate) fn installed() -> Vec<InstalledPackage> {
 }
 
 /// Checks outdated npm packages on the host.
-pub(crate) fn check() -> EcosystemCheck {
+pub(crate) fn check(network: &Network) -> EcosystemCheck {
     let mut found = EcosystemCheck::default();
     for env in environments() {
         let label = env
             .target
             .as_deref()
             .map_or_else(|| "npm".to_owned(), |target| format!("npm ({target})"));
-        match run_outdated(&env) {
+        match run_outdated(&env, network) {
             Ok(items) => {
                 for item in items {
                     found.updates.push(OutdatedPackage {
@@ -274,7 +279,10 @@ pub(crate) fn check() -> EcosystemCheck {
 }
 
 /// Installs the latest version of one global npm package.
-pub(crate) fn update(update: &crate::model::AppUpdate) -> Result<(), ProviderError> {
+pub(crate) fn update(
+    update: &crate::model::AppUpdate,
+    network: &Network,
+) -> Result<(), ProviderError> {
     let package = update.package.as_str();
     if !valid_package(package) {
         return Err(ProviderError::Unavailable(format!(
@@ -288,7 +296,8 @@ pub(crate) fn update(update: &crate::model::AppUpdate) -> Result<(), ProviderErr
             update.available
         )));
     };
-    let Some(output) = run_tool(
+    let mirror = network.npm_env();
+    let Some(output) = run_tool_env(
         &env.program,
         &[
             "install",
@@ -299,6 +308,7 @@ pub(crate) fn update(update: &crate::model::AppUpdate) -> Result<(), ProviderErr
             &spec,
         ],
         UPDATE_TIMEOUT,
+        &mirror,
     )?
     else {
         return Err(ProviderError::Unavailable(

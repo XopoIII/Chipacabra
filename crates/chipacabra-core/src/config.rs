@@ -29,6 +29,12 @@ pub struct Profile {
     /// Optional automatic-update policy.
     #[serde(default, skip_serializing_if = "crate::policy::Policy::is_default")]
     pub policy: crate::policy::Policy,
+    /// Optional machine-local mirrors and endpoint overrides.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::network::NetworkConfig::is_default"
+    )]
+    pub network: crate::network::NetworkConfig,
 }
 
 /// A single application rule.
@@ -174,6 +180,9 @@ pub enum ProfileError {
         /// What is wrong with the reference.
         message: String,
     },
+    /// The `[network]` endpoint overrides are invalid.
+    #[error("{0}")]
+    Network(#[from] crate::network::NetworkError),
 }
 
 impl Profile {

@@ -14,8 +14,6 @@ use super::client::status_error;
 pub const GIST_FILENAME: &str = "chipacabra-apps.toml";
 /// Human-readable Gist description used when creating and finding it.
 pub const GIST_DESCRIPTION: &str = "chipacabra profile";
-/// GitHub API base URL.
-const API: &str = "https://api.github.com";
 /// Timeout for one Gist API request.
 const TIMEOUT: Duration = Duration::from_secs(25);
 
@@ -83,18 +81,21 @@ fn profile_gists_from(list: Vec<GistInfo>) -> Vec<GistSummary> {
 pub struct GistClient {
     agent: ureq::Agent,
     token: String,
+    api_base: String,
 }
 
 impl GistClient {
-    /// Creates a client using the given GitHub token.
+    /// Creates a client using the public GitHub API.
     pub fn new(token: String) -> Self {
-        let config = ureq::Agent::config_builder()
-            .timeout_global(Some(TIMEOUT))
-            .http_status_as_error(false)
-            .build();
+        Self::with_api_base(token, crate::network::DEFAULT_GITHUB_API)
+    }
+
+    /// Creates a client using a custom GitHub API base URL.
+    pub fn with_api_base(token: String, api_base: &str) -> Self {
         Self {
-            agent: ureq::Agent::new_with_config(config),
+            agent: crate::network::agent_status(TIMEOUT),
             token,
+            api_base: api_base.trim_end_matches('/').to_owned(),
         }
     }
 
@@ -108,7 +109,7 @@ impl GistClient {
 
     /// Finds an existing private profile Gist, preferring the description.
     pub fn find_gist(&self) -> Result<Option<String>, ProviderError> {
-        let url = format!("{API}/gists?per_page=100");
+        let url = format!("{}/gists?per_page=100", self.api_base);
         let response = self
             .headers(self.agent.get(&url))
             .call()
@@ -131,7 +132,7 @@ impl GistClient {
 
     /// Lists every private Gist containing the chipacabra profile file.
     pub fn list_profile_gists(&self) -> Result<Vec<GistSummary>, ProviderError> {
-        let url = format!("{API}/gists?per_page=100");
+        let url = format!("{}/gists?per_page=100", self.api_base);
         let response = self
             .headers(self.agent.get(&url))
             .call()
@@ -142,7 +143,7 @@ impl GistClient {
 
     /// Reads the profile file from one Gist.
     pub fn get_file(&self, id: &str) -> Result<String, ProviderError> {
-        let url = format!("{API}/gists/{id}");
+        let url = format!("{}/gists/{id}", self.api_base);
         let response = self
             .headers(self.agent.get(&url))
             .call()
@@ -194,7 +195,7 @@ impl GistClient {
             "files": files,
         });
         let response = self
-            .headers(self.agent.post(format!("{API}/gists")))
+            .headers(self.agent.post(format!("{}/gists", self.api_base)))
             .header("Content-Type", "application/json")
             .send(body.to_string())
             .map_err(|error| ProviderError::Unavailable(format!("github gist create: {error}")))?;
@@ -205,7 +206,7 @@ impl GistClient {
     /// Deletes a Gist owned by the signed-in user.
     pub fn delete_gist(&self, id: &str) -> Result<(), ProviderError> {
         let response = self
-            .headers(self.agent.delete(format!("{API}/gists/{id}")))
+            .headers(self.agent.delete(format!("{}/gists/{id}", self.api_base)))
             .call()
             .map_err(|error| {
                 ProviderError::Unavailable(format!("github gist {id} delete: {error}"))
@@ -230,7 +231,7 @@ impl GistClient {
         )]);
         let body = serde_json::json!({ "files": files });
         let response = self
-            .headers(self.agent.patch(format!("{API}/gists/{id}")))
+            .headers(self.agent.patch(format!("{}/gists/{id}", self.api_base)))
             .header("Content-Type", "application/json")
             .send(body.to_string())
             .map_err(|error| {

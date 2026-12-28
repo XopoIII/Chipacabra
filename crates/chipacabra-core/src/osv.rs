@@ -15,9 +15,6 @@ use crate::cache;
 use crate::model::{AppUpdate, update_key};
 use crate::policy::UpdateHints;
 
-/// OSV query batch endpoint.
-const ENDPOINT: &str = "https://api.osv.dev/v1/querybatch";
-
 /// Maximum queries per HTTP request accepted by the batch endpoint.
 const BATCH_LIMIT: usize = 500;
 
@@ -208,6 +205,21 @@ pub fn enrich(
     hints: &mut BTreeMap<String, UpdateHints>,
     cache_path: Option<&Path>,
 ) -> Vec<String> {
+    enrich_with_network(
+        updates,
+        hints,
+        cache_path,
+        &crate::network::Network::default(),
+    )
+}
+
+/// Queries OSV through configured endpoints.
+pub fn enrich_with_network(
+    updates: &[AppUpdate],
+    hints: &mut BTreeMap<String, UpdateHints>,
+    cache_path: Option<&Path>,
+    network: &crate::network::Network,
+) -> Vec<String> {
     let mut warnings = Vec::new();
     let mut work = Vec::new();
     for update in updates {
@@ -230,11 +242,8 @@ pub fn enrich(
     let path = cache_path.map_or_else(|| cache::cache_dir().join("osv.json"), Path::to_path_buf);
     let mut cache = load_cache(&path);
     let now = crate::state::now_unix();
-    let agent = ureq::Agent::new_with_config(
-        ureq::Agent::config_builder()
-            .timeout_global(Some(TIMEOUT))
-            .build(),
-    );
+    let endpoint = crate::network::join_url(&network.endpoints.osv_api, "v1/querybatch");
+    let agent = crate::network::agent(TIMEOUT);
     let mut keys_to_fetch: Vec<(String, PackageTarget, String)> = Vec::new();
     for (_, target, installed, available) in &work {
         for version in [installed, available] {
@@ -249,7 +258,7 @@ pub fn enrich(
     }
     let mut fetched = BTreeMap::new();
     if !keys_to_fetch.is_empty() {
-        match fetch_missing(&agent, &keys_to_fetch, now) {
+        match fetch_missing(&agent, &endpoint, &keys_to_fetch, now) {
             Ok(results) => {
                 for (key, ids) in results {
                     cache.insert(
@@ -338,6 +347,7 @@ fn compare_advisories(
 /// Queries missing versions in batches and returns their advisory lists.
 fn fetch_missing(
     agent: &ureq::Agent,
+    endpoint: &str,
     items: &[(String, PackageTarget, String)],
     _now: u64,
 ) -> Result<BTreeMap<String, Vec<AdvisoryRef>>, String> {
@@ -356,7 +366,7 @@ fn fetch_missing(
         let body = serde_json::to_vec(&serde_json::json!({ "queries": queries }))
             .map_err(|error| error.to_string())?;
         let response = agent
-            .post(ENDPOINT)
+            .post(endpoint)
             .header("Content-Type", "application/json")
             .header("User-Agent", "chipacabra")
             .send(body)

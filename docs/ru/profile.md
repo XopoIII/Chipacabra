@@ -94,6 +94,51 @@ sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
   синхронизирует только основной профиль, поэтому фрагменты остаются локальными для
   машины.
 
+## Сеть, прокси и зеркала
+
+Необязательная таблица `[network]` верхнего уровня задаёт зеркала и конечные точки для
+экосистем. Значения проверяются при загрузке профиля; некорректное значение завершается
+ошибкой `network.<поле>` вместо молчаливого возврата к публичной точке. Адреса должны
+использовать `https://` (`http://` допустим только для loopback), не содержать учётных
+данных, query и fragment.
+
+```toml
+[network]
+github_api = "https://github.example.com/api/v3"  # GitHub Enterprise / зеркало API
+npm_registry = "https://registry.example.com"     # передаётся в npm как npm_config_registry
+pip_index = "https://pypi.example.com/simple"     # передаётся в pip/pipx как PIP_INDEX_URL
+pypi_json = "https://pypi.example.com/pypi"       # прямые запросы метаданных pipx
+cargo_registry = "https://crates.example.com/api/v1" # совместимый с crates.io API метаданных
+go_proxy = "https://goproxy.example.com"          # передаётся в Go как GOPROXY
+osv_api = "https://osv.example.com"               # база API OSV для проверки уязвимостей
+```
+
+| Поле | По умолчанию | Где используется |
+| --- | --- | --- |
+| `github_api` | `https://api.github.com` | GitHub Releases/get, поиск `learn`, синхронизация Gist, проверка входа в doctor |
+| `npm_registry` | не задано (конфиг npm) | `npm outdated`, `npm install -g` |
+| `pip_index` | не задано (конфиг pip) | `pip list --outdated`, `pip install`, `pipx upgrade` |
+| `pypi_json` | `https://pypi.org/pypi` | прямые запросы метаданных версий pipx |
+| `cargo_registry` | `https://crates.io/api/v1` | проверка версий через совместимый с crates.io API |
+| `go_proxy` | `https://proxy.golang.org` | `GOPROXY` для проверки версий и `go install` |
+| `osv_api` | `https://api.osv.dev` | пакетный endpoint OSV (`/v1/querybatch`) |
+
+- HTTP-клиенты учитывают `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `NO_PROXY` и их
+  варианты в нижнем регистре; в Windows используется системный прокси пользователя,
+  если переменные прокси не заданы. Учётные данные прокси никогда не печатаются в
+  `cpc doctor`.
+- Если поля зеркал npm/pip/Go не заданы, собственная конфигурация менеджеров не
+  меняется, поэтому приватные `.npmrc`, настройки pip, замена реестра Cargo и
+  Git-учётные данные продолжают работать. Если `npm_registry`/`pip_index`/`go_proxy`
+  заданы, значение явно передаётся этим командам.
+- `cargo_registry` меняет только совместимый с crates.io endpoint метаданных для
+  проверки обновлений. Установка крейтов использует собственную конфигурацию Cargo, а
+  крейты из приватных или git-источников Chipacabra автоматически не обновляет (они
+  показываются как управляемые своим источником).
+- `[network]` машинно-локальна и не синхронизируется через `cpc sync` или Gist
+  sync. Команды экосистем внутри WSL2 используют конфигурацию своего дистрибутива, а не
+  таблицу `[network]` хоста.
+
 ## Политика автоматических обновлений
 
 Необязательная таблица `[policy]` управляет только unattended-установкой правил с

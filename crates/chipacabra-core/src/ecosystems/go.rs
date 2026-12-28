@@ -7,9 +7,11 @@ use crate::model::AppUpdate;
 use crate::providers::ProviderError;
 use crate::version::AppVersion;
 
+use crate::network::Network;
+
 use super::command::{
     HTTP_TIMEOUT, QUERY_TIMEOUT, UPDATE_TIMEOUT, failed, find_program, get_text, run_optional,
-    run_tool,
+    run_tool, run_tool_env,
 };
 use super::{EcosystemCheck, InstalledPackage, OutdatedPackage};
 
@@ -248,25 +250,27 @@ pub(crate) fn installed_tools(tools: Vec<GoTool>) -> Vec<InstalledPackage> {
         .collect()
 }
 
-/// Checks Go tools against the module proxy.
-pub(crate) fn check() -> EcosystemCheck {
-    check_tools(tools())
+/// Checks Go tools against the configured module proxy.
+pub(crate) fn check(network: &Network) -> EcosystemCheck {
+    check_tools_with(tools(), network)
 }
 
-/// Checks parsed Go tools against the module proxy.
+/// Checks parsed Go tools against the public module proxy.
 pub(crate) fn check_tools(tools: Vec<GoTool>) -> EcosystemCheck {
+    check_tools_with(tools, &Network::default())
+}
+
+/// Checks parsed Go tools against the configured module proxy.
+pub(crate) fn check_tools_with(tools: Vec<GoTool>, network: &Network) -> EcosystemCheck {
     let mut found = EcosystemCheck::default();
     for tool in tools {
-        let url = format!(
-            "https://proxy.golang.org/{}/@latest",
-            escape_module_path(&tool.module)
-        );
+        let url = network.go_latest_url(&escape_module_path(&tool.module));
         let body = match get_text(&url, HTTP_TIMEOUT) {
             Ok(body) => body,
             Err(error) if error.contains("HTTP 404") => continue,
             Err(error) => {
                 found.errors.push(ProviderError::Unavailable(format!(
-                    "proxy.golang.org {}: {error}",
+                    "go proxy {}: {error}",
                     tool.module
                 )));
                 break;
@@ -293,7 +297,7 @@ pub(crate) fn check_tools(tools: Vec<GoTool>) -> EcosystemCheck {
 }
 
 /// Reinstalls one Go tool at the latest module version.
-pub(crate) fn update(update: &AppUpdate) -> Result<(), ProviderError> {
+pub(crate) fn update(update: &AppUpdate, network: &Network) -> Result<(), ProviderError> {
     let module = update.package.as_str();
     if !valid_module_path(module) {
         return Err(ProviderError::Unavailable(format!(
@@ -303,7 +307,8 @@ pub(crate) fn update(update: &AppUpdate) -> Result<(), ProviderError> {
     let program = find_program("go")
         .ok_or_else(|| ProviderError::Unavailable("go is not available".to_owned()))?;
     let spec = format!("{module}@latest");
-    let Some(output) = run_tool(&program, &["install", &spec], UPDATE_TIMEOUT)? else {
+    let envs = network.go_env();
+    let Some(output) = run_tool_env(&program, &["install", &spec], UPDATE_TIMEOUT, &envs)? else {
         return Err(ProviderError::Unavailable("go is not available".to_owned()));
     };
     if output.status.success() {

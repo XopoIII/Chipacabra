@@ -73,6 +73,24 @@ pub struct RepoPreview {
 impl Github {
     /// Creates the provider from profile rules; other providers' rules are ignored.
     pub fn new(rules: Vec<AppRule>, cache_dir: PathBuf, token: Option<String>) -> Self {
+        Self::build(rules, GithubClient::new(cache_dir, token))
+    }
+
+    /// Creates the provider using configured endpoints.
+    pub fn with_network(
+        rules: Vec<AppRule>,
+        cache_dir: PathBuf,
+        token: Option<String>,
+        network: &crate::network::Network,
+    ) -> Self {
+        Self::build(
+            rules,
+            GithubClient::with_api_base(cache_dir, token, network.github_api()),
+        )
+    }
+
+    /// Shared provider construction with a prepared API client.
+    fn build(rules: Vec<AppRule>, client: GithubClient) -> Self {
         let mut rules: Vec<AppRule> = rules
             .into_iter()
             .filter(|rule| rule.provider == "github")
@@ -90,7 +108,7 @@ impl Github {
             rules.push(known_cli_rule(known.name, known.repo, known.tag_prefix));
         }
         Self {
-            client: GithubClient::new(cache_dir, token),
+            client,
             rules,
             builtin_cli_names,
         }

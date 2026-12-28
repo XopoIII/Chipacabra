@@ -180,15 +180,15 @@ fn ecosystem_update(ecosystem: &str, item: OutdatedPackage) -> AppUpdate {
 }
 
 /// Checks one host ecosystem for outdated packages.
-pub(crate) fn check(ecosystem: &str) -> ProviderCheck {
+pub(crate) fn check(ecosystem: &str, network: &crate::network::Network) -> ProviderCheck {
     let checked = match ecosystem {
-        "npm" => npm::check(),
+        "npm" => npm::check(network),
         "nvm" => nvm::check(),
-        "cargo" => cargo::check(),
-        "pip" => pip::check(),
-        "pipx" => pipx::check(),
+        "cargo" => cargo::check(network),
+        "pip" => pip::check(network),
+        "pipx" => pipx::check(network),
         "gem" => gem::check(),
-        "go" => go::check(),
+        "go" => go::check(network),
         _ => EcosystemCheck::default(),
     };
     ProviderCheck {
@@ -204,15 +204,18 @@ pub(crate) fn check(ecosystem: &str) -> ProviderCheck {
 }
 
 /// Updates one host ecosystem package.
-pub(crate) fn update_host(update: &AppUpdate) -> Result<(), ProviderError> {
+pub(crate) fn update_host(
+    update: &AppUpdate,
+    network: &crate::network::Network,
+) -> Result<(), ProviderError> {
     match update.provider.as_str() {
-        "npm" => npm::update(update),
+        "npm" => npm::update(update, network),
         "nvm" => nvm::update(update),
         "cargo" => cargo::update(update),
-        "pip" => pip::update(update),
-        "pipx" => pipx::update(update),
+        "pip" => pip::update(update, network),
+        "pipx" => pipx::update(update, network),
         "gem" => gem::update(update),
-        "go" => go::update(update),
+        "go" => go::update(update, network),
         other => Err(ProviderError::Unavailable(format!(
             "unknown ecosystem {other}"
         ))),

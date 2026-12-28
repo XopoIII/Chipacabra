@@ -134,6 +134,7 @@ fn lists_managed_apps_without_updates_as_up_to_date() {
             distro: None,
         }],
         policy: crate::policy::Policy::default(),
+        network: crate::network::NetworkConfig::default(),
     };
     let tracked = scanned(InstallSource::WindowsRegistry, "Tracked");
     let loose = scanned(InstallSource::WindowsRegistry, "Loose");
@@ -168,6 +169,7 @@ fn reports_only_apps_no_provider_or_rule_covers() {
             distro: None,
         }],
         policy: crate::policy::Policy::default(),
+        network: crate::network::NetworkConfig::default(),
     };
     let apps = vec![
         scanned(InstallSource::WindowsRegistry, "Tracked"),
@@ -229,6 +231,7 @@ fn learn_with_explicit_repo_preserves_other_fields() {
             distro: None,
         }],
         policy: crate::policy::Policy::default(),
+        network: crate::network::NetworkConfig::default(),
     };
     let result = learn_github(&mut profile, &[], "Krita", Some("KDE/krita"), None, None)
         .expect("explicit repo never searches");

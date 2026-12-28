@@ -30,10 +30,7 @@ pub fn download_update_with_progress(
         return Err(ManifestError::UnsafeUrl(asset.url.clone()).into());
     }
     let limit = asset.size.unwrap_or(MAX_ASSET_BYTES).min(MAX_ASSET_BYTES);
-    let config = ureq::Agent::config_builder()
-        .timeout_global(Some(DOWNLOAD_TIMEOUT))
-        .build();
-    let agent = ureq::Agent::new_with_config(config);
+    let agent = crate::network::agent(DOWNLOAD_TIMEOUT);
     let mut response = agent
         .get(&asset.url)
         .header("User-Agent", "chipacabra")

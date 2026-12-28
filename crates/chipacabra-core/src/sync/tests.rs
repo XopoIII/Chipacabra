@@ -202,6 +202,35 @@ fn merges_per_platform_assets_by_key() {
 }
 
 #[test]
+fn keeps_network_config_machine_local_during_sync() {
+    let root = std::env::temp_dir().join(format!("chipacabra-sync-network-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("temp root");
+    let local_path = root.join("local.toml");
+    let remote_path = root.join("remote.toml");
+    let mut local = profile(vec![rule("Local", "github", "Owner/local")]);
+    local.network.npm_registry = Some("https://registry.example.com".to_owned());
+    let remote = profile(vec![rule("Remote", "github", "Owner/remote")]);
+    local.save(&local_path).expect("local saves");
+    remote.save(&remote_path).expect("remote saves");
+    let cache = root.join("cache");
+    let report = sync_profiles_in(&local_path, &remote_path, &cache).expect("sync succeeds");
+    assert_eq!(report.rules, 2);
+    let local_loaded = Profile::load(&local_path).expect("local reloads");
+    assert_eq!(
+        local_loaded.network.npm_registry.as_deref(),
+        Some("https://registry.example.com")
+    );
+    let remote_loaded = Profile::load(&remote_path).expect("remote reloads");
+    assert!(
+        remote_loaded.network.is_default(),
+        "shared profile must not carry machine-local network settings"
+    );
+    assert_eq!(local_loaded.apps.len(), 2);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn merges_policy_fields_and_reports_conflicts() {
     let base = profile(vec![]);
     let mut local = profile(vec![]);

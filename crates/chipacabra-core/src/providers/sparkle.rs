@@ -36,11 +36,8 @@ pub struct Sparkle {
 impl Sparkle {
     /// Creates a provider caching appcasts under `cache_dir`.
     pub fn new(cache_dir: PathBuf) -> Self {
-        let config = ureq::Agent::config_builder()
-            .timeout_global(Some(TIMEOUT))
-            .build();
         Self {
-            agent: ureq::Agent::new_with_config(config),
+            agent: crate::network::agent(TIMEOUT),
             cache_dir,
         }
     }
@@ -66,10 +63,7 @@ impl Sparkle {
             )));
         }
         let limit = expected.map_or(MAX_DOWNLOAD_BYTES, |length| length.min(MAX_DOWNLOAD_BYTES));
-        let config = ureq::Agent::config_builder()
-            .timeout_global(Some(DOWNLOAD_TIMEOUT))
-            .build();
-        let agent = ureq::Agent::new_with_config(config);
+        let agent = crate::network::agent(DOWNLOAD_TIMEOUT);
         let mut response = agent
             .get(url)
             .header("User-Agent", "chipacabra")

@@ -286,10 +286,7 @@ impl From<SelfUpdateError> for ProviderError {
 
 /// Agent used for signed metadata requests.
 fn metadata_agent() -> ureq::Agent {
-    let config = ureq::Agent::config_builder()
-        .timeout_global(Some(METADATA_TIMEOUT))
-        .build();
-    ureq::Agent::new_with_config(config)
+    crate::network::agent(METADATA_TIMEOUT)
 }
 
 #[cfg(test)]

@@ -79,9 +79,17 @@ fn sync_profiles_in(
     let merged = merge_profiles(&base, &local, &remote)
         .map_err(|conflicts| SyncError::Conflicts(conflicts.join("\n")))?;
     let report = report_for(&local, &merged, remote_created);
-    write_profile(local_path, &merged)?;
-    write_profile(remote_path, &merged)?;
-    write_profile(&base_path, &merged)?;
+    let local_merged = Profile {
+        network: local.network.clone(),
+        ..merged.clone()
+    };
+    let remote_merged = Profile {
+        network: crate::network::NetworkConfig::default(),
+        ..merged
+    };
+    write_profile(local_path, &local_merged)?;
+    write_profile(remote_path, &remote_merged)?;
+    write_profile(&base_path, &remote_merged)?;
     Ok(report)
 }
 

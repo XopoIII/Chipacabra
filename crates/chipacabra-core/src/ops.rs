@@ -127,7 +127,7 @@ pub fn install_with_progress(
         "appstore" => AppStore::new(cache::cache_dir()).update_with_progress(update, progress),
         #[cfg(target_os = "macos")]
         "sparkle" => Sparkle::new(cache::cache_dir()).update_with_progress(update, progress),
-        "github" => github_provider(profile).update_with_progress(update, progress),
+        "github" => github_provider(profile)?.update_with_progress(update, progress),
         "cli" => crate::providers::cli_direct::CliDirect::new(cache::cache_dir())
             .update_with_progress(update, progress),
         #[cfg(target_os = "linux")]
@@ -160,7 +160,9 @@ pub fn install_with_progress(
             progress(crate::progress::ProgressEvent::stage(
                 crate::progress::InstallStage::Installing,
             ));
-            crate::ecosystems::update_host(update)
+            let network = crate::network::Network::resolve(&profile.network)
+                .map_err(|error| ProviderError::Unavailable(error.to_string()))?;
+            crate::ecosystems::update_host(update, &network)
         }
         other => Err(ProviderError::Unavailable(format!(
             "unknown provider {other}"
@@ -169,7 +171,12 @@ pub fn install_with_progress(
 }
 
 /// Builds the GitHub provider from the profile's rules and environment token.
-pub fn github_provider(profile: &Profile) -> Github {
+///
+/// # Errors
+/// Returns [`ProviderError`] when the profile `[network]` endpoints are invalid.
+pub fn github_provider(profile: &Profile) -> Result<Github, ProviderError> {
+    let network = crate::network::Network::resolve(&profile.network)
+        .map_err(|error| ProviderError::Unavailable(error.to_string()))?;
     let rules = profile
         .apps
         .iter()
@@ -177,7 +184,12 @@ pub fn github_provider(profile: &Profile) -> Github {
         .cloned()
         .collect();
     let token = crate::github_auth::resolve_token().map(|(token, _source)| token);
-    Github::new(rules, cache::cache_dir(), token)
+    Ok(Github::with_network(
+        rules,
+        cache::cache_dir(),
+        token,
+        &network,
+    ))
 }
 
 /// Command preview for uninstalling one provider-managed package.
@@ -243,8 +255,16 @@ pub fn check_github_app(
         })
         .cloned()
         .collect();
+    let network = match crate::network::Network::resolve(&profile.network) {
+        Ok(network) => network,
+        Err(error) => {
+            return crate::providers::ProviderCheck::failed(ProviderError::Unavailable(
+                error.to_string(),
+            ));
+        }
+    };
     let token = crate::github_auth::resolve_token().map(|(token, _source)| token);
-    Github::new(rules, cache::cache_dir(), token).check(apps)
+    Github::with_network(rules, cache::cache_dir(), token, &network).check(apps)
 }
 
 #[cfg(test)]

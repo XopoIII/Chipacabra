@@ -66,6 +66,9 @@ pub enum GistSyncError {
     /// Writing the local profile or base snapshot failed.
     #[error(transparent)]
     Io(#[from] crate::sync::SyncError),
+    /// The profile contains an invalid `[network]` endpoint.
+    #[error(transparent)]
+    Network(#[from] crate::network::NetworkError),
 }
 
 /// Operations needed from the GitHub Gist API.
@@ -146,7 +149,9 @@ pub fn sync_with_gist_resolutions(
     resolutions: &[ConflictResolution],
 ) -> Result<GistSyncReport, GistSyncError> {
     let (token, _source) = github_auth::resolve_token().ok_or(GistSyncError::NotAuthenticated)?;
-    let client = GistClient::new(token);
+    let local = Profile::load_or_default_merged(local_path)?;
+    let network = crate::network::Network::resolve(&local.network)?;
+    let client = GistClient::with_api_base(token, network.github_api());
     let report = sync_with_backend_resolutions(
         local_path,
         gist_id,
@@ -195,11 +200,15 @@ pub fn sync_with_backend_resolutions<B: GistBackend>(
     {
         return sync_existing(local_path, base_root, client, &id, local, &choices);
     }
-    let text = toml::to_string_pretty(&local).map_err(ProfileError::Serialize)?;
+    let remote_local = Profile {
+        network: crate::network::NetworkConfig::default(),
+        ..local.clone()
+    };
+    let text = toml::to_string_pretty(&remote_local).map_err(ProfileError::Serialize)?;
     let id = client
         .create_gist(&text)
         .map_err(|error| GistSyncError::Provider(error.to_string()))?;
-    write_profile(&base_path_in(base_root, &id), &local)?;
+    write_profile(&base_path_in(base_root, &id), &remote_local)?;
     Ok(GistSyncReport {
         gist_id: id,
         created: true,
@@ -223,6 +232,7 @@ fn sync_existing<B: GistBackend>(
     local: Profile,
     choices: &BTreeMap<RuleKey, ConflictSide>,
 ) -> Result<GistSyncReport, GistSyncError> {
+    let local_network = local.network.clone();
     let mut last_error = String::from("remote changed concurrently");
     for _ in 0..MAX_SYNC_ATTEMPTS {
         let remote_text = match client.get_file(id) {
@@ -263,7 +273,11 @@ fn sync_existing<B: GistBackend>(
                 continue;
             }
         }
-        write_profile(local_path, &merged)?;
+        let local_merged = Profile {
+            network: local_network.clone(),
+            ..merged.clone()
+        };
+        write_profile(local_path, &local_merged)?;
         write_profile(&base_path_in(base_root, id), &merged)?;
         return Ok(GistSyncReport {
             gist_id: id.to_owned(),

@@ -80,6 +80,7 @@ fn github_plan_lists_direct_download_and_verification_chain() {
             distro: None,
         }],
         policy: Policy::default(),
+        network: crate::network::NetworkConfig::default(),
     };
     let plan = upgrade_plan(&profile, &update);
     assert!(plan.command.is_none());

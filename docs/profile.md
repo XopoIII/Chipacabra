@@ -91,6 +91,50 @@ replaces the rule. An example profile with comments is in
   the main profile file; drop-in files are never rewritten. `cpc sync` synchronises the
   main profile only, so drop-ins stay machine-local.
 
+## Network, proxies and mirrors
+
+Optional top-level `[network]` configures mirrors and endpoints per ecosystem. Values are
+validated when the profile loads; an invalid value fails with `network.<field>` instead
+of silently falling back to the public endpoint. Endpoints must use `https://` (plain
+`http://` is accepted only for loopback hosts), must not embed credentials, and must not
+contain a query or fragment.
+
+```toml
+[network]
+github_api = "https://github.example.com/api/v3"  # GitHub Enterprise / API mirror
+npm_registry = "https://registry.example.com"     # passed to npm as npm_config_registry
+pip_index = "https://pypi.example.com/simple"     # passed to pip/pipx as PIP_INDEX_URL
+pypi_json = "https://pypi.example.com/pypi"       # direct pipx metadata lookups
+cargo_registry = "https://crates.example.com/api/v1" # crates.io-compatible metadata API
+go_proxy = "https://goproxy.example.com"          # passed to Go updates as GOPROXY
+osv_api = "https://osv.example.com"               # OSV API base for advisory lookups
+```
+
+| Field | Default | Used by |
+| --- | --- | --- |
+| `github_api` | `https://api.github.com` | GitHub Releases/get, `learn` search, Gist sync, doctor auth check |
+| `npm_registry` | unset (npm config) | `npm outdated`, `npm install -g` |
+| `pip_index` | unset (pip config) | `pip list --outdated`, `pip install`, `pipx upgrade` |
+| `pypi_json` | `https://pypi.org/pypi` | direct pipx version metadata lookups |
+| `cargo_registry` | `https://crates.io/api/v1` | crates.io-compatible version checks |
+| `go_proxy` | `https://proxy.golang.org` | `GOPROXY` for version checks and `go install` |
+| `osv_api` | `https://api.osv.dev` | OSV advisory batch endpoint (`/v1/querybatch`) |
+
+- HTTP clients honor `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `NO_PROXY` and their
+  lower-case variants; on Windows the per-user system proxy is used when no proxy
+  environment variable is set. Proxy credentials are never printed by `cpc doctor`.
+- Unset npm/pip/Go mirror fields leave the manager's own configuration untouched, so
+  private `.npmrc`, pip configuration, Cargo registry replacement and Git credentials
+  continue to work. When `npm_registry`/`pip_index`/`go_proxy` are set, the configured
+  value is passed explicitly to those commands.
+- `cargo_registry` only changes the crates.io-compatible metadata endpoint used for
+  update checks. Crate installs use Cargo's own registry configuration, and crates
+  installed from private or git sources are not auto-updated by Chipacabra (they are
+  reported as managed by their source).
+- `[network]` is machine-local and is not synchronized through `cpc sync` or Gist sync.
+  WSL2 ecosystem commands use their in-distribution configuration instead of the host
+  `[network]` table.
+
 ## Automatic update policy
 
 Optional top-level `[policy]` controls unattended `auto = true` installs only; manual

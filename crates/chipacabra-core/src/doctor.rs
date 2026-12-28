@@ -38,12 +38,14 @@ impl Check {
     }
 }
 
-/// Inspects profile discovery, tools, tokens, cache, last check and scheduler.
+/// Inspects profile discovery, endpoints, tools, tokens, cache, last check and
+/// scheduler.
 pub fn inspect(profile_path: &Path) -> Vec<Check> {
     let mut checks = vec![
         check_cache(),
         check_profile(profile_path),
-        check_github_token(),
+        check_network(profile_path),
+        check_github_token(profile_path),
     ];
     checks.extend(platform_tools());
     checks.push(check_last_check());
@@ -129,8 +131,36 @@ fn check_cache() -> Check {
     }
 }
 
+/// Reports effective mirrors/endpoints and proxy configuration.
+fn check_network(profile_path: &Path) -> Check {
+    let profile = match crate::config::Profile::load_or_default_merged(profile_path) {
+        Ok(profile) => profile,
+        Err(error) => {
+            return Check::new("network", "Network", "fail", error.to_string());
+        }
+    };
+    match crate::network::Network::resolve(&profile.network) {
+        Err(error) => Check::new("network", "Network", "fail", error.to_string()),
+        Ok(network) => {
+            let endpoints = &network.endpoints;
+            let detail = format!(
+                "github_api={}; npm_registry={}; pip_index={}; pypi_json={}; cargo_registry={}; go_proxy={}; osv_api={}; proxy: {}",
+                endpoints.github_api,
+                endpoints.npm_registry,
+                endpoints.pip_index,
+                endpoints.pypi_json,
+                endpoints.cargo_registry,
+                endpoints.go_proxy,
+                endpoints.osv_api,
+                crate::network::proxy_summary(),
+            );
+            Check::new("network", "Network", "ok", detail)
+        }
+    }
+}
+
 /// Whether a GitHub account or token is configured and accepted.
-fn check_github_token() -> Check {
+fn check_github_token(profile_path: &Path) -> Check {
     if crate::github_auth::resolve_token().is_none() {
         return Check::new(
             "github-token",
@@ -139,7 +169,11 @@ fn check_github_token() -> Check {
             "not signed in; run cpc auth login or set GITHUB_TOKEN / GH_TOKEN for higher API limits",
         );
     }
-    let status = crate::github_device::status_with_timeout(Duration::from_secs(5));
+    let network = crate::config::Profile::load_or_default_merged(profile_path)
+        .ok()
+        .and_then(|profile| crate::network::Network::resolve(&profile.network).ok())
+        .unwrap_or_default();
+    let status = crate::github_device::status_with_network(Duration::from_secs(5), &network);
     if status.authenticated {
         let login = status.login.as_deref().unwrap_or("unknown");
         let source = status.source.as_deref().unwrap_or("token");
@@ -360,6 +394,12 @@ mod tests {
         let checks = inspect(Path::new("apps.toml"));
         assert!(checks.iter().any(|check| check.id == "cache"));
         assert!(checks.iter().any(|check| check.id == "profile"));
+        let network = checks
+            .iter()
+            .find(|check| check.id == "network")
+            .expect("network row");
+        assert!(network.detail.contains("github_api=https://api.github.com"));
+        assert!(network.detail.contains("proxy:"));
         assert!(checks.iter().any(|check| check.id == "github-token"));
         assert!(checks.iter().any(|check| check.id == "last-check"));
         assert!(checks.iter().any(|check| check.id == "scheduler"));

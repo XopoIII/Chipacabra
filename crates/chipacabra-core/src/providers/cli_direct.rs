@@ -269,11 +269,7 @@ fn verify_sha512(bytes: &[u8], expected: &str) -> Result<(), ProviderError> {
 /// Fetches a JSON document with `ETag` revalidation.
 fn fetch_cached_json(url: &str, cache_path: &Path, label: &str) -> Result<String, ProviderError> {
     let cached = cache::load(cache_path);
-    let config = ureq::Agent::config_builder()
-        .timeout_global(Some(METADATA_TIMEOUT))
-        .http_status_as_error(false)
-        .build();
-    let agent = ureq::Agent::new_with_config(config);
+    let agent = crate::network::agent_status(METADATA_TIMEOUT);
     let mut request = agent.get(url).header("User-Agent", USER_AGENT);
     if let Some(etag) = cached.as_ref().and_then(|entry| entry.etag.as_deref()) {
         request = request.header("If-None-Match", etag);
@@ -319,11 +315,7 @@ fn fetch_cached_json(url: &str, cache_path: &Path, label: &str) -> Result<String
 
 /// Downloads a payload while streaming progress events.
 fn download_with_progress(url: &str, progress: ProgressSink<'_>) -> Result<Vec<u8>, ProviderError> {
-    let config = ureq::Agent::config_builder()
-        .timeout_global(Some(DOWNLOAD_TIMEOUT))
-        .http_status_as_error(false)
-        .build();
-    let agent = ureq::Agent::new_with_config(config);
+    let agent = crate::network::agent_status(DOWNLOAD_TIMEOUT);
     let mut response = agent
         .get(url)
         .header("User-Agent", USER_AGENT)

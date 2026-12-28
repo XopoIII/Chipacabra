@@ -276,19 +276,27 @@ pub(crate) fn installed_from(installs: Vec<CrateInstall>) -> Vec<InstalledPackag
     installs.iter().map(installed_package).collect()
 }
 
-/// Checks registry-installed crates against crates.io.
-pub(crate) fn check() -> EcosystemCheck {
-    check_installs(read_metadata())
+/// Checks registry-installed crates against the configured crates.io endpoint.
+pub(crate) fn check(network: &crate::network::Network) -> EcosystemCheck {
+    check_installs_with(read_metadata(), network)
 }
 
-/// Checks parsed Cargo installs against crates.io.
+/// Checks parsed Cargo installs against the public crates.io endpoint.
 pub(crate) fn check_installs(installs: Vec<CrateInstall>) -> EcosystemCheck {
+    check_installs_with(installs, &crate::network::Network::default())
+}
+
+/// Checks parsed Cargo installs against configured crates.io endpoints.
+pub(crate) fn check_installs_with(
+    installs: Vec<CrateInstall>,
+    network: &crate::network::Network,
+) -> EcosystemCheck {
     let mut found = EcosystemCheck::default();
     for install in installs {
         if crate_target(install.source.as_deref()).is_some() {
             continue;
         }
-        let url = format!("https://crates.io/api/v1/crates/{}", install.name);
+        let url = network.cargo_crate_url(&install.name);
         let body = match get_text(&url, HTTP_TIMEOUT) {
             Ok(body) => body,
             Err(error) if error.contains("HTTP 404") => continue,
