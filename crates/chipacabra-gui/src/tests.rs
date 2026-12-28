@@ -34,7 +34,6 @@ fn update(name: &str, package: &str, version: Option<&str>, available: &str) -> 
         scope: Scope::Host,
     }
 }
-
 fn wsl_update(name: &str, distro: &str, package: &str) -> AppUpdate {
     let mut update = update(name, package, Some("1.0"), "2.0");
     update.provider = "wsl".to_owned();
@@ -109,6 +108,7 @@ fn maps_updates_to_camel_case_views() {
             "installSource": "Package Manager",
             "installerVersion": null,
             "executableVersion": null,
+            "versionEvidence": serde_json::to_value(zip.version_evidence()).expect("evidence"),
             "origin": "application",
             "plan": serde_json::to_value(chipacabra_core::ops::upgrade_plan(&Profile::default(), &zip)).expect("plan"),
         })

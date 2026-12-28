@@ -9,7 +9,9 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use crate::model::{AppMeta, EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions};
+use crate::model::{
+    AppMeta, EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions, VersionSource,
+};
 use crate::scan::normalize;
 use crate::version::AppVersion;
 
@@ -156,6 +158,7 @@ fn read_bundle(bundle: &Path) -> Option<InstalledApp> {
         .or(info.name)
         .or_else(|| bundle_name(bundle))?;
     let version = info.version;
+    let version_source = info.version_source;
     let executable = info
         .executable
         .map(|name| contents.join("MacOS").join(name))
@@ -192,6 +195,7 @@ fn read_bundle(bundle: &Path) -> Option<InstalledApp> {
             sparkle_public_key: info.sparkle_public_key,
             bundle_version: info.bundle_version,
             bundle_path: Some(bundle.to_path_buf()),
+            version_source,
             ..AppMeta::default()
         },
     })
@@ -299,6 +303,8 @@ struct PlistInfo {
     bundle_id: Option<String>,
     /// `CFBundleShortVersionString`, else `CFBundleVersion`.
     version: Option<String>,
+    /// Where `version` came from.
+    version_source: Option<VersionSource>,
     /// `CFBundleVersion` build number.
     bundle_version: Option<String>,
     /// `CFBundleExecutable`, the binary under `Contents/MacOS`.
@@ -326,12 +332,20 @@ fn read_info_plist(path: &Path) -> PlistInfo {
             .and_then(plist::Value::as_string)
             .and_then(normalize::non_empty)
     };
+    let short_version = text("CFBundleShortVersionString");
+    let bundle_version = text("CFBundleVersion");
+    let (version, version_source) = match (short_version, bundle_version.clone()) {
+        (Some(short), _) => (Some(short), Some(VersionSource::Bundle)),
+        (None, Some(build)) => (Some(build), Some(VersionSource::BundleBuild)),
+        (None, None) => (None, None),
+    };
     PlistInfo {
         display_name: text("CFBundleDisplayName"),
         name: text("CFBundleName"),
         bundle_id: text("CFBundleIdentifier"),
-        version: text("CFBundleShortVersionString").or_else(|| text("CFBundleVersion")),
-        bundle_version: text("CFBundleVersion"),
+        version,
+        version_source,
+        bundle_version,
         executable: text("CFBundleExecutable"),
         sparkle_feed: text("SUFeedURL"),
         sparkle_public_key: text("SUPublicEDKey"),

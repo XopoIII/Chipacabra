@@ -11,6 +11,7 @@ use windows_registry::{CURRENT_USER, Key, LOCAL_MACHINE};
 
 use crate::model::{
     EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions, UninstallInfo,
+    VersionSource,
 };
 use crate::scan::normalize;
 use crate::uninstall::plan::appx_command;
@@ -90,7 +91,10 @@ fn read_package(parent: &Key, package_key: &str) -> Option<InstalledApp> {
             quiet_command: Some(command),
         }),
 
-        meta: crate::model::AppMeta::default(),
+        meta: crate::model::AppMeta {
+            version_source: Some(VersionSource::PackageManifest),
+            ..crate::model::AppMeta::default()
+        },
     })
 }
 

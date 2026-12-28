@@ -38,6 +38,13 @@ export type UpgradePlanView = {
   requiresAdmin: boolean;
 };
 
+export type VersionEvidence = {
+  installedVersion: string | null;
+  installedSource: string | null;
+  offeredVersion: string;
+  offeredSource: string;
+};
+
 export type UpdateView = {
   package: string;
   provider: string;
@@ -60,6 +67,7 @@ export type UpdateView = {
   installSource?: string | null;
   installerVersion?: string | null;
   executableVersion?: string | null;
+  versionEvidence?: VersionEvidence;
   origin?: UpdateOrigin;
   plan?: UpgradePlanView;
 };
@@ -76,6 +84,7 @@ export type UpToDateView = {
   executablePath?: string | null;
   bundleId?: string | null;
   installSource?: string | null;
+  versionSource?: string | null;
 };
 
 export type WslAppView = {

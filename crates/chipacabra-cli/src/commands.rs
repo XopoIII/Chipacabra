@@ -175,11 +175,16 @@ pub(crate) fn show(profile_path: &Path, package: &str, json: bool) -> Result<()>
     let plan = chipacabra_core::ops::upgrade_plan(&profile, update);
     let security = results.security.get(&update_key(update));
     let blockers = chipacabra_app::updates::detect_blockers(update);
+    let evidence = update.version_evidence();
     if json {
         let mut value = serde_json::to_value(update)?;
         if let Some(object) = value.as_object_mut() {
             object.insert("plan".to_owned(), serde_json::to_value(&plan)?);
             object.insert("blockers".to_owned(), serde_json::to_value(&blockers)?);
+            object.insert(
+                "versionEvidence".to_owned(),
+                serde_json::to_value(&evidence)?,
+            );
             if let Some(info) = security {
                 object.insert("security".to_owned(), serde_json::to_value(info)?);
             }
@@ -195,6 +200,15 @@ pub(crate) fn show(profile_path: &Path, package: &str, json: bool) -> Result<()>
     println!("{} ({})", update.app.name, update.provider);
     println!("installed: {installed}");
     println!("available: {}", update.available);
+    println!(
+        "version evidence: installed {} [{}], offered {} [{}]",
+        installed,
+        evidence
+            .installed_source
+            .map_or("unknown", |source| source.as_str()),
+        evidence.offered_version,
+        evidence.offered_source
+    );
     if let Some(date) = &update.available_released {
         println!("released: {date}");
     }

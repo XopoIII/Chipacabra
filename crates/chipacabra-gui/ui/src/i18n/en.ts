@@ -343,6 +343,8 @@ const en = {
   "inspector.location": "Location",
   "inspector.revealInFileManager": "Reveal in file manager",
   "inspector.rawVersions": "Raw versions",
+  "inspector.versionSource": "Version source",
+  "inspector.versionEvidence": "Version evidence",
   "inspector.execution": "Execution & verification",
   "inspector.copyCommand": "Copy underlying command",
   "inspector.elevation": "Elevation",

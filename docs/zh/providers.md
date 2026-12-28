@@ -108,8 +108,9 @@ UAC、`osascript`、`sudo` 或 `pkexec` 辅助程序请求提权。部分更新�
 
 - 自更新或由系统/厂商管理的 Windows 组件（Steam 内容、Office Click-to-Run、Visual Studio Installer/SDK 组件、Windows Update 组件、NVIDIA/Intel/Realtek 驱动和 HP 打印机软件）被视为已管理（`steam`、`office`、`visual-studio`、`windows-update`、`nvidia`、`intel`、`realtek`、`hp`），显示在 **已是最新** 而不是 **无来源**。
 - 没有自动来源的厂商应用（CryptoPro、Rostelecom）仍留在 **无来源**，并给出具体说明。
-- 排序是确定性的：来源优先级（`roblox`/`brew`/`winget`，然后 `scoop`/`chocolatey`/`macports`/`msstore`/`appstore`/`linux`/`flatpak`/`snap`，然后 `sparkle`、`github`、`wsl`、`drivers`，然后是语言生态 `npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem` 和 `go`），然后按规范化应用名称、包 id、来源和条目标识排序。
-- 每个已安装应用只保留一个更新；优先级更高的来源获胜。
+- 已安装版本携带证据来源（`version_source`：`bundle`、`bundle-build`、`registry`、`executable-metadata`、`manager-json`、`winget-list`、`package-manifest`）。`cpc show` 和桌面 Inspector 显示已安装与可用版本的依据（例如已安装 `bundle`、可用 `appcast`）。已安装版本来自应用包元数据、管理器 JSON 或注册表记录，绝不来自安装程序；macOS App Store 更新在安装后验证已安装包版本，并在更新前探测 `mas version`。
+- 排序是确定性的：来源优先级（`roblox`/`brew`/`winget`，然后 `scoop`/`chocolatey`/`macports`/`msstore`/`appstore`/`linux`/`flatpak`/`snap`，然后 `sparkle`、`github`/`cli`、`wsl`、`drivers`/`windows-update`/`macos-update`/`firmware`/`flatpak-runtime`，然后是语言生态 `npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem` 和 `go`），然后按规范化应用名称、包 id、来源和条目标识排序。
+- 每个已安装应用（`entry_id`）只保留一个更新；优先级更高的来源获胜。相同优先级按规范化名称、包 id、来源和条目标识排序；不同 `entry_id` 的独立安装绝不会合并。
 - 来源检查会同时返回更新和部分错误。失败的 GitHub 规则或失败的 WSL 发行版会被记录，其余检查继续。
 - 为孤立清单条目报告的更新会被丢弃。
 

@@ -344,6 +344,8 @@ const ru: Record<keyof typeof en, string> = {
   "inspector.location": "Расположение",
   "inspector.revealInFileManager": "Показать в файловом менеджере",
   "inspector.rawVersions": "Исходные версии",
+  "inspector.versionSource": "Источник версии",
+  "inspector.versionEvidence": "Основание версий",
   "inspector.execution": "Выполнение и проверка",
   "inspector.copyCommand": "Копировать команду",
   "inspector.elevation": "Права",

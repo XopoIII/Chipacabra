@@ -7,7 +7,9 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
-use crate::model::{AppMeta, EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions};
+use crate::model::{
+    AppMeta, EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions, VersionSource,
+};
 use crate::providers::process::run;
 use crate::scan::normalize;
 use crate::version::AppVersion;
@@ -270,6 +272,7 @@ pub(super) fn apply_brew(apps: &mut Vec<InstalledApp>) {
             app.meta.cask_token = Some(cask.token.clone());
             if app.version.is_none() {
                 app.version = cask.version.as_deref().map(AppVersion::parse);
+                app.meta.version_source = app.version.as_ref().map(|_| VersionSource::ManagerJson);
             }
             matched_tokens.insert(cask.token.clone());
         }
@@ -292,6 +295,7 @@ pub(super) fn apply_brew(apps: &mut Vec<InstalledApp>) {
             uninstall: None,
             meta: AppMeta {
                 cask_token: Some(cask.token.clone()),
+                version_source: Some(VersionSource::ManagerJson),
                 ..AppMeta::default()
             },
         });
@@ -311,6 +315,7 @@ pub(super) fn apply_brew(apps: &mut Vec<InstalledApp>) {
             uninstall: None,
             meta: AppMeta {
                 formula: Some(formula.name.clone()),
+                version_source: Some(VersionSource::ManagerJson),
                 ..AppMeta::default()
             },
         });

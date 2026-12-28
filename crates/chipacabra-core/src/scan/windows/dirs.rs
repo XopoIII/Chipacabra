@@ -8,7 +8,9 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use crate::model::{EntryId, ExeMeta, InstallInfo, InstallSource, InstalledApp, ReportedVersions};
+use crate::model::{
+    EntryId, ExeMeta, InstallInfo, InstallSource, InstalledApp, ReportedVersions, VersionSource,
+};
 use crate::scan::normalize;
 use crate::scan::windows::exe;
 use crate::version::AppVersion;
@@ -142,6 +144,7 @@ fn read_app(
         .clone()
         .or_else(|| meta.file_version.clone());
     let version = executable_version.as_deref().map(AppVersion::parse);
+    let version_source = version.as_ref().map(|_| VersionSource::ExecutableMetadata);
 
     Some(InstalledApp {
         entry_id: EntryId::new(format!("{ID_PREFIX}{}", normalized_path(dir))),
@@ -160,7 +163,10 @@ fn read_app(
         },
         uninstall: None,
 
-        meta: crate::model::AppMeta::default(),
+        meta: crate::model::AppMeta {
+            version_source,
+            ..crate::model::AppMeta::default()
+        },
     })
 }
 

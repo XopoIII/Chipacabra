@@ -74,7 +74,19 @@ pub(crate) fn app_for_update(
         source: InstallSource::PackageManager,
         install: InstallInfo::default(),
         uninstall: None,
-        meta: AppMeta::default(),
+        meta: AppMeta {
+            version_source: version_source_for_provider(provider),
+            ..AppMeta::default()
+        },
+    }
+}
+
+/// Installed-version source implied by a provider when no scanner metadata exists.
+fn version_source_for_provider(provider: &str) -> Option<crate::model::VersionSource> {
+    match provider {
+        "winget" | "msstore" => Some(crate::model::VersionSource::WingetList),
+        "brew" => Some(crate::model::VersionSource::ManagerJson),
+        _ => None,
     }
 }
 

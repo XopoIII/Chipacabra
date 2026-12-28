@@ -21,7 +21,7 @@ profile file is treated as an empty profile.
 | `cpc --version` | Prints the version. |
 | `cpc scan [--json]` (alias `cpc apps`) | Lists installed applications. The table is tab-separated: name, version, source, detail. `--json` prints the full inventory JSON. `--unmanaged` keeps only apps no provider or profile rule can update. |
 | `cpc check [--provider <p>]... [--only <id>]... [--exclude <id>]... [--json]` | Runs every configured provider and prints offered updates and cleanup leftovers. Filters narrow reported updates and the exit status; `--json` prints the filtered snapshot in the versioned envelope. Saves `last-check.json`. Exits 10 when matching updates are available, 1 when a provider failed, 0 otherwise. |
-| `cpc show <package> [--json]` | Prints release details, execution/verification plan, preflight blocking processes and notes for one offered update: versions, release date, link, underlying command or download mechanism, verification checks and notes. `--json` prints the update with its `plan` and `blockers` as JSON. |
+| `cpc show <package> [--json]` | Prints release details, execution/verification plan, preflight blocking processes, version evidence and notes for one offered update: versions, release date, link, underlying command or download mechanism, verification checks and notes. `--json` prints the update with its `plan`, `blockers` and `versionEvidence` as JSON. |
 | `cpc skip <package>` | Adds the offered version to the rule's `skip` list in the profile and pushes it when Gist sync is enabled; a newer version is offered again. |
 | `cpc unskip <package>` | Clears skipped versions for rules whose `id` matches the package and pushes the profile when Gist sync is enabled. |
 | `cpc upgrade --id <package> [filters] [--dry-run] [--json]` | Runs `check`, then installs the update whose package id matches (or prints its exact execution and verification plan with `--dry-run`). |
@@ -91,9 +91,16 @@ the GitHub API and must have a release asset for this platform before a rule is 
 - Every `--json` command prints one versioned envelope:
   `{"schema": "chipacabra.cli.v1", "command": "<command>", "data": ...}`. The `data`
   payload keeps the command-specific shape: for example the check snapshot, the dry-run
-  plan array, `show` with `plan` and `blockers`, or the upgrade batch summary with
-  `selected`, `total`, `succeeded`, `failed`, `skipped`, `cancelled`, `logPath` and
-  per-item `results` (including `blockers`).
+  plan array, `show` with `plan`, `blockers` and `versionEvidence`, or the upgrade batch
+  summary with `selected`, `total`, `succeeded`, `failed`, `skipped`, `cancelled`,
+  `logPath` and per-item `results` (including `blockers`).
+- Version provenance is recorded in snapshots as `app.version_source` (`bundle`,
+  `bundle-build`, `registry`, `executable-metadata`, `manager-json`, `winget-list`,
+  `package-manifest`), and `cpc show` reports installed and offered evidence separately
+  (for example installed `bundle`, offered `appcast`). macOS App Store updates verify the
+  installed bundle version after installation; installed versions are never taken from an
+  installer. One physical application is deduplicated across providers by deterministic
+  provider priority, documented in [Providers and verification](providers.md#merging-results).
 - Exit codes: `cpc check` uses `0` (no matching updates), `10` (matching updates
   available) and `1` (at least one provider failed, details on standard error).
   `cpc self-update --check` exits `10` when an update exists. `cpc doctor` and mutating

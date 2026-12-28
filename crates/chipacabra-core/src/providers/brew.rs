@@ -373,7 +373,10 @@ fn synthesized(kind: Kind, item: &OutdatedItem) -> InstalledApp {
         install: InstallInfo::default(),
         uninstall: None,
 
-        meta: crate::model::AppMeta::default(),
+        meta: crate::model::AppMeta {
+            version_source: installed.map(|_| crate::model::VersionSource::ManagerJson),
+            ..crate::model::AppMeta::default()
+        },
     }
 }
 

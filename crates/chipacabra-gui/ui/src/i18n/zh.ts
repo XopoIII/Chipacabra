@@ -344,6 +344,8 @@ const zh: Record<keyof typeof en, string> = {
   "inspector.location": "位置",
   "inspector.revealInFileManager": "在文件管理器中显示",
   "inspector.rawVersions": "原始版本",
+  "inspector.versionSource": "版本来源",
+  "inspector.versionEvidence": "版本依据",
   "inspector.execution": "执行与验证",
   "inspector.copyCommand": "复制底层命令",
   "inspector.elevation": "权限",

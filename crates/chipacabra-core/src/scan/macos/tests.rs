@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use super::inventory::{parse_brew_casks, parse_brew_formulae, parse_system_profiler};
 use super::{installed_apps_in, read_info_plist};
-use crate::model::InstallSource;
+use crate::model::{InstallSource, VersionSource};
 
 const INFO: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -52,11 +52,27 @@ fn reads_fields_from_an_info_plist() {
     assert_eq!(info.name.as_deref(), Some("Example"));
     assert_eq!(info.bundle_id.as_deref(), Some("dev.example.app"));
     assert_eq!(info.version.as_deref(), Some("2.4.1"));
+    assert_eq!(info.version_source, Some(VersionSource::Bundle));
     assert_eq!(info.executable.as_deref(), Some("Example"));
     assert_eq!(
         info.sparkle_feed.as_deref(),
         Some("https://example.invalid/appcast.xml")
     );
+    std::fs::remove_dir_all(root).expect("temp cleans up");
+}
+
+#[test]
+fn falls_back_to_bundle_build_version_with_evidence() {
+    let build_only = INFO.replace(
+        "<key>CFBundleShortVersionString</key>\n<string>2.4.1</string>\n",
+        "",
+    );
+    let root = temp_root("plist-build");
+    let path = root.join("Info.plist");
+    std::fs::write(&path, build_only).expect("plist writes");
+    let info = read_info_plist(&path);
+    assert_eq!(info.version.as_deref(), Some("2410"));
+    assert_eq!(info.version_source, Some(VersionSource::BundleBuild));
     std::fs::remove_dir_all(root).expect("temp cleans up");
 }
 
@@ -148,6 +164,7 @@ fn scans_bundles_in_subdirectories_and_skips_hidden_ones() {
     let names: Vec<&str> = apps.iter().map(|app| app.name.as_str()).collect();
     assert_eq!(names, ["Example App", "Example App"]);
     let example = &apps[0];
+    assert_eq!(example.meta.version_source, Some(VersionSource::Bundle));
     assert_eq!(
         example.entry_id.as_str(),
         format!(

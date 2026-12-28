@@ -442,3 +442,7 @@ pub(super) fn split_skipped(
         .into_iter()
         .partition(|update| !update.is_system() && profile.skips_update(update))
 }
+
+#[cfg(test)]
+#[path = "check_tests.rs"]
+mod tests;

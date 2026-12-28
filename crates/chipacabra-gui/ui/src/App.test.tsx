@@ -39,6 +39,12 @@ const SAMPLE_UPDATES: UpdateView[] = [
     installPath: "/Applications/Zed.app",
     bundleId: "dev.zed.Zed",
     installSource: "Homebrew Cask",
+    versionEvidence: {
+      installedVersion: "1.32.0+build.4",
+      installedSource: "bundle",
+      offeredVersion: "2.0.0",
+      offeredSource: "winget-list",
+    },
   },
   {
     package: "typescript",
@@ -199,6 +205,7 @@ describe("App (Obsidian Minimal)", () => {
             installPath: "/Applications/Ghostty.app",
             bundleId: "com.mitchellh.ghostty",
             installSource: "Homebrew Cask",
+            versionSource: "manager-json",
           },
         ],
         errors: [],

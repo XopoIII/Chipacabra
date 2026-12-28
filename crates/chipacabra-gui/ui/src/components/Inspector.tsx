@@ -367,6 +367,16 @@ export function Inspector(props: {
                           </span>
                         </div>
                       </Show>
+                      <Show when={update.versionEvidence}>
+                        {(evidence) => (
+                          <div class="meta-row">
+                            <span class="meta-key">{t("inspector.versionEvidence")}</span>
+                            <span class="meta-val mono">
+                              {`${evidence().installedSource ?? "unknown"} -> ${evidence().offeredSource}`}
+                            </span>
+                          </div>
+                        )}
+                      </Show>
                     </div>
                   </div>
 
@@ -541,6 +551,14 @@ export function Inspector(props: {
                         <span class="meta-key">{t("inspector.version")}</span>
                         <span class="meta-val mono">{displayVersion(app.version)}</span>
                       </div>
+                      <Show when={app.versionSource}>
+                        {(source) => (
+                          <div class="meta-row">
+                            <span class="meta-key">{t("inspector.versionSource")}</span>
+                            <span class="meta-val mono">{source()}</span>
+                          </div>
+                        )}
+                      </Show>
                       <Show when={app.source}>
                         {(src) => (
                           <div class="meta-row">

@@ -136,6 +136,50 @@ pub struct AppMeta {
     /// Whether this entry is a command-line tool rather than a GUI app.
     #[serde(default, skip_serializing_if = "is_false")]
     pub cli: bool,
+    /// Where the installed version came from, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version_source: Option<VersionSource>,
+}
+
+/// Evidence source for an installed or offered version string.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum VersionSource {
+    /// macOS `Info.plist` `CFBundleShortVersionString`.
+    Bundle,
+    /// macOS `Info.plist` `CFBundleVersion` fallback.
+    BundleBuild,
+    /// Windows uninstall registry `DisplayVersion`.
+    Registry,
+    /// Executable version resource.
+    ExecutableMetadata,
+    /// Package-manager JSON output.
+    ManagerJson,
+    /// `winget list` or `winget upgrade` table.
+    WingetList,
+    /// Windows Appx/MSIX package manifest.
+    PackageManifest,
+}
+
+impl VersionSource {
+    /// Stable machine-readable name.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Bundle => "bundle",
+            Self::BundleBuild => "bundle-build",
+            Self::Registry => "registry",
+            Self::ExecutableMetadata => "executable-metadata",
+            Self::ManagerJson => "manager-json",
+            Self::WingetList => "winget-list",
+            Self::PackageManifest => "package-manifest",
+        }
+    }
+}
+
+impl fmt::Display for VersionSource {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
 }
 
 /// Serde helper that omits `false` flags.
@@ -262,6 +306,20 @@ impl Scope {
     }
 }
 
+/// Version provenance shown by `cpc show` and the desktop Inspector.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionEvidence {
+    /// Installed version string.
+    pub installed_version: Option<String>,
+    /// Source of the installed version string.
+    pub installed_source: Option<VersionSource>,
+    /// Offered version string.
+    pub offered_version: String,
+    /// Source of the offered version string.
+    pub offered_source: String,
+}
+
 /// An update offered by a provider.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppUpdate {
@@ -292,6 +350,35 @@ pub struct AppUpdate {
     /// Whether the update is on the host or inside a WSL distribution.
     #[serde(default)]
     pub scope: Scope,
+}
+
+impl AppUpdate {
+    /// Returns the installed and offered version strings with their evidence sources.
+    pub fn version_evidence(&self) -> VersionEvidence {
+        VersionEvidence {
+            installed_version: self.app.version.as_ref().map(ToString::to_string),
+            installed_source: self.app.meta.version_source,
+            offered_version: self.available.clone(),
+            offered_source: offered_version_source(&self.provider).to_owned(),
+        }
+    }
+}
+
+/// Human- and machine-readable source label for a provider's offered version.
+fn offered_version_source(provider: &str) -> &'static str {
+    match provider {
+        "appstore" => "app-store-lookup",
+        "sparkle" => "appcast",
+        "brew" | "npm" | "nvm" | "cargo" | "pip" | "pipx" | "gem" | "go" => "manager-json",
+        "winget" => "winget-list",
+        "msstore" => "store-catalog",
+        "macports" => "macports-ports",
+        "github" | "cli" => "github-release",
+        "linux" | "flatpak" | "snap" | "firmware" | "flatpak-runtime" => "system-manager",
+        "windows-update" | "macos-update" | "drivers" | "roblox" => "system-update",
+        "wsl" => "wsl-manager",
+        _ => "provider",
+    }
 }
 
 /// Whether an update belongs to an application or to the operating system.

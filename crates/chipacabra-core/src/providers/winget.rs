@@ -473,7 +473,13 @@ fn synthesized(row: &WingetRow) -> InstalledApp {
         install: InstallInfo::default(),
         uninstall: None,
 
-        meta: crate::model::AppMeta::default(),
+        meta: crate::model::AppMeta {
+            version_source: row
+                .installed
+                .as_ref()
+                .map(|_| crate::model::VersionSource::WingetList),
+            ..crate::model::AppMeta::default()
+        },
     }
 }
 

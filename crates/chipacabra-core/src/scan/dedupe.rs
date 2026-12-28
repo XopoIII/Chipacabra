@@ -26,6 +26,9 @@ fn merge(into: &mut InstalledApp, from: &InstalledApp) {
     }
     if into.version.is_none() {
         into.version.clone_from(&from.version);
+        into.meta.version_source = from.meta.version_source;
+    } else if into.meta.version_source.is_none() {
+        into.meta.version_source = from.meta.version_source;
     }
     if into.reported_versions.installer.is_none() {
         into.reported_versions

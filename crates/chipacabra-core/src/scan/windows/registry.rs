@@ -12,6 +12,7 @@ use windows_registry::{CURRENT_USER, Key, LOCAL_MACHINE};
 
 use crate::model::{
     EntryId, ExeMeta, InstallInfo, InstallSource, InstalledApp, ReportedVersions, UninstallInfo,
+    VersionSource,
 };
 use crate::scan::normalize;
 use crate::scan::windows::exe;
@@ -90,7 +91,8 @@ fn read_entry(parent: &Key, parent_path: &str, subkey: &str) -> Option<Installed
             .clone()
             .or_else(|| meta.file_version.clone())
     });
-    let version = select_version(installer.as_deref(), executable_version.as_deref());
+    let (version, version_source) =
+        selected_version(installer.as_deref(), executable_version.as_deref());
     let publisher = string(&key, "Publisher")
         .or_else(|| exe.as_ref().and_then(|meta| meta.company_name.clone()));
 
@@ -107,6 +109,7 @@ fn read_entry(parent: &Key, parent_path: &str, subkey: &str) -> Option<Installed
     );
     let meta = crate::model::AppMeta {
         orphaned,
+        version_source,
         ..crate::model::AppMeta::default()
     };
 
@@ -327,20 +330,29 @@ fn is_helper_executable(path: &std::path::Path) -> bool {
 }
 
 /// Chooses the newest version reported by the registry or the executable.
-fn select_version(installer: Option<&str>, executable: Option<&str>) -> Option<AppVersion> {
+fn selected_version(
+    installer: Option<&str>,
+    executable: Option<&str>,
+) -> (Option<AppVersion>, Option<VersionSource>) {
     match (installer, executable) {
         (Some(installer), Some(executable)) => {
             let installer = AppVersion::parse(installer);
             let executable = AppVersion::parse(executable);
-            Some(if executable > installer {
-                executable
+            if executable > installer {
+                (Some(executable), Some(VersionSource::ExecutableMetadata))
             } else {
-                installer
-            })
+                (Some(installer), Some(VersionSource::Registry))
+            }
         }
-        (Some(installer), None) => Some(AppVersion::parse(installer)),
-        (None, Some(executable)) => Some(AppVersion::parse(executable)),
-        (None, None) => None,
+        (Some(installer), None) => (
+            Some(AppVersion::parse(installer)),
+            Some(VersionSource::Registry),
+        ),
+        (None, Some(executable)) => (
+            Some(AppVersion::parse(executable)),
+            Some(VersionSource::ExecutableMetadata),
+        ),
+        (None, None) => (None, None),
     }
 }
 
@@ -368,7 +380,7 @@ mod tests {
 
     use super::{
         executable_from_icon, is_orphaned, normalize_meta_versions, product_code,
-        product_executable, resolve_helper_executable, select_version,
+        product_executable, resolve_helper_executable, selected_version,
     };
     use crate::model::{ExeMeta, UninstallInfo};
     use std::path::Path;
@@ -434,11 +446,15 @@ mod tests {
 
     #[test]
     fn selects_the_newer_reported_version() {
-        let version = select_version(Some("5.1.1.10"), Some("4.8.1.0")).expect("version");
+        let version = selected_version(Some("5.1.1.10"), Some("4.8.1.0"))
+            .0
+            .expect("version");
         assert_eq!(version.as_str(), "5.1.1.10");
-        let version = select_version(Some("1.0"), Some("2.0")).expect("version");
+        let version = selected_version(Some("1.0"), Some("2.0"))
+            .0
+            .expect("version");
         assert_eq!(version.as_str(), "2.0");
-        assert_eq!(select_version(None, None), None);
+        assert_eq!(selected_version(None, None).0, None);
     }
 
     #[test]

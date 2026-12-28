@@ -3,7 +3,9 @@
 use chipacabra_core::config::Profile;
 use chipacabra_core::i18n::TextMessage;
 use chipacabra_core::leftovers::{Leftover, LeftoverKind, LeftoverRisk};
-use chipacabra_core::model::{AppUpdate, InstallSource, InstalledApp, Scope, UpdateOrigin};
+use chipacabra_core::model::{
+    AppUpdate, InstallSource, InstalledApp, Scope, UpdateOrigin, VersionEvidence, VersionSource,
+};
 use chipacabra_core::ops;
 use serde::Serialize;
 
@@ -141,6 +143,8 @@ pub(crate) struct UpdateView {
     pub(crate) installer_version: Option<String>,
     /// Raw executable version string, when reported.
     pub(crate) executable_version: Option<String>,
+    /// Installed and offered version strings with their evidence sources.
+    pub(crate) version_evidence: VersionEvidence,
     /// Whether the update targets an application or the operating system.
     pub(crate) origin: UpdateOrigin,
     /// Exact execution and verification plan for installing this update.
@@ -183,6 +187,7 @@ impl UpdateView {
             install_source: install_source_label(update.app.source).to_owned(),
             installer_version: update.app.reported_versions.installer.clone(),
             executable_version: update.app.reported_versions.executable.clone(),
+            version_evidence: update.version_evidence(),
             origin: update.origin(),
             plan: ops::upgrade_plan(profile, update),
         }
@@ -221,6 +226,8 @@ pub(crate) struct UpToDateView {
     pub(crate) bundle_id: Option<String>,
     /// Discovery mechanism label.
     pub(crate) install_source: String,
+    /// Source of the installed version, when known.
+    pub(crate) version_source: Option<VersionSource>,
 }
 
 impl UpToDateView {
@@ -243,6 +250,7 @@ impl UpToDateView {
                 .map(|path| path.display().to_string()),
             bundle_id: app.meta.bundle_id.clone(),
             install_source: install_source_label(app.source).to_owned(),
+            version_source: app.meta.version_source,
         }
     }
 }

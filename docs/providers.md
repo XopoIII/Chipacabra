@@ -177,14 +177,27 @@ helpers. Some updates need a restart, which the user performs manually.
   `realtek`, `hp`) and shown under **Up to date** instead of **No source**.
 - Vendor-only applications without an automated source (CryptoPro, Rostelecom)
   remain in **No source** with a specific explanation.
+- Installed versions carry an evidence source (`version_source`: `bundle`,
+  `bundle-build`, `registry`, `executable-metadata`, `manager-json`, `winget-list`,
+  `package-manifest`). `cpc show` and the desktop Inspector show the evidence for the
+  installed and offered versions (for example installed `bundle`, offered `appcast`).
+  Installed versions come from bundle metadata, manager JSON or registry records, never
+  from an installer; macOS App Store updates verify the installed bundle version after
+  installation and probe `mas version` before updating.
 - Sorting is deterministic: provider priority (`roblox`/`brew`/`winget`, then
   `scoop`/`chocolatey`/`macports`/`msstore`/`appstore`/`linux`/`flatpak`/`snap`, then
-  `sparkle`, `github`, `wsl`,
-  `drivers`, then the language ecosystems `npm`, `nvm`, `cargo`, `pip`, `pipx`, `gem` and
-  `go`), then normalized app name, package id, provider and entry id.
+  `sparkle`, `github`/`cli`, `wsl`,
+  `drivers`/`windows-update`/`macos-update`/`firmware`/`flatpak-runtime`, then the
+  language ecosystems `npm`, `nvm`, `cargo`, `pip`, `pipx`, `gem` and `go`), then
+  normalized app name, package id, provider and entry id.
 - WSL checks and driver searches continue on partial errors; a failing leftover scan is
   reported like any other provider error while its updates are kept.
-- One update is kept per installed application; the higher-priority provider wins.
+- One update is kept per installed application (`entry_id`); the higher-priority
+  provider wins (`roblox`/`brew`/`winget`, then `scoop`/`chocolatey`/`macports`/`msstore`/
+  `appstore`/`linux`/`flatpak`/`snap`, then `sparkle`, `github`/`cli`, `wsl`, system
+  providers and language ecosystems). Ties are resolved by normalized name, package id,
+  provider and entry id; separate physical installs with different entry ids are never
+  merged.
 - A provider check returns both updates and partial errors. A failed GitHub rule or a
   failed WSL distribution is recorded while the rest of the check continues.
 - Updates reported for orphaned inventory entries are dropped.

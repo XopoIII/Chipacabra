@@ -337,6 +337,7 @@ fn command_text(program: &str, args: &[&str]) -> Result<String, ProviderError> {
 /// Finds `mas`, installing it through Homebrew when it is missing.
 fn ensure_mas() -> Result<String, ProviderError> {
     if let Some(path) = find_mas() {
+        verify_mas(&path)?;
         return Ok(path);
     }
     let brew = find_brew().ok_or_else(|| {
@@ -362,11 +363,41 @@ fn ensure_mas() -> Result<String, ProviderError> {
                 .to_owned(),
         });
     }
-    find_mas().ok_or_else(|| {
+    let path = find_mas().ok_or_else(|| {
         ProviderError::Unavailable(
             "installed `mas` but cannot find it; restart chipacabra and try again".to_owned(),
         )
-    })
+    })?;
+    verify_mas(&path)?;
+    Ok(path)
+}
+
+/// Checks that `mas` can run and answer `mas version` before an update starts.
+fn verify_mas(path: &str) -> Result<(), ProviderError> {
+    let output =
+        crate::providers::process::run_command(path, &["version"], Duration::from_secs(10))
+            .map_err(|error| match error {
+                ProviderError::Timeout => ProviderError::Unavailable(format!(
+                    "{path} version timed out; reinstall it with `brew reinstall mas` and retry"
+                )),
+                other => ProviderError::Unavailable(format!(
+                    "{path} cannot start: {other}; reinstall it with `brew reinstall mas` and retry"
+                )),
+            })?;
+    if !output.status.success() {
+        let stderr = crate::text::decode_console(&output.stderr)
+            .trim()
+            .to_owned();
+        return Err(ProviderError::Unavailable(format!(
+            "{path} version failed: {}; reinstall it with `brew reinstall mas` and retry",
+            if stderr.is_empty() {
+                output.status.to_string()
+            } else {
+                stderr
+            }
+        )));
+    }
+    Ok(())
 }
 
 /// Locates the Homebrew executable on an Apple Silicon or Intel Mac.
