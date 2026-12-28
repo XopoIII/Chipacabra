@@ -87,7 +87,7 @@ try {
     $guiInstaller = Join-Path $tmpDir $guiArchive
 
     Write-Host 'Installing the Chipacabra desktop app...'
-    $installerProcess = Start-Process -FilePath $guiInstaller -ArgumentList '/S' -Wait -PassThru
+    $installerProcess = Start-Process -FilePath $guiInstaller -ArgumentList '/S', '/UPDATE' -Wait -PassThru
     if ($installerProcess.ExitCode -ne 0) {
         throw "install.ps1: desktop installer exited with code $($installerProcess.ExitCode)"
     }
@@ -157,9 +157,20 @@ try {
         $shortcut.Save()
     }
 
-    # Best-effort migration from the old lowercase product name.
+    # Best-effort migration from the old lowercase product name. Compare
+    # normalized paths explicitly: on Windows %LOCALAPPDATA%\chipacabra and
+    # %LOCALAPPDATA%\Chipacabra, as well as the cache directory, are the same
+    # directory; never recursively delete the active install directory.
     $legacyDir = Join-Path $env:LOCALAPPDATA 'chipacabra'
-    if ((Test-Path -LiteralPath $legacyDir -PathType Container) -and ($legacyDir -ne $guiDir)) {
+    $legacyNormalized = [IO.Path]::GetFullPath($legacyDir).TrimEnd('\')
+    $guiNormalized = [IO.Path]::GetFullPath($guiDir).TrimEnd('\')
+    $guiInsideLegacy = $guiNormalized.StartsWith(
+        "$legacyNormalized\",
+        [System.StringComparison]::OrdinalIgnoreCase
+    )
+    if ((Test-Path -LiteralPath $legacyDir -PathType Container) -and
+        ($legacyNormalized -ine $guiNormalized) -and
+        (-not $guiInsideLegacy)) {
         Remove-Item -LiteralPath $legacyDir -Recurse -Force -ErrorAction SilentlyContinue
     }
     $legacyUninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\chipacabra'

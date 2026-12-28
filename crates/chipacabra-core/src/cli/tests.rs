@@ -167,6 +167,10 @@ fn skips_managed_and_system_locations() {
     assert!(is_ignored_name("opensc-uninstall"));
     assert!(is_ignored_name("cargo-clippy"));
     assert!(is_ignored_name("rustup"));
+    assert!(is_ignored_name("unins000"));
+    assert!(is_ignored_name("uninstaller"));
+    assert!(is_ignored_name("setup-x64"));
+    assert!(is_ignored_name("updater"));
     if cfg!(unix) {
         assert!(is_system_dir(Path::new("/usr/bin")));
         assert!(is_system_dir(Path::new("/Library/Apple/usr/bin")));
@@ -190,6 +194,9 @@ fn skips_managed_and_system_locations() {
         )));
         assert!(!is_scan_dir(Path::new(
             r"C:\Users\me\AppData\Local\Programs\Zed\bin"
+        )));
+        assert!(!is_scan_dir(Path::new(
+            r"C:\Users\me\AppData\Local\Chipacabra\bin"
         )));
         assert!(is_scan_dir(Path::new(r"C:\Users\me\.local\bin")));
         assert!(is_scan_dir(Path::new(r"C:\Users\me\.antigravity\bin")));

@@ -6,6 +6,19 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.25.0 - 2026-12-28
+
+### Features
+- Added `apk` support for Alpine WSL distributions and Alpine Linux hosts: discovery, `apk version -l '<'` update checks, `apk --no-interactive upgrade`/`del` updates and uninstalls, residual cleanup commands, and `apk cache clean` maintenance actions.
+- Expanded unmanaged-application resolution: cargo-installed binaries map to cargo packages while WinGet/rustup duplicates are skipped, built-in GitHub sources cover Kimi Code, chai and fd (including tag-prefix releases), Chipacabra/Edge/AppX packages are recognized as self-managed, removable unmanaged apps gain GUI uninstall actions, and Windows Update rows include version labels for recurring KB entries.
+- Added a scripted TUI demo-video keyframe exporter for the screenshot/video tooling.
+
+### Bug fixes
+- Hardened standalone CLI scanning so uninstallers, installers, updaters, crash helpers and Chipacabra's own files and installation directories are never probed or listed, preventing PATH discovery from launching an uninstaller such as Chipacabra's own.
+- Refused to uninstall the running Chipacabra installation from itself.
+- Moved Windows cache, history, quarantine, logs and the default profile out of the `%LOCALAPPDATA%\chipacabra` install directory into `%LOCALAPPDATA%\chipacabra-cache`, migrating recognized legacy files on first start.
+- Made Windows self-update and `install.ps1` launch the NSIS installer with `/UPDATE`, normalized legacy-path comparison before cleanup, and fixed GUI clippy lints and unmanaged-action coverage.
+
 ## v0.24.7 - 2026-12-28
 
 ### Features

@@ -6,6 +6,19 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.25.0 - 2026-12-28
+
+### 新功能
+- 为 Alpine WSL 发行版和主机上的 Alpine Linux 新增 `apk` 支持：发现、通过 `apk version -l '<'` 检查更新、通过 `apk --no-interactive upgrade`/`del` 更新和卸载、残留清理命令，以及 `apk cache clean` 维护操作。
+- 扩展未管理应用解析：cargo 安装的可执行文件映射到 cargo 包并跳过 WinGet/rustup 重复项；内置 GitHub 源覆盖 Kimi Code、chai 和 fd（支持标签前缀）；Chipacabra/Edge/AppX 包被识别为自管理；可移除的未管理应用在 GUI 中提供卸载操作；Windows Update 为重复 KB 条目显示版本标签。
+- 为截图/视频工具新增脚本化 TUI 演示视频关键帧导出器。
+
+### 修复
+- 加固独立 CLI 扫描：卸载程序、安装程序、更新程序、崩溃辅助程序以及 Chipacabra 自身的文件和安装目录不再被探测或列出，防止 PATH 发现启动卸载程序（例如 Chipacabra 自己的卸载程序）。
+- 拒绝从运行中的 Chipacabra 卸载自身。
+- 将 Windows 缓存、历史、隔离区、日志和默认配置从安装目录 `%LOCALAPPDATA%\chipacabra` 移到 `%LOCALAPPDATA%\chipacabra-cache`，首次启动时自动迁移已知的旧文件。
+- Windows 自更新和 `install.ps1` 使用 `/UPDATE` 启动 NSIS 安装程序，清理前比较规范化路径，并修复 GUI clippy 警告和未管理应用操作覆盖。
+
 ## v0.24.7 - 2026-12-28
 
 ### 新功能

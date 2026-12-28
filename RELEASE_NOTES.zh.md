@@ -2,6 +2,17 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
+## Chipacabra v0.25.0
+
+防止 Chipacabra 通过 PATH 扫描运行或卸载自身，将 Windows 缓存和状态移出安装目录，并新增 Alpine WSL 的 `apk` 支持以及更清晰的未管理应用处理。
+
+### 亮点
+
+- **更安全的 PATH 扫描与自我保护：** 独立 CLI 发现不再探测卸载程序、安装程序、更新程序、崩溃辅助程序，以及名称含 Chipacabra 或位于其安装目录内的文件；也拒绝从运行中的 Chipacabra 卸载自身。Windows 自更新和安装脚本以 `/UPDATE` 模式运行 NSIS 安装程序，旧目录清理会比较规范化路径。
+- **独立的 Windows 缓存目录与迁移：** 状态、历史、隔离区、日志和默认配置已从 `%LOCALAPPDATA%\chipacabra`（与 `%LOCALAPPDATA%\Chipacabra` 应用安装目录冲突）迁移到 `%LOCALAPPDATA%\chipacabra-cache`，首次启动时自动迁移已知现有数据。
+- **Alpine WSL `apk` 支持：** 通过 `apk version -l '<'` 发现和检查 Alpine 发行版，通过 `apk --no-interactive upgrade` 更新、`apk --no-interactive del` 卸载，并提供 `apk cache clean` 清理操作；主机上的 Alpine Linux 由 `linux` 提供器支持。
+- **改进未管理应用解析：** cargo 安装的可执行文件映射到 cargo 包，并跳过 WinGet/rustup 重复项；内置 GitHub 源覆盖 Kimi Code、chai 和 fd（支持标签前缀）；Chipacabra、Edge 和 AppX 包被识别为自管理；可在 GUI 中卸载可移除的未管理应用；Windows Update 为重复 KB 条目显示版本标签。
+
 ## Chipacabra v0.24.7
 
 在应用保持打开期间每天检查一次 Chipacabra 桌面应用与 `cpc` CLI 的更新，不扫描已安装应用。

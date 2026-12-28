@@ -220,7 +220,7 @@ CamelCase, совпадению владельца репозитория с и�
 
 ## Кэш и логи
 
-- Windows: `%LOCALAPPDATA%\chipacabra\`
+- Windows: `%LOCALAPPDATA%\chipacabra-cache\`
 - macOS: `~/Library/Caches/chipacabra/`
 - Linux: `$XDG_CACHE_HOME/chipacabra/` или `~/.cache/chipacabra/`
 

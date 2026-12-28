@@ -275,7 +275,7 @@ fn build_update(row: UpdateRow) -> Option<AppUpdate> {
 }
 
 /// Extracts a dotted version from a parenthesized title segment such as
-/// `(Version 1.469.1.0)` or `(версия 1.469.1.0)`.
+/// `(Version 1.469.1.0)` or `(version 1.469.1.0)`.
 fn title_version(title: &str) -> Option<String> {
     let mut rest = title;
     while let Some(open) = rest.find('(') {

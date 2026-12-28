@@ -5,6 +5,7 @@
 //! `TUI_SCREENSHOT_OUT=/path/to/frames.json cargo test -p chipacabra-cli export_tui_screenshot_frames -- --ignored --nocapture`
 
 mod fixtures;
+mod video;
 
 use std::path::PathBuf;
 

@@ -6,20 +6,20 @@
 > receipts on macOS; XDG desktop entries, Flatpak and Snap on Linux), checks the update
 > sources you already use (`winget`, Roblox Player and Studio via `roblox`, Scoop,
 > Chocolatey, Microsoft Store, language ecosystems (`npm`, `nvm`, `cargo`, `pip`, `pipx`,
-> `gem`, `go`), WSL2 packages via apt/dnf/pacman/zypper plus the same global ecosystems and
-> GitHub Releases, Linux host packages via apt/dnf/pacman/zypper, Flatpak and Snap,
+> `gem`, `go`), WSL2 packages via apt/dnf/pacman/zypper/apk plus the same global ecosystems and
+> GitHub Releases, Linux host packages via apt/dnf/pacman/zypper/apk, Flatpak and Snap,
 > Homebrew, MacPorts, Mac App Store and Sparkle appcasts),
 > verifies every downloaded installer before running it, and applies the updates you select
 > from the CLI (`cpc`), the interactive TUI or the Tauri/Solid desktop GUI. It also removes
 > applications with their leftovers and cleans orphaned uninstall entries and broken
 > shortcuts.
 
-Version: 0.24.7. Last verified: 2026-12-28.
+Version: 0.25.0. Last verified: 2026-12-28.
 
 Key facts:
 
 - Platforms: Windows, macOS and Linux. Linux scans XDG desktop entries, Flatpak, Snap,
-  apt/dnf/pacman/zypper packages, GitHub Releases and language ecosystems.
+  apt/dnf/pacman/zypper/apk packages, GitHub Releases and language ecosystems.
 - CLI: `cpc scan [--json]`, `cpc check`, `cpc upgrade --id <package> | --all`, `cpc tui`,
   `cpc learn <name> [owner/repo] [--asset <substring>] [--silent-args <args>]`, `cpc sync`,
   `cpc auth login|status|logout`, `cpc doctor`, `cpc leftovers`, `cpc orphans`, `cpc undo`,

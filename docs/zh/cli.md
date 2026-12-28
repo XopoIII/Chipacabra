@@ -129,7 +129,7 @@ API 剩余配额和重置时间；`cpc auth logout` 删除已存储的令牌。D
 
 ## 缓存和日志
 
-- Windows：`%LOCALAPPDATA%\chipacabra\`
+- Windows：`%LOCALAPPDATA%\chipacabra-cache\`
 - macOS：`~/Library/Caches/chipacabra/`
 - Linux：`$XDG_CACHE_HOME/chipacabra/` 或 `~/.cache/chipacabra/`
 

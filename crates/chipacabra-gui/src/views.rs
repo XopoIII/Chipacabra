@@ -47,8 +47,7 @@ pub(crate) fn update_key(update: &AppUpdate) -> String {
         .meta
         .ecosystem_target
         .as_deref()
-        .map(|target| format!("@{target}"))
-        .unwrap_or_default();
+        .map_or_default(|target| format!("@{target}"));
     match &update.scope {
         Scope::Host => format!("{}:{}{target}", update.provider, update.package),
         Scope::Wsl { distro } => format!(
@@ -81,8 +80,7 @@ pub(crate) fn up_to_date_as_update(item: &ops::UpToDateApp) -> AppUpdate {
         .app
         .version
         .as_ref()
-        .map(ToString::to_string)
-        .unwrap_or_default();
+        .map_or_default(ToString::to_string);
     AppUpdate {
         app: item.app.clone(),
         package,

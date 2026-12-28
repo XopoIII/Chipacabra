@@ -64,6 +64,11 @@ pub enum UninstallError {
     /// The backend needed to remove the application is not available.
     #[error("uninstall backend is unavailable: {0}")]
     Unavailable(String),
+    /// Chipacabra refused to remove its own running installation.
+    #[error(
+        "refusing to uninstall the running Chipacabra installation from itself; use Windows Settings or the installer"
+    )]
+    SelfUninstall,
 }
 
 /// What an uninstall removed or intentionally left behind.
@@ -306,6 +311,9 @@ fn uninstall_in_with(
     system: &mut dyn System,
     session: &mut Option<crate::quarantine::Session>,
 ) -> Result<UninstallOutcome, UninstallError> {
+    if targets_running_installation(app) {
+        return Err(UninstallError::SelfUninstall);
+    }
     let planned = plan::plan_command(app)?;
     if planned.is_none() && app.source == InstallSource::CliTool {
         let mut outcome = UninstallOutcome::default();
@@ -330,6 +338,44 @@ fn uninstall_in_with(
 
     remove_leftovers(app, env, location.as_deref(), system, &mut outcome, session);
     Ok(outcome)
+}
+
+/// Whether `app` is the running Chipacabra executable or its install directory.
+fn targets_running_installation(app: &InstalledApp) -> bool {
+    let Ok(current) = std::env::current_exe() else {
+        return false;
+    };
+    let current = canonical_or_self(&current);
+    if app
+        .install
+        .executable
+        .as_deref()
+        .is_some_and(|executable| same_path(&canonical_or_self(executable), &current))
+    {
+        return true;
+    }
+    let (Some(location), Some(parent)) = (app.install.location.as_deref(), current.parent()) else {
+        return false;
+    };
+    same_path(&canonical_or_self(location), parent)
+}
+
+/// Canonicalizes `path`, falling back to the original path on error.
+fn canonical_or_self(path: &std::path::Path) -> PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// Compares two paths using platform case rules.
+fn same_path(left: &std::path::Path, right: &std::path::Path) -> bool {
+    #[cfg(windows)]
+    {
+        left.to_string_lossy()
+            .eq_ignore_ascii_case(&right.to_string_lossy())
+    }
+    #[cfg(not(windows))]
+    {
+        left == right
+    }
 }
 
 /// Handles a non-elevated uninstaller result, including the broken-MSI

@@ -224,7 +224,7 @@ path given by `--profile` (default `apps.toml`).
 
 ## Cache and logs
 
-- Windows: `%LOCALAPPDATA%\chipacabra\`
+- Windows: `%LOCALAPPDATA%\chipacabra-cache\`
 - macOS: `~/Library/Caches/chipacabra/`
 - Linux: `$XDG_CACHE_HOME/chipacabra/` or `~/.cache/chipacabra/`
 

@@ -699,6 +699,13 @@ describe("App (Obsidian Minimal)", () => {
     expect(host.textContent).toContain("AmneziaVPN");
     expect(host.querySelector('button[aria-label="Uninstall AmneziaVPN"]')).toBeTruthy();
 
+    // Uninstall an unmanaged application from the Apps list.
+    click(host.querySelector('button[aria-label="Uninstall AmneziaVPN"]'));
+    await flush();
+    expect(invokeMap.plan_uninstall).toHaveBeenCalledWith({ key: "unmanaged:appx:amnezia" });
+    click(byText(host, ".modal-footer button", "Cancel"));
+    await flush();
+
     // The toolbar provider filter includes the no-source group.
     click(host.querySelector('button[aria-label="Filter by provider"]'));
     await flush();

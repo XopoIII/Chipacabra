@@ -1,6 +1,19 @@
 use super::*;
 
 #[test]
+fn refuses_to_uninstall_running_installation() {
+    let root = temp_root("self");
+    let env = env_for(&root);
+    let current = std::env::current_exe().expect("current exe");
+    let parent = current.parent().expect("parent");
+    let entry = app("Chipacabra", Some(parent), None);
+    let error = uninstall_in(&entry, &env, &mut FakeSystem::default())
+        .expect_err("self-uninstall must be refused");
+    assert!(matches!(error, UninstallError::SelfUninstall));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn registry_delete_failure_becomes_a_warning() {
     let root = temp_root("keyfail");
     let env = env_for(&root);

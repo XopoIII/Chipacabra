@@ -13,9 +13,84 @@ pub struct HttpCacheEntry {
     pub body: String,
 }
 
+/// Known cache and state entries left in the legacy Windows cache directory.
+#[cfg(windows)]
+const LEGACY_CACHE_ENTRIES: &[&str] = &[
+    "active-operation.json",
+    "appstore",
+    "apps.toml",
+    "cli-direct",
+    "github",
+    "github-token",
+    "gui-settings.json",
+    "history.json",
+    "icons",
+    "journals",
+    "last-check.json",
+    "logs",
+    "osv.json",
+    "profile-sync",
+    "profile-sync-gist",
+    "quarantine",
+    "sparkle",
+    "trust.json",
+];
+
 /// The directory where chipacabra keeps machine-local cache files.
 pub fn cache_dir() -> PathBuf {
+    #[cfg(windows)]
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        return PathBuf::from(local).join("chipacabra-cache");
+    }
     platform_cache_dir().join("chipacabra")
+}
+
+/// Moves state out of the old Windows cache location shared with the NSIS
+/// installation directory.
+///
+/// Older Windows builds stored cache, history, quarantine and the default
+/// profile in `%LOCALAPPDATA%\chipacabra`, which is the same directory as the
+/// desktop app installation (`%LOCALAPPDATA%\Chipacabra`). Only recognized
+/// cache entries are moved; application binaries and the uninstaller stay put.
+pub fn migrate_legacy_location() {
+    #[cfg(windows)]
+    {
+        let Some(legacy) = legacy_cache_dir() else {
+            return;
+        };
+        let destination = cache_dir();
+        if destination
+            .read_dir()
+            .is_ok_and(|mut entries| entries.next().is_some())
+            || !legacy.is_dir()
+        {
+            return;
+        }
+        let mut prepared = false;
+        for name in LEGACY_CACHE_ENTRIES {
+            let source = legacy.join(name);
+            if !source.exists() {
+                continue;
+            }
+            if !prepared {
+                if std::fs::create_dir_all(&destination).is_err() {
+                    return;
+                }
+                prepared = true;
+            }
+            let target = destination.join(name);
+            if target.exists() {
+                continue;
+            }
+            let _ = std::fs::rename(&source, &target);
+        }
+    }
+}
+
+/// Legacy Windows cache directory inside the per-user installation folder.
+#[cfg(windows)]
+fn legacy_cache_dir() -> Option<PathBuf> {
+    std::env::var_os("LOCALAPPDATA").map(|local| PathBuf::from(local).join("chipacabra"))
 }
 
 /// Reads a cache entry; a missing or unreadable file is simply a miss.

@@ -7,10 +7,10 @@
 //! Dock icon directly in `dock_icon`.
 
 use chipacabra_core::brand::IconColor;
-#[cfg(any(windows, target_os = "linux"))]
-use chipacabra_core::brand::{BadgeLayout, render_badge_rgba};
 #[cfg(windows)]
 use chipacabra_core::brand::RenderMode;
+#[cfg(any(windows, target_os = "linux"))]
+use chipacabra_core::brand::{BadgeLayout, render_badge_rgba};
 
 /// PNG sizes embedded in the generated Windows shortcut `.ico`.
 #[cfg(windows)]
@@ -70,9 +70,7 @@ fn shortcut_icon_path(color: IconColor, dark_surface: bool) -> std::path::PathBu
         "color"
     };
     let file = format!("shortcut-{}-{suffix}.ico", color.as_str());
-    chipacabra_core::cache::cache_dir()
-        .join("icons")
-        .join(file)
+    chipacabra_core::cache::cache_dir().join("icons").join(file)
 }
 
 /// Existing Chipacabra shortcuts in Start Menu and Desktop locations.
@@ -83,9 +81,7 @@ fn shortcut_paths() -> Vec<std::path::PathBuf> {
     let mut paths = Vec::new();
     if let Some(appdata) = std::env::var_os("APPDATA") {
         let appdata = PathBuf::from(appdata);
-        paths.push(
-            appdata.join("Microsoft/Windows/Start Menu/Programs/Chipacabra.lnk"),
-        );
+        paths.push(appdata.join("Microsoft/Windows/Start Menu/Programs/Chipacabra.lnk"));
         paths.push(
             appdata.join(
                 "Microsoft/Internet Explorer/Quick Launch/User Pinned/TaskBar/Chipacabra.lnk",
@@ -190,9 +186,7 @@ fn apply_linux(color: IconColor, dark_surface: bool) {
 
     let data_home = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
-        });
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")));
     let Some(data_home) = data_home else {
         return;
     };
@@ -232,7 +226,11 @@ mod tests {
         let png_signature = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
         assert_eq!(&ico[6 + 16 * 6..6 + 16 * 6 + 8], &png_signature);
 
-        let rgba = render_badge_rgba(32, BadgeLayout::Standard, IconColor::Mint.resolve_badge(true));
+        let rgba = render_badge_rgba(
+            32,
+            BadgeLayout::Standard,
+            IconColor::Mint.resolve_badge(true),
+        );
         assert_eq!(rgba[3], 0);
     }
 }

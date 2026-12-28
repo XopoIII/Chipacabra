@@ -2,6 +2,17 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.25.0
+
+Prevents Chipacabra from running or uninstalling itself through PATH probing, separates Windows cache and state from the installation directory, and adds Alpine WSL `apk` support plus clearer unmanaged-app handling.
+
+### Highlights
+
+- **Safer PATH scanning and self-protection:** standalone CLI discovery no longer probes uninstallers, installers, updaters, crash helpers, or anything named after Chipacabra or inside its installation directory, and uninstalling the running Chipacabra from itself is refused. Windows self-update and the install script run the NSIS installer in `/UPDATE` mode, and legacy cleanup compares normalized paths before touching old directories.
+- **Separate Windows cache directory with migration:** state, history, quarantine, logs and the default profile moved from `%LOCALAPPDATA%\chipacabra` (which collided with the `%LOCALAPPDATA%\Chipacabra` app installation directory) to `%LOCALAPPDATA%\chipacabra-cache`, migrating recognized existing entries on first start.
+- **Alpine WSL `apk` support:** Alpine distributions are discovered and checked with `apk version -l '<'`, updated with `apk --no-interactive upgrade`, uninstalled with `apk --no-interactive del`, and get `apk cache clean` cleanup actions; host Alpine Linux is covered by the `linux` provider.
+- **Better unmanaged-app resolution:** cargo-installed binaries map to cargo packages while WinGet/rustup duplicates are skipped; built-in GitHub sources cover Kimi Code, chai and fd (including tag-prefix releases); Chipacabra, Edge and AppX packages are recognized as self-managed; removable unmanaged apps have uninstall actions in the GUI; Windows Update shows version labels for recurring KB entries.
+
 ## Chipacabra v0.24.7
 
 Checks for Chipacabra desktop and `cpc` CLI updates once a day while the app stays open, without rescanning installed applications.

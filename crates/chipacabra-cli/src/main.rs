@@ -309,6 +309,7 @@ fn run_upgrade(
 #[expect(clippy::too_many_lines, reason = "top-level command dispatch")]
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    chipacabra_core::cache::migrate_legacy_location();
     chipacabra_core::quarantine::prune_defaults();
 
     match cli.command {

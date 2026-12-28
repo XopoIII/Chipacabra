@@ -7,6 +7,7 @@
 
 mod known;
 mod probe;
+mod safety;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -15,6 +16,7 @@ use crate::model::{AppMeta, EntryId, InstallInfo, InstallSource, InstalledApp, R
 use crate::process_env;
 
 use probe::probe_version;
+use safety::{is_ignored_name, is_own_path};
 
 /// Known CLI display names paired with their GitHub release repositories
 /// and optional release tag prefixes.
@@ -87,6 +89,7 @@ fn scan_dirs(dirs: &[PathBuf]) -> Vec<InstalledApp> {
             }
             let real = canonical_path(&path);
             if is_managed_path(&real)
+                || is_own_path(&real)
                 || is_npm_shim(&path)
                 || is_ruby_gem_binstub(&real)
                 || managed_cargo_bins.contains(&normalized_path(&real))
@@ -199,44 +202,6 @@ fn file_stem(path: &Path) -> Option<String> {
     (!stem.is_empty()).then_some(stem)
 }
 
-/// Names chipacabra itself, internal helpers, backups or OS placeholders should not list.
-fn is_ignored_name(stem: &str) -> bool {
-    let lower = stem.to_ascii_lowercase();
-    matches!(
-        lower.as_str(),
-        "cpc"
-            | "chipacabra"
-            | "chipacabra-gui"
-            | "uninstall"
-            | "node"
-            | "npm"
-            | "npx"
-            | "corepack"
-            | "codex-code-mode-host"
-            | "opensc-uninstall"
-            // Rust toolchain proxies; managed by rustup, not standalone tools.
-            | "cargo"
-            | "cargo-clippy"
-            | "cargo-fmt"
-            | "cargo-miri"
-            | "clippy-driver"
-            | "rls"
-            | "rust-analyzer"
-            | "rust-gdb"
-            | "rust-gdbgui"
-            | "rust-lldb"
-            | "rustc"
-            | "rustdoc"
-            | "rustfmt"
-            | "rustup"
-    ) || lower.starts_with('.')
-        || Path::new(&lower)
-            .extension()
-            .and_then(|ext| ext.to_str())
-            .is_some_and(|ext| matches!(ext, "previous" | "bak" | "old"))
-        || lower.ends_with("-uninstall")
-}
-
 /// Whether `path` is an executable file candidate for CLI inventory.
 fn is_candidate(path: &Path) -> bool {
     let Ok(metadata) = std::fs::metadata(path) else {
@@ -269,7 +234,7 @@ fn is_candidate(path: &Path) -> bool {
 /// bin directories and Microsoft Store execution aliases are skipped so the
 /// scanner never probes system utilities or launches GUI programs.
 fn is_scan_dir(dir: &Path) -> bool {
-    if is_system_dir(dir) || is_managed_path(dir) {
+    if is_own_path(dir) || is_system_dir(dir) || is_managed_path(dir) {
         return false;
     }
     let text = dir.to_string_lossy().replace('\\', "/");

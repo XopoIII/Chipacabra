@@ -106,10 +106,7 @@ fn default_profile_path() -> PathBuf {
 /// Default profile location when no local `apps.toml` exists.
 #[cfg(windows)]
 fn default_profile_path() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA").map_or_else(
-        || PathBuf::from("apps.toml"),
-        |local| PathBuf::from(local).join("chipacabra").join("apps.toml"),
-    )
+    chipacabra_core::cache::cache_dir().join("apps.toml")
 }
 
 /// Default profile location when no local `apps.toml` exists.
@@ -187,6 +184,7 @@ fn main() {
     if let Some(code) = helper::maybe_run_helper() {
         std::process::exit(code);
     }
+    chipacabra_core::cache::migrate_legacy_location();
     if let Err(error) = run() {
         eprintln!("chipacabra-gui: {error}");
         std::process::exit(1);

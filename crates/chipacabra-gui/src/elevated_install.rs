@@ -50,8 +50,7 @@ pub(crate) fn install_elevated(
     }
     let log_path = log
         .as_ref()
-        .map(|log| log.path().display().to_string())
-        .unwrap_or_default();
+        .map_or_default(|log| log.path().display().to_string());
     let started_at = chipacabra_core::state::now_unix();
     let events_path = dir.join("events.jsonl");
     let heartbeat_path = dir.join("heartbeat.txt");

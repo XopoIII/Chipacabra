@@ -254,7 +254,7 @@ fn install_windows_nsis(bytes: &[u8]) -> Result<(), SelfUpdateError> {
         .map_err(|error| SelfUpdateError::Io(format!("cannot write installer: {error}")));
     let outcome = write_res.and_then(|()| {
         let status = std::process::Command::new(&installer)
-            .arg("/S")
+            .args(["/S", "/UPDATE"])
             .creation_flags(CREATE_NO_WINDOW)
             .status()
             .map_err(|error| SelfUpdateError::Replace(format!("cannot run installer: {error}")))?;
