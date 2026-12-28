@@ -62,9 +62,9 @@ pub(super) fn spawn_check_wsl(profile_path: PathBuf, tx: Sender<WorkerEvent>) {
 }
 
 /// Spawns background environment diagnostics (`cpc doctor`).
-pub(super) fn spawn_doctor(tx: Sender<WorkerEvent>) {
+pub(super) fn spawn_doctor(profile_path: PathBuf, tx: Sender<WorkerEvent>) {
     thread::spawn(move || {
-        let checks = chipacabra_app::diagnostics::doctor_checks();
+        let checks = chipacabra_app::diagnostics::doctor_checks(Some(&profile_path));
         let _ = tx.send(WorkerEvent::DoctorLoaded(checks));
     });
 }

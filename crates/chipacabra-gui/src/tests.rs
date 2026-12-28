@@ -1,4 +1,4 @@
-use super::{AppState, CheckView, UpdateView, resolve_profile, resolve_profile_with, update_key};
+use super::{AppState, CheckView, UpdateView, resolve_profile, update_key};
 use crate::install::{InstallEvent, InstallProgress, InstallResult, install_with};
 use crate::removal::UninstallSummary;
 use chipacabra_core::config::Profile;
@@ -46,31 +46,16 @@ fn wsl_update(name: &str, distro: &str, package: &str) -> AppUpdate {
 }
 
 #[test]
-fn resolves_default_and_explicit_profile_paths() {
-    let empty = std::env::temp_dir().join("chipacabra-missing-profile-dir");
-    let fallback = PathBuf::from("fallback/apps.toml");
-    assert_eq!(resolve_profile_with(None, &empty, &fallback), fallback);
-    assert_eq!(
-        resolve_profile_with(Some(String::from("custom.toml")), &empty, &fallback),
-        PathBuf::from("custom.toml")
-    );
+fn resolves_explicit_and_default_profile_paths() {
     assert_eq!(
         resolve_profile(Some(String::from("custom.toml"))),
         PathBuf::from("custom.toml")
     );
-}
-
-#[test]
-fn prefers_a_local_apps_toml_in_the_current_directory() {
-    let dir = std::env::temp_dir().join(format!("chipacabra-profile-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("temp dir creates");
-    std::fs::write(dir.join("apps.toml"), "").expect("local profile writes");
-    let fallback = PathBuf::from("fallback/apps.toml");
+    let default = resolve_profile(None);
     assert_eq!(
-        resolve_profile_with(None, &dir, &fallback),
-        dir.join("apps.toml")
+        default.file_name().and_then(|name| name.to_str()),
+        Some("apps.toml")
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

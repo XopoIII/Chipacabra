@@ -6,14 +6,17 @@ use chipacabra_core::config::Profile;
 
 use crate::error::{AppError, AppResult};
 
-/// Loads a profile, treating a missing file as an empty profile.
+/// Loads a profile with `apps.d` drop-ins, treating a missing main file as empty.
 pub fn load(profile_path: &Path) -> AppResult<Profile> {
-    Profile::load_or_default(profile_path).map_err(AppError::from)
+    Profile::load_or_default_merged(profile_path).map_err(AppError::from)
 }
 
-/// Loads a profile and refuses to continue if it does not exist.
+/// Loads an existing profile with its drop-ins, failing when the main file is missing.
 pub fn load_existing(profile_path: &Path) -> AppResult<Profile> {
-    Profile::load(profile_path).map_err(AppError::from)
+    if !profile_path.exists() {
+        return Profile::load(profile_path).map_err(AppError::from);
+    }
+    Profile::load_merged(profile_path).map_err(AppError::from)
 }
 
 /// Saves a profile to disk.

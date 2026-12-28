@@ -308,6 +308,6 @@ fn diagnostics_and_settings_validate_inputs() {
     assert!(error.is_err());
     let report = crate::DoctorFixReport::default();
     assert_eq!(report.fixed, Vec::<String>::new());
-    let checks = crate::diagnostics::doctor_checks();
+    let checks = crate::diagnostics::doctor_checks(None);
     assert_ne!(checks, Vec::new());
 }

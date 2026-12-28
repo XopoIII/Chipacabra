@@ -63,7 +63,7 @@ impl App {
                 worker::spawn_check_wsl(self.profile_path.clone(), self.tx.clone());
             }
             if self.doctor_checks.is_empty() {
-                worker::spawn_doctor(self.tx.clone());
+                worker::spawn_doctor(self.profile_path.clone(), self.tx.clone());
             }
         }
     }

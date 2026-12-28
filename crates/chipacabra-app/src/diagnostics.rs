@@ -10,9 +10,13 @@ use crate::context::OperationContext;
 use crate::error::AppResult;
 use crate::types::DoctorFixReport;
 
-/// Runs all environment diagnostics.
-pub fn doctor_checks() -> Vec<Check> {
-    doctor::inspect()
+/// Runs all environment diagnostics for an explicit or resolved profile path.
+pub fn doctor_checks(profile_path: Option<&Path>) -> Vec<Check> {
+    if let Some(path) = profile_path {
+        return doctor::inspect(path);
+    }
+    let resolved = chipacabra_core::config::resolve_profile(None);
+    doctor::inspect(&resolved.path)
 }
 
 /// Applies safe automatic fixes for warning/failing checks.
@@ -22,14 +26,14 @@ pub fn doctor_fix(profile_path: &Path, context: &OperationContext) -> AppResult<
 
 /// Applies doctor fixes inside an active cancellation scope.
 fn doctor_fix_scoped(profile_path: &Path) -> AppResult<DoctorFixReport> {
-    let initial = doctor::inspect();
+    let initial = doctor::inspect(profile_path);
     let mut report = DoctorFixReport::default();
     for check in &initial {
         if check.status != "ok" {
             apply_fix(check, profile_path, &mut report);
         }
     }
-    report.checks = doctor::inspect();
+    report.checks = doctor::inspect(profile_path);
     Ok(report)
 }
 

@@ -22,9 +22,11 @@ use clap::{CommandFactory, Parser, Subcommand};
 #[derive(Debug, Parser)]
 #[command(name = "cpc", version, about)]
 struct Cli {
-    /// Profile file with per-application rules.
-    #[arg(long, global = true, default_value = "apps.toml")]
-    profile: std::path::PathBuf,
+    /// Profile file with per-application rules. Defaults to `./apps.toml` when
+    /// it exists, otherwise `$XDG_CONFIG_HOME/chipacabra/apps.toml` or
+    /// `~/.config/chipacabra/apps.toml`; `apps.d/*.toml` next to it are merged.
+    #[arg(long, global = true)]
+    profile: Option<std::path::PathBuf>,
     /// Subcommand to run.
     #[command(subcommand)]
     command: Option<Command>,
@@ -334,15 +336,17 @@ fn run_upgrade(
 #[expect(clippy::too_many_lines, reason = "top-level command dispatch")]
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    let resolved = chipacabra_core::config::resolve_profile(cli.profile.as_deref());
+    let profile = resolved.path;
     chipacabra_core::cache::migrate_legacy_location();
     chipacabra_core::quarantine::prune_defaults();
 
     match cli.command {
-        Some(Command::Scan { json, unmanaged }) => commands::scan(json, unmanaged, &cli.profile)?,
-        Some(Command::Check { filter, json }) => commands::check(&cli.profile, &filter, json)?,
-        Some(Command::Show { package, json }) => commands::show(&cli.profile, &package, json)?,
-        Some(Command::Skip { package }) => commands::skip(&cli.profile, &package)?,
-        Some(Command::Unskip { package }) => commands::unskip(&cli.profile, &package)?,
+        Some(Command::Scan { json, unmanaged }) => commands::scan(json, unmanaged, &profile)?,
+        Some(Command::Check { filter, json }) => commands::check(&profile, &filter, json)?,
+        Some(Command::Show { package, json }) => commands::show(&profile, &package, json)?,
+        Some(Command::Skip { package }) => commands::skip(&profile, &package)?,
+        Some(Command::Unskip { package }) => commands::unskip(&profile, &package)?,
         Some(Command::Upgrade {
             id,
             all,
@@ -357,7 +361,7 @@ fn main() -> Result<()> {
             allow_publisher_change,
             allow_weaker_evidence,
         }) => run_upgrade(
-            &cli.profile,
+            &profile,
             upgrade_cmd::UpgradeOptions {
                 id: id.as_deref(),
                 all,
@@ -389,7 +393,7 @@ fn main() -> Result<()> {
             },
             json,
         })?,
-        Some(Command::Auto { mode }) => commands::auto_mode(&cli.profile, &mode)?,
+        Some(Command::Auto { mode }) => commands::auto_mode(&profile, &mode)?,
         Some(Command::Auth { action }) => match action {
             AuthAction::Login { token_stdin } => auth_cmds::login(token_stdin)?,
             AuthAction::Status => auth_cmds::status()?,
@@ -397,9 +401,9 @@ fn main() -> Result<()> {
         },
         Some(Command::Doctor { fix, json }) => {
             if fix {
-                actions_cmds::run_doctor_fix(&cli.profile, json)?;
+                actions_cmds::run_doctor_fix(&profile, json)?;
             } else {
-                tools::run_doctor(json)?;
+                tools::run_doctor(&profile, json)?;
             }
         }
         Some(Command::Leftovers { json }) => tools::list_leftovers(json)?,
@@ -443,12 +447,12 @@ fn main() -> Result<()> {
             dry_run,
             yes,
             json,
-        }) => actions_cmds::run_uninstall(&cli.profile, &target, &leftovers, dry_run, yes, json)?,
+        }) => actions_cmds::run_uninstall(&profile, &target, &leftovers, dry_run, yes, json)?,
         Some(Command::Orphans { json }) => tools::list_orphans(json)?,
         Some(Command::Quarantine { json }) => actions_cmds::run_quarantine(json)?,
         Some(Command::Undo { id }) => tools::run_undo(id)?,
         Some(Command::History { json }) => tools::run_history(json)?,
-        Some(Command::Schedule { action }) => tools::schedule(&cli.profile, action)?,
+        Some(Command::Schedule { action }) => tools::schedule(&profile, action)?,
         Some(Command::Storage {
             path,
             limit,
@@ -456,21 +460,21 @@ fn main() -> Result<()> {
             json,
         }) => tools::run_storage(path.as_deref(), limit, files, json)?,
         Some(Command::Tui) => {
-            let sync_error = chipacabra_core::gist_sync::auto_sync(&cli.profile)
+            let sync_error = chipacabra_core::gist_sync::auto_sync(&profile)
                 .err()
                 .map(|error| error.to_string());
-            let profile = Profile::load_or_default(&cli.profile)?;
-            tui::run(&cli.profile, profile, sync_error)?;
+            let loaded = Profile::load_or_default_merged(&profile)?;
+            tui::run(&profile, loaded, sync_error)?;
         }
         Some(Command::Sync { remote, gist, id }) => {
-            profile_cmds::sync_profile(&cli.profile, remote, gist, id)?;
+            profile_cmds::sync_profile(&profile, remote, gist, id)?;
         }
         Some(Command::Learn {
             name,
             repo,
             asset,
             silent_args,
-        }) => profile_cmds::learn(&cli.profile, name, repo, asset, silent_args)?,
+        }) => profile_cmds::learn(&profile, name, repo, asset, silent_args)?,
         None => {
             tools::print_brand_banner("Personal-first software updater");
             println!();

@@ -33,7 +33,7 @@ pub(crate) fn upgrade(profile_path: &Path, options: UpgradeOptions<'_>) -> Resul
     if !options.all && !options.auto && options.id.is_none() {
         bail!("pass --id <package>, --all or --auto");
     }
-    let profile = Profile::load_or_default(profile_path)?;
+    let profile = Profile::load_or_default_merged(profile_path)?;
     let context = OperationContext::new();
     let results = chipacabra_app::updates::check_silent(profile_path, CheckMode::All, &context)?;
     for error in &results.errors {

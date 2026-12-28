@@ -3,9 +3,12 @@
 English · [Russian](ru/profile.md) · [Chinese](zh/profile.md)
 
 The profile is machine-local state: it lists explicit rules for applications and is
-never committed to the repository. It lives at `apps.toml` in the current directory or
-at the path passed with `--profile`. The GUI reads a local `apps.toml` when one exists,
-otherwise `~/Library/Application Support/dev.chipacabra.gui/apps.toml` on macOS.
+never committed to the repository. The default profile is resolved in this order: the
+path passed with `--profile`, an existing `apps.toml` in the current directory, then
+`$XDG_CONFIG_HOME/chipacabra/apps.toml` or `~/.config/chipacabra/apps.toml` (plus a
+relative `XDG_CONFIG_HOME` is ignored, as in the XDG base directory spec). This applies
+on Windows, macOS and Linux; the GUI uses the same order. Drop-in files in
+`apps.d/*.toml` next to the active profile are merged into it.
 
 A profile pulled from someone else's repository is executable input: treat it like code.
 
@@ -65,6 +68,28 @@ sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 A rule is identified by `name` + `provider` + `distro`; saving the same combination
 replaces the rule. An example profile with comments is in
 [`configs/apps.example.toml`](../configs/apps.example.toml).
+
+## Discovery, drop-ins and variables
+
+- Drop-ins live in `apps.d/*.toml` next to the active profile (for example
+  `~/.config/chipacabra/apps.d/` for the default profile, or `./apps.d/` for a local
+  `apps.toml`). Files are read in ascending filename order after the main profile.
+- When a rule with the same `name` + `provider` + `distro` appears in more than one
+  file, the first definition wins (the main profile first, then the earliest drop-in
+  filename) and the later definition is ignored. `[policy]` fields merge field by
+  field; on conflicting values the first definition wins. Conflicts are never silent:
+  `cpc doctor` lists the files and the ignored definition.
+- Only regular `*.toml` files are loaded. Hidden files, subdirectories and other
+  extensions in `apps.d` are ignored and reported by `cpc doctor`, together with the
+  resolved profile path and the ordered list of loaded files.
+- String values in the main profile and drop-ins may reference environment variables
+  as `${NAME}` (for example `asset = "${CHIPACABRA_ASSET}"` or
+  `silent_args = "/D=${INSTALL_DIR}"`). Expansion is single-pass; an unset variable or
+  malformed `${...}` fails with the variable, field path (for example `apps[0].id`) and
+  file path. Other `$` text is kept literally.
+- Commands that modify rules (`cpc learn`, `skip`/`unskip` and GUI/TUI actions) save
+  the main profile file; drop-in files are never rewritten. `cpc sync` synchronises the
+  main profile only, so drop-ins stay machine-local.
 
 ## Automatic update policy
 

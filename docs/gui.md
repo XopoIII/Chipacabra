@@ -161,8 +161,9 @@ npm run test:coverage
   window; its menu has **Open Chipacabra**, **Check for updates** and **Quit Chipacabra**.
   Closing the window hides it to the tray instead of quitting; use **Quit Chipacabra** in
   the tray menu to exit.
-- The profile is read from a local `apps.toml` when one exists, otherwise from
-  `~/Library/Application Support/dev.chipacabra.gui/apps.toml` on macOS.
+- The profile follows the same discovery order as the CLI: explicit path, an existing
+  local `apps.toml`, then `$XDG_CONFIG_HOME/chipacabra/apps.toml` or
+  `~/.config/chipacabra/apps.toml`; `apps.d/*.toml` drop-ins next to it are merged.
 
 ## WSL section
 

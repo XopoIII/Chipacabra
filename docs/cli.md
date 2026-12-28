@@ -12,8 +12,12 @@ cleanup, removal, diagnostics and settings work the same way in the CLI, TUI and
 cpc [--profile <path>] <command>
 ```
 
-`--profile` is global and defaults to `apps.toml` in the current directory. A missing
-profile file is treated as an empty profile.
+`--profile` is global. Without it, an existing `apps.toml` in the current directory is
+used (backward compatible); otherwise the default is
+`$XDG_CONFIG_HOME/chipacabra/apps.toml` or `~/.config/chipacabra/apps.toml` on every
+platform. A missing main file is treated as an empty profile, and `apps.d/*.toml`
+drop-ins next to the profile are merged in deterministic order with conflict
+diagnostics; see [Profile](profile.md#discovery-drop-ins-and-variables).
 
 | Command | What it does |
 | --- | --- |
@@ -30,7 +34,7 @@ profile file is treated as an empty profile.
 | `cpc self-update [--check] [--yes] [--json]` | Checks the signed release manifest for a newer `cpc` (Windows, macOS and Linux), downloads the CLI archive, verifies its SHA-256 and Minisign signature and atomically replaces the running binary. `--check` only reports availability and exits 10 when an update exists; non-interactive installs require `--yes`; development builds are refused. |
 | `cpc auto [--mode notify\|auto]` | Unattended scheduled entry point: saves the snapshot, then notifies about available updates (`notify`, default) or installs allowlisted ones and notifies the result (`auto`). |
 | `cpc auth login [--token-stdin]` / `status` / `logout` | Signs in with GitHub Device Flow or a personal access token from stdin, shows the account and API quota, or removes the stored token. |
-| `cpc doctor [--fix] [--json]` | Checks provider tools, GitHub account, cache, last snapshot and scheduler. `--fix` applies safe automatic fixes (cache directory, default notification schedule, follow-up check, macOS `mas`). Exits 1 when a check fails. |
+| `cpc doctor [--fix] [--json]` | Checks the resolved profile path and loaded/ignored/conflicting profile files, provider tools, GitHub account, cache, last snapshot and scheduler. `--fix` applies safe automatic fixes (cache directory, default notification schedule, follow-up check, macOS `mas`). Exits 1 when a check fails. |
 | `cpc leftovers [--json]` | Scans and prints cleanup leftovers without provider checks: name, kind, risk, size, reason and id. `--json` prints the full JSON array. |
 | `cpc clean [--id <id>]... [--all] [--include-review] [--dry-run] [--yes] [--json]` (alias `cleanup`) | Shows a leftover cleanup plan and moves selected items to quarantine after confirmation. Without a selection it prints the plan; `--all` selects safe items, `--include-review` adds review-risk items; explicit `--id` may select any item, including risky ones, after confirmation. Risky items (orphan folders containing documents, databases, keys or executables) are never selected by `--all`. A failed quarantine keeps the item in place. Non-interactive terminals require `--yes`. |
 | `cpc maintenance [--provider <p>]... [--only <id>]... [--exclude <id>]... [--dry-run] [--yes] [--json]` | Previews and runs source cache cleanup actions (`brew.cleanup`, `npm.cache`, `storage.*`, `chipacabra.logs`, `linux.*`, `flatpak.unused`, WSL caches and others). `--id <id>` remains an alias for `--only`. Without `--provider` all known providers are previewed. |
@@ -261,7 +265,8 @@ GitHub URL or `owner/repo`.
 directly; trailing slashes, `.git`, release URLs and `github.com/...` links are accepted.
 Learning an existing rule merges into it: an omitted `--asset` or `--silent-args` keeps
 the old value, while `pin` and `sha256` are always preserved. The profile is saved to the
-path given by `--profile` (default `apps.toml`).
+main profile path (explicit `--profile`, local `./apps.toml`, or the XDG default; drop-in
+files are not rewritten).
 
 ## Cache and logs
 

@@ -44,7 +44,7 @@ impl App {
             last_report: None,
         });
         if self.doctor_checks.is_empty() && self.workers_enabled() {
-            worker::spawn_doctor(self.tx.clone());
+            worker::spawn_doctor(self.profile_path.clone(), self.tx.clone());
         }
     }
 
@@ -68,7 +68,7 @@ impl App {
             }
             KeyCode::Char('r') => {
                 if self.workers_enabled() {
-                    worker::spawn_doctor(self.tx.clone());
+                    worker::spawn_doctor(self.profile_path.clone(), self.tx.clone());
                     self.set_status("rechecking environment diagnostics...");
                 }
             }

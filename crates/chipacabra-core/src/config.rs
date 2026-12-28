@@ -13,6 +13,13 @@ use crate::model::{AppUpdate, Scope};
 use crate::scan::normalize;
 use crate::version::AppVersion;
 
+mod discovery;
+
+pub use discovery::{
+    DROPIN_DIR_NAME, IgnoredEntry, MergeConflict, ProfileDiagnostics, ProfileOrigin,
+    ResolvedProfile, dropin_dir, inspect_profile, resolve_profile, resolve_profile_with,
+};
+
 /// A personal profile: which applications to track and how.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Profile {
@@ -143,6 +150,30 @@ pub enum ProfileError {
     /// The profile could not be serialized.
     #[error("cannot serialize profile: {0}")]
     Serialize(#[from] toml::ser::Error),
+    /// A profile file could not be expanded or parsed.
+    #[error("cannot load profile {path}: {message}")]
+    File {
+        /// Path of the failing file.
+        path: String,
+        /// Underlying error description.
+        message: String,
+    },
+    /// A `${NAME}` reference uses a variable that is not set.
+    #[error("undefined environment variable {variable} in {context}")]
+    UndefinedEnv {
+        /// Missing variable name.
+        variable: String,
+        /// Profile field containing the reference.
+        context: String,
+    },
+    /// A `${NAME}` reference is malformed.
+    #[error("invalid environment expansion in {context}: {message}")]
+    EnvSyntax {
+        /// Profile field containing the reference.
+        context: String,
+        /// What is wrong with the reference.
+        message: String,
+    },
 }
 
 impl Profile {
@@ -155,7 +186,7 @@ impl Profile {
             path: path.display().to_string(),
             source,
         })?;
-        Ok(toml::from_str(&text)?)
+        discovery::parse_profile_text(&text, &|name| std::env::var(name).ok())
     }
 
     /// Loads a profile, treating a missing file as an empty one.
@@ -175,6 +206,15 @@ impl Profile {
     /// # Errors
     /// Returns [`ProfileError`] when the profile cannot be serialized or written.
     pub fn save(&self, path: &Path) -> Result<(), ProfileError> {
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            std::fs::create_dir_all(parent).map_err(|source| ProfileError::Save {
+                path: path.display().to_string(),
+                source,
+            })?;
+        }
         let text = toml::to_string_pretty(self)?;
         std::fs::write(path, text).map_err(|source| ProfileError::Save {
             path: path.display().to_string(),

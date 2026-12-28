@@ -78,7 +78,7 @@ fn learn_with_sync(
     silent_args: Option<String>,
     sync_profile: bool,
 ) -> Result<()> {
-    let mut profile = Profile::load_or_default(profile_path)?;
+    let mut profile = Profile::load_or_default_merged(profile_path)?;
     let apps = chipacabra_core::scan::installed_apps();
     match ops::learn_github(
         &mut profile,

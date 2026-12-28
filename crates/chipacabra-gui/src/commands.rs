@@ -111,7 +111,7 @@ pub(crate) async fn skip_update(
             .cloned()
             .ok_or_else(|| "update is no longer available; run a check again".to_owned())?
     };
-    let mut profile = Profile::load_or_default(&path).map_err(|error| error.to_string())?;
+    let mut profile = Profile::load_or_default_merged(&path).map_err(|error| error.to_string())?;
     profile.skip_update(&update);
     profile.save(&path).map_err(|error| error.to_string())?;
     let _ = chipacabra_core::gist_sync::auto_sync(&path);
@@ -154,7 +154,7 @@ pub(crate) async fn unskip_update(
             .cloned()
             .ok_or_else(|| "skipped update is no longer available; run a check again".to_owned())?
     };
-    let mut profile = Profile::load_or_default(&path).map_err(|error| error.to_string())?;
+    let mut profile = Profile::load_or_default_merged(&path).map_err(|error| error.to_string())?;
     if !profile.unskip_update(&update) {
         return Err("skipped version was not found in the profile".to_owned());
     }
@@ -244,7 +244,7 @@ pub(crate) fn system_locale() -> Option<String> {
 #[tauri::command]
 pub(crate) async fn doctor_checks() -> Result<Vec<crate::messages::DoctorCheckView>, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        chipacabra_app::diagnostics::doctor_checks()
+        chipacabra_app::diagnostics::doctor_checks(None)
             .iter()
             .map(crate::messages::doctor_check_view)
             .collect()
@@ -286,7 +286,7 @@ pub(crate) async fn learn_app(
     let app_name = name.clone();
     let (repo, update, skipped_update, up_to_date, check_error) =
         tauri::async_runtime::spawn_blocking(move || {
-            let mut profile = Profile::load_or_default(&path).map_err(|error| error.to_string())?;
+            let mut profile = Profile::load_or_default_merged(&path).map_err(|error| error.to_string())?;
             let apps = chipacabra_core::scan::installed_apps();
             let result = ops::learn_github(
                 &mut profile,
@@ -387,7 +387,7 @@ pub(crate) async fn learn_package_app(
     let app_name = name.clone();
     let (saved_id, provider_name, update, skipped_update, up_to_date, check_error) =
         tauri::async_runtime::spawn_blocking(move || {
-            let mut profile = Profile::load_or_default(&path).map_err(|error| error.to_string())?;
+            let mut profile = Profile::load_or_default_merged(&path).map_err(|error| error.to_string())?;
             let apps = chipacabra_core::scan::installed_apps();
             let saved_id = ops::learn_package(&mut profile, &name, &provider, &id)
                 .map_err(|error| error.to_string())?;

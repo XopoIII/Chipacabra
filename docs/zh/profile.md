@@ -2,7 +2,7 @@
 
 [English](../profile.md) · [Русский](../ru/profile.md) · 简体中文
 
-配置文件是本机状态：它列出应用的显式规则，永远不会提交到仓库。它位于当前目录的 `apps.toml`，或 `--profile` 指定的路径。GUI 会优先读取本地 `apps.toml`，否则在 macOS 上读取 `~/Library/Application Support/dev.chipacabra.gui/apps.toml`。
+配置文件是本机状态：它列出应用的显式规则，永远不会提交到仓库。默认配置文件按以下顺序解析：`--profile` 指定的路径、当前目录中已存在的 `apps.toml`，然后是 `$XDG_CONFIG_HOME/chipacabra/apps.toml` 或 `~/.config/chipacabra/apps.toml`（相对路径的 `XDG_CONFIG_HOME` 会被忽略，符合 XDG 基准目录规范）。此规则适用于 Windows、macOS 和 Linux；GUI 使用相同顺序。活动配置文件旁边的 `apps.d/*.toml` 片段文件会合并到其中。
 
 从别人仓库拿到的配置文件是可执行输入：请像对待代码一样对待它。
 
@@ -54,6 +54,14 @@ sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 | `distro` | 否 | GitHub Releases 规则针对的 WSL 发行版；省略时表示主机（Windows、macOS 或 Linux）。 |
 
 规则由 `name` + `provider` + `distro` 标识；保存相同的组合会替换原规则。同步时 `skip` 列表取并集，`auto` 按普通字段合并（单侧修改会保留）。带注释的示例配置见 [`configs/apps.example.toml`](../../configs/apps.example.toml)。
+
+## 查找、片段与变量
+
+- 片段文件位于活动配置文件旁边的 `apps.d/*.toml`（例如默认配置文件的 `~/.config/chipacabra/apps.d/`，或本地 `apps.toml` 的 `./apps.d/`）。在读入主配置文件后，按文件名升序读取片段。
+- 如果相同 `name` + `provider` + `distro` 的规则出现在多个文件中，保留第一个定义（主配置文件优先，其次是文件名更早的片段），忽略后续定义。`[policy]` 按字段分别合并；值冲突时保留第一个定义。冲突不会被悄悄忽略：`cpc doctor` 会列出涉及的文件和被忽略的定义。
+- 只加载普通 `*.toml` 文件。`apps.d` 中的隐藏文件、子目录和其他扩展名会被忽略，`cpc doctor` 会连同解析出的配置路径和按顺序加载的文件一起显示。
+- 主配置文件和片段中的字符串值可以用 `${NAME}` 引用环境变量（例如 `asset = "${CHIPACABRA_ASSET}"` 或 `silent_args = "/D=${INSTALL_DIR}"`）。展开只执行一次；未定义的变量或格式错误的 `${...}` 会报错并指出变量名、字段路径（例如 `apps[0].id`）和文件路径。其他 `$` 文本保持原样。
+- 修改规则的操作（`cpc learn`、`skip`/`unskip` 以及 GUI/TUI 操作）写入主配置文件；片段文件永远不会被重写。`cpc sync` 只同步主配置文件，因此片段保持为本机局部配置。
 
 ## 自动更新策略
 

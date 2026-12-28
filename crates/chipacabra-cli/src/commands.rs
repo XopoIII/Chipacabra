@@ -17,7 +17,7 @@ use crate::tools::leftover_kind_label;
 pub(crate) fn scan(json: bool, unmanaged: bool, profile_path: &Path) -> Result<()> {
     let mut apps = chipacabra_app::updates::installed_apps();
     if unmanaged {
-        let profile = Profile::load_or_default(profile_path)?;
+        let profile = Profile::load_or_default_merged(profile_path)?;
         apps = chipacabra_app::updates::unmanaged_apps(&profile, &apps);
     }
     if json {
@@ -171,7 +171,7 @@ pub(crate) fn show(profile_path: &Path, package: &str, json: bool) -> Result<()>
         }
         bail!("no update offered for package {package}");
     };
-    let profile = Profile::load_or_default(profile_path)?;
+    let profile = Profile::load_or_default_merged(profile_path)?;
     let plan = chipacabra_core::ops::upgrade_plan(&profile, update);
     let security = results.security.get(&update_key(update));
     let blockers = chipacabra_app::updates::detect_blockers(update);
@@ -283,7 +283,7 @@ pub(crate) fn auto_mode(profile_path: &Path, mode: &str) -> Result<()> {
     let mode = ScheduleMode::parse(mode).ok_or_else(|| anyhow!("mode must be notify or auto"))?;
     let sync_error = chipacabra_app::profile::auto_sync(profile_path);
     print_sync_warning(sync_error.as_deref());
-    let profile = Profile::load_or_default(profile_path)?;
+    let profile = Profile::load_or_default_merged(profile_path)?;
     let context = OperationContext::new();
     let results = chipacabra_app::updates::check_silent(profile_path, CheckMode::All, &context)?;
     let _ = snapshot_from_results(&results).save();

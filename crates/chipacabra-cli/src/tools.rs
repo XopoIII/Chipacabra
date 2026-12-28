@@ -108,9 +108,10 @@ pub(crate) fn run_undo(id: Option<String>) -> Result<()> {
     }
 }
 
-/// Prints diagnostics from tools, tokens, cache, last check and scheduler.
-pub(crate) fn run_doctor(json: bool) -> Result<()> {
-    let checks = chipacabra_app::diagnostics::doctor_checks();
+/// Prints diagnostics from profile discovery, tools, tokens, cache, last check and
+/// scheduler.
+pub(crate) fn run_doctor(profile_path: &Path, json: bool) -> Result<()> {
+    let checks = chipacabra_app::diagnostics::doctor_checks(Some(profile_path));
     if json {
         crate::json_output::print_json("doctor", &checks)?;
     } else {

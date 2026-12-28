@@ -1,5 +1,6 @@
 //! Environment diagnostics shown by `cpc doctor` and the GUI.
 
+use std::path::Path;
 use std::time::Duration;
 
 use serde::Serialize;
@@ -37,13 +38,78 @@ impl Check {
     }
 }
 
-/// Inspects tools, tokens, cache, last check and scheduler.
-pub fn inspect() -> Vec<Check> {
-    let mut checks = vec![check_cache(), check_github_token()];
+/// Inspects profile discovery, tools, tokens, cache, last check and scheduler.
+pub fn inspect(profile_path: &Path) -> Vec<Check> {
+    let mut checks = vec![
+        check_cache(),
+        check_profile(profile_path),
+        check_github_token(),
+    ];
     checks.extend(platform_tools());
     checks.push(check_last_check());
     checks.push(check_scheduler());
     checks
+}
+
+/// Reports the resolved profile files, ignored drop-ins and merge conflicts.
+fn check_profile(profile_path: &Path) -> Check {
+    match crate::config::inspect_profile(profile_path) {
+        Err(error) => Check::new(
+            "profile",
+            "Profile",
+            "fail",
+            format!("{}: {error}", profile_path.display()),
+        ),
+        Ok(diagnostics) => {
+            let mut parts = vec![format!("resolved {}", diagnostics.main.display())];
+            if !diagnostics.main_exists {
+                parts.push("main file missing".to_owned());
+            }
+            let loaded = if diagnostics.loaded_files.is_empty() {
+                "none".to_owned()
+            } else {
+                diagnostics
+                    .loaded_files
+                    .iter()
+                    .map(|path| path.display().to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            parts.push(format!("loaded: {loaded}"));
+            parts.push(format!("drop-ins: {}", diagnostics.dropin_dir.display()));
+            if !diagnostics.ignored.is_empty() {
+                let ignored = diagnostics
+                    .ignored
+                    .iter()
+                    .map(|entry| format!("{} ({})", entry.path.display(), entry.reason))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                parts.push(format!("ignored: {ignored}"));
+            }
+            if !diagnostics.conflicts.is_empty() {
+                let conflicts = diagnostics
+                    .conflicts
+                    .iter()
+                    .map(|conflict| {
+                        format!(
+                            "{}: kept {} over {}",
+                            conflict.target,
+                            conflict.kept.display(),
+                            conflict.ignored.display()
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                parts.push(format!("conflicts: {conflicts}"));
+            }
+            let status = if diagnostics.conflicts.is_empty() {
+                "ok"
+            } else {
+                "warn"
+            };
+            Check::new("profile", "Profile", status, parts.join("; "))
+        }
+    }
 }
 
 /// Whether the cache directory can be created and written.
@@ -287,11 +353,13 @@ fn check_scheduler() -> Check {
 #[cfg(test)]
 mod tests {
     use super::inspect;
+    use std::path::Path;
 
     #[test]
     fn reports_cache_and_token_rows() {
-        let checks = inspect();
+        let checks = inspect(Path::new("apps.toml"));
         assert!(checks.iter().any(|check| check.id == "cache"));
+        assert!(checks.iter().any(|check| check.id == "profile"));
         assert!(checks.iter().any(|check| check.id == "github-token"));
         assert!(checks.iter().any(|check| check.id == "last-check"));
         assert!(checks.iter().any(|check| check.id == "scheduler"));
@@ -300,5 +368,35 @@ mod tests {
                 .iter()
                 .all(|check| matches!(check.status.as_str(), "ok" | "warn" | "fail"))
         );
+    }
+
+    #[test]
+    fn reports_ignored_files_and_conflicts() {
+        let root =
+            std::env::temp_dir().join(format!("chipacabra-doctor-profile-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("apps.d")).expect("dropin dir creates");
+        std::fs::write(
+            root.join("apps.toml"),
+            "[[apps]]\nname = \"Tool\"\nprovider = \"github\"\nid = \"main/repo\"\n",
+        )
+        .expect("main writes");
+        std::fs::write(
+            root.join("apps.d").join("dup.toml"),
+            "[[apps]]\nname = \"Tool\"\nprovider = \"github\"\nid = \"other/repo\"\n",
+        )
+        .expect("dropin writes");
+        std::fs::write(root.join("apps.d").join("readme.txt"), "ignored").expect("ignored writes");
+        let checks = inspect(&root.join("apps.toml"));
+        let profile = checks
+            .iter()
+            .find(|check| check.id == "profile")
+            .expect("profile row");
+        assert_eq!(profile.status, "warn");
+        assert!(profile.detail.contains("resolved"));
+        assert!(profile.detail.contains("dup.toml"));
+        assert!(profile.detail.contains("readme.txt"));
+        assert!(profile.detail.contains("conflicts:"));
+        let _ = std::fs::remove_dir_all(root);
     }
 }

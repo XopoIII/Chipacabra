@@ -123,7 +123,7 @@ fn run_install_job(job_path: &Path) -> i32 {
         Ok(job) => job,
         Err(_) => return 1,
     };
-    let profile = Profile::load_or_default(Path::new(&job.profile_path)).unwrap_or_default();
+    let profile = Profile::load_or_default_merged(Path::new(&job.profile_path)).unwrap_or_default();
     let events_path = PathBuf::from(&job.events_path);
     let cancel_path = job.cancel_path.as_deref().map(PathBuf::from);
     let mut log = OperationLog::open_existing(Path::new(&job.log_path), job.started_at).ok();

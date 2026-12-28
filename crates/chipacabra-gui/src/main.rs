@@ -62,62 +62,22 @@ pub(crate) struct AppState {
 
 /// Resolves the profile path requested by the webview.
 ///
-/// An explicit path always wins. Otherwise a local `apps.toml` in the current
-/// directory (the checkout or a dev launch) is preferred, and on macOS the
-/// app falls back to `~/Library/Application Support/dev.chipacabra.gui/apps.toml`
-/// so a bundled `.app` launched from Finder still finds its profile.
+/// An explicit path always wins. Otherwise an existing `./apps.toml` in the
+/// current directory is preferred, then the XDG default
+/// `$XDG_CONFIG_HOME/chipacabra/apps.toml` or `~/.config/chipacabra/apps.toml`.
 pub(crate) fn resolve_profile(requested: Option<String>) -> PathBuf {
-    if let Some(path) = requested {
-        return PathBuf::from(path);
-    }
-    let cwd = std::env::current_dir().unwrap_or_default();
-    let fallback = default_profile_path();
-    let path = resolve_profile_with(None, &cwd, &fallback);
-    if path == fallback
-        && let Some(parent) = path.parent()
+    let resolved = chipacabra_core::config::resolve_profile(requested.as_deref().map(Path::new));
+    if resolved.origin == chipacabra_core::config::ProfileOrigin::Xdg
+        && let Some(parent) = resolved.path.parent()
     {
         let _ = std::fs::create_dir_all(parent);
     }
-    path
+    resolved.path
 }
 
-/// Pure profile resolution used by [`resolve_profile`] and tests.
-fn resolve_profile_with(requested: Option<String>, cwd: &Path, fallback: &Path) -> PathBuf {
-    if let Some(path) = requested {
-        return PathBuf::from(path);
-    }
-    let local = cwd.join("apps.toml");
-    if local.is_file() {
-        local
-    } else {
-        fallback.to_path_buf()
-    }
-}
-
-/// Default profile location when no local `apps.toml` exists.
-#[cfg(target_os = "macos")]
-fn default_profile_path() -> PathBuf {
-    std::env::var_os("HOME").map_or_else(
-        || PathBuf::from("apps.toml"),
-        |home| PathBuf::from(home).join("Library/Application Support/dev.chipacabra.gui/apps.toml"),
-    )
-}
-
-/// Default profile location when no local `apps.toml` exists.
-#[cfg(windows)]
-fn default_profile_path() -> PathBuf {
-    chipacabra_core::cache::cache_dir().join("apps.toml")
-}
-
-/// Default profile location when no local `apps.toml` exists.
-#[cfg(not(any(target_os = "macos", windows)))]
-fn default_profile_path() -> PathBuf {
-    PathBuf::from("apps.toml")
-}
-
-/// Loads a profile, treating a missing file as an empty one.
+/// Loads a profile with its `apps.d` drop-ins.
 fn load_profile(path: &Path) -> Result<Profile, String> {
-    Profile::load_or_default(path).map_err(|error| error.to_string())
+    Profile::load_or_default_merged(path).map_err(|error| error.to_string())
 }
 
 /// Runs a check on a blocking thread and caches the resulting updates.
