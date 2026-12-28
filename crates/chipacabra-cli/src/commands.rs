@@ -21,7 +21,7 @@ pub(crate) fn scan(json: bool, unmanaged: bool, profile_path: &Path) -> Result<(
         apps = chipacabra_app::updates::unmanaged_apps(&profile, &apps);
     }
     if json {
-        println!("{}", serde_json::to_string_pretty(&apps)?);
+        crate::json_output::print_json("scan", &apps)?;
     } else {
         for app in &apps {
             let version = app.version.as_ref().map_or("unknown", AppVersion::as_str);
@@ -88,21 +88,30 @@ fn snapshot_from_results(results: &chipacabra_app::CheckResults) -> CheckSnapsho
 }
 
 /// Checks every configured provider against the scanned inventory.
-pub(crate) fn check(profile_path: &Path, json: bool) -> Result<()> {
+pub(crate) fn check(
+    profile_path: &Path,
+    filter: &crate::filters::UpdateFilter,
+    json: bool,
+) -> Result<()> {
     let context = OperationContext::new();
     let request = CheckRequest::all(profile_path.to_path_buf());
     let results =
         chipacabra_app::updates::check(&request, &context, &mut chipacabra_app::ignore_event)?;
     print_sync_warning(results.sync_error.as_deref());
-    let snapshot = snapshot_from_results(&results);
+    let mut snapshot = snapshot_from_results(&results);
+    snapshot
+        .updates
+        .retain(|update| filter.allows_update(update));
     let _ = snapshot.save();
     if json {
-        println!("{}", serde_json::to_string_pretty(&snapshot)?);
+        crate::json_output::print_json("check", &snapshot)?;
     } else {
         if results.updates.is_empty() {
             println!("everything is up to date");
+        } else if snapshot.updates.is_empty() && filter.is_active() {
+            println!("no updates match the selected filters");
         }
-        for update in &results.updates {
+        for update in &snapshot.updates {
             let installed = update
                 .app
                 .version
@@ -138,7 +147,7 @@ pub(crate) fn check(profile_path: &Path, json: bool) -> Result<()> {
     if !results.errors.is_empty() {
         bail!("{} provider(s) failed", results.errors.len());
     }
-    if !results.updates.is_empty() {
+    if !snapshot.updates.is_empty() {
         // Script-friendly: 10 means updates are available.
         std::process::exit(10);
     }
@@ -173,7 +182,7 @@ pub(crate) fn show(profile_path: &Path, package: &str, json: bool) -> Result<()>
                 object.insert("security".to_owned(), serde_json::to_value(info)?);
             }
         }
-        println!("{}", serde_json::to_string_pretty(&value)?);
+        crate::json_output::print_json("show", &value)?;
         return Ok(());
     }
     let installed = update
@@ -247,118 +256,6 @@ pub(crate) fn unskip(profile_path: &Path, package: &str) -> Result<()> {
         bail!("no skipped versions for package {package}");
     }
     println!("unskipped {package}");
-    Ok(())
-}
-
-/// Options controlling `cpc upgrade`.
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "options mirror the independent CLI flags of cpc upgrade"
-)]
-pub(crate) struct UpgradeOptions<'a> {
-    pub(crate) id: Option<&'a str>,
-    pub(crate) all: bool,
-    pub(crate) auto: bool,
-    pub(crate) dry_run: bool,
-    pub(crate) json: bool,
-    pub(crate) close_blockers: bool,
-}
-
-/// Installs selected updates (or prints the exact execution plan on `--dry-run`).
-pub(crate) fn upgrade(profile_path: &Path, options: UpgradeOptions<'_>) -> Result<()> {
-    if !options.all && !options.auto && options.id.is_none() {
-        bail!("pass --id <package>, --all or --auto");
-    }
-    let profile = Profile::load_or_default(profile_path)?;
-    let context = OperationContext::new();
-    let results = chipacabra_app::updates::check_silent(profile_path, CheckMode::All, &context)?;
-    for error in &results.errors {
-        eprintln!("error: {error}");
-    }
-    let today = policy::today_days();
-    let mut selected = Vec::new();
-    for update in &results.updates {
-        let allowed_auto =
-            profile.allows_auto_with(update, results.hints.get(&update_key(update)), today);
-        let matched = options.all
-            || (options.auto && allowed_auto)
-            || options.id == Some(update.package.as_str());
-        if !matched {
-            continue;
-        }
-        if update.is_pending_reboot() {
-            if !options.json {
-                println!(
-                    "restart pending: {} ({}) is already installed — restart to finish",
-                    update.app.name, update.package
-                );
-            }
-            continue;
-        }
-        selected.push(update.clone());
-    }
-    if options.dry_run {
-        let items = crate::upgrade_plan::build_items(&profile, &selected);
-        if items.is_empty() && !options.json {
-            if results.errors.is_empty() {
-                println!("nothing to upgrade");
-                return Ok(());
-            }
-            bail!("cannot check every provider");
-        }
-        crate::upgrade_plan::print_plan(&items, options.json)?;
-        return Ok(());
-    }
-    if selected.is_empty() {
-        if results.errors.is_empty() {
-            println!("nothing to upgrade");
-            return Ok(());
-        }
-        bail!("cannot check every provider");
-    }
-    let mut sink = |event: AppEvent| match event {
-        AppEvent::InstallProgress(progress) => {
-            println!("upgrading {} ({})", progress.name, progress.package);
-        }
-        AppEvent::InstallResult(result) => {
-            if result.ok {
-                println!("done: {}", result.package);
-            } else {
-                eprintln!(
-                    "failed: {} ({}): {}",
-                    result.name,
-                    result.package,
-                    result.error.as_deref().unwrap_or("unknown error")
-                );
-            }
-        }
-        _ => {}
-    };
-    let close_blockers = options.close_blockers;
-    let mut confirm_blockers = |blockers: &[chipacabra_core::blockers::Blocker]| {
-        println!(
-            "blocked by: {}",
-            chipacabra_core::blockers::describe(blockers)
-        );
-        let should_close = close_blockers || confirm_close_blockers();
-        if !should_close {
-            eprintln!("hint: close the blocking process and retry, or pass --close-blockers");
-        }
-        should_close
-    };
-    let summary = chipacabra_app::install::install_batch_with_blockers(
-        &profile,
-        &selected,
-        &context,
-        &mut sink,
-        &mut confirm_blockers,
-    );
-    if let Some(log) = &summary.log_path {
-        println!("log: {log}");
-    }
-    if summary.failed > 0 {
-        bail!("{} upgrade(s) failed", summary.failed);
-    }
     Ok(())
 }
 

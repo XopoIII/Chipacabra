@@ -105,13 +105,14 @@ fn parses_maintenance_command() {
     .expect("maintenance parses");
     match cli.command {
         Some(Command::Maintenance {
-            providers,
+            filter,
             ids,
             dry_run,
             yes,
             json,
         }) => {
-            assert_eq!(providers, vec!["brew"]);
+            assert_eq!(filter.providers, vec!["brew"]);
+            assert_eq!(filter.only, Vec::<String>::new());
             assert_eq!(ids, vec!["brew.cleanup"]);
             assert!(dry_run);
             assert!(!yes);
@@ -119,6 +120,89 @@ fn parses_maintenance_command() {
         }
         other => panic!("unexpected command {other:?}"),
     }
+}
+
+#[test]
+fn parses_shared_update_filters() {
+    let cli = Cli::try_parse_from([
+        "cpc",
+        "check",
+        "--provider",
+        "winget",
+        "--only",
+        "7zip.7zip",
+        "--exclude",
+        "winget",
+        "--json",
+    ])
+    .expect("check parses");
+    match cli.command {
+        Some(Command::Check { filter, json }) => {
+            assert_eq!(filter.providers, vec!["winget"]);
+            assert_eq!(filter.only, vec!["7zip.7zip"]);
+            assert_eq!(filter.exclude, vec!["winget"]);
+            assert!(json);
+        }
+        other => panic!("unexpected command {other:?}"),
+    }
+
+    let cli = Cli::try_parse_from([
+        "cpc",
+        "maintenance",
+        "--only",
+        "brew.cleanup",
+        "--exclude",
+        "brew",
+        "--dry-run",
+    ])
+    .expect("maintenance filter parses");
+    assert!(matches!(
+        cli.command,
+        Some(Command::Maintenance { ref filter, .. })
+            if filter.only == ["brew.cleanup"] && filter.exclude == ["brew"]
+    ));
+}
+
+#[test]
+fn parses_upgrade_batch_and_prompt_flags() {
+    let cli = Cli::try_parse_from([
+        "cpc",
+        "upgrade",
+        "--all",
+        "--yes",
+        "--stop-on-error",
+        "--only",
+        "winget",
+    ])
+    .expect("upgrade flags parse");
+    match cli.command {
+        Some(Command::Upgrade {
+            yes,
+            stop_on_error,
+            keep_going,
+            filter,
+            ..
+        }) => {
+            assert!(yes);
+            assert!(stop_on_error);
+            assert!(!keep_going);
+            assert_eq!(filter.only, vec!["winget"]);
+        }
+        other => panic!("unexpected command {other:?}"),
+    }
+    assert!(
+        Cli::try_parse_from(["cpc", "upgrade", "--all", "--keep-going", "--stop-on-error"])
+            .is_err()
+    );
+}
+
+#[test]
+fn parses_completions_and_man_commands() {
+    let cli = Cli::try_parse_from(["cpc", "completions", "bash"]).expect("completions parses");
+    assert!(matches!(cli.command, Some(Command::Completions { .. })));
+    let cli = Cli::try_parse_from(["cpc", "man"]).expect("man parses");
+    assert!(matches!(cli.command, Some(Command::Man)));
+    assert!(Cli::try_parse_from(["cpc", "completions", "nushell"]).is_err());
 }
 
 #[test]

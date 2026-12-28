@@ -170,7 +170,7 @@ pub(crate) fn run_clean(options: CleanOptions) -> Result<()> {
     if selected.is_empty() {
         if ids.is_empty() && !all {
             if json {
-                println!("{}", serde_json::to_string_pretty(&plan)?);
+                crate::json_output::print_json("clean", &plan)?;
             } else {
                 let refs: Vec<&Leftover> = plan.iter().collect();
                 print_leftover_plan(&refs);
@@ -187,7 +187,7 @@ pub(crate) fn run_clean(options: CleanOptions) -> Result<()> {
     let refs: Vec<&Leftover> = selected.iter().collect();
     if dry_run {
         if json {
-            println!("{}", serde_json::to_string_pretty(&selected)?);
+            crate::json_output::print_json("clean", &selected)?;
         } else {
             print_leftover_plan(&refs);
         }
@@ -215,7 +215,7 @@ pub(crate) fn run_clean(options: CleanOptions) -> Result<()> {
     };
     let summary = chipacabra_app::cleanup::clean_leftovers(&choices, &context, &mut sink);
     if json {
-        println!("{}", serde_json::to_string_pretty(&summary)?);
+        crate::json_output::print_json("clean", &summary)?;
     } else {
         for result in &summary.results {
             print_clean_result(result);
@@ -292,35 +292,33 @@ fn execute_maintenance(
 
 /// Previews and optionally runs maintenance actions.
 pub(crate) fn run_maintenance(
-    providers: &[String],
-    ids: &[String],
+    filter: &crate::filters::UpdateFilter,
     dry_run: bool,
     yes: bool,
     json: bool,
 ) -> Result<()> {
-    let providers = if providers.is_empty() {
+    let providers = if filter.providers.is_empty() {
         chipacabra_app::cleanup::default_maintenance_providers()
     } else {
-        providers
+        filter
+            .providers
             .iter()
             .map(|provider| provider.trim().to_ascii_lowercase())
             .filter(|provider| !provider.is_empty())
             .collect()
     };
     let mut actions = chipacabra_app::cleanup::maintenance_plan(&providers);
-    if !ids.is_empty() {
-        let wanted: Vec<&str> = ids.iter().map(String::as_str).collect();
-        actions.retain(|action| wanted.contains(&action.id.as_str()));
-        if actions.is_empty() {
-            bail!("no maintenance action matched --id");
-        }
+    let had_only = filter.only.iter().any(|value| !value.trim().is_empty());
+    actions.retain(|action| filter.allows_maintenance(action));
+    if actions.is_empty() && had_only {
+        bail!("no maintenance action matched --only");
     }
     if actions.is_empty() {
         bail!("no maintenance actions available for the selected providers");
     }
     if dry_run {
         if json {
-            println!("{}", serde_json::to_string_pretty(&actions)?);
+            crate::json_output::print_json("maintenance", &actions)?;
         } else {
             for action in &actions {
                 print_action(action);
@@ -353,13 +351,13 @@ pub(crate) fn run_maintenance(
         }
     }
     if json {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&serde_json::json!({
+        crate::json_output::print_json(
+            "maintenance",
+            &serde_json::json!({
                 "results": summaries,
                 "errors": errors,
-            }))?
-        );
+            }),
+        )?;
     }
     if !errors.is_empty() {
         bail!("{} maintenance action(s) failed", errors.len());
@@ -386,7 +384,7 @@ pub(crate) fn run_uninstall(
     let plan = chipacabra_app::removal::plan_uninstall(&update)?;
     if dry_run {
         if json {
-            println!("{}", serde_json::to_string_pretty(&plan)?);
+            crate::json_output::print_json("uninstall", &plan)?;
         } else {
             print_uninstall_plan(&plan);
         }
@@ -403,7 +401,7 @@ pub(crate) fn run_uninstall(
     };
     let summary = chipacabra_app::removal::uninstall_one(&update, selected, &context)?;
     if json {
-        println!("{}", serde_json::to_string_pretty(&summary)?);
+        crate::json_output::print_json("uninstall", &summary)?;
     } else {
         println!("uninstalled: {}", summary.name);
         for warning in &summary.warnings {
@@ -449,7 +447,7 @@ fn print_uninstall_plan(plan: &chipacabra_app::UninstallPlan) {
 pub(crate) fn run_quarantine(json: bool) -> Result<()> {
     let manifests = chipacabra_app::cleanup::quarantine_list();
     if json {
-        println!("{}", serde_json::to_string_pretty(&manifests)?);
+        crate::json_output::print_json("quarantine", &manifests)?;
         return Ok(());
     }
     for manifest in &manifests {
@@ -469,7 +467,7 @@ pub(crate) fn run_doctor_fix(profile_path: &Path, json: bool) -> Result<()> {
     let context = OperationContext::new();
     let report = chipacabra_app::diagnostics::doctor_fix(profile_path, &context)?;
     if json {
-        println!("{}", serde_json::to_string_pretty(&report)?);
+        crate::json_output::print_json("doctor", &report)?;
     } else {
         for fixed in &report.fixed {
             println!("fixed: {fixed}");

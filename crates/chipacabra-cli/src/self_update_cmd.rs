@@ -68,16 +68,16 @@ pub(crate) fn run(options: SelfUpdateOptions) -> Result<()> {
     .context("cannot install update")?;
 
     if json {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&serde_json::json!({
+        crate::json_output::print_json(
+            "self-update",
+            &serde_json::json!({
                 "installed": true,
                 "previousVersion": current,
                 "version": outcome.version,
                 "cliUpdated": outcome.cli_updated,
                 "guiUpdated": outcome.gui_updated,
-            }))?
-        );
+            }),
+        )?;
     } else {
         println!("installed Chipacabra {}", outcome.version);
     }
@@ -93,9 +93,9 @@ fn run_cli_only(current: &str, check_only: bool, yes: bool, json: bool) -> Resul
         return Ok(());
     };
     if json {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&serde_json::json!({
+        crate::json_output::print_json(
+            "self-update",
+            &serde_json::json!({
                 "currentVersion": current,
                 "updateAvailable": true,
                 "availableVersion": update.version(),
@@ -103,8 +103,8 @@ fn run_cli_only(current: &str, check_only: bool, yes: bool, json: bool) -> Resul
                 "assetSize": update.asset.size,
                 "sha256": update.asset.sha256,
                 "target": update.target,
-            }))?
-        );
+            }),
+        )?;
     } else {
         println!(
             "update available: cpc {current} -> {} ({})",
@@ -124,16 +124,16 @@ fn run_cli_only(current: &str, check_only: bool, yes: bool, json: bool) -> Resul
         .map_err(anyhow::Error::msg)
         .context("cannot install update")?;
     if json {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&serde_json::json!({
+        crate::json_output::print_json(
+            "self-update",
+            &serde_json::json!({
                 "installed": true,
                 "previousVersion": current,
                 "version": update.version(),
                 "cliUpdated": true,
                 "guiUpdated": false,
-            }))?
-        );
+            }),
+        )?;
     } else {
         println!("installed cpc {}", update.version());
     }
@@ -143,13 +143,13 @@ fn run_cli_only(current: &str, check_only: bool, yes: bool, json: bool) -> Resul
 /// Prints the up-to-date message in plain text or JSON.
 fn print_up_to_date(current: &str, json: bool) -> Result<()> {
     if json {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&serde_json::json!({
+        crate::json_output::print_json(
+            "self-update",
+            &serde_json::json!({
                 "currentVersion": current,
                 "updateAvailable": false,
-            }))?
-        );
+            }),
+        )?;
     } else {
         println!("cpc {current} is up to date");
     }
@@ -161,9 +161,9 @@ fn print_plan(current: &str, plan: &FullUpdatePlan, json: bool) -> Result<()> {
     if json {
         let cli_asset = plan.cli.as_ref().map(|cli| &cli.asset);
         let gui_asset = plan.gui.as_ref().map(|gui| &gui.update.asset);
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&serde_json::json!({
+        crate::json_output::print_json(
+            "self-update",
+            &serde_json::json!({
                 "currentVersion": current,
                 "updateAvailable": true,
                 "availableVersion": plan.version(),
@@ -173,8 +173,8 @@ fn print_plan(current: &str, plan: &FullUpdatePlan, json: bool) -> Result<()> {
                 "target": plan.cli.as_ref().map(|cli| cli.target.as_str()),
                 "guiAsset": gui_asset.map(|a| a.name.as_str()),
                 "guiPath": plan.gui.as_ref().map(|g| g.installed.path.display().to_string()),
-            }))?
-        );
+            }),
+        )?;
     } else {
         println!(
             "update available: Chipacabra {current} -> {}",

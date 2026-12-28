@@ -17,20 +17,22 @@ cpc [--profile <路径>] <命令>
 | `cpc` | 打印帮助。 |
 | `cpc --version` | 打印版本。 |
 | `cpc scan [--json]`（别名 `cpc apps`） | 列出已安装的应用。表格以制表符分隔：名称、版本、来源、详情。`--json` 输出完整清单 JSON。`--unmanaged` 只保留没有来源或配置规则可更新的应用。 |
-| `cpc check [--json]` | 运行所有已配置的来源，打印可用更新和待清理残留。`--json` 输出快照（含无更新来源的应用和错误字符串）。写入 `last-check.json`。有可用更新时退出码为 10，有来源失败时为 1，否则为 0。 |
+| `cpc check [--provider <p>]... [--only <id>]... [--exclude <id>]... [--json]` | 运行所有已配置的来源，打印可用更新和待清理残留。过滤器缩小显示的更新和退出码范围；`--json` 以版本化信封输出过滤后的快照。写入 `last-check.json`。有匹配更新时退出码为 10，有来源失败时为 1，否则为 0。 |
 | `cpc show <包> [--json]` | 打印某个可用更新的发布详情、执行与验证计划及更新说明：版本、发布日期、链接、底层命令或下载方式、验证链和说明。`--json` 输出含 `plan` 的 JSON。 |
 | `cpc skip <包>` | 将当前提供的版本加入配置规则的 `skip` 列表，并在启用 Gist 同步时推送；出现更新版本时会再次提示。 |
 | `cpc unskip <包>` | 清空 `id` 与该包匹配的规则的跳过列表。 |
-| `cpc upgrade --id <包> [--dry-run] [--json]` | 先运行 `check`，然后安装包 id 匹配的那个更新（使用 `--dry-run` 时仅打印确切执行与验证计划而不安装）。 |
-| `cpc upgrade --all [--dry-run] [--json]` | 先运行 `check`，然后逐个安装所有可用更新（或使用 `--dry-run` 预览计划）。 |
-| `cpc upgrade --auto [--dry-run] [--json]` | 只安装匹配规则中 `auto = true` 的更新（或使用 `--dry-run` 预览计划）。 |
+| `cpc upgrade --id <包> [过滤器] [--dry-run] [--json]` | 先运行 `check`，然后安装包 id 匹配的那个更新（使用 `--dry-run` 时仅打印确切执行与验证计划而不安装）。 |
+| `cpc upgrade --all [过滤器] [--yes] [--keep-going\|--stop-on-error] [--dry-run] [--json]` | 先运行 `check`，然后逐个安装所有匹配的可用更新（或使用 `--dry-run` 预览计划）。打印批处理摘要；详见下方选项。 |
+| `cpc upgrade --auto [过滤器] [--yes] [--keep-going\|--stop-on-error] [--dry-run] [--json]` | 只安装匹配规则中 `auto = true` 且符合过滤器的更新（或使用 `--dry-run` 预览计划）。 |
 | `cpc self-update [--check] [--yes] [--json]` | 检查已签名发布清单中的新版 `cpc`（Windows、macOS 和 Linux），下载 CLI 归档，验证 SHA-256 和 Minisign 签名，并原子替换当前二进制文件。`--check` 只报告是否有更新并在有更新时以 10 退出；非交互安装需要 `--yes`；开发构建会被拒绝。 |
 | `cpc auto [--mode notify\|auto]` | 定时运行入口：保存快照，然后通知可用更新（`notify`，默认），或安装允许的更新并通知结果（`auto`）。 |
 | `cpc auth login [--token-stdin]` / `status` / `logout` | 使用 GitHub Device Flow 或从 stdin 读取个人令牌登录，查看账号和 API 配额，或删除已存储的令牌。 |
 | `cpc doctor [--fix] [--json]` | 检查来源工具、GitHub 账号、缓存、最近快照和定时任务。`--fix` 应用安全的自动修复（缓存目录、默认通知计划、后续检查、macOS 的 `mas`）。有失败项时退出码为 1。 |
 | `cpc leftovers [--json]` | 不运行来源检查，直接扫描并打印清理残留：名称、类型、风险、大小、原因和 id。`--json` 输出完整 JSON 数组。 |
 | `cpc clean [--id <id>]... [--all] [--include-review] [--dry-run] [--yes] [--json]`（别名 `cleanup`） | 显示残留清理计划并在确认后把所选项目移入隔离区。未选择时只打印计划；`--all` 选择安全项目，`--include-review` 加入 review 风险项目；显式 `--id` 可在确认后选择任意项目，包括 risky 项。`--all` 永远不会选择 risky 项目（包含文档、数据库、密钥或可执行文件的孤立文件夹）。隔离失败会保留项目。非交互终端需要 `--yes`。 |
-| `cpc maintenance [--provider <p>]... [--id <action>]... [--dry-run] [--yes] [--json]` | 预览并运行来源缓存清理操作（`brew.cleanup`、`npm.cache`、`storage.*`、`chipacabra.logs`、`linux.*`、`flatpak.unused`、WSL 缓存等）。未指定 `--provider` 时预览所有已知来源。 |
+| `cpc maintenance [--provider <p>]... [--only <id>]... [--exclude <id>]... [--dry-run] [--yes] [--json]` | 预览并运行来源缓存清理操作（`brew.cleanup`、`npm.cache`、`storage.*`、`chipacabra.logs`、`linux.*`、`flatpak.unused`、WSL 缓存等）。`--id <id>` 仍是 `--only` 的别名。未指定 `--provider` 时预览所有已知来源。 |
+| `cpc completions <bash\|zsh\|fish\|powershell>` | 将 shell 补全脚本打印到标准输出（例如 `cpc completions bash > ~/.local/share/bash-completion/completions/cpc`）。 |
+| `cpc man` | 将 roff 手册页打印到标准输出（例如 `cpc man > cpc.1`）。 |
 | `cpc uninstall <名称\|包\|键> [--leftover <id>]... [--dry-run] [--yes] [--json]` | 检查已安装软件，解析一个应用，显示卸载计划并在确认后删除。macOS 残留可通过 `--leftover` 选择；默认使用计划默认值。在 Linux 上，应用由所属发行版软件包、Flatpak 或 Snap 卸载，`~/.local` 下的用户级桌面条目会移入隔离区。 || `cpc quarantine [--json]` | 列出隔离区中的清理操作（id、时间、标签、项目数）。 |
 | `cpc orphans [--json]` | 仅列出 `~/Library` 或 Windows `AppData` 下仅供复核的孤立应用数据及证据和大小；`--json` 输出 JSON 数组。 |
 | `cpc storage [--path <dir>] [--limit N] [--files <MB>] [--json]` | 显示指定路径（默认为主目录）下最大的目录；使用 `--files` 时还会列出大于指定 MB 的文件；`--json` 以 JSON 输出相同数据。 |
@@ -46,8 +48,11 @@ cpc [--profile <路径>] <命令>
 
 - `cpc learn` 会先检查已安装应用自带的 `app-update.yml`（若其中声明 `provider: github` 以及 `owner`/`repo`）；仓库仍会通过 GitHub API 验证，并且只有在当前平台有发布资源后才会保存规则。
 - `cpc learn` 还接受 `--asset <子串>`（安装包名称过滤）和 `--silent-args <参数>`（静默安装参数）。显式 `--asset` 保存在当前 `os-arch` 键下的 `assets` 中，不影响其他平台。
-- `cpc upgrade` 需要 `--id`、`--all` 或 `--auto` 之一，可组合使用。`--dry-run` 会为每个选中的更新打印确切的底层命令（或直连下载方式）、提权需求与验证链而不执行安装；加上 `--json` 输出结构化 JSON。`--close-blockers` 会在安装失败时关闭属于该应用的进程并重试一次；在交互式终端中会先询问。不指定时只打印阻塞进程并给出提示。`--allow-publisher-change` 和 `--allow-weaker-evidence` 用于手动确认发布者身份或证据弱于上次已验证版本的安装；自动运行从不接受这些变化。
-- `cpc check` 退出码：`0` 表示没有更新，`10` 表示有可用更新，`1` 表示至少一个来源失败（详情在标准错误）。
+- `cpc check`、`cpc upgrade` 和 `cpc maintenance` 支持可重复的 `--provider <p>`、`--only <id>` 和 `--exclude <id>`。`--provider` 限定来源；WSL 更新可使用 `wsl`、`wsl:<distro>` 或 `<provider>:<distro>`。`--only` 保留包 id、操作 id 或来源 id 匹配的更新/操作，`--exclude` 排除匹配项。包含过滤器取交集，`--exclude` 始终优先。在 `cpc check` 中过滤器影响显示的更新和退出码；来源错误仍会报告。
+- `cpc upgrade` 需要 `--id`、`--all` 或 `--auto` 之一，可组合使用，共享过滤器会缩小选择范围。`--dry-run` 会为每个选中的更新打印确切的底层命令（或直连下载方式）、提权需求与验证链而不执行安装；加上 `--json` 输出结构化 JSON。`--yes`（`-y`）确认提示，包括关闭阻塞进程。批处理默认在失败后继续（`--keep-going`）；`--stop-on-error` 在第一次失败后停止。批处理后 `cpc upgrade` 打印 `summary: <n> succeeded, <n> failed, <n> skipped` 和操作日志路径。`--close-blockers` 会在安装失败时关闭属于该应用的进程并重试一次；在交互式终端中会先询问。不指定时只打印阻塞进程并给出提示。`--allow-publisher-change` 和 `--allow-weaker-evidence` 用于手动确认发布者身份或证据弱于上次已验证版本的安装；自动运行从不接受这些变化。
+- 每个 `--json` 命令输出一个版本化信封：`{"schema": "chipacabra.cli.v1", "command": "<命令>", "data": ...}`。`data` 保留各命令自己的结构：例如检查快照、`--dry-run` 计划数组，或含 `selected`、`total`、`succeeded`、`failed`、`skipped`、`cancelled`、`logPath` 和 `results` 的升级批处理摘要。
+- 退出码：`cpc check` 使用 `0`（无匹配更新）、`10`（有匹配更新）和 `1`（至少一个来源失败，详情在标准错误）。`cpc self-update --check` 有更新时退出码为 10。`cpc doctor` 和修改类命令在检查或操作失败时退出码为 1。
+- `cpc completions bash|zsh|fish|powershell` 和 `cpc man` 写入标准输出，并将关闭的管道视为成功。
 - `cpc schedule enable` 会把配置文件和可执行文件解析为绝对路径，并每天在指定本地时间运行 `<cpc> --profile <路径> auto --mode <模式>`。任务以当前用户身份运行，不需要管理员权限。`cpc auto` 使用与普通检查相同的 `GITHUB_TOKEN`/`GH_TOKEN` 环境变量。在 Linux 上，计划任务是 systemd 用户定时器（`chipacabra.timer`），需要可用的 `systemctl --user` 会话。
 - 在 Linux 上，特权包管理器操作逐条通过 `sudo`（在终端完成交互式 `sudo -v` 授权后）或 `pkexec` 执行；Chipacabra 本身从不以 root 运行，非交互运行需要已缓存的 sudo 凭据或 polkit。
 - `cpc history` 输出以制表符分隔的行：Unix 时间戳、操作（`install`、`uninstall`、`cleanup`）、`ok`/`failed`、名称、详情。历史保存在 `<cache>/chipacabra/history.json`（最近 200 条）。
@@ -68,7 +73,7 @@ curl	8.5.0-1 -> 8.5.0-2	curl	[wsl:Ubuntu]
 - 来源错误以 `error: ...` 输出到标准错误；某条规则失败不会隐藏其他规则发现的更新。只要有来源失败，`check` 就以非零状态退出。
 - 没有可用更新时，`check` 打印 `everything is up to date`。
 
-`upgrade` 对每个条目打印 `upgrading <名称> (<包>)`，然后打印 `done: <包>` 或 `failed: <名称> (<包>): <错误>`；创建了日志文件时打印 `log: <路径>`。
+`upgrade` 对每个条目打印 `upgrading <名称> (<包>)`，然后打印 `done: <包>` 或 `failed: <名称> (<包>): <错误>`，随后打印 `summary: <n> succeeded, <n> failed, <n> skipped`；创建了日志文件时还会打印 `log: <路径>`。使用 `--json` 时只输出版本化批处理摘要信封。
 
 ## TUI
 

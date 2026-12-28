@@ -3,10 +3,14 @@
 mod actions_cmds;
 mod auth_cmds;
 mod commands;
+mod completion_cmds;
+mod filters;
+mod json_output;
 mod profile_cmds;
 mod self_update_cmd;
 mod tools;
 mod tui;
+mod upgrade_cmd;
 mod upgrade_plan;
 
 use anyhow::Result;
@@ -40,6 +44,8 @@ enum Command {
     },
     /// Checks configured providers for updates.
     Check {
+        #[command(flatten)]
+        filter: filters::UpdateFilter,
         /// Print the check result as JSON.
         #[arg(long)]
         json: bool,
@@ -73,15 +79,26 @@ enum Command {
         /// Upgrade only updates whose profile rule has `auto = true`.
         #[arg(long)]
         auto: bool,
+        #[command(flatten)]
+        filter: filters::UpdateFilter,
         /// Show the exact execution and verification plan without installing.
         #[arg(long)]
         dry_run: bool,
-        /// Print the dry-run plan as machine-readable JSON.
+        /// Print the plan or batch summary as machine-readable JSON.
         #[arg(long)]
         json: bool,
         /// Close processes blocking the update and retry once.
         #[arg(long)]
         close_blockers: bool,
+        /// Skip confirmation prompts, including closing blocking processes.
+        #[arg(long, short = 'y')]
+        yes: bool,
+        /// Continue upgrading after a failure (default).
+        #[arg(long = "keep-going", conflicts_with = "stop_on_error")]
+        keep_going: bool,
+        /// Stop the batch after the first failed update.
+        #[arg(long = "stop-on-error", conflicts_with = "keep_going")]
+        stop_on_error: bool,
         /// Confirm an update whose publisher identity changed.
         #[arg(long)]
         allow_publisher_change: bool,
@@ -89,6 +106,14 @@ enum Command {
         #[arg(long)]
         allow_weaker_evidence: bool,
     },
+    /// Generates shell completions for cpc.
+    Completions {
+        /// Target shell.
+        #[arg(value_enum)]
+        shell: clap_complete::Shell,
+    },
+    /// Prints the cpc manual page in roff format.
+    Man,
     /// Checks for or installs updates of Chipacabra (cpc CLI and desktop GUI).
     SelfUpdate {
         /// Only report whether a newer version is available (exit 10 if yes).
@@ -155,11 +180,10 @@ enum Command {
     },
     /// Previews and runs source cache cleanup actions.
     Maintenance {
-        /// Limit to these providers (repeatable); defaults to all known sources.
-        #[arg(long = "provider")]
-        providers: Vec<String>,
-        /// Limit to these action ids, for example brew.cleanup (repeatable).
-        #[arg(long = "id")]
+        #[command(flatten)]
+        filter: filters::UpdateFilter,
+        /// Alias for --only: limit to these action ids (repeatable).
+        #[arg(long = "id", value_name = "ID")]
         ids: Vec<String>,
         /// Show the plan without removing anything.
         #[arg(long)]
@@ -297,13 +321,13 @@ enum ScheduleAction {
 /// Applies explicit trust overrides for one manual upgrade process and runs it.
 fn run_upgrade(
     profile: &std::path::Path,
-    options: commands::UpgradeOptions<'_>,
+    options: upgrade_cmd::UpgradeOptions<'_>,
     allow_publisher_change: bool,
     allow_weaker_evidence: bool,
 ) -> Result<()> {
     chipacabra_core::trust::set_allow_publisher_change(allow_publisher_change);
     chipacabra_core::trust::set_allow_weaker_evidence(allow_weaker_evidence);
-    commands::upgrade(profile, options)
+    upgrade_cmd::upgrade(profile, options)
 }
 
 #[expect(clippy::too_many_lines, reason = "top-level command dispatch")]
@@ -314,7 +338,7 @@ fn main() -> Result<()> {
 
     match cli.command {
         Some(Command::Scan { json, unmanaged }) => commands::scan(json, unmanaged, &cli.profile)?,
-        Some(Command::Check { json }) => commands::check(&cli.profile, json)?,
+        Some(Command::Check { filter, json }) => commands::check(&cli.profile, &filter, json)?,
         Some(Command::Show { package, json }) => commands::show(&cli.profile, &package, json)?,
         Some(Command::Skip { package }) => commands::skip(&cli.profile, &package)?,
         Some(Command::Unskip { package }) => commands::unskip(&cli.profile, &package)?,
@@ -322,24 +346,33 @@ fn main() -> Result<()> {
             id,
             all,
             auto,
+            filter,
             dry_run,
             json,
             close_blockers,
+            yes,
+            keep_going: _,
+            stop_on_error,
             allow_publisher_change,
             allow_weaker_evidence,
         }) => run_upgrade(
             &cli.profile,
-            commands::UpgradeOptions {
+            upgrade_cmd::UpgradeOptions {
                 id: id.as_deref(),
                 all,
                 auto,
                 dry_run,
                 json,
                 close_blockers,
+                yes,
+                stop_on_error,
+                filter: &filter,
             },
             allow_publisher_change,
             allow_weaker_evidence,
         )?,
+        Some(Command::Completions { shell }) => completion_cmds::completions(shell)?,
+        Some(Command::Man) => completion_cmds::man()?,
         Some(Command::SelfUpdate {
             check,
             yes,
@@ -394,12 +427,15 @@ fn main() -> Result<()> {
             })?;
         }
         Some(Command::Maintenance {
-            providers,
+            mut filter,
             ids,
             dry_run,
             yes,
             json,
-        }) => actions_cmds::run_maintenance(&providers, &ids, dry_run, yes, json)?,
+        }) => {
+            filter.only.extend(ids);
+            actions_cmds::run_maintenance(&filter, dry_run, yes, json)?;
+        }
         Some(Command::Uninstall {
             target,
             leftovers,

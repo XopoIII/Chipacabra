@@ -20,20 +20,22 @@ profile file is treated as an empty profile.
 | `cpc` | Prints help. |
 | `cpc --version` | Prints the version. |
 | `cpc scan [--json]` (alias `cpc apps`) | Lists installed applications. The table is tab-separated: name, version, source, detail. `--json` prints the full inventory JSON. `--unmanaged` keeps only apps no provider or profile rule can update. |
-| `cpc check [--json]` | Runs every configured provider and prints offered updates and cleanup leftovers. `--json` prints the snapshot (with unmanaged apps and error strings). Saves `last-check.json`. Exits 10 when updates are available, 1 when a provider failed, 0 otherwise. |
+| `cpc check [--provider <p>]... [--only <id>]... [--exclude <id>]... [--json]` | Runs every configured provider and prints offered updates and cleanup leftovers. Filters narrow reported updates and the exit status; `--json` prints the filtered snapshot in the versioned envelope. Saves `last-check.json`. Exits 10 when matching updates are available, 1 when a provider failed, 0 otherwise. |
 | `cpc show <package> [--json]` | Prints release details, execution/verification plan and notes for one offered update: versions, release date, link, underlying command or download mechanism, verification checks and notes. `--json` prints the update with its `plan` as JSON. |
 | `cpc skip <package>` | Adds the offered version to the rule's `skip` list in the profile and pushes it when Gist sync is enabled; a newer version is offered again. |
 | `cpc unskip <package>` | Clears skipped versions for rules whose `id` matches the package and pushes the profile when Gist sync is enabled. |
-| `cpc upgrade --id <package> [--dry-run] [--json]` | Runs `check`, then installs the update whose package id matches (or prints its exact execution and verification plan with `--dry-run`). |
-| `cpc upgrade --all [--dry-run] [--json]` | Runs `check`, then installs every offered update one by one (or previews the plan with `--dry-run`). |
-| `cpc upgrade --auto [--dry-run] [--json]` | Installs only updates allowed by a matching rule with `auto = true` (or previews the plan with `--dry-run`). |
+| `cpc upgrade --id <package> [filters] [--dry-run] [--json]` | Runs `check`, then installs the update whose package id matches (or prints its exact execution and verification plan with `--dry-run`). |
+| `cpc upgrade --all [filters] [--yes] [--keep-going\|--stop-on-error] [--dry-run] [--json]` | Runs `check`, then installs every matching offered update one by one (or previews the plan with `--dry-run`). Prints a batch summary; see the options below. |
+| `cpc upgrade --auto [filters] [--yes] [--keep-going\|--stop-on-error] [--dry-run] [--json]` | Installs only matching updates allowed by a rule with `auto = true` (or previews the plan with `--dry-run`). |
 | `cpc self-update [--check] [--yes] [--json]` | Checks the signed release manifest for a newer `cpc` (Windows, macOS and Linux), downloads the CLI archive, verifies its SHA-256 and Minisign signature and atomically replaces the running binary. `--check` only reports availability and exits 10 when an update exists; non-interactive installs require `--yes`; development builds are refused. |
 | `cpc auto [--mode notify\|auto]` | Unattended scheduled entry point: saves the snapshot, then notifies about available updates (`notify`, default) or installs allowlisted ones and notifies the result (`auto`). |
 | `cpc auth login [--token-stdin]` / `status` / `logout` | Signs in with GitHub Device Flow or a personal access token from stdin, shows the account and API quota, or removes the stored token. |
 | `cpc doctor [--fix] [--json]` | Checks provider tools, GitHub account, cache, last snapshot and scheduler. `--fix` applies safe automatic fixes (cache directory, default notification schedule, follow-up check, macOS `mas`). Exits 1 when a check fails. |
 | `cpc leftovers [--json]` | Scans and prints cleanup leftovers without provider checks: name, kind, risk, size, reason and id. `--json` prints the full JSON array. |
 | `cpc clean [--id <id>]... [--all] [--include-review] [--dry-run] [--yes] [--json]` (alias `cleanup`) | Shows a leftover cleanup plan and moves selected items to quarantine after confirmation. Without a selection it prints the plan; `--all` selects safe items, `--include-review` adds review-risk items; explicit `--id` may select any item, including risky ones, after confirmation. Risky items (orphan folders containing documents, databases, keys or executables) are never selected by `--all`. A failed quarantine keeps the item in place. Non-interactive terminals require `--yes`. |
-| `cpc maintenance [--provider <p>]... [--id <action>]... [--dry-run] [--yes] [--json]` | Previews and runs source cache cleanup actions (`brew.cleanup`, `npm.cache`, `storage.*`, `chipacabra.logs`, `linux.*`, `flatpak.unused`, WSL caches and others). Without `--provider` all known providers are previewed. |
+| `cpc maintenance [--provider <p>]... [--only <id>]... [--exclude <id>]... [--dry-run] [--yes] [--json]` | Previews and runs source cache cleanup actions (`brew.cleanup`, `npm.cache`, `storage.*`, `chipacabra.logs`, `linux.*`, `flatpak.unused`, WSL caches and others). `--id <id>` remains an alias for `--only`. Without `--provider` all known providers are previewed. |
+| `cpc completions <bash\|zsh\|fish\|powershell>` | Prints the shell completion script to standard output (for example `cpc completions bash > ~/.local/share/bash-completion/completions/cpc`). |
+| `cpc man` | Prints the roff manual page to standard output (for example `cpc man > cpc.1`). |
 | `cpc uninstall <name\|package\|key> [--leftover <id>]... [--dry-run] [--yes] [--json]` | Checks installed software, resolves one application, shows the uninstall plan and removes it after confirmation. macOS leftovers can be selected with `--leftover`; by default the plan defaults are used. On Linux the owning distribution package, Flatpak or Snap removes the application, and user-local desktop entries under `~/.local` are quarantined. || `cpc quarantine [--json]` | Lists quarantined cleanup operations (id, creation time, label and item count). |
 | `cpc orphans [--json]` | Lists only review-only orphaned application data under `~/Library` or Windows `AppData` with evidence and size; `--json` prints the JSON array. |
 | `cpc storage [--path <dir>] [--limit N] [--files <MB>] [--json]` | Shows the largest directories under the chosen path (home by default) and, with `--files`, the largest files above the given size in MB; `--json` prints the same data as JSON. |
@@ -54,18 +56,38 @@ the GitHub API and must have a release asset for this platform before a rule is 
   `--silent-args <args>` (arguments for a silent install). An explicit `--asset`
   is stored in `assets` under the current `os-arch` key, leaving other platforms
   untouched.
-- `cpc upgrade` requires one of `--id`, `--all` or `--auto`; flags can be combined.
+- `cpc check`, `cpc upgrade` and `cpc maintenance` accept repeatable `--provider <p>`,
+  `--only <id>` and `--exclude <id>`. `--provider` restricts the source; for WSL updates
+  use `wsl`, `wsl:<distro>` or `<provider>:<distro>`. `--only` keeps updates/actions
+  whose package id, action id or provider id matches, `--exclude` removes matches.
+  Include filters intersect and `--exclude` always wins. On `cpc check`, filters apply
+  to reported updates and the exit status; provider errors are still reported.
+- `cpc upgrade` requires one of `--id`, `--all` or `--auto`; flags can be combined and
+  shared filters narrow the selection.
   `--dry-run` prints the exact delegated command (or direct-download mechanism),
   elevation requirement and verification chain for every selected update without
   installing anything; add `--json` for machine-readable output.
+  `--yes` (`-y`) answers confirmation prompts, including closing blocking processes.
+  Upgrades keep going after a failed item by default (`--keep-going`); `--stop-on-error`
+  ends the batch after the first failure. After a batch, `cpc upgrade` prints
+  `summary: <n> succeeded, <n> failed, <n> skipped` and the operation log path.
   `--allow-publisher-change` and `--allow-weaker-evidence` confirm manual installs whose
   publisher identity or cryptographic evidence is weaker than the previous verified
   release; automatic runs never accept either change.
   `--close-blockers` closes processes belonging to the application when an install
   fails and retries once; on an interactive terminal it asks first. Without it, the
   blocking processes are printed with a hint.
-- Exit codes for `cpc check`: `0` means no updates, `10` means updates are available,
-  `1` means at least one provider failed (details on standard error).
+- Every `--json` command prints one versioned envelope:
+  `{"schema": "chipacabra.cli.v1", "command": "<command>", "data": ...}`. The `data`
+  payload keeps the command-specific shape: for example the check snapshot, the dry-run
+  plan array, or the upgrade batch summary with `selected`, `total`, `succeeded`,
+  `failed`, `skipped`, `cancelled`, `logPath` and `results`.
+- Exit codes: `cpc check` uses `0` (no matching updates), `10` (matching updates
+  available) and `1` (at least one provider failed, details on standard error).
+  `cpc self-update --check` exits `10` when an update exists. `cpc doctor` and mutating
+  commands exit `1` when a check or operation fails.
+- `cpc completions bash|zsh|fish|powershell` and `cpc man` write to standard output and
+  treat a closed pipe as success.
 - `cpc schedule enable` resolves the profile and executable to absolute paths and
   invokes `<cpc> --profile <path> auto --mode <mode>` daily at the given local time.
   The job runs as the current user; no administrator rights are needed. `cpc auto`
@@ -107,8 +129,9 @@ curl	8.5.0-1 -> 8.5.0-2	curl	[wsl:Ubuntu]
 - When nothing is available, `check` prints `everything is up to date`.
 
 `upgrade` prints `upgrading <name> (<package>)`, then `done: <package>` or
-`failed: <name> (<package>): <error>` per item, and `log: <path>` when a log file was
-created.
+`failed: <name> (<package>): <error>` per item, followed by
+`summary: <n> succeeded, <n> failed, <n> skipped` and `log: <path>` when a log file was
+created. With `--json` it prints only the versioned batch summary envelope.
 
 ## TUI
 

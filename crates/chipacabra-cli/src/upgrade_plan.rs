@@ -56,15 +56,14 @@ pub(crate) fn build_items(profile: &Profile, updates: &[AppUpdate]) -> Vec<Upgra
         .collect()
 }
 
-/// Prints a dry-run upgrade plan in JSON or plain text.
-pub(crate) fn print_plan(items: &[UpgradePlanItem], json_output: bool) -> Result<()> {
-    if json_output {
-        let values: Result<Vec<Value>> = items.iter().map(UpgradePlanItem::to_json).collect();
-        println!("{}", serde_json::to_string_pretty(&values?)?);
-        return Ok(());
-    }
+/// Serializes dry-run plan items as JSON values.
+pub(crate) fn items_json(items: &[UpgradePlanItem]) -> Result<Vec<Value>> {
+    items.iter().map(UpgradePlanItem::to_json).collect()
+}
+
+/// Prints a dry-run upgrade plan in plain text.
+pub(crate) fn print_plan_text(items: &[UpgradePlanItem]) {
     print!("{}", format_plan_text(items));
-    Ok(())
 }
 
 /// Formats dry-run plan items as deterministic, auditable plain text.

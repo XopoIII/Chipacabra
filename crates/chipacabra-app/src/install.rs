@@ -36,12 +36,43 @@ pub fn install_batch_with_blockers<F>(
     updates: &[AppUpdate],
     context: &OperationContext,
     events: EventSink<'_>,
-    mut confirm_blockers: F,
+    confirm_blockers: F,
 ) -> InstallSummary
 where
     F: FnMut(&[Blocker]) -> bool,
 {
-    context.scope(|| install_batch_scoped(profile, updates, context, events, &mut confirm_blockers))
+    install_batch_with_blockers_and_policy(
+        profile,
+        updates,
+        context,
+        events,
+        confirm_blockers,
+        false,
+    )
+}
+
+/// Installs updates and optionally stops the batch after the first failure.
+pub fn install_batch_with_blockers_and_policy<F>(
+    profile: &Profile,
+    updates: &[AppUpdate],
+    context: &OperationContext,
+    events: EventSink<'_>,
+    mut confirm_blockers: F,
+    stop_on_error: bool,
+) -> InstallSummary
+where
+    F: FnMut(&[Blocker]) -> bool,
+{
+    context.scope(|| {
+        install_batch_scoped(
+            profile,
+            updates,
+            context,
+            events,
+            &mut confirm_blockers,
+            stop_on_error,
+        )
+    })
 }
 
 /// Writes one line when an operation log is available.
@@ -188,6 +219,7 @@ fn install_batch_scoped<F>(
     context: &OperationContext,
     events: EventSink<'_>,
     confirm_blockers: &mut F,
+    stop_on_error: bool,
 ) -> InstallSummary
 where
     F: FnMut(&[Blocker]) -> bool,
@@ -265,6 +297,9 @@ where
                 let result = result_for(update, Err(message), detect_blockers, elapsed_ms);
                 append_install_history(update, &result);
                 events(AppEvent::InstallResult(result));
+                if stop_on_error {
+                    break;
+                }
             }
         }
     }

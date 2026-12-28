@@ -43,7 +43,7 @@ pub(crate) fn leftover_kind_label(kind: chipacabra_core::leftovers::LeftoverKind
 pub(crate) fn list_leftovers(json: bool) -> Result<()> {
     let items = chipacabra_app::cleanup::plan_leftovers();
     if json {
-        println!("{}", serde_json::to_string_pretty(&items)?);
+        crate::json_output::print_json("leftovers", &items)?;
         return Ok(());
     }
     for item in &items {
@@ -73,7 +73,7 @@ pub(crate) fn list_leftovers(json: bool) -> Result<()> {
 pub(crate) fn list_orphans(json: bool) -> Result<()> {
     let items = chipacabra_app::cleanup::plan_orphans();
     if json {
-        println!("{}", serde_json::to_string_pretty(&items)?);
+        crate::json_output::print_json("orphans", &items)?;
         return Ok(());
     }
     for item in &items {
@@ -112,7 +112,7 @@ pub(crate) fn run_undo(id: Option<String>) -> Result<()> {
 pub(crate) fn run_doctor(json: bool) -> Result<()> {
     let checks = chipacabra_app::diagnostics::doctor_checks();
     if json {
-        println!("{}", serde_json::to_string_pretty(&checks)?);
+        crate::json_output::print_json("doctor", &checks)?;
     } else {
         print_brand_banner("System & provider diagnostics");
         println!();
@@ -135,7 +135,7 @@ pub(crate) fn run_doctor(json: bool) -> Result<()> {
 pub(crate) fn run_history(json: bool) -> Result<()> {
     let entries = chipacabra_app::activity::history();
     if json {
-        println!("{}", serde_json::to_string_pretty(&entries)?);
+        crate::json_output::print_json("history", &entries)?;
     } else {
         for entry in &entries {
             println!(
@@ -219,7 +219,7 @@ pub(crate) fn run_storage(
         if let Some(files) = &files {
             value["files"] = serde_json::json!(files);
         }
-        println!("{}", serde_json::to_string_pretty(&value)?);
+        crate::json_output::print_json("storage", &value)?;
         return Ok(());
     }
     println!("Largest entries in {}", root.display());

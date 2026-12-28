@@ -21,7 +21,10 @@ base64.workspace = true
 chipacabra-app.workspace = true
 chipacabra-core.workspace = true
 clap.workspace = true
+clap_complete.workspace = true
+clap_mangen.workspace = true
 ratatui.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 sys-locale.workspace = true
 
