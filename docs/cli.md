@@ -44,6 +44,8 @@ diagnostics; see [Profile](profile.md#discovery-drop-ins-and-variables).
 | `cpc quarantine [--json]` | Lists quarantined cleanup operations (id, creation time, label and item count). |
 | `cpc orphans [--json]` | Lists only review-only orphaned application data under `~/Library` or Windows `AppData` with evidence and size; `--json` prints the JSON array. |
 | `cpc storage [--path <dir>] [--limit N] [--files <MB>] [--json]` | Shows the largest directories under the chosen path (home by default) and, with `--files`, the largest files above the given size in MB; `--json` prints the same data as JSON. |
+| `cpc export [--format json\|brewfile\|winget] [--output <path>]` | Exports installed software and profile rules deterministically for backup or migration. `json` writes the `chipacabra.export.v1` document (rules, policy and portable installed identifiers, excluding `[network]` and local paths); `brewfile` writes a `brew bundle` compatible Brewfile; `winget` writes a schema 2.0 package list from `winget list` and `winget` rules. Standard output unless `--output` is given. |
+| `cpc import --format json\|brewfile\|winget <file\|-> [--dry-run] [--yes] [--json]` | Parses an export, previews additions, unchanged rules, conflicts (local definitions are kept) and skipped entries, then writes additions and missing policy fields to the main profile after confirmation (`--yes` in a non-interactive terminal). `--dry-run` only shows the preview; `--json` prints the versioned envelope with `applied` and `plan`. |
 | `cpc undo [op-id]` | Restores the newest (or named) quarantined cleanup operation: puts files back and imports registry exports. |
 | `cpc history [--json]` | Prints recorded install/uninstall/cleanup history (newest last). |
 | `cpc schedule enable --at HH:MM [--mode notify\|auto]` | Installs a per-user daily scheduled run (macOS LaunchAgent, Windows Task Scheduler or Linux systemd user timer). |
@@ -128,6 +130,43 @@ the GitHub API and must have a release asset for this platform before a rule is 
 - `cpc clean`, `cpc maintenance` and `cpc uninstall` print data on standard output and
   progress/warnings on standard error. `--dry-run` prints the plan only; without a TTY
   they require `--yes` before making changes. All three support `--json`.
+
+## Export and import
+
+`cpc export` and `cpc import` are for migration and backup; `cpc sync` and Gist stay
+the primary profile transport. Exports have deterministic ordering and contain no
+timestamps.
+
+```sh
+cpc export --format json --output chipacabra-backup.json
+cpc export --format brewfile > Brewfile
+cpc export --format winget --output packages.json
+cpc import --format json chipacabra-backup.json --dry-run
+cpc import --format json chipacabra-backup.json --yes
+cpc import --format winget packages.json --yes --json
+```
+
+- `json` (`chipacabra.export.v1`) contains profile rules and `[policy]`, plus a portable
+  installed-software summary with display name, version, source and identifiers (cask,
+  formula, bundle id, App Store id, winget id and similar). Machine-local `[network]`
+  settings, install paths and other local paths are omitted. Import restores missing
+  rules and unfilled policy fields; a differing local rule or policy value is kept and
+  reported as a conflict.
+- `brewfile` emits `tap`, `brew`, `cask` and `mas` lines from installed Homebrew/App Store
+  metadata and rules with provider `brew` or `appstore`. Import maps `brew` and `cask`
+  lines to `brew` rules with `source = "formula"` or `source = "cask"`, `mas` lines to
+  `appstore` rules, and reports `tap` lines as notes because taps are managed by Homebrew
+  itself.
+- `winget` writes a `winget export`/`winget import` compatible schema 2.0 package list
+  from `winget list` entries and `winget` profile rules. Import maps `winget` and
+  `msstore` sources to rules, uses installed display names when they can be matched and
+  falls back to the winget display name or package id; invalid ids and unknown sources
+  are skipped and reported.
+- Import validates every rule (non-empty name and id, known provider), deduplicates
+  identical entries and never silently applies a rule: it shows a preview and requires
+  confirmation (`--yes` in a non-interactive terminal). Only the main `apps.toml` is
+  written; `apps.d/*.toml` drop-ins are not modified. Run `cpc sync` to publish the
+  imported profile if sync is enabled.
 
 ## Output of `check`
 

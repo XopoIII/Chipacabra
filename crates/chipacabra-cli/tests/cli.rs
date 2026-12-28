@@ -83,6 +83,90 @@ fn completions_and_man_succeed() {
 }
 
 #[test]
+fn export_and_import_help_documents_formats_and_flags() {
+    let export = cpc(&["export", "--help"]);
+    assert!(export.status.success(), "export --help succeeds");
+    let text = String::from_utf8_lossy(&export.stdout);
+    for needle in ["--format", "json", "brewfile", "winget", "--output"] {
+        assert!(text.contains(needle), "export help mentions {needle}");
+    }
+    let import = cpc(&["import", "--help"]);
+    assert!(import.status.success(), "import --help succeeds");
+    let text = String::from_utf8_lossy(&import.stdout);
+    for needle in ["--format", "--dry-run", "--yes", "--json"] {
+        assert!(text.contains(needle), "import help mentions {needle}");
+    }
+}
+
+#[test]
+fn import_preview_requires_yes_and_writes_main_profile() {
+    let dir = std::env::temp_dir().join(format!("chipacabra-import-cli-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let profile = dir.join("apps.toml");
+    let fixture = dir.join("backup.json");
+    std::fs::write(
+        &fixture,
+        r#"{
+  "schema": "chipacabra.export.v1",
+  "profile": {
+    "apps": [
+      {"name": "Krita", "provider": "github", "id": "KDE/krita"}
+    ]
+  },
+  "installed": []
+}"#,
+    )
+    .expect("fixture writes");
+    let run = |extra: &[&str]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_cpc"));
+        command.arg("--profile").arg(&profile);
+        command.args(["import", "--format", "json"]).arg(&fixture);
+        command.args(extra);
+        command.output().expect("cpc runs")
+    };
+
+    let preview = run(&["--dry-run", "--json"]);
+    assert!(preview.status.success(), "dry run succeeds");
+    let value: serde_json::Value =
+        serde_json::from_slice(&preview.stdout).expect("preview JSON parses");
+    assert_eq!(value["schema"], "chipacabra.cli.v1");
+    assert_eq!(value["command"], "import");
+    assert_eq!(value["data"]["applied"], false);
+    assert_eq!(value["data"]["plan"]["additions"][0]["id"], "KDE/krita");
+    assert!(!profile.exists(), "dry run writes nothing");
+
+    let refused = run(&[]);
+    assert!(
+        !refused.status.success(),
+        "non-interactive import needs --yes"
+    );
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(stderr.contains("--yes"), "error mentions --yes: {stderr}");
+    assert!(!profile.exists(), "refused import writes nothing");
+
+    let applied = run(&["--yes", "--json"]);
+    assert!(applied.status.success(), "import applies");
+    let value: serde_json::Value =
+        serde_json::from_slice(&applied.stdout).expect("result JSON parses");
+    assert_eq!(value["data"]["applied"], true);
+    let saved = std::fs::read_to_string(&profile).expect("profile written");
+    assert!(saved.contains("KDE/krita"), "profile has imported rule");
+    assert!(saved.contains("Krita"), "profile has imported name");
+
+    let repeated = run(&["--yes", "--json"]);
+    assert!(repeated.status.success(), "repeat import succeeds");
+    let value: serde_json::Value =
+        serde_json::from_slice(&repeated.stdout).expect("repeat JSON parses");
+    assert_eq!(value["data"]["applied"], false);
+    assert_eq!(
+        value["data"]["plan"]["unchanged"].as_array().map(Vec::len),
+        Some(1)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn json_commands_use_versioned_envelope() {
     for command in ["history", "quarantine"] {
         let output = cpc(&[command, "--json"]);

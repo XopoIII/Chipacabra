@@ -34,6 +34,7 @@ pub mod oplog;
 pub mod ops;
 pub mod osv;
 pub mod policy;
+pub mod portability;
 #[cfg(target_os = "macos")]
 pub mod privilege;
 pub mod process_env;

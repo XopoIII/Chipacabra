@@ -1,6 +1,7 @@
+use super::list::{parse_list_names, parse_list_packages};
 use super::{
-    WingetRow, install_args, is_iso_date, match_inventory, parse_list_names, parse_release_date,
-    parse_upgrade_table, synthesized, uninstall_args, upgrade_args,
+    WingetRow, install_args, is_iso_date, match_inventory, parse_release_date, parse_upgrade_table,
+    synthesized, uninstall_args, upgrade_args,
 };
 use crate::config::{AppRule, Profile};
 use crate::model::{
@@ -101,6 +102,14 @@ Microsoft Edge           Microsoft.Edge          130.0                msstore
             "Microsoft Edge"
         ]
     );
+    let packages = parse_list_packages(sample);
+    assert_eq!(packages.len(), 5);
+    assert_eq!(packages[0].id, "7zip.7zip");
+    assert_eq!(packages[0].name, "7-Zip");
+    assert_eq!(packages[0].source, "winget");
+    assert_eq!(packages[3].id, "Google.Chrome.EXE");
+    assert_eq!(packages[4].name, "Microsoft Edge");
+    assert_eq!(packages[4].source, "msstore");
 }
 
 #[test]
@@ -110,6 +119,7 @@ fn pinned_winget_packages_are_skipped() {
         name: id.to_owned(),
         provider: "winget".to_owned(),
         id: id.to_owned(),
+        source: None,
         tag_prefix: None,
         pin: pin.map(str::to_owned),
         asset: None,

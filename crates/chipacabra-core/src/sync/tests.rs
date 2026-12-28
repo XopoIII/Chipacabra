@@ -6,6 +6,7 @@ fn rule(name: &str, provider: &str, id: &str) -> AppRule {
         name: name.to_owned(),
         provider: provider.to_owned(),
         id: id.to_owned(),
+        source: None,
         tag_prefix: None,
         pin: None,
         asset: None,

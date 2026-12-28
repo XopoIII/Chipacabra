@@ -1,4 +1,5 @@
 use super::{AuthAction, Cli, Command, ScheduleAction};
+use crate::cli::InterchangeFormat;
 use clap::Parser;
 
 #[test]
@@ -269,6 +270,58 @@ fn parses_storage_command() {
         }
         other => panic!("unexpected command {other:?}"),
     }
+}
+
+#[test]
+fn parses_export_and_import_commands() {
+    let cli = Cli::try_parse_from([
+        "cpc", "export", "--format", "brewfile", "--output", "Brewfile",
+    ])
+    .expect("export parses");
+    match cli.command {
+        Some(Command::Export { format, output }) => {
+            assert_eq!(format, InterchangeFormat::Brewfile);
+            assert_eq!(output.as_deref(), Some(std::path::Path::new("Brewfile")));
+        }
+        other => panic!("unexpected command {other:?}"),
+    }
+    let cli = Cli::try_parse_from(["cpc", "export"]).expect("export defaults to json");
+    assert!(matches!(
+        cli.command,
+        Some(Command::Export {
+            format: InterchangeFormat::Json,
+            output: None
+        })
+    ));
+    let cli = Cli::try_parse_from([
+        "cpc",
+        "import",
+        "--format",
+        "json",
+        "backup.json",
+        "--dry-run",
+        "--yes",
+        "--json",
+    ])
+    .expect("import parses");
+    match cli.command {
+        Some(Command::Import {
+            format,
+            file,
+            dry_run,
+            yes,
+            json,
+        }) => {
+            assert_eq!(format, InterchangeFormat::Json);
+            assert_eq!(file, "backup.json");
+            assert!(dry_run);
+            assert!(yes);
+            assert!(json);
+        }
+        other => panic!("unexpected command {other:?}"),
+    }
+    assert!(Cli::try_parse_from(["cpc", "import", "backup.json"]).is_err());
+    assert!(Cli::try_parse_from(["cpc", "import", "--format", "yaml", "backup.yaml"]).is_err());
 }
 
 #[test]

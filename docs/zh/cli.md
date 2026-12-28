@@ -37,6 +37,8 @@ cpc [--profile <路径>] <命令>
 | `cpc quarantine [--json]` | 列出隔离区中的清理操作（id、时间、标签、项目数）。 |
 | `cpc orphans [--json]` | 仅列出 `~/Library` 或 Windows `AppData` 下仅供复核的孤立应用数据及证据和大小；`--json` 输出 JSON 数组。 |
 | `cpc storage [--path <dir>] [--limit N] [--files <MB>] [--json]` | 显示指定路径（默认为主目录）下最大的目录；使用 `--files` 时还会列出大于指定 MB 的文件；`--json` 以 JSON 输出相同数据。 |
+| `cpc export [--format json\|brewfile\|winget] [--output <path>]` | 以确定性方式导出已安装软件和配置规则，用于备份或迁移。`json` 写入 `chipacabra.export.v1` 文档（规则、策略和可移植的已安装标识，不包含 `[network]` 和本地路径）；`brewfile` 写入兼容 `brew bundle` 的 Brewfile；`winget` 从 `winget list` 和 `winget` 规则写入 schema 2.0 包列表。默认输出到标准输出，除非指定 `--output`。 |
+| `cpc import --format json\|brewfile\|winget <文件\|-> [--dry-run] [--yes] [--json]` | 解析导出文件，预览新增项、未变化规则、冲突（保留本地定义）和跳过项，确认后把新增项和缺失的策略字段写入主配置文件（非交互终端需 `--yes`）。`--dry-run` 只显示预览；`--json` 输出带 `applied` 和 `plan` 的版本化信封。 |
 | `cpc undo [op-id]` | 恢复最近（或指定）的隔离清理操作：放回文件并导入注册表导出。 |
 | `cpc history [--json]` | 打印记录的安装/卸载/清理历史（最新的在最后）。 |
 | `cpc schedule enable --at HH:MM [--mode notify\|auto]` | 安装当前用户的每日定时任务（macOS LaunchAgent、Windows 任务计划程序或 Linux systemd 用户定时器）。 |
@@ -60,6 +62,24 @@ cpc [--profile <路径>] <命令>
 - 在 Linux 上，特权包管理器操作通过 `sudo`（在终端完成一次交互式 `sudo -v` 授权后）或 `pkexec` 执行；Chipacabra 本身从不以 root 运行，非交互运行需要已缓存的 sudo 凭据或 polkit。
 - `cpc history` 输出以制表符分隔的行：Unix 时间戳、操作（`install`、`uninstall`、`cleanup`）、`ok`/`failed`、名称、详情。历史保存在 `<cache>/chipacabra/history.json`（最近 200 条）。
 - `cpc clean`、`cpc maintenance` 和 `cpc uninstall` 将数据输出到标准输出，进度和警告输出到标准错误。`--dry-run` 只打印计划；非 TTY 环境下修改系统需要 `--yes`。三者都支持 `--json`。
+
+## 导出与导入
+
+`cpc export` 和 `cpc import` 用于迁移和备份；`cpc sync` 与 Gist 仍是主要的配置传输方式。导出顺序确定且不包含时间戳。
+
+```sh
+cpc export --format json --output chipacabra-backup.json
+cpc export --format brewfile > Brewfile
+cpc export --format winget --output packages.json
+cpc import --format json chipacabra-backup.json --dry-run
+cpc import --format json chipacabra-backup.json --yes
+cpc import --format winget packages.json --yes --json
+```
+
+- `json`（`chipacabra.export.v1`）包含配置规则和 `[policy]`，以及可移植的已安装软件摘要：名称、版本、来源和标识（cask、formula、bundle id、App Store id、winget id 等）。不包含本机的 `[network]` 设置、安装路径或其他本地路径。导入会恢复缺失的规则和未设置的策略字段；不同的本地规则或策略值会保留并报告为冲突。
+- `brewfile` 从已安装的 Homebrew/App Store 元数据和 `brew`/`appstore` 规则生成 `tap`、`brew`、`cask` 和 `mas` 行。导入把 `brew` 和 `cask` 行映射为 `source = "formula"` 或 `source = "cask"` 的 `brew` 规则，把 `mas` 行映射为 `appstore` 规则，并把 `tap` 行作为说明展示，因为 tap 由 Homebrew 自身管理。
+- `winget` 从 `winget list` 条目和 `winget` 配置规则写入兼容 `winget export`/`winget import` 的 schema 2.0 包列表。导入把 `winget` 和 `msstore` 来源映射为规则，能匹配时使用已安装应用的显示名称，否则回退到 winget 显示名称或包 id；无效 id 和未知来源会被跳过并报告。
+- 导入会验证每条规则（名称和 id 非空、来源已知），去除完全相同的重复项，并且绝不会静默应用规则：它会显示预览并要求确认（非交互终端需 `--yes`）。只写入主 `apps.toml`，不会修改 `apps.d/*.toml` 片段。如启用同步，可运行 `cpc sync` 发布导入的配置。
 
 ## `check` 的输出
 

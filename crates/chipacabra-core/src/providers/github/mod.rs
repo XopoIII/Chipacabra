@@ -186,6 +186,7 @@ fn known_cli_rule(name: &str, repo: &str, tag_prefix: Option<&str>) -> AppRule {
         name: name.to_owned(),
         provider: "github".to_owned(),
         id: repo.to_owned(),
+        source: None,
         tag_prefix: tag_prefix.map(str::to_owned),
         pin: None,
         asset: None,

@@ -210,6 +210,7 @@ mod tests {
             name: name.to_owned(),
             provider: "github".to_owned(),
             id: "a/b".to_owned(),
+            source: None,
             tag_prefix: None,
             pin: None,
             asset: None,

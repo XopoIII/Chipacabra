@@ -27,6 +27,40 @@ const UPDATE_TIMEOUT: Duration = Duration::from_mins(15);
 /// How often the Homebrew download cache is sampled for transfer speed.
 const DOWNLOAD_SAMPLE_INTERVAL: Duration = Duration::from_millis(250);
 
+/// Names of installed Homebrew taps, sorted and without duplicates.
+///
+/// A missing or failing `brew` command reports an empty list.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub fn installed_taps() -> Vec<String> {
+    let mut command = Command::new("brew");
+    command.arg("tap");
+    prepare_env(&mut command, false);
+    let Ok(output) = run(command, Duration::from_secs(10)) else {
+        return Vec::new();
+    };
+    if !output.status.success() {
+        return Vec::new();
+    }
+    let text = crate::text::decode_console(&output.stdout);
+    let mut taps: Vec<String> = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect();
+    taps.sort();
+    taps.dedup();
+    taps
+}
+
+/// Names of installed Homebrew taps, sorted and without duplicates.
+///
+/// Reports an empty list on platforms without Homebrew support.
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+pub fn installed_taps() -> Vec<String> {
+    Vec::new()
+}
+
 /// The Homebrew provider.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Brew;

@@ -56,6 +56,7 @@ sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 | `name` | yes | Display name of the installed application, as printed by `scan` (or the package name inside a WSL distribution). Matching is by normalized name. |
 | `provider` | yes | Provider identifier: `winget`, `msstore` or `github`. Other providers (`wsl`, `linux`, `flatpak`, `snap`, `brew`, `appstore`, `sparkle`) and language ecosystems (`npm`, `nvm`, `cargo`, `pip`, `pipx`, `gem`, `go`) work without profile rules. |
 | `id` | yes | Provider-specific identifier: the winget package id, Microsoft Store product id, or `owner/repo` for GitHub. |
+| `source` | no | Optional provider subtype, for example `cask` or `formula` for Homebrew rules imported from a Brewfile. |
 | `pin` | no | Pinned version. While set, updates for this rule are skipped. |
 | `asset` | no | Substring of the GitHub release asset name to install, for example `-setup.exe`. |
 | `assets` | no | Per-platform overrides, for example `assets = { "macos-aarch64" = "macos-arm64", "windows-x86_64" = "win-x64.exe" }`. The lookup tries `os-arch`, then `os`, then legacy `asset`. |

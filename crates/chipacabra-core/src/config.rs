@@ -46,6 +46,9 @@ pub struct AppRule {
     pub provider: String,
     /// Provider-specific package or repository identifier (`owner/repo` for github).
     pub id: String,
+    /// Optional provider subtype, for example `cask` or `formula` for Homebrew rules.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
     /// Release tag prefix for repositories that publish several products,
     /// for example `@scope/package@`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -297,6 +300,7 @@ impl Profile {
             name: update.app.name.clone(),
             provider: update.provider.clone(),
             id: update.package.clone(),
+            source: None,
             tag_prefix: None,
             pin: None,
             asset: None,

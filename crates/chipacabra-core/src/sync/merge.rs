@@ -242,6 +242,10 @@ fn merge_policy(
 }
 
 /// Merges one rule, recording conflict details with `key` context.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one place lists every merged rule field and its conflict handling"
+)]
 fn merge_rule(
     base: Option<&AppRule>,
     local: Option<&AppRule>,
@@ -324,6 +328,13 @@ fn merge_rule(
         remote_rule.sha256.as_deref(),
         conflicts,
     );
+    let source = field(
+        "source",
+        base_rule.and_then(|rule| rule.source.as_deref()),
+        local_rule.source.as_deref(),
+        remote_rule.source.as_deref(),
+        conflicts,
+    );
     let skip = union_skip(base_rule, Some(local_rule), Some(remote_rule));
     let auto = merge_auto(base_rule, local_rule, remote_rule, &label, conflicts);
     let assets = merge_assets(base_rule, local_rule, remote_rule, &label, conflicts);
@@ -331,6 +342,7 @@ fn merge_rule(
         name: key.name.clone(),
         provider: key.provider.clone(),
         id,
+        source,
         tag_prefix: base_rule
             .and_then(|rule| rule.tag_prefix.as_deref())
             .or(local_rule.tag_prefix.as_deref())

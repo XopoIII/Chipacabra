@@ -28,8 +28,12 @@ const DATE_WORKERS: usize = 8;
 const UPDATE_TIMEOUT: Duration = Duration::from_mins(15);
 
 mod classify;
+#[cfg(any(windows, test))]
+mod list;
 mod progress;
 mod provider;
+#[cfg(windows)]
+use list::{parse_list_names, parse_list_packages};
 pub use provider::Winget;
 
 /// Builds the `winget upgrade` arguments for one update.
@@ -390,53 +394,26 @@ pub(crate) fn managed_entry_ids(apps: &[InstalledApp]) -> BTreeSet<EntryId> {
         .collect()
 }
 
-/// Application names in the `winget list` table that have a package id.
-#[cfg(any(windows, test))]
-fn parse_list_names(text: &str) -> Vec<String> {
-    text.lines().filter_map(parse_list_row).collect()
-}
-
-/// Parses one `winget list` line into its display name.
-#[cfg(any(windows, test))]
-fn parse_list_row(line: &str) -> Option<String> {
-    let mut columns: Vec<&str> = line
-        .split("  ")
-        .map(str::trim)
-        .filter(|column| !column.is_empty())
-        .collect();
-    let mut has_source = false;
-    if matches!(columns.last(), Some(&("winget" | "msstore"))) {
-        columns.pop();
-        has_source = true;
-    } else if let Some(last) = columns.last_mut()
-        && let Some(rest) = last
-            .strip_suffix(" winget")
-            .or_else(|| last.strip_suffix(" msstore"))
-            .map(str::trim_end)
+/// Packages reported by `winget list` on this machine.
+///
+/// A missing or failing winget reports an empty list.
+pub fn listed_packages() -> Vec<crate::portability::WingetPackage> {
+    #[cfg(windows)]
     {
-        // A long Available cell can leave only one space before Source,
-        // so the source is still attached to the previous column.
-        *last = rest;
-        has_source = true;
+        let output = match run_command(
+            "winget",
+            &["list", "--disable-interactivity"],
+            CHECK_TIMEOUT,
+        ) {
+            Ok(output) if output.status.success() => output,
+            _ => return Vec::new(),
+        };
+        parse_list_packages(&crate::text::decode_console(&output.stdout))
     }
-    if !has_source {
-        return None;
+    #[cfg(not(windows))]
+    {
+        Vec::new()
     }
-    let len = columns.len();
-    if len < 3 {
-        return None;
-    }
-    // Rows with an available upgrade carry two trailing version columns;
-    // rows without one carry only the installed version.
-    let has_available =
-        len >= 4 && looks_like_version(columns[len - 2]) && looks_like_version(columns[len - 1]);
-    let id_index = if has_available { len - 3 } else { len - 2 };
-    let id = columns[id_index];
-    let valid_id = !id.is_empty() && !id.chars().any(char::is_whitespace) && id.contains('.');
-    if !valid_id || id_index == 0 {
-        return None;
-    }
-    Some(columns[..id_index].join("  "))
 }
 
 /// Whether a `winget list` cell looks like a version or `Unknown`.

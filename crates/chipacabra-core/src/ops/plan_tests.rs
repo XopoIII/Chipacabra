@@ -69,6 +69,7 @@ fn github_plan_lists_direct_download_and_verification_chain() {
             name: "BurntSushi/ripgrep".to_owned(),
             provider: "github".to_owned(),
             id: "BurntSushi/ripgrep".to_owned(),
+            source: None,
             tag_prefix: None,
             pin: None,
             asset: None,

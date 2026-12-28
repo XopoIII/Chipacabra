@@ -44,6 +44,7 @@ sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 | `name` | 是 | 已安装应用的显示名称，与 `scan` 输出一致（或 WSL 发行版内的包名）。按规范化名称匹配。 |
 | `provider` | 是 | 来源标识：`winget`、`msstore` 或 `github`。其他来源（`wsl`、`linux`、`flatpak`、`snap`、`brew`、`appstore`、`sparkle`）和语言生态（`npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem`、`go`）无需配置规则。 |
 | `id` | 是 | 来源特定的标识：winget 包 id、Microsoft Store 产品 id，或 GitHub 的 `owner/repo`。 |
+| `source` | 否 | 可选的来源子类型，例如从 Brewfile 导入的 Homebrew 规则的 `cask` 或 `formula`。 |
 | `pin` | 否 | 固定的版本。设置后该规则的更新会被跳过。 |
 | `asset` | 否 | GitHub 发布包名称的子串，例如 `-setup.exe`。 |
 | `assets` | 否 | 按平台覆盖的映射，例如 `assets = { "macos-aarch64" = "macos-arm64", "windows-x86_64" = "win-x64.exe" }`。查找顺序为 `os-arch`、`os`，最后是旧的 `asset`。 |
