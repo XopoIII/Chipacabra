@@ -13,6 +13,19 @@ use crate::tui::app::doctor::DoctorHealth;
 use crate::tui::i18n::t;
 use crate::tui::model::{HitMap, HitTarget, Section};
 
+/// Returns the self-update plan for the brand header only when the running
+/// `cpc` binary itself has a strictly newer release available.
+///
+/// Avoids showing a duplicate version badge (such as `v0.24.1` and `^ v0.24.1`)
+/// when `cpc` is already current and only a separate desktop GUI bundle lags.
+fn header_self_update(app: &App) -> Option<&chipacabra_app::self_update::FullUpdatePlan> {
+    let plan = app.available_self_update()?;
+    plan.cli.as_ref()?;
+    let current = chipacabra_core::version::AppVersion::parse(env!("CARGO_PKG_VERSION"));
+    let target = chipacabra_core::version::AppVersion::parse(plan.version());
+    (target > current).then_some(plan)
+}
+
 /// Draws the left Navigation Rail on wide terminals (`>= 96` cols).
 pub(super) fn draw_rail(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
     let theme = app.theme();
@@ -29,7 +42,7 @@ pub(super) fn draw_rail(frame: &mut Frame, area: Rect, app: &App, hits: &mut Hit
     }
 
     let footer_height = 5;
-    let has_update = app.available_self_update().is_some();
+    let has_update = header_self_update(app).is_some();
     let show_mascot = inner.height >= footer_height + 14 && inner.width >= 13;
     let brand_height = if show_mascot {
         if has_update { 9 } else { 8 }
@@ -53,7 +66,7 @@ pub(super) fn draw_rail(frame: &mut Frame, area: Rect, app: &App, hits: &mut Hit
 /// including the clickable update badge when a newer release is available.
 fn draw_brand(frame: &mut Frame, area: Rect, app: &App, show_mascot: bool, hits: &mut HitMap) {
     let theme = app.theme();
-    let update = app.available_self_update();
+    let update = header_self_update(app);
     let lines = if show_mascot {
         let mut out = brand_ui::mascot_lines(area.width, app.theme_mode(), app.icon_color(), theme);
         let title = "Chipacabra";
@@ -343,7 +356,7 @@ pub(super) fn draw_top_tabs(frame: &mut Frame, area: Rect, app: &App, hits: &mut
         };
         spans.push(Span::styled(label, style));
     }
-    if let Some(update) = app.available_self_update() {
+    if let Some(update) = header_self_update(app) {
         let update_label = format!(" {} v{} ", icons::UPDATE, update.version());
         let update_w = crate::tui::format::display_width(&update_label);
         hits.push(Rect::new(x, area.y, update_w, 1), HitTarget::SelfUpdate);

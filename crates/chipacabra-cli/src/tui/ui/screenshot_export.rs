@@ -223,19 +223,19 @@ fn export_tui_screenshot_frames() {
 
         let demo_manifest = ReleaseManifest {
             schema: 1,
-            version: "0.24.0".to_owned(),
-            published_at: Some("2026-12-27".to_owned()),
+            version: "0.25.0".to_owned(),
+            published_at: Some("2026-12-28".to_owned()),
             assets: std::collections::BTreeMap::new(),
             gui_assets: std::collections::BTreeMap::new(),
         };
         let demo_plan = FullUpdatePlan {
-            version: "0.24.0".to_owned(),
-            published_at: Some("2026-12-27".to_owned()),
+            version: "0.25.0".to_owned(),
+            published_at: Some("2026-12-28".to_owned()),
             cli: Some(AvailableUpdate {
                 manifest: demo_manifest.clone(),
                 asset: ManifestAsset {
                     name: "cpc-aarch64-apple-darwin.tar.gz".to_owned(),
-                    url: "https://github.com/Xopoiii/Chipacabra/releases/download/v0.24.0/cpc-aarch64-apple-darwin.tar.gz".to_owned(),
+                    url: "https://github.com/Xopoiii/Chipacabra/releases/download/v0.25.0/cpc-aarch64-apple-darwin.tar.gz".to_owned(),
                     sha256: "a".repeat(64),
                     size: Some(4_200_000),
                 },
@@ -251,7 +251,7 @@ fn export_tui_screenshot_frames() {
                     manifest: demo_manifest,
                     asset: ManifestAsset {
                         name: "chipacabra-gui-aarch64-apple-darwin.app.tar.gz".to_owned(),
-                        url: "https://github.com/Xopoiii/Chipacabra/releases/download/v0.24.0/chipacabra-gui-aarch64-apple-darwin.app.tar.gz".to_owned(),
+                        url: "https://github.com/Xopoiii/Chipacabra/releases/download/v0.25.0/chipacabra-gui-aarch64-apple-darwin.app.tar.gz".to_owned(),
                         sha256: "b".repeat(64),
                         size: Some(9_600_000),
                     },

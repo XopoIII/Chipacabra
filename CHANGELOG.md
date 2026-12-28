@@ -6,6 +6,12 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.2 - 2026-12-28
+
+### Bug fixes
+- Hid the brand header self-update badge in the TUI (`rail.rs`) when the running `cpc` binary itself has no strictly newer release available, preventing duplicate version labels (e.g. `v0.24.1` alongside `^ v0.24.1`) when only a separate desktop GUI bundle lags behind.
+- Prevented the desktop GUI sidebar update icon (`App.tsx`) from flashing a busy spinner during silent background update checks or showing an update indicator when `version === currentVersion`.
+
 ## v0.24.1 - 2026-12-28
 
 ### Bug fixes

@@ -6,6 +6,12 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.2 - 2026-12-28
+
+### 修复
+- 当当前运行的 `cpc` 本身没有更新的版本时，隐藏 TUI 顶部品牌栏的自更新徽章（`rail.rs`），避免仅独立桌面 GUI 落后时同时显示两个相同版本号（如 `v0.24.1` 与 `^ v0.24.1`）。
+- 防止桌面 GUI 侧边栏更新图标（`App.tsx`）在静默后台检查期间闪烁加载动画，并在 `version === currentVersion` 时隐藏更新提示。
+
 ## v0.24.1 - 2026-12-28
 
 ### 修复

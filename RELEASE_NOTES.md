@@ -2,6 +2,15 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.24.2
+
+Hides redundant self-update version badges in the TUI and GUI when the running app itself has no newer release available.
+
+### Highlights
+
+- **No duplicate version badge in TUI:** The brand header update badge now appears only when `cpc` itself has a strictly newer release available, avoiding showing two identical versions when only a separate desktop bundle lags.
+- **Quieter GUI header indicator:** The sidebar update button no longer flashes a spinner during silent startup update checks and ignores entries whose target version matches the installed version.
+
 ## Chipacabra v0.24.1
 
 Fixes Linux AppImage child-process environment isolation on Arch Linux and other newer distributions, a critical Unix timeout process-group kill bug on Ubuntu 22.04/Debian, `pipx` error reporting, and AppImageHub catalog compatibility.

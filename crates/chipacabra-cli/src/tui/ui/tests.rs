@@ -222,19 +222,19 @@ fn renders_apps_cleanup_doctor_settings_and_help_modals() {
 fn self_update() -> FullUpdatePlan {
     let manifest = ReleaseManifest {
         schema: 1,
-        version: "0.24.0".to_owned(),
+        version: "9.9.0".to_owned(),
         published_at: Some("2026-12-27T00:00:00Z".to_owned()),
         assets: std::collections::BTreeMap::new(),
         gui_assets: std::collections::BTreeMap::new(),
     };
     FullUpdatePlan {
-        version: "0.24.0".to_owned(),
+        version: "9.9.0".to_owned(),
         published_at: Some("2026-12-27T00:00:00Z".to_owned()),
         cli: Some(AvailableUpdate {
             manifest: manifest.clone(),
             asset: ManifestAsset {
-                name: "cpc-0.24.0-x86_64.zip".to_owned(),
-                url: "https://github.com/Xopoiii/Chipacabra/releases/download/v0.24.0/cpc.zip"
+                name: "cpc-9.9.0-x86_64.zip".to_owned(),
+                url: "https://github.com/Xopoiii/Chipacabra/releases/download/v9.9.0/cpc.zip"
                     .to_owned(),
                 sha256: "00".repeat(32),
                 size: Some(2048),
@@ -304,7 +304,7 @@ fn available_self_update_shows_brand_badge_and_clickable_modal() {
         self_update(),
     )))));
     let (text, hits) = draw_text_sized(&app, 140, 36);
-    assert!(text.contains("v0.24.0"));
+    assert!(text.contains("v9.9.0"));
     assert!(
         !text.contains("press U"),
         "redundant workspace banner removed"
@@ -323,9 +323,9 @@ fn available_self_update_shows_brand_badge_and_clickable_modal() {
     app.on_key(key(KeyCode::Char('U')));
     let (text, modal_hits) = draw_text_sized(&app, 140, 36);
     assert!(text.contains("Chipacabra Update"));
-    assert!(text.contains("0.24.0"));
+    assert!(text.contains("9.9.0"));
     assert!(text.contains("Chipacabra GUI"));
-    assert!(text.contains("cpc-0.24.0-x86_64.zip"));
+    assert!(text.contains("cpc-9.9.0-x86_64.zip"));
     assert!(
         modal_hits
             .targets
@@ -338,4 +338,24 @@ fn available_self_update_shows_brand_badge_and_clickable_modal() {
             .iter()
             .any(|(_, target)| matches!(target, HitTarget::SelfUpdateClose))
     );
+}
+
+#[test]
+fn hides_brand_badge_when_running_cli_has_no_update() {
+    let mut app = ready_app();
+    let mut gui_only = self_update();
+    gui_only.version = env!("CARGO_PKG_VERSION").to_owned();
+    gui_only.cli = None;
+    app.apply_event(WorkerEvent::SelfUpdateChecked(Ok(Some(Box::new(gui_only)))));
+
+    for (width, height) in [(140, 36), (140, 16), (80, 24)] {
+        let (_, hits) = draw_text_sized(&app, width, height);
+        assert!(
+            !hits
+                .targets
+                .iter()
+                .any(|(_, target)| matches!(target, HitTarget::SelfUpdate)),
+            "header badge must stay hidden at {width}x{height} when cpc itself has no update"
+        );
+    }
 }

@@ -2,6 +2,15 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
+## Chipacabra v0.24.2
+
+修复当前运行的应用本身没有新版本时，TUI 和 GUI 头部仍显示多余自更新提示的问题。
+
+### 主要变化
+
+- **消除 TUI 重复版本号：** 顶部品牌栏更新徽章仅在 `cpc` 本身存在更高版本时显示，避免独立桌面端落后时出现两个相同版本号。
+- **更安静的 GUI 头部图标：** 静默启动检查期间不再闪烁加载图标，且在目标版本与当前版本一致时保持隐藏。
+
 ## Chipacabra v0.24.1
 
 修复 Linux `.AppImage` 在 Arch Linux 等较新发行版上的子进程环境污染、Ubuntu 22.04/Debian 上 Unix 超时终止进程组的严重缺陷、`pipx` 错误报告以及 AppImageHub 目录兼容性。

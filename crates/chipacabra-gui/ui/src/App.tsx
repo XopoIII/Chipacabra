@@ -245,6 +245,7 @@ function App() {
   const [updateDialogOpen, setUpdateDialogOpen] = createSignal(false);
   const [selfUpdate, setSelfUpdate] = createSignal<SelfUpdateInfo | null>(null);
   const [selfUpdateBusy, setSelfUpdateBusy] = createSignal(false);
+  const [selfUpdateInstalling, setSelfUpdateInstalling] = createSignal(false);
   const [selfUpdateMessage, setSelfUpdateMessage] = createSignal<string | null>(null);
   const [selfUpdateError, setSelfUpdateError] = createSignal<string | null>(null);
   const [selfUpdateProgress, setSelfUpdateProgress] = createSignal<SelfUpdateProgress | null>(
@@ -1336,6 +1337,7 @@ function App() {
 
   async function installSelfUpdate() {
     setSelfUpdateBusy(true);
+    setSelfUpdateInstalling(true);
     setSelfUpdateError(null);
     setSelfUpdateProgress(null);
     try {
@@ -1346,12 +1348,14 @@ function App() {
       setSelfUpdateError(String(error));
     } finally {
       setSelfUpdateBusy(false);
+      setSelfUpdateInstalling(false);
       setSelfUpdateProgress(null);
     }
   }
 
   async function installFullUpdate() {
     setSelfUpdateBusy(true);
+    setSelfUpdateInstalling(true);
     setSelfUpdateError(null);
     setSelfUpdateMessage(null);
     setSelfUpdateProgress(null);
@@ -1367,6 +1371,7 @@ function App() {
       setSelfUpdateError(String(error));
     } finally {
       setSelfUpdateBusy(false);
+      setSelfUpdateInstalling(false);
       setSelfUpdateProgress(null);
     }
   }
@@ -1391,6 +1396,7 @@ function App() {
 
   async function installCliUpdate() {
     setCliUpdateBusy(true);
+    setSelfUpdateInstalling(true);
     setCliUpdateError(null);
     setCliUpdateMessage(null);
     setCliUpdateProgress(null);
@@ -1402,6 +1408,7 @@ function App() {
       setCliUpdateError(String(error));
     } finally {
       setCliUpdateBusy(false);
+      setSelfUpdateInstalling(false);
       setCliUpdateProgress(null);
     }
   }
@@ -2468,8 +2475,15 @@ function App() {
         doctorOpen={doctorOpen()}
         onOpenDoctor={() => setDoctorOpen(true)}
         onOpenSettings={openSettings}
-        updateAvailableVersion={selfUpdate()?.version ?? cliUpdate()?.version ?? null}
-        updateBusy={selfUpdateBusy() || cliUpdateBusy()}
+        updateAvailableVersion={
+          (selfUpdate() && selfUpdate()!.version !== selfUpdate()!.currentVersion
+            ? selfUpdate()!.version
+            : null) ??
+          (cliUpdate() && cliUpdate()!.version !== cliUpdate()!.currentVersion
+            ? cliUpdate()!.version
+            : null)
+        }
+        updateBusy={selfUpdateInstalling()}
         onOpenUpdate={() => {
           setSelfUpdateError(null);
           setSelfUpdateMessage(null);

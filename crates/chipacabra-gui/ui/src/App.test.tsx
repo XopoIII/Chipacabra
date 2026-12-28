@@ -3512,6 +3512,42 @@ describe("App (Obsidian Minimal)", () => {
     expect(host.textContent).toContain("cpc CLI is up to date");
   });
 
+  it("hides header update icon while checking silently or when versions match", async () => {
+    let resolveApp: ((value: unknown) => void) | undefined;
+    let resolveCli: ((value: unknown) => void) | undefined;
+    invokeMap.self_update_check = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveApp = resolve;
+        }),
+    );
+    invokeMap.cli_update_check = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveCli = resolve;
+        }),
+    );
+
+    mountApp();
+    await flush();
+    expect(host.querySelector(".brand-update-btn")).toBeNull();
+
+    resolveApp?.({
+      currentVersion: "0.24.1",
+      version: "0.24.1",
+      notes: "",
+      date: null,
+    });
+    resolveCli?.({
+      currentVersion: "0.24.1",
+      version: "0.24.1",
+      path: "/usr/local/bin/cpc",
+    });
+    await flush();
+    await flush();
+    expect(host.querySelector(".brand-update-btn")).toBeNull();
+  });
+
   it("shows Settings self-update and CLI update progress and CLI install errors", async () => {
     invokeMap.self_update_check = vi.fn().mockResolvedValue({
       currentVersion: "0.19.1",
