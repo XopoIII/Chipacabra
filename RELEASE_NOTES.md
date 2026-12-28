@@ -2,6 +2,16 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.24.5
+
+Fixes standalone CLI uninstall leaving binaries behind, and makes Windows shell shortcut icons refresh to the chosen mascot color instead of staying on a stale cached icon.
+
+### Highlights
+
+- **CLI tools really uninstall now:** Uninstalling a standalone CLI such as Claude Code removes only its executable (quarantined for undo) instead of reporting success with zero removed paths and leaving the app and its update row in place; macOS uninstall plans list the executable too.
+- **Windows shortcut icons refresh:** Start Menu, Desktop, and pinned-taskbar shortcuts are rewritten to the generated color-matched ICO, the Uninstall `DisplayIcon` entry is updated, and Explorer icon-change notifications plus `ie4uinit -show` replace stale cached tile icons after updates and color/theme changes.
+- **Linux launcher cache refresh:** User hicolor launcher PNGs are rewritten and the icon cache is refreshed when the mascot color changes.
+
 ## Chipacabra v0.24.4
 
 Fixes the update dialog's double scrollbar, localizes release notes for the system language, and brings the Windows/Linux icon and mascot colors in line with native Windows 11 conventions.

@@ -6,6 +6,13 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.5 - 2026-12-28
+
+### Bug fixes
+- Fixed uninstalling standalone CLI tools (Claude Code, Codex and other single-binary tools): removing a `CliTool` now deletes only its executable file (quarantined for undo) instead of failing silently with "removed 0 path(s)" and leaving the app and its update offer in place; macOS plans now include the CLI executable item as well.
+- Fixed Windows Start Menu, Desktop, and pinned-taskbar shortcut icons not refreshing after an update or icon color/theme change: the shell icon location is rewritten, the Uninstall `DisplayIcon` registry value is updated, and Explorer icon notifications plus `ie4uinit -show` are triggered so stale cached icons are replaced.
+- Refreshed Linux hicolor launcher icons and triggered `gtk-update-icon-cache` when the mascot color changes.
+
 ## v0.24.4 - 2026-12-28
 
 ### Bug fixes

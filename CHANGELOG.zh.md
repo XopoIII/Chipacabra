@@ -6,6 +6,13 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.5 - 2026-12-28
+
+### 修复
+- 修复独立 CLI 工具（Claude Code、Codex 等单文件工具）无法真正卸载的问题：现在只删除其可执行文件（移入隔离区以便撤销），不再出现“已移除 0 个路径”却仍保留应用和更新项目的假成功；macOS 卸载计划也会包含 CLI 可执行文件。
+- 修复 Windows 开始菜单、桌面和固定任务栏快捷方式图标在更新或更改颜色/主题后不刷新的问题：重写图标位置，更新卸载项的 `DisplayIcon` 注册表值，并触发资源管理器图标通知和 `ie4uinit -show` 以替换陈旧缓存图标。
+- 更改吉祥物颜色时重写 Linux hicolor 启动器 PNG 并触发 `gtk-update-icon-cache`。
+
 ## v0.24.4 - 2026-12-28
 
 ### 修复

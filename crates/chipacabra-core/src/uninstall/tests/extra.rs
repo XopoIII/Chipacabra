@@ -95,3 +95,45 @@ fn missing_registry_key_is_not_deleted_again() {
     assert_eq!(system.calls[1].1[0], "query");
     std::fs::remove_dir_all(root).expect("temp cleans up");
 }
+
+#[test]
+fn removes_only_cli_executable_without_its_bin_directory() {
+    let root = temp_root("cli");
+    let env = env_for(&root);
+    let bin = root.join(".local").join("bin");
+    let executable = bin.join("claude.exe");
+    write_file(&executable, "binary");
+    let mut entry = app("Claude Code", Some(&bin), None);
+    entry.source = InstallSource::CliTool;
+    entry.install.executable = Some(executable.clone());
+    entry.meta.cli = true;
+    let mut system = FakeSystem::default();
+    let outcome = uninstall_in(&entry, &env, &mut system).expect("cli uninstall");
+    assert_eq!(
+        outcome.removed_paths,
+        std::slice::from_ref(&executable),
+        "only the executable should be removed"
+    );
+    assert_eq!(outcome.kept_paths, Vec::<PathBuf>::new());
+    assert_eq!(outcome.warnings, Vec::<String>::new());
+    assert!(!executable.exists());
+    assert!(bin.is_dir());
+    assert_eq!(system.calls.len(), 0);
+    std::fs::remove_dir_all(root).expect("temp cleans up");
+}
+
+#[test]
+fn rejects_cli_without_installed_executable() {
+    let root = temp_root("cli-missing");
+    let env = env_for(&root);
+    let mut entry = app("Claude Code", None, None);
+    entry.source = InstallSource::CliTool;
+    entry.meta.cli = true;
+    let mut system = FakeSystem::default();
+    let error = uninstall_in(&entry, &env, &mut system).expect_err("unsupported");
+    assert!(matches!(
+        error,
+        UninstallError::Unsupported(ref name) if name == "Claude Code"
+    ));
+    std::fs::remove_dir_all(root).expect("temp cleans up");
+}

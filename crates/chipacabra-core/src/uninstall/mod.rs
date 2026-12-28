@@ -14,7 +14,7 @@ pub mod linux;
 pub mod macos;
 pub mod plan;
 
-use cleanup::{cleanup_shortcuts, cleanup_temp, remove_leftovers};
+use cleanup::{cleanup_shortcuts, cleanup_temp, remove_cli_executable, remove_leftovers};
 
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -26,7 +26,7 @@ use self::elevate::{
     ElevatedJob, ElevatedOutcome, cleanup_location, is_msiexec, needs_elevation,
     uninstall_elevated_in,
 };
-use crate::model::InstalledApp;
+use crate::model::{InstallSource, InstalledApp};
 use crate::providers::ProviderError;
 
 /// Timeout for the uninstaller itself.
@@ -307,6 +307,11 @@ fn uninstall_in_with(
     session: &mut Option<crate::quarantine::Session>,
 ) -> Result<UninstallOutcome, UninstallError> {
     let planned = plan::plan_command(app)?;
+    if planned.is_none() && app.source == InstallSource::CliTool {
+        let mut outcome = UninstallOutcome::default();
+        remove_cli_executable(app, &mut outcome, session)?;
+        return Ok(outcome);
+    }
     let location = cleanup_location(app, planned.as_ref(), env);
     if planned.is_none() && location.is_none() {
         return Err(UninstallError::Unsupported(app.name.clone()));

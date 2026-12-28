@@ -4,8 +4,34 @@ use std::path::{Path, PathBuf};
 
 use super::elevate::registry_key_for;
 use super::plan;
-use super::{Environment, SHORTCUT_DEPTH, System, TOOL_TIMEOUT, UninstallOutcome};
+use super::{Environment, SHORTCUT_DEPTH, System, TOOL_TIMEOUT, UninstallError, UninstallOutcome};
 use crate::model::{InstallSource, InstalledApp};
+
+/// Removes only a standalone CLI executable file, never its bin directory.
+///
+/// Standalone CLI tools install a single binary into a shared user directory
+/// such as `~/.local/bin`; removing that parent directory would destroy other
+/// tools. Returns [`UninstallError::Unsupported`] when the recorded executable
+/// is missing or is a directory.
+pub(super) fn remove_cli_executable(
+    app: &InstalledApp,
+    outcome: &mut UninstallOutcome,
+    session: &mut Option<crate::quarantine::Session>,
+) -> Result<(), UninstallError> {
+    let executable = app
+        .install
+        .executable
+        .as_deref()
+        .ok_or_else(|| UninstallError::Unsupported(app.name.clone()))?;
+    let Ok(metadata) = std::fs::symlink_metadata(executable) else {
+        return Err(UninstallError::Unsupported(app.name.clone()));
+    };
+    if metadata.is_dir() {
+        return Err(UninstallError::Unsupported(app.name.clone()));
+    }
+    remove_one(executable, outcome, session);
+    Ok(())
+}
 
 /// Removes the uninstall registry key, install location, temp files and shortcuts.
 pub(super) fn remove_leftovers(

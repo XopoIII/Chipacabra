@@ -142,7 +142,8 @@ fn update_shortcut_icons(icon_path: &std::path::Path, paths: &[std::path::PathBu
     use std::os::windows::process::CommandExt as _;
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let icon = format!("{},0", icon_path.display()).replace('\'', "''");
+    let icon_file = icon_path.display().to_string().replace('\'', "''");
+    let icon = format!("{icon_file},0");
     let targets = paths
         .iter()
         .map(|path| format!("'{}'", path.display().to_string().replace('\'', "''")))
@@ -150,12 +151,31 @@ fn update_shortcut_icons(icon_path: &std::path::Path, paths: &[std::path::PathBu
         .join(",");
     let script = format!(
         "$ErrorActionPreference='SilentlyContinue'; $sh=New-Object -ComObject WScript.Shell; \
-         $icon='{icon}'; foreach ($p in @({targets})) {{ \
+         $icon='{icon}'; $iconFile='{icon_file}'; $targets=@({targets}); \
+         foreach ($p in $targets) {{ \
            if (Test-Path -LiteralPath $p -PathType Leaf) {{ \
              $s=$sh.CreateShortcut($p); \
-             if ($s.IconLocation -ne $icon) {{ $s.IconLocation=$icon; $s.Save() }} \
+             $s.IconLocation=$icon; $s.Save(); \
            }} \
-         }}"
+         }} \
+         $uninstall='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Chipacabra'; \
+         if (Test-Path -LiteralPath $uninstall) {{ \
+           Set-ItemProperty -LiteralPath $uninstall -Name DisplayIcon -Value ('\"' + $icon + '\"'); \
+         }} \
+         Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; \
+         public static class ChipacabraShellNotify {{ \
+           [DllImport(\"shell32.dll\", CharSet = CharSet.Unicode)] \
+           public static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2); \
+           [DllImport(\"shell32.dll\", CharSet = CharSet.Unicode, EntryPoint = \"SHChangeNotify\")] \
+           public static extern void SHChangeNotifyPath(int eventId, uint flags, string item1, string item2); \
+           public static void Update(string shortcut) {{ SHChangeNotifyPath(0x00002000, 0x00001005, shortcut, null); }} \
+           public static void Image(string icon) {{ SHChangeNotifyPath(0x00008000, 0x00001005, icon, null); }} \
+           public static void Assoc() {{ SHChangeNotify(0x08000000, 0x0000, IntPtr.Zero, IntPtr.Zero); }} \
+         }}'; \
+         foreach ($p in $targets) {{ if (Test-Path -LiteralPath $p -PathType Leaf) {{ [ChipacabraShellNotify]::Update($p) }} }}; \
+         [ChipacabraShellNotify]::Image($iconFile); \
+         [ChipacabraShellNotify]::Assoc(); \
+         Start-Process -FilePath \"$env:SystemRoot\\System32\\ie4uinit.exe\" -ArgumentList '-show' -WindowStyle Hidden -ErrorAction SilentlyContinue"
     );
     let _ = std::process::Command::new("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
@@ -190,6 +210,12 @@ fn apply_linux(color: IconColor, dark_surface: bool) {
             let _ = std::fs::write(&path, bytes);
         }
     }
+    let _ = std::process::Command::new("gtk-update-icon-cache")
+        .args(["-f", "-t"])
+        .arg(data_home.join("icons/hicolor"))
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
 }
 
 #[cfg(all(test, windows))]

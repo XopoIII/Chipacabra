@@ -289,7 +289,22 @@ fn plan_in(app: &InstalledApp, env: &MacEnv) -> UninstallPlan {
     collect_temp_leftovers(app, env, bundle_id.as_deref(), &mut items, &mut seen);
     collect_receipts_and_permissions(app, bundle_id.as_deref(), &mut items, &mut seen);
 
-    if bundle_path.is_none() && app.meta.formula.is_none() && app.meta.cask_token.is_none() {
+    if app.source == InstallSource::CliTool
+        && let Some(executable) = &app.install.executable
+        && executable.is_file()
+    {
+        push_item(
+            &mut items,
+            &mut seen,
+            LeftoverItem::file(executable.clone(), LeftoverKind::Other, false, false),
+        );
+    }
+
+    if bundle_path.is_none()
+        && app.meta.formula.is_none()
+        && app.meta.cask_token.is_none()
+        && app.source != InstallSource::CliTool
+    {
         notes.push("No application bundle was found on disk".to_owned());
     }
 
