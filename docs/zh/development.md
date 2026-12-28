@@ -29,7 +29,8 @@
 3. `.github/workflows/release.yml` 会检查标签是否与所有项目版本一致，构建适用于
    Windows x64、macOS arm64/x86_64 和 Linux x64 的 `cpc`，以及 Tauri 桌面应用（macOS
    上的 `Chipacabra.app` 归档与 DMG、Windows 上的当前用户 NSIS 安装程序、Linux 上的归档、`.deb` 和附带 `.zsync` 的 `.AppImage`），
-   对二进制文件和包元数据做冒烟测试，并将归档、`SHA256SUMS`、`scripts/install.sh`、
+   对二进制文件和包元数据做冒烟测试，生成包管理器清单到 `chipacabra-packaging.tar.gz`
+   （见 [包管理器清单](packaging.md)），并将归档、`SHA256SUMS`、`scripts/install.sh`、
    `scripts/install.ps1` 以及
    GitHub 构建来源证明发布到 GitHub Release，并在正式版本标签时通过 Trusted Publishing 将
    `chipacabra-core`、`chipacabra-app` 和 `chipacabra-cli` 发布到 crates.io。带预发布后缀的标签会作为 prerelease
@@ -55,6 +56,7 @@ CI 在 Linux x86_64、macOS aarch64 和 Windows x86_64 上运行 `cargo build --
   且 workflow 不从可变分支下载脚本。
 - `cargo deny check` —— 依赖策略（core 和 GUI）。
 - `cargo machete` —— 未使用的依赖。
+- `python3 scripts/test_package_manifests.py` —— 生成的包管理器清单测试。
 
 文档检查：
 

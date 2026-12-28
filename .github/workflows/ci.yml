@@ -43,6 +43,8 @@ jobs:
         run: sh scripts/check-file-size.sh
       - name: English only
         run: sh scripts/check-english.sh
+      - name: Package manager manifest tests
+        run: python3 scripts/test_package_manifests.py
       - name: Documentation pairs
         run: sh scripts/check-docs.sh
       - name: Documentation links

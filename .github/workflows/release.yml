@@ -485,6 +485,16 @@ jobs:
           if missing:
               raise SystemExit(f"latest.json is missing platforms: {missing}")
           PY
+      - name: Build package manager manifests
+        shell: bash
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          python3 scripts/build-package-manifests.py \
+            --version "$VERSION" \
+            --dist dist \
+            --out target/packaging \
+            --date "$(date -u +%F)"
       - name: Sign CLI release manifest
         shell: bash
         env:
@@ -498,7 +508,7 @@ jobs:
         working-directory: dist
         shell: bash
         run: |
-          LC_ALL=C sha256sum cpc-* chipacabra-gui-* Chipacabra-*.AppImage* chipacabra-release.json chipacabra-release.json.sig latest.json install.sh install.ps1 \
+          LC_ALL=C sha256sum cpc-* chipacabra-gui-* Chipacabra-*.AppImage* chipacabra-packaging.tar.gz chipacabra-release.json chipacabra-release.json.sig latest.json install.sh install.ps1 \
             | LC_ALL=C sort -k 2 > SHA256SUMS
           cat SHA256SUMS
       - name: Attest build provenance

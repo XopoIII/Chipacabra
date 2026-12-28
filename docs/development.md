@@ -39,10 +39,12 @@ Releases are cut from `main`:
    builds `cpc` for Windows x64, macOS arm64/x86_64 and Linux x64 plus the Tauri
    desktop app (`Chipacabra.app` tarballs and DMGs on macOS, a per-user NSIS
    installer on Windows, a tarball, `.deb` and `.AppImage` with `.zsync` on Linux), smoke-tests the
-   binaries and bundle metadata, and publishes the archives, `SHA256SUMS`,
-   `scripts/install.sh`, `scripts/install.ps1` and GitHub build provenance attestations
-   to the GitHub Release, and publishes `chipacabra-core`, `chipacabra-app` and
-   `chipacabra-cli` to crates.io via Trusted Publishing for stable tags. Tags with a pre-release suffix are published as prereleases.
+   binaries and bundle metadata, generates package manager manifests into
+   `chipacabra-packaging.tar.gz` (see [Package manager manifests](packaging.md)), and
+   publishes the archives, `SHA256SUMS`, `scripts/install.sh`, `scripts/install.ps1` and
+   GitHub build provenance attestations to the GitHub Release, and publishes
+   `chipacabra-core`, `chipacabra-app` and `chipacabra-cli` to crates.io via Trusted
+   Publishing for stable tags. Tags with a pre-release suffix are published as prereleases.
    Rerunning the workflow re-uploads the assets over the existing release.
 
 ## Core workspace
@@ -67,6 +69,7 @@ Other checks from `.github/workflows/ci.yml`:
   commit SHA and no workflow fetches scripts from a mutable branch.
 - `cargo deny check` — dependency policy (core and GUI).
 - `cargo machete` — unused dependencies.
+- `python3 scripts/test_package_manifests.py` — generated package manager manifest tests.
 
 Documentation checks:
 

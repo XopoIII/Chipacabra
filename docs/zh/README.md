@@ -9,6 +9,7 @@
 - [`wsl.md`](wsl.md) — WSL2 发行版发现、`apt`/`dnf`/`pacman`/`zypper`/`apk`、以 root 非交互升级以及错误处理。
 - [`security.md`](security.md) — 安装程序验证、临时文件、作为可执行输入的配置文件，以及如何报告漏洞。
 - [`development.md`](development.md) — 构建、测试、lint 检查、项目结构和代码库的硬性规则。
+- [`packaging.md`](packaging.md) — 生成的 WinGet、Homebrew、Scoop 和 AUR 清单：本地生成、验证、发布工作流和提交步骤。
 - [`faq.md`](faq.md) — 关于平台、发布、crates.io、配置文件和验证的简短回答。
 
 英文页面是权威版本：与英文不一致的翻译就是错误。

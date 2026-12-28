@@ -17,6 +17,8 @@ English · [Russian](ru/README.md) · [Chinese](zh/README.md)
   executable input and how to report a vulnerability.
 - [`development.md`](development.md) — building, tests, lint gates, project layout and
   the hard rules of the codebase.
+- [`packaging.md`](packaging.md) — generated WinGet, Homebrew, Scoop and AUR manifests:
+  local generation, validation, release workflow and submission steps.
 - [`faq.md`](faq.md) — short answers about platforms, releases, crates.io, profiles and
   verification.
 

@@ -55,6 +55,7 @@ llms-full.txt
 
 # Planning notes are local working documents, never part of the repository.
 PLAN.md
+WORK_PLAN.md
 plans/
 *.plan.md
 

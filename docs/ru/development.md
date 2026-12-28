@@ -40,7 +40,9 @@ README: `RELEASE_NOTES.md` / `RELEASE_NOTES.ru.md` / `RELEASE_NOTES.zh.md` и
 3. `.github/workflows/release.yml` проверяет, что тег совпадает со всеми версиями
    проекта, собирает `cpc` для Windows x64, macOS arm64/x86_64 и Linux x64, а также настольное
    приложение Tauri (архивы `Chipacabra.app` и DMG на macOS, пользовательский установщик
-   NSIS на Windows, архив, `.deb` и `.AppImage` с `.zsync` в Linux), проверяет бинарники и метаданные бандла и
+   NSIS на Windows, архив, `.deb` и `.AppImage` с `.zsync` в Linux), проверяет бинарники и метаданные бандла,
+   генерирует манифесты пакетных менеджеров в `chipacabra-packaging.tar.gz` (см.
+   [Манифесты пакетных менеджеров](packaging.md)) и
    публикует архивы, `SHA256SUMS`,
    `scripts/install.sh`, `scripts/install.ps1` и GitHub attestations происхождения
    сборки в GitHub Release, а для стабильных тегов публикует `chipacabra-core`,
@@ -69,6 +71,7 @@ CI запускает `cargo build --locked`, `cargo clippy --all-targets --lock
   SHA коммита, а workflow не скачивают скрипты с изменяемых веток.
 - `cargo deny check` — политика зависимостей (core и GUI).
 - `cargo machete` — неиспользуемые зависимости.
+- `python3 scripts/test_package_manifests.py` — тесты сгенерированных манифестов пакетных менеджеров.
 
 Проверки документации:
 
