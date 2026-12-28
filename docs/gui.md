@@ -81,10 +81,13 @@ npm run test:coverage
 - Keyboard shortcuts: `/` or `⌘K`/`Ctrl+K` focuses search, `1`–`5` switches sections
   (Updates, System, Apps, Cleanup, Activity), `⌘R`/`Ctrl+R` refreshes, and `Esc` closes
   open dialogs, popovers or the slide-over inspector.
-- A self-update check runs automatically on start. When a newer desktop release is
-  available, a banner offers to download and install it with progress and restart the
-  app; checks for an installed `cpc` CLI update run in the background and are surfaced
-  in Settings. Automatic check failures stay quiet; manual checks show errors.
+- A self-update check runs automatically on start and again once every 24 hours while
+  the app stays open (the background watcher wakes hourly and never scans installed
+  applications). When a newer desktop release is available, the sidebar update button
+  offers to download and install it with progress and restart the app; checks for an
+  installed `cpc` CLI update run alongside it and are surfaced in Settings. Each newly
+  discovered version shows a native notification once. Automatic check failures stay
+  quiet; manual checks show errors.
 - Clicking a row focuses it in the **Inspector** without toggling selection; checkboxes
   select host rows for batch installation, while each host row also exposes quick
   **Update** and **Skip** actions. Versions are rendered in monospace with tabular

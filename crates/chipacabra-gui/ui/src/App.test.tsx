@@ -3403,6 +3403,89 @@ describe("App (Obsidian Minimal)", () => {
     expect(modal()).toBeNull();
   });
 
+  it("periodically re-checks Chipacabra and CLI without rescanning apps and skips while busy", async () => {
+    const checkUpdates = vi.fn(() => ({
+      updates: [],
+      skipped: [],
+      upToDate: [],
+      errors: [],
+      leftovers: [],
+      unmanaged: [],
+      syncError: null,
+      checkId: 1,
+      wslPending: false,
+    }));
+    const desktopCheck = vi.fn().mockResolvedValue({
+      currentVersion: "0.24.6",
+      version: "0.25.0",
+      notes: null,
+      date: null,
+    });
+    const cliCheck = vi.fn().mockResolvedValue({
+      currentVersion: "0.24.6",
+      version: "0.25.0",
+      path: "/usr/local/bin/cpc",
+    });
+    const notify = vi.fn().mockResolvedValue(true);
+    invokeMap.check_updates = checkUpdates;
+    invokeMap.self_update_check = desktopCheck;
+    invokeMap.cli_update_check = cliCheck;
+    invokeMap.notify_self_update = notify;
+
+    mountApp();
+    await flush();
+    await flush();
+    expect(checkUpdates).toHaveBeenCalledTimes(1);
+    expect(desktopCheck).toHaveBeenCalledTimes(1);
+    expect(cliCheck).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith({
+      component: "app",
+      version: "0.25.0",
+      title: "Chipacabra",
+      body: "Update available: v0.25.0. Open Chipacabra to install it.",
+    });
+    expect(notify).toHaveBeenCalledWith({
+      component: "cli",
+      version: "0.25.0",
+      title: "Chipacabra",
+      body: "cpc CLI update available: v0.25.0.",
+    });
+    expect(host.querySelector(".brand-update-btn")).not.toBeNull();
+
+    desktopCheck.mockClear();
+    cliCheck.mockClear();
+    notify.mockClear();
+    listeners.get("operations-changed")?.({
+      payload: [
+        {
+          id: "op-1",
+          kind: "install",
+          label: "Installing",
+          keys: [],
+          identities: [],
+          paths: [],
+          providers: [],
+          global: true,
+        },
+      ],
+    });
+    await flush();
+    listeners.get("self-update-check-due")?.({ payload: null });
+    await flush();
+    expect(desktopCheck).not.toHaveBeenCalled();
+    expect(cliCheck).not.toHaveBeenCalled();
+
+    listeners.get("operations-changed")?.({ payload: [] });
+    await flush();
+    listeners.get("self-update-check-due")?.({ payload: null });
+    await flush();
+    await flush();
+    expect(desktopCheck).toHaveBeenCalledTimes(1);
+    expect(cliCheck).toHaveBeenCalledTimes(1);
+    expect(checkUpdates).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledTimes(2);
+  });
+
   it("handles full update errors, release note links, Escape dismissal and Settings CLI install", async () => {
     invokeMap.self_update_check = vi.fn().mockResolvedValue({
       currentVersion: "0.19.1",

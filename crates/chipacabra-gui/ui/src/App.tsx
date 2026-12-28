@@ -1315,6 +1315,19 @@ function App() {
     }
   }
 
+  function notifyUpdateOnce(component: "app" | "cli", version: string) {
+    const body = t(
+      component === "app" ? "notify.selfUpdateBody" : "notify.cliUpdateBody",
+      { version },
+    );
+    void invoke("notify_self_update", {
+      component,
+      version,
+      title: "Chipacabra",
+      body,
+    }).catch(() => {});
+  }
+
   async function checkSelfUpdate(options: { manual?: boolean } = {}) {
     const manual = options.manual !== false;
     setSelfUpdateBusy(true);
@@ -1325,6 +1338,9 @@ function App() {
     try {
       const result = await invoke<SelfUpdateInfo | null>("self_update_check");
       setSelfUpdate(result);
+      if (result && result.version !== result.currentVersion) {
+        notifyUpdateOnce("app", result.version);
+      }
       if (!result && manual) {
         setSelfUpdateMessage(t("settings.selfUpdateUpToDate"));
       }
@@ -1386,6 +1402,9 @@ function App() {
     try {
       const result = await invoke<CliUpdateInfo | null>("cli_update_check");
       setCliUpdate(result);
+      if (result && result.version !== result.currentVersion) {
+        notifyUpdateOnce("cli", result.version);
+      }
       if (!result && manual) setCliUpdateMessage(t("settings.cliUpdateUpToDate"));
     } catch (error) {
       if (manual) setCliUpdateError(String(error));
@@ -2260,6 +2279,13 @@ function App() {
         if (last && last.label === next.label && last.percent === next.percent) return previous;
         return [...previous, next];
       });
+    }),
+  );
+  track(
+    listen("self-update-check-due", () => {
+      if (busy()) return;
+      void checkSelfUpdate({ manual: false });
+      void checkCliUpdate({ manual: false });
     }),
   );
   track(

@@ -2,6 +2,14 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
+## Chipacabra v0.24.7
+
+在应用保持打开期间每天检查一次 Chipacabra 桌面应用与 `cpc` CLI 的更新，不扫描已安装应用。
+
+### 亮点
+
+- **后台每日自更新检查：** 当桌面应用保持打开（包括隐藏到托盘）时，后台监视器每小时唤醒一次并每 24 小时检查一次 Chipacabra 桌面应用和 `cpc` CLI 的新版本。侧栏更新按钮会刷新，并为每个新发现的版本显示一次系统通知。
+
 ## Chipacabra v0.24.6
 
 修复应用报告带厂商后缀的版本而 winget 认为版本相同时的虚假 winget 更新提示。

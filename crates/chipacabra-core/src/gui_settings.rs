@@ -30,6 +30,12 @@ pub struct GuiSettings {
     /// full self-update checks when the platform has no bundle metadata.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gui_version: Option<String>,
+    /// Desktop app version the user has already been notified about.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notified_gui_update_version: Option<String>,
+    /// `cpc` CLI version the user has already been notified about.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notified_cli_update_version: Option<String>,
 }
 
 /// Summary of one completed Gist synchronization stored locally.
@@ -154,6 +160,22 @@ mod tests {
         assert_eq!(
             serde_json::from_str::<GuiSettings>(&icon_json).expect("parses icon color"),
             with_icon
+        );
+
+        let with_notifications = GuiSettings {
+            notified_gui_update_version: Some("0.25.0".to_owned()),
+            notified_cli_update_version: Some("0.24.6".to_owned()),
+            ..GuiSettings::default()
+        };
+        let notified_json =
+            serde_json::to_string(&with_notifications).expect("serializes notified versions");
+        assert_eq!(
+            notified_json,
+            r#"{"notifiedGuiUpdateVersion":"0.25.0","notifiedCliUpdateVersion":"0.24.6"}"#
+        );
+        assert_eq!(
+            serde_json::from_str::<GuiSettings>(&notified_json).expect("parses notified versions"),
+            with_notifications
         );
     }
 }

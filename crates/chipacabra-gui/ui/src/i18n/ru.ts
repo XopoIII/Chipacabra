@@ -808,6 +808,8 @@ const ru: Record<keyof typeof en, string> = {
   "settings.installCliUpdate": "Установить обновление CLI",
   "settings.cliUpdateUpToDate": "cpc CLI обновлён",
   "settings.cliUpdateInstalled": "cpc CLI обновлён",
+  "notify.selfUpdateBody": "Доступно обновление Chipacabra: v{version}. Откройте Chipacabra, чтобы установить.",
+  "notify.cliUpdateBody": "Доступно обновление cpc CLI: v{version}.",
   "banner.selfUpdateTitle": "Доступно обновление: v{version}",
   "banner.selfUpdateText": "Доступен новый выпуск chipacabra.",
   "banner.selfUpdateInstall": "Установить и перезапустить",

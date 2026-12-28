@@ -8,7 +8,7 @@
 use chipacabra_app::self_update::DownloadProgress;
 use chipacabra_core::self_update::locate_cli;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager as _, State};
 
 /// Update information shown in the update dialog and Settings.
 #[derive(Debug, Clone, Serialize)]
@@ -78,18 +78,26 @@ fn emit_progress(app: &AppHandle, source: &str, stage: &str, downloaded: u64, to
 /// Checks for an available desktop application update.
 #[tauri::command]
 pub(crate) async fn self_update_check(app: AppHandle) -> Result<Option<SelfUpdateView>, String> {
-    #[cfg(target_os = "linux")]
-    {
-        if uses_tauri_updater(&app) {
-            check_desktop_plugin(app).await
-        } else {
-            check_desktop_linux().await
+    let result = {
+        #[cfg(target_os = "linux")]
+        {
+            if uses_tauri_updater(&app) {
+                check_desktop_plugin(app.clone()).await
+            } else {
+                check_desktop_linux().await
+            }
         }
-    }
-    #[cfg(not(target_os = "linux"))]
+        #[cfg(not(target_os = "linux"))]
+        {
+            check_desktop_plugin(app.clone()).await
+        }
+    };
+    if result.is_ok()
+        && let Some(state) = app.try_state::<crate::AppState>()
     {
-        check_desktop_plugin(app).await
+        state.mark_self_update_checked(chipacabra_core::state::now_unix());
     }
+    result
 }
 
 /// Downloads, verifies and installs the available desktop update, then restarts.
@@ -199,8 +207,6 @@ fn maybe_update_cli(app: &AppHandle) -> Result<bool, String> {
 /// Whether this Linux desktop build should update through `tauri-plugin-updater`.
 #[cfg(target_os = "linux")]
 fn uses_tauri_updater(app: &AppHandle) -> bool {
-    use tauri::Manager as _;
-
     linux_uses_tauri_updater(
         tauri::utils::platform::bundle_type(),
         app.env().appimage.is_some(),

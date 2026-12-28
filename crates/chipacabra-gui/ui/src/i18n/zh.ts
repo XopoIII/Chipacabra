@@ -809,6 +809,8 @@ const zh: Record<keyof typeof en, string> = {
   "settings.installCliUpdate": "安装 CLI 更新",
   "settings.cliUpdateUpToDate": "cpc CLI 已是最新",
   "settings.cliUpdateInstalled": "cpc CLI 已更新",
+  "notify.selfUpdateBody": "有可用更新：v{version}。打开 Chipacabra 进行安装。",
+  "notify.cliUpdateBody": "cpc CLI 有可用更新：v{version}。",
   "banner.selfUpdateTitle": "有可用更新：v{version}",
   "banner.selfUpdateText": "有新的 Chipacabra 版本可用。",
   "banner.selfUpdateInstall": "安装并重启",

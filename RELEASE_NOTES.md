@@ -2,6 +2,14 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.24.7
+
+Checks for Chipacabra desktop and `cpc` CLI updates once a day while the app stays open, without rescanning installed applications.
+
+### Highlights
+
+- **Daily self-update check in the background:** While the desktop app stays open (including hidden in the tray), a background watcher wakes hourly and re-checks once every 24 hours for newer Chipacabra desktop and `cpc` CLI releases. The sidebar update button refreshes, and a native notification appears once for each newly discovered version.
+
 ## Chipacabra v0.24.6
 
 Fixes false winget update offers when the app reports a vendor-suffixed version that winget considers equal.

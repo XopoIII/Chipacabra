@@ -808,6 +808,8 @@ const en = {
   "settings.installCliUpdate": "Install CLI update",
   "settings.cliUpdateUpToDate": "cpc CLI is up to date",
   "settings.cliUpdateInstalled": "cpc CLI updated",
+  "notify.selfUpdateBody": "Update available: v{version}. Open Chipacabra to install it.",
+  "notify.cliUpdateBody": "cpc CLI update available: v{version}.",
   "banner.selfUpdateTitle": "Update available: v{version}",
   "banner.selfUpdateText": "A newer Chipacabra release is available.",
   "banner.selfUpdateInstall": "Install and restart",

@@ -6,6 +6,11 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.7 - 2026-12-28
+
+### 新功能
+- 桌面 GUI 现在会在应用保持打开（包括驻留托盘）期间每 24 小时检查 Chipacabra 桌面应用与 `cpc` CLI 的更新，不扫描已安装应用。后台监视器每小时唤醒一次，更新侧栏更新按钮，并为每个新发现的版本显示一次系统通知。
+
 ## v0.24.6 - 2026-12-28
 
 ### 修复

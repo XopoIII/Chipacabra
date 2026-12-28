@@ -168,6 +168,7 @@ fn show_main(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.set_focus();
     }
+    crate::self_update_watch::emit_if_due(app);
 }
 
 /// Updates the title, tooltip and menu label with the offered update count.

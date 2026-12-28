@@ -6,6 +6,11 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.7 - 2026-12-28
+
+### Features
+- The desktop GUI now checks for Chipacabra desktop and `cpc` CLI updates once every 24 hours while the app stays open (including in the tray), without rescanning installed applications. The background watcher wakes hourly, updates the sidebar update button, and shows a native notification once for each newly discovered version.
+
 ## v0.24.6 - 2026-12-28
 
 ### Bug fixes

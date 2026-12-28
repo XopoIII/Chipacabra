@@ -25,6 +25,7 @@ mod messages;
 mod operations;
 mod removal;
 mod self_update_cmd;
+mod self_update_watch;
 mod shell;
 mod shortcut_icon;
 mod sync_cmd;
@@ -34,6 +35,7 @@ mod views;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::AtomicU64;
 
 use chipacabra_core::config::Profile;
 use chipacabra_core::model::AppUpdate;
@@ -53,6 +55,7 @@ pub(crate) struct AppState {
     up_to_date: Mutex<Vec<ops::UpToDateApp>>,
     wsl_packages: Mutex<Vec<AppUpdate>>,
     check_generation: Mutex<u64>,
+    self_update_checked_at: AtomicU64,
     operations: operations::OperationRegistry,
 }
 
@@ -191,6 +194,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 let _ = chipacabra_core::gui_settings::save(&settings);
             }
             tray::setup(app.handle())?;
+            self_update_watch::spawn(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -256,7 +260,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             self_update_cmd::self_update_install,
             self_update_cmd::full_update_install,
             self_update_cmd::cli_update_check,
-            self_update_cmd::cli_update_install
+            self_update_cmd::cli_update_install,
+            self_update_watch::notify_self_update
         ])
         .run(tauri::generate_context!())?;
     Ok(())
