@@ -82,6 +82,7 @@ pub(crate) fn app_for_update(
 }
 
 /// Installed-version source implied by a provider when no scanner metadata exists.
+#[cfg(any(windows, target_os = "macos"))]
 fn version_source_for_provider(provider: &str) -> Option<crate::model::VersionSource> {
     match provider {
         "winget" | "msstore" => Some(crate::model::VersionSource::WingetList),
