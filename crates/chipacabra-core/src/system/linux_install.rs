@@ -211,6 +211,7 @@ mod tests {
             provider: "github".to_owned(),
             id: "a/b".to_owned(),
             source: None,
+            context: None,
             tag_prefix: None,
             pin: None,
             asset: None,

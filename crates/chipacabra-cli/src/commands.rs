@@ -1,14 +1,11 @@
 //! Update, skip and auto-run commands backed by `chipacabra-app`.
 
-use std::fmt::Write as _;
 use std::path::Path;
 
-use anyhow::{Result, anyhow, bail};
-use chipacabra_app::{AppEvent, CheckMode, CheckRequest, OperationContext};
-use chipacabra_core::automation::{self, ScheduleMode};
+use anyhow::{Result, bail};
+use chipacabra_app::{CheckMode, CheckRequest, OperationContext};
 use chipacabra_core::config::Profile;
-use chipacabra_core::model::{AppUpdate, InstalledApp, update_key};
-use chipacabra_core::policy;
+use chipacabra_core::model::{InstalledApp, update_key};
 use chipacabra_core::state::CheckSnapshot;
 use chipacabra_core::version::AppVersion;
 
@@ -68,14 +65,14 @@ pub(crate) fn source_label(app: &InstalledApp) -> &'static str {
 }
 
 /// Prints a non-fatal profile sync warning.
-fn print_sync_warning(error: Option<&str>) {
+pub(crate) fn print_sync_warning(error: Option<&str>) {
     if let Some(error) = error {
         eprintln!("warning: profile sync failed: {error}");
     }
 }
 
 /// Builds a legacy snapshot view from shared check results.
-fn snapshot_from_results(results: &chipacabra_app::CheckResults) -> CheckSnapshot {
+pub(crate) fn snapshot_from_results(results: &chipacabra_app::CheckResults) -> CheckSnapshot {
     CheckSnapshot {
         checked_at: results.checked_at,
         updates: results.updates.clone(),
@@ -275,86 +272,6 @@ pub(crate) fn unskip(profile_path: &Path, package: &str) -> Result<()> {
         bail!("no skipped versions for package {package}");
     }
     println!("unskipped {package}");
-    Ok(())
-}
-
-/// Runs one unattended scheduled check (`notify` or `auto`).
-pub(crate) fn auto_mode(profile_path: &Path, mode: &str) -> Result<()> {
-    let mode = ScheduleMode::parse(mode).ok_or_else(|| anyhow!("mode must be notify or auto"))?;
-    let sync_error = chipacabra_app::profile::auto_sync(profile_path);
-    print_sync_warning(sync_error.as_deref());
-    let profile = Profile::load_or_default_merged(profile_path)?;
-    let context = OperationContext::new();
-    let results = chipacabra_app::updates::check_silent(profile_path, CheckMode::All, &context)?;
-    let _ = snapshot_from_results(&results).save();
-    for error in &results.errors {
-        eprintln!("error: {error}");
-    }
-    if mode == ScheduleMode::Auto {
-        let today = policy::today_days();
-        let eligible: Vec<AppUpdate> = results
-            .updates
-            .iter()
-            .filter(|update| {
-                profile.allows_auto_with(update, results.hints.get(&update_key(update)), today)
-            })
-            .cloned()
-            .collect();
-        if eligible.is_empty() {
-            return Ok(());
-        }
-        let mut sink = |event: AppEvent| {
-            if let AppEvent::InstallResult(result) = event {
-                if result.ok {
-                    println!("done: {}", result.package);
-                } else {
-                    eprintln!(
-                        "failed: {} ({}): {}",
-                        result.name,
-                        result.package,
-                        result.error.as_deref().unwrap_or("unknown error")
-                    );
-                }
-            }
-        };
-        let summary =
-            chipacabra_app::install::install_batch(&profile, &eligible, &context, &mut sink);
-        if let Some(log) = &summary.log_path {
-            println!("log: {log}");
-        }
-        let body = if summary.failed == 0 {
-            format!("Installed {} update(s)", summary.succeeded)
-        } else if summary.succeeded == 0 {
-            format!("Failed to install {} update(s)", summary.failed)
-        } else {
-            format!("Installed {}, failed {}", summary.succeeded, summary.failed)
-        };
-        let _ = automation::notify("Chipacabra", &body);
-        if summary.failed > 0 {
-            bail!("{} upgrade(s) failed", summary.failed);
-        }
-        return Ok(());
-    }
-    if !results.updates.is_empty() {
-        let count = results.updates.len();
-        let names: Vec<&str> = results
-            .updates
-            .iter()
-            .take(3)
-            .map(|update| update.app.name.as_str())
-            .collect();
-        let mut body = names.join(", ");
-        if count > 3 {
-            let _ = write!(body, " and {} more", count - 3);
-        }
-        let _ = automation::notify(
-            &format!(
-                "{count} update{} available",
-                if count == 1 { "" } else { "s" }
-            ),
-            &body,
-        );
-    }
     Ok(())
 }
 

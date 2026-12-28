@@ -18,6 +18,8 @@ use crate::events::AppEvent;
 use crate::keys::update_key;
 use crate::types::{InstallProgress, InstallResult, InstallStageEvent, InstallSummary};
 
+mod context;
+
 /// Installs selected updates sequentially with progress, cancellation, logging
 /// and history recording.
 pub fn install_batch(
@@ -292,6 +294,7 @@ where
     let mut succeeded = 0usize;
     let mut failed = 0usize;
     let mut cancelled = false;
+    let privilege = chipacabra_core::unattended::current_privilege();
     for (index, update) in updates.iter().enumerate() {
         if context.is_cancelled() {
             cancelled = true;
@@ -312,6 +315,7 @@ where
             &mut log,
             &format!("{}/{total} installing {label}", index + 1),
         );
+        context::log_execution_context(profile, update, &label, &mut log, privilege);
         let started = Instant::now();
         let spec = ItemSpec {
             profile,

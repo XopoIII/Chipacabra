@@ -335,6 +335,18 @@ fn merge_rule(
         remote_rule.source.as_deref(),
         conflicts,
     );
+    let context = field(
+        "context",
+        base_rule.and_then(|rule| rule.context.map(crate::config::ExecutionContext::as_str)),
+        local_rule
+            .context
+            .map(crate::config::ExecutionContext::as_str),
+        remote_rule
+            .context
+            .map(crate::config::ExecutionContext::as_str),
+        conflicts,
+    )
+    .and_then(|value| crate::config::ExecutionContext::parse(&value));
     let skip = union_skip(base_rule, Some(local_rule), Some(remote_rule));
     let auto = merge_auto(base_rule, local_rule, remote_rule, &label, conflicts);
     let assets = merge_assets(base_rule, local_rule, remote_rule, &label, conflicts);
@@ -343,6 +355,7 @@ fn merge_rule(
         provider: key.provider.clone(),
         id,
         source,
+        context,
         tag_prefix: base_rule
             .and_then(|rule| rule.tag_prefix.as_deref())
             .or(local_rule.tag_prefix.as_deref())

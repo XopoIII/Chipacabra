@@ -2,6 +2,7 @@
 
 mod actions_cmds;
 mod auth_cmds;
+mod auto_cmd;
 mod cli;
 mod commands;
 mod completion_cmds;
@@ -94,7 +95,24 @@ fn main() -> Result<()> {
             },
             json,
         })?,
-        Some(Command::Auto { mode }) => commands::auto_mode(&profile, &mode)?,
+        Some(Command::Auto {
+            mode,
+            dry_run,
+            silent,
+            log,
+            include_list,
+            exclude_list,
+        }) => auto_cmd::run(
+            &profile,
+            auto_cmd::AutoOptions {
+                mode,
+                dry_run,
+                silent,
+                log,
+                include_list,
+                exclude_list,
+            },
+        )?,
         Some(Command::Auth { action }) => match action {
             AuthAction::Login { token_stdin } => auth_cmds::login(token_stdin)?,
             AuthAction::Status => auth_cmds::status(&profile)?,

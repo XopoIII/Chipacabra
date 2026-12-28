@@ -25,7 +25,7 @@ cpc [--profile <路径>] <命令>
 | `cpc upgrade --all [过滤器] [--yes] [--keep-going\|--stop-on-error] [--dry-run] [--json]` | 先运行 `check`，然后逐个安装所有匹配的可用更新（或使用 `--dry-run` 预览计划）。打印批处理摘要；详见下方选项。 |
 | `cpc upgrade --auto [过滤器] [--yes] [--keep-going\|--stop-on-error] [--dry-run] [--json]` | 只安装匹配规则中 `auto = true` 且符合过滤器的更新（或使用 `--dry-run` 预览计划）。 |
 | `cpc self-update [--check] [--yes] [--json]` | 检查已签名发布清单中的新版 `cpc`（Windows、macOS 和 Linux），下载 CLI 归档，验证 SHA-256 和 Minisign 签名，并原子替换当前二进制文件。`--check` 只报告是否有更新并在有更新时以 10 退出；非交互安装需要 `--yes`；开发构建会被拒绝。 |
-| `cpc auto [--mode notify\|auto]` | 定时运行入口：保存快照，然后通知可用更新（`notify`，默认），或安装允许的更新并通知结果（`auto`）。 |
+| `cpc auto [--mode notify\|auto] [--dry-run] [--silent] [--log <路径>] [--include-list <路径>] [--exclude-list <路径>]` | 定时运行入口：保存快照，然后通知可用更新（`notify`，默认），或安装允许的更新并通知结果（`auto`）。支持配置文件旁边的纯文本通配符允许/阻止列表、规则的执行上下文、用 `--dry-run` 预览生效规则和上下文，以及带固定审计日志路径的静默部署模式。`notify` 模式有更新时退出码为 `10`，出错时为 `1`；参见[部署与无人值守运行](deployment.md)。 |
 | `cpc auth login [--token-stdin]` / `status` / `logout` | 使用 GitHub Device Flow 或从 stdin 读取个人令牌登录，查看账号和 API 配额，或删除已存储的令牌。 |
 | `cpc doctor [--fix] [--json]` | 检查解析出的配置文件路径以及已加载、被忽略和冲突的配置文件、生效的网络端点和代理设置、来源工具、GitHub 账号、缓存、最近快照和定时任务。`--fix` 应用安全的自动修复（缓存目录、默认通知计划、后续检查、macOS 的 `mas`）。有失败项时退出码为 1。 |
 | `cpc leftovers [--json]` | 不运行来源检查，直接扫描并打印清理残留：名称、类型、风险、大小、原因和 id。`--json` 输出完整 JSON 数组。 |
@@ -56,7 +56,7 @@ cpc [--profile <路径>] <命令>
 - 权限和提权错误会带上按平台的恢复提示：macOS 在系统设置中授予 App Management 或完全磁盘访问权限；Windows 接受 UAC 或以管理员身份从终端运行；Linux 在终端中用 `sudo` 授权或安装 polkit。Linux 上特权的 CLI 批处理（`upgrade`、`maintenance`、`uninstall`）会在第一个特权步骤前只请求一次 `sudo -v`；Windows 上机器范围更新请在管理员终端运行 `cpc`，或使用桌面应用（其提权助手每批只弹一次 UAC）。`--allow-publisher-change` 和 `--allow-weaker-evidence` 用于手动确认发布者身份或证据弱于上次已验证版本的安装；自动运行从不接受这些变化。
 - 每个 `--json` 命令输出一个版本化信封：`{"schema": "chipacabra.cli.v1", "command": "<命令>", "data": ...}`。`data` 保留各命令自己的结构：例如检查快照、`--dry-run` 计划数组、含 `plan`、`blockers` 和 `versionEvidence` 的 `show` 输出，或含 `selected`、`total`、`succeeded`、`failed`、`skipped`、`cancelled`、`logPath` 以及逐项 `results`（含 `blockers`）的升级批处理摘要。
 - 版本依据在快照中记录为 `app.version_source`（`bundle`、`bundle-build`、`registry`、`executable-metadata`、`manager-json`、`winget-list`、`package-manifest`、`system-manager`），`cpc show` 分别报告已安装和可用版本的依据（例如已安装 `bundle`、可用 `appcast`）。macOS App Store 更新在安装后验证已安装应用包的版本；从不会从安装程序读取已安装版本。同一个物理应用会按确定性的来源优先级去重，详见[来源与验证](providers.md#结果合并)。
-- 退出码：`cpc check` 使用 `0`（无匹配更新）、`10`（有匹配更新）和 `1`（至少一个来源失败，详情在标准错误）。`cpc self-update --check` 有更新时退出码为 10。`cpc doctor` 和修改类命令在检查或操作失败时退出码为 1。
+- 退出码：`cpc check` 使用 `0`（无匹配更新）、`10`（有匹配更新）和 `1`（至少一个来源失败，详情在标准错误）。`cpc self-update --check` 有更新时退出码为 10。`cpc auto` 在 `notify` 模式发现更新时退出 `10`，所有选中的自动更新成功时为 `0`，配置、来源或安装失败时为 `1`。`cpc doctor` 和修改类命令在检查或操作失败时退出码为 1。
 - `cpc completions bash|zsh|fish|powershell` 和 `cpc man` 写入标准输出，并将关闭的管道视为成功。
 - `cpc schedule enable` 会把配置文件和可执行文件解析为绝对路径，并每天在指定本地时间运行 `<cpc> --profile <路径> auto --mode <模式>`。任务以当前用户身份运行，不需要管理员权限。`cpc auto` 使用与普通检查相同的 `GITHUB_TOKEN`/`GH_TOKEN` 环境变量。在 Linux 上，计划任务是 systemd 用户定时器（`chipacabra.timer`），需要可用的 `systemctl --user` 会话。
 - 在 Linux 上，特权包管理器操作通过 `sudo`（在终端完成一次交互式 `sudo -v` 授权后）或 `pkexec` 执行；Chipacabra 本身从不以 root 运行，非交互运行需要已缓存的 sudo 凭据或 polkit。
@@ -137,7 +137,8 @@ curl	8.5.0-1 -> 8.5.0-2	curl	[wsl:Ubuntu]
 - `<cache>/chipacabra/history.json` —— 有上限的操作历史，供 `cpc history` 读取，GUI 启动时加载到 Activity 列表。
 - `<cache>/chipacabra/logs/` —— 每次运行的操作日志。
 - `<cache>/chipacabra/quarantine/<op-id>/` —— 清理/卸载移除的文件、删除注册表值的 `.reg` 导出和 `manifest.json`。超过 7 天或总共超过 512 MB 的条目会自动清理。`cpc undo` 恢复最近一次（或按 id）操作；`cpc leftovers` 显示每个条目的检测原因、大致大小和风险（`safe`、`review`、`risky`）。
-- 定时运行：`cpc schedule enable --at 03:30 --mode notify`（默认）只检查并在有更新时发送系统通知。`--mode auto` 还会安装配置规则中 `auto = true` 的更新，正常验证签名/SHA；失败项记录到历史和日志，其余继续。在 Linux 上任务是 systemd 用户定时器，通知在可用时通过 `notify-send` 发送。
+- 定时运行：`cpc schedule enable --at 03:30 --mode notify`（默认）只检查并在有更新时发送系统通知。`--mode auto` 还会安装由 `auto = true` 规则或 `included_apps.txt` 允许列表放行（受 `excluded_apps.txt` 阻止）的更新，正常验证签名/SHA；失败项记录到历史和日志，其余继续。在 Linux 上任务是 systemd 用户定时器，通知在可用时通过 `notify-send` 发送。
+- 无人值守列表、规则中的 `context = "user"|"elevated"|"system"`、静默退出码、日志以及 Task Scheduler/Intune 模板见[部署与无人值守运行](deployment.md)。
 
 ## GitHub 认证
 

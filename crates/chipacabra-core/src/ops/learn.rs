@@ -355,6 +355,7 @@ pub fn learn_github_with_network(
         provider: "github".to_owned(),
         id: repo.clone(),
         source: existing.as_ref().and_then(|rule| rule.source.clone()),
+        context: existing.as_ref().and_then(|rule| rule.context),
         tag_prefix: existing.as_ref().and_then(|rule| rule.tag_prefix.clone()),
         pin: existing.as_ref().and_then(|rule| rule.pin.clone()),
         asset: existing.as_ref().and_then(|rule| rule.asset.clone()),

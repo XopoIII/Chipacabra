@@ -32,7 +32,7 @@ diagnostics; see [Profile](profile.md#discovery-drop-ins-and-variables).
 | `cpc upgrade --all [filters] [--yes] [--keep-going\|--stop-on-error] [--dry-run] [--json]` | Runs `check`, then installs every matching offered update one by one (or previews the plan with `--dry-run`). Prints a batch summary; see the options below. |
 | `cpc upgrade --auto [filters] [--yes] [--keep-going\|--stop-on-error] [--dry-run] [--json]` | Installs only matching updates allowed by a rule with `auto = true` (or previews the plan with `--dry-run`). |
 | `cpc self-update [--check] [--yes] [--json]` | Checks the signed release manifest for a newer `cpc` (Windows, macOS and Linux), downloads the CLI archive, verifies its SHA-256 and Minisign signature and atomically replaces the running binary. `--check` only reports availability and exits 10 when an update exists; non-interactive installs require `--yes`; development builds are refused. |
-| `cpc auto [--mode notify\|auto]` | Unattended scheduled entry point: saves the snapshot, then notifies about available updates (`notify`, default) or installs allowlisted ones and notifies the result (`auto`). |
+| `cpc auto [--mode notify\|auto] [--dry-run] [--silent] [--log <path>] [--include-list <path>] [--exclude-list <path>]` | Unattended scheduled entry point: saves the snapshot, then notifies about available updates (`notify`, default) or installs allowlisted ones and notifies the result (`auto`). Supports plain-text wildcard allow/block lists next to the profile, per-rule execution contexts, `--dry-run` preview of effective rules and context, and silent deployment mode with a stable audit log path. Exits `10` in `notify` mode when updates exist and `1` on errors; see [Deployment and unattended runs](deployment.md). |
 | `cpc auth login [--token-stdin]` / `status` / `logout` | Signs in with GitHub Device Flow or a personal access token from stdin, shows the account and API quota, or removes the stored token. |
 | `cpc doctor [--fix] [--json]` | Checks the resolved profile path and loaded/ignored/conflicting profile files, effective network endpoints and proxy settings, provider tools, GitHub account, cache, last snapshot and scheduler. `--fix` applies safe automatic fixes (cache directory, default notification schedule, follow-up check, macOS `mas`). Exits 1 when a check fails. |
 | `cpc leftovers [--json]` | Scans and prints cleanup leftovers without provider checks: name, kind, risk, size, reason and id. `--json` prints the full JSON array. |
@@ -110,8 +110,10 @@ the GitHub API and must have a release asset for this platform before a rule is 
   provider priority, documented in [Providers and verification](providers.md#merging-results).
 - Exit codes: `cpc check` uses `0` (no matching updates), `10` (matching updates
   available) and `1` (at least one provider failed, details on standard error).
-  `cpc self-update --check` exits `10` when an update exists. `cpc doctor` and mutating
-  commands exit `1` when a check or operation fails.
+  `cpc self-update --check` exits `10` when an update exists. `cpc auto` exits `10` in
+  `notify` mode when updates exist, `0` when all selected auto updates succeed, and `1`
+  on configuration, provider or install failures. `cpc doctor` and mutating commands
+  exit `1` when a check or operation fails.
 - `cpc completions bash|zsh|fish|powershell` and `cpc man` write to standard output and
   treat a closed pipe as success.
 - `cpc schedule enable` resolves the profile and executable to absolute paths and
@@ -269,10 +271,14 @@ prefixes; the path is printed in the TUI on exit.
   approximate size and risk (`safe`, `review`, `risky`).
 - Scheduled runs: `cpc schedule enable --at 03:30 --mode notify` (default) only checks
   and sends a native notification when updates exist. `--mode auto` additionally
-  installs updates whose profile rule has `auto = true`, verifying signatures/SHA as
-  usual; failed items are recorded in history and the log, and the rest continue. On
-  Linux the job is a systemd user timer and notifications use `notify-send` when
-  available.
+  installs updates allowed by a profile rule with `auto = true` or the
+  `included_apps.txt` allow list (blocked by `excluded_apps.txt`), verifying
+  signatures/SHA as usual; failed items are recorded in history and the log, and the
+  rest continue. On Linux the job is a systemd user timer and notifications use
+  `notify-send` when available.
+- Unattended lists, per-rule `context = "user"|"elevated"|"system"`, silent exit codes,
+  logs and Task Scheduler/Intune templates are documented in
+  [Deployment and unattended runs](deployment.md).
 
 ## GitHub authentication
 

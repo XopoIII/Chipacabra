@@ -9,6 +9,7 @@ fn rule(name: &str) -> AppRule {
         provider: "github".to_owned(),
         id: "owner/repo".to_owned(),
         source: None,
+        context: None,
         tag_prefix: None,
         pin: None,
         asset: Some("-setup.exe".to_owned()),

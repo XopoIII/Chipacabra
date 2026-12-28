@@ -29,6 +29,28 @@ impl OperationLog {
         Self::in_dir(&logs_dir())
     }
 
+    /// Creates or appends to a log file at an explicit path.
+    ///
+    /// Used by deployment wrappers and unattended runs that need a stable path.
+    ///
+    /// # Errors
+    /// Returns the I/O error when the parent directory or file cannot be created.
+    pub fn create_at(path: &Path) -> std::io::Result<Self> {
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            std::fs::create_dir_all(parent)?;
+        }
+        let file = OpenOptions::new().create(true).append(true).open(path)?;
+        Ok(Self {
+            path: path.to_path_buf(),
+            file,
+            started: Some(Instant::now()),
+            started_at: None,
+        })
+    }
+
     /// Reopens an existing operation log to append lines using the original
     /// Unix start time for elapsed-second prefixes.
     ///

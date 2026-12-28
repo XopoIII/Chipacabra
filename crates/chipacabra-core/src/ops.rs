@@ -109,6 +109,7 @@ pub fn install_with_progress(
     progress(crate::progress::ProgressEvent::stage(
         crate::progress::InstallStage::Preparing,
     ));
+    crate::unattended::ensure_execution_context(profile, update)?;
     match update.provider.as_str() {
         #[cfg(windows)]
         "winget" => Winget::default().update_with_progress(update, progress),

@@ -118,9 +118,24 @@ pub(crate) enum Command {
     },
     /// Runs a scheduled check: notify or install allowlisted updates.
     Auto {
-        /// `notify` (default) only reports updates; `auto` installs `auto = true` rules.
+        /// `notify` (default) only reports updates; `auto` installs allowlisted rules.
         #[arg(long, default_value = "notify")]
         mode: String,
+        /// Show effective allow/block lists, auto rules and execution contexts without changes.
+        #[arg(long)]
+        dry_run: bool,
+        /// Suppress notifications and normal output; errors still go to stderr.
+        #[arg(long)]
+        silent: bool,
+        /// Append the unattended run audit log to this path.
+        #[arg(long)]
+        log: Option<std::path::PathBuf>,
+        /// Plain-text allow list (default: `included_apps.txt` next to the profile).
+        #[arg(long)]
+        include_list: Option<std::path::PathBuf>,
+        /// Plain-text block list (default: `excluded_apps.txt` next to the profile).
+        #[arg(long)]
+        exclude_list: Option<std::path::PathBuf>,
     },
     /// Signs in to GitHub or shows the current GitHub account.
     Auth {

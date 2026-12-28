@@ -355,6 +355,7 @@ pub(crate) fn empty_rule(name: &str, provider: &str, id: &str, source: Option<&s
         provider: provider.to_owned(),
         id: id.to_owned(),
         source: source.map(str::to_owned),
+        context: None,
         tag_prefix: None,
         pin: None,
         asset: None,

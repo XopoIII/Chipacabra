@@ -120,6 +120,7 @@ fn pinned_winget_packages_are_skipped() {
         provider: "winget".to_owned(),
         id: id.to_owned(),
         source: None,
+        context: None,
         tag_prefix: None,
         pin: pin.map(str::to_owned),
         asset: None,

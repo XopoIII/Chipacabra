@@ -37,6 +37,46 @@ pub struct Profile {
     pub network: crate::network::NetworkConfig,
 }
 
+/// Execution context requested for one profile rule.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExecutionContext {
+    /// Install as the current user (the safe default).
+    #[default]
+    User,
+    /// Require administrator or elevated privileges; never escalates silently.
+    Elevated,
+    /// Require a system-wide service context such as Windows SYSTEM or root.
+    System,
+}
+
+impl ExecutionContext {
+    /// Lowercase name used in profiles and previews.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::User => "user",
+            Self::Elevated => "elevated",
+            Self::System => "system",
+        }
+    }
+
+    /// Parses `user`, `elevated` or `system`.
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "user" => Some(Self::User),
+            "elevated" => Some(Self::Elevated),
+            "system" => Some(Self::System),
+            _ => None,
+        }
+    }
+}
+
+impl std::fmt::Display for ExecutionContext {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// A single application rule.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppRule {
@@ -49,6 +89,9 @@ pub struct AppRule {
     /// Optional provider subtype, for example `cask` or `formula` for Homebrew rules.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
+    /// Optional execution context; `None` means the safe `user` default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<ExecutionContext>,
     /// Release tag prefix for repositories that publish several products,
     /// for example `@scope/package@`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -271,14 +314,47 @@ impl Profile {
         hints: Option<&crate::policy::UpdateHints>,
         today_days: i64,
     ) -> bool {
-        let matches = self.apps.iter().any(|rule| {
+        self.has_auto_rule(update)
+            && crate::policy::allows_auto(&self.policy, update, hints, today_days)
+    }
+
+    /// Whether an `auto = true` profile rule matches `update`.
+    pub fn has_auto_rule(&self, update: &AppUpdate) -> bool {
+        self.apps.iter().any(|rule| {
             rule.auto
                 && rule.provider == update.provider
                 && scope_matches(rule.distro.as_deref(), &update.scope)
                 && (normalize::name(&rule.name) == normalize::name(&update.app.name)
                     || rule.id.eq_ignore_ascii_case(&update.package))
-        });
-        matches && crate::policy::allows_auto(&self.policy, update, hints, today_days)
+        })
+    }
+
+    /// Execution context of the rule matching `update`.
+    ///
+    /// An exact package-id match wins over a display-name match; when no
+    /// matching rule sets a context the safe `user` default applies.
+    pub fn execution_context_for_update(&self, update: &AppUpdate) -> ExecutionContext {
+        let mut by_name = None;
+        for rule in &self.apps {
+            if rule.provider != update.provider
+                || !scope_matches(rule.distro.as_deref(), &update.scope)
+            {
+                continue;
+            }
+            let id_match = rule.id.eq_ignore_ascii_case(&update.package);
+            let name_match = normalize::name(&rule.name) == normalize::name(&update.app.name);
+            if !id_match && !name_match {
+                continue;
+            }
+            let Some(context) = rule.context else {
+                continue;
+            };
+            if id_match {
+                return context;
+            }
+            by_name.get_or_insert(context);
+        }
+        by_name.unwrap_or_default()
     }
 
     /// Remembers `update`'s offered version as skipped for this application.
@@ -301,6 +377,7 @@ impl Profile {
             provider: update.provider.clone(),
             id: update.package.clone(),
             source: None,
+            context: None,
             tag_prefix: None,
             pin: None,
             asset: None,

@@ -325,6 +325,61 @@ fn parses_export_and_import_commands() {
 }
 
 #[test]
+fn parses_auto_unattended_flags() {
+    let cli = Cli::try_parse_from([
+        "cpc",
+        "auto",
+        "--mode",
+        "auto",
+        "--dry-run",
+        "--silent",
+        "--log",
+        "auto.log",
+        "--include-list",
+        "included.txt",
+        "--exclude-list",
+        "excluded.txt",
+    ])
+    .expect("auto flags parse");
+    match cli.command {
+        Some(Command::Auto {
+            mode,
+            dry_run,
+            silent,
+            log,
+            include_list,
+            exclude_list,
+        }) => {
+            assert_eq!(mode, "auto");
+            assert!(dry_run);
+            assert!(silent);
+            assert_eq!(log.as_deref(), Some(std::path::Path::new("auto.log")));
+            assert_eq!(
+                include_list.as_deref(),
+                Some(std::path::Path::new("included.txt"))
+            );
+            assert_eq!(
+                exclude_list.as_deref(),
+                Some(std::path::Path::new("excluded.txt"))
+            );
+        }
+        other => panic!("unexpected command {other:?}"),
+    }
+    let cli = Cli::try_parse_from(["cpc", "auto"]).expect("auto defaults parse");
+    assert!(matches!(
+        cli.command,
+        Some(Command::Auto {
+            mode,
+            dry_run: false,
+            silent: false,
+            log: None,
+            include_list: None,
+            exclude_list: None,
+        }) if mode == "notify"
+    ));
+}
+
+#[test]
 fn parses_upgrade_dry_run_command() {
     let cli = Cli::try_parse_from(["cpc", "upgrade", "--all", "--dry-run", "--json"])
         .expect("upgrade dry-run parses");
