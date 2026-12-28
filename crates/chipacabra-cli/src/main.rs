@@ -396,7 +396,7 @@ fn main() -> Result<()> {
         Some(Command::Auto { mode }) => commands::auto_mode(&profile, &mode)?,
         Some(Command::Auth { action }) => match action {
             AuthAction::Login { token_stdin } => auth_cmds::login(token_stdin)?,
-            AuthAction::Status => auth_cmds::status()?,
+            AuthAction::Status => auth_cmds::status(&profile)?,
             AuthAction::Logout => auth_cmds::logout()?,
         },
         Some(Command::Doctor { fix, json }) => {

@@ -160,7 +160,9 @@ npm run test:coverage
   используйте **Quit Chipacabra** в меню трея.
 - Профиль ищется в том же порядке, что и в CLI: явный путь, существующий локальный
   `apps.toml`, затем `$XDG_CONFIG_HOME/chipacabra/apps.toml` или
-  `~/.config/chipacabra/apps.toml`; фрагменты `apps.d/*.toml` рядом объединяются.
+  `~/.config/chipacabra/apps.toml`; фрагменты `apps.d/*.toml` рядом объединяются. При
+  первом запуске после обновления на macOS и Windows существующий старый GUI-профиль
+  `apps.toml` автоматически копируется в XDG-каталог, если там ещё нет профиля.
 
 ## Секция WSL
 

@@ -439,4 +439,39 @@ mod tests {
         assert!(profile.detail.contains("conflicts:"));
         let _ = std::fs::remove_dir_all(root);
     }
+
+    #[test]
+    fn reports_network_overrides_from_merged_profile_and_dropins() {
+        let root =
+            std::env::temp_dir().join(format!("chipacabra-doctor-network-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("apps.d")).expect("dropin dir creates");
+        std::fs::write(
+            root.join("apps.toml"),
+            "[network]\ngithub_api = \"https://github.corp.example/api/v3\"\n",
+        )
+        .expect("main writes");
+        std::fs::write(
+            root.join("apps.d").join("10-mirrors.toml"),
+            "[network]\nnpm_registry = \"https://npm.corp.example\"\n",
+        )
+        .expect("dropin writes");
+        let checks = inspect(&root.join("apps.toml"));
+        let network = checks
+            .iter()
+            .find(|check| check.id == "network")
+            .expect("network row");
+        assert_eq!(network.status, "ok");
+        assert!(
+            network
+                .detail
+                .contains("github_api=https://github.corp.example/api/v3")
+        );
+        assert!(
+            network
+                .detail
+                .contains("npm_registry=https://npm.corp.example")
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
 }

@@ -104,14 +104,14 @@ pub fn check_silent(
 
 /// Remembers the offered version of one update as skipped.
 pub fn skip_update(profile_path: &Path, update: &AppUpdate) -> AppResult<()> {
-    let mut profile = profile::load(profile_path)?;
+    let mut profile = profile::load_main(profile_path)?;
     profile.skip_update(update);
     profile::save_and_sync(&profile, profile_path)
 }
 
 /// Clears every skipped version of a package id.
 pub fn unskip_package(profile_path: &Path, package: &str) -> AppResult<usize> {
-    let mut profile = profile::load(profile_path)?;
+    let mut profile = profile::load_main(profile_path)?;
     let changed = profile.unskip_package(package);
     if changed > 0 {
         profile::save_and_sync(&profile, profile_path)?;
@@ -121,7 +121,7 @@ pub fn unskip_package(profile_path: &Path, package: &str) -> AppResult<usize> {
 
 /// Restores one skipped offered version.
 pub fn unskip_update(profile_path: &Path, update: &AppUpdate) -> AppResult<bool> {
-    let mut profile = profile::load(profile_path)?;
+    let mut profile = profile::load_main(profile_path)?;
     let changed = profile.unskip_update(update);
     if changed {
         profile::save_and_sync(&profile, profile_path)?;
@@ -156,6 +156,15 @@ pub fn preview_github(repo: &str) -> AppResult<chipacabra_core::providers::githu
     ops::preview_github(repo).map_err(learn_error)
 }
 
+/// Validates a repository reference and previews its latest release using the
+/// active profile's `[network]` configuration.
+pub fn preview_github_with_profile(
+    profile: &Profile,
+    repo: &str,
+) -> AppResult<chipacabra_core::providers::github::RepoPreview> {
+    ops::preview_github_with_profile(profile, repo).map_err(learn_error)
+}
+
 /// Saves a GitHub rule for an installed application and optionally syncs it.
 pub fn learn_github(
     profile_path: &Path,
@@ -165,37 +174,45 @@ pub fn learn_github(
     silent_args: Option<&str>,
     sync_gist: bool,
 ) -> AppResult<ops::LearnResult> {
-    let mut profile = profile::load(profile_path)?;
+    let merged = profile::load(profile_path)?;
+    let mut main = profile::load_main(profile_path)?;
     let apps = chipacabra_core::scan::installed_apps();
-    let result = ops::learn_github(&mut profile, &apps, name, repo, asset, silent_args).map_err(
-        |error| match error {
-            ops::LearnError::Ambiguous(matches) => {
-                let names = matches
-                    .iter()
-                    .take(3)
-                    .map(|matched| matched.candidate.full_name.clone())
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                AppError::message(
-                    "learn.ambiguous",
-                    format!("ambiguous GitHub match: {names}"),
-                )
-            }
-            ops::LearnError::NoMatch => AppError::message(
-                "learn.noMatch",
-                format!("no GitHub repository matches \"{name}\""),
-            ),
-            ops::LearnError::InvalidRepo(raw) => AppError::message(
-                "learn.invalidRepo",
-                format!("invalid GitHub repository {raw:?}"),
-            ),
-            ops::LearnError::Provider(error) => AppError::from(error),
-        },
-    )?;
+    let result = ops::learn_github_with_network(
+        &mut main,
+        &merged.network,
+        &apps,
+        name,
+        repo,
+        asset,
+        silent_args,
+    )
+    .map_err(|error| match error {
+        ops::LearnError::Ambiguous(matches) => {
+            let names = matches
+                .iter()
+                .take(3)
+                .map(|matched| matched.candidate.full_name.clone())
+                .collect::<Vec<_>>()
+                .join(", ");
+            AppError::message(
+                "learn.ambiguous",
+                format!("ambiguous GitHub match: {names}"),
+            )
+        }
+        ops::LearnError::NoMatch => AppError::message(
+            "learn.noMatch",
+            format!("no GitHub repository matches \"{name}\""),
+        ),
+        ops::LearnError::InvalidRepo(raw) => AppError::message(
+            "learn.invalidRepo",
+            format!("invalid GitHub repository {raw:?}"),
+        ),
+        ops::LearnError::Provider(error) => AppError::from(error),
+    })?;
     if sync_gist {
-        profile::save_and_sync(&profile, profile_path)?;
+        profile::save_and_sync(&main, profile_path)?;
     } else {
-        profile::save(&profile, profile_path)?;
+        profile::save(&main, profile_path)?;
     }
     Ok(result)
 }
@@ -208,7 +225,7 @@ pub fn learn_package(
     id: &str,
     sync_gist: bool,
 ) -> AppResult<String> {
-    let mut profile = profile::load(profile_path)?;
+    let mut profile = profile::load_main(profile_path)?;
     let saved = ops::learn_package(&mut profile, name, provider, id)
         .map_err(|error| AppError::message("learn.package", error.to_string()))?;
     if sync_gist {

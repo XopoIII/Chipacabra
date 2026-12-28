@@ -298,8 +298,21 @@ fn sync_existing<B: GistBackend>(
 /// # Errors
 /// Returns [`GistSyncError`] when sign-in is missing or the API fails.
 pub fn list_gists() -> Result<Vec<GistSummary>, GistSyncError> {
+    let resolved = crate::config::resolve_profile(None);
+    list_gists_for(&resolved.path)
+}
+
+/// Lists private profile Gists using the `[network].github_api` configured for
+/// `local_path`.
+///
+/// # Errors
+/// Returns [`GistSyncError`] when sign-in is missing, `[network]` is invalid or
+/// the API fails.
+pub fn list_gists_for(local_path: &Path) -> Result<Vec<GistSummary>, GistSyncError> {
     let (token, _source) = github_auth::resolve_token().ok_or(GistSyncError::NotAuthenticated)?;
-    GistClient::new(token)
+    let local = Profile::load_or_default_merged(local_path)?;
+    let network = crate::network::Network::resolve(&local.network)?;
+    GistClient::with_api_base(token, network.github_api())
         .list_profile_gists()
         .map_err(|error| GistSyncError::Provider(error.to_string()))
 }
@@ -336,11 +349,24 @@ pub fn auto_sync(local_path: &Path) -> Result<Option<GistSyncReport>, GistSyncEr
 /// Returns [`GistSyncError`] when no Gist is linked, authentication fails or
 /// the delete request fails.
 pub fn delete_configured_gist() -> Result<(), GistSyncError> {
+    let resolved = crate::config::resolve_profile(None);
+    delete_configured_gist_for(&resolved.path)
+}
+
+/// Deletes the linked Gist using the `[network].github_api` configured for
+/// `local_path` and forgets it locally.
+///
+/// # Errors
+/// Returns [`GistSyncError`] when no Gist is linked, authentication fails,
+/// `[network]` is invalid or the delete request fails.
+pub fn delete_configured_gist_for(local_path: &Path) -> Result<(), GistSyncError> {
     let id = gui_settings::load()
         .gist_id
         .ok_or(GistSyncError::NotConfigured)?;
     let (token, _source) = github_auth::resolve_token().ok_or(GistSyncError::NotAuthenticated)?;
-    GistClient::new(token)
+    let local = Profile::load_or_default_merged(local_path)?;
+    let network = crate::network::Network::resolve(&local.network)?;
+    GistClient::with_api_base(token, network.github_api())
         .delete_gist(&id)
         .map_err(|error| GistSyncError::Provider(error.to_string()))?;
     set_gist_id(None).map_err(GistSyncError::Provider)?;

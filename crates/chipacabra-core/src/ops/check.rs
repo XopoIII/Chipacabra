@@ -452,9 +452,10 @@ fn combine_report(profile: &Profile, orphan_names: &BTreeSet<String>, report: &m
             .then_with(|| left.provider.cmp(&right.provider))
             .then_with(|| left.app.entry_id.cmp(&right.app.entry_id))
     });
+    let mut seen_entries = BTreeSet::new();
     report
         .updates
-        .dedup_by(|later, earlier| later.app.entry_id == earlier.app.entry_id);
+        .retain(|update| seen_entries.insert(update.app.entry_id.clone()));
     let (skipped, active) = split_skipped(profile, std::mem::take(&mut report.updates));
     report.updates = active;
     report.skipped = skipped;

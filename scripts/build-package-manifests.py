@@ -55,6 +55,7 @@ REQUIRED_ASSETS = (
 )
 
 SHORT_DESCRIPTION = "Inventory-first software updater for Windows, macOS and Linux"
+CASK_SHORT_DESCRIPTION = "Inventory-first software updater"
 LONG_DESCRIPTION = (
     "Scans installed applications, checks winget, Homebrew, Mac App Store, Sparkle, "
     "GitHub Releases and other update sources, verifies installers before running them, "
@@ -287,10 +288,9 @@ def build_homebrew(dist: pathlib.Path, out: pathlib.Path, version: str) -> None:
             "",
             '  url "https://github.com/'
             + REPO
-            + '/releases/download/v#{version}/chipacabra-gui-#{arch}-apple-darwin.dmg",',
-            f'      verified: "github.com/{REPO}/"',
+            + '/releases/download/v#{version}/chipacabra-gui-#{arch}-apple-darwin.dmg"',
             '  name "Chipacabra"',
-            f'  desc "{SHORT_DESCRIPTION}"',
+            f'  desc "{CASK_SHORT_DESCRIPTION}"',
             f'  homepage "https://github.com/{REPO}"',
             "",
             "  livecheck do",
@@ -307,6 +307,8 @@ def build_homebrew(dist: pathlib.Path, out: pathlib.Path, version: str) -> None:
 
     formula = "\n".join(
         [
+            "# frozen_string_literal: true",
+            "",
             "class Cpc < Formula",
             f'  desc "{CLI_SHORT_DESCRIPTION}"',
             f'  homepage "https://github.com/{REPO}"',
@@ -418,9 +420,11 @@ def build_aur(
             "optdepends=('fuse2: mount AppImages')",
             "provides=('chipacabra' 'cpc')",
             "conflicts=('chipacabra' 'cpc')",
+            "options=('!strip')",
+            'noextract=("chipacabra-gui-${pkgver}.AppImage")',
             "source=(",
-            f'  "chipacabra-gui.AppImage::{appimage_url}"',
-            f'  "cli.tar.gz::{cli_url}"',
+            f'  "chipacabra-gui-${{pkgver}}.AppImage::{appimage_url}"',
+            f'  "cpc-${{pkgver}}.tar.gz::{cli_url}"',
             '  "chipacabra.desktop"',
             '  "chipacabra.png"',
             ")",
@@ -431,9 +435,9 @@ def build_aur(
             f"  '{icon_sha}'",
             ")",
             "package() {",
-            '  install -Dm755 "${srcdir}/chipacabra-gui.AppImage" "${pkgdir}/opt/chipacabra/chipacabra-gui.AppImage"',
-            '  ln -s /opt/chipacabra/chipacabra-gui.AppImage "${pkgdir}/usr/bin/chipacabra"',
+            '  install -Dm755 "${srcdir}/chipacabra-gui-${pkgver}.AppImage" "${pkgdir}/opt/chipacabra/chipacabra-gui.AppImage"',
             '  install -Dm755 "${srcdir}/cpc" "${pkgdir}/usr/bin/cpc"',
+            '  ln -s /opt/chipacabra/chipacabra-gui.AppImage "${pkgdir}/usr/bin/chipacabra"',
             '  install -Dm644 "${srcdir}/chipacabra.desktop" "${pkgdir}/usr/share/applications/chipacabra.desktop"',
             '  install -Dm644 "${srcdir}/chipacabra.png" "${pkgdir}/usr/share/icons/hicolor/128x128/apps/chipacabra.png"',
             "}",
@@ -458,8 +462,10 @@ def build_aur(
             "\tprovides = cpc",
             "\tconflicts = chipacabra",
             "\tconflicts = cpc",
-            f"\tsource = chipacabra-gui.AppImage::{appimage_url}",
-            f"\tsource = cli.tar.gz::{cli_url}",
+            f"\tnoextract = chipacabra-gui-{version}.AppImage",
+            "\toptions = !strip",
+            f"\tsource = chipacabra-gui-{version}.AppImage::{appimage_url}",
+            f"\tsource = cpc-{version}.tar.gz::{cli_url}",
             "\tsource = chipacabra.desktop",
             "\tsource = chipacabra.png",
             f"\tsha256sums = {appimage_sha}",

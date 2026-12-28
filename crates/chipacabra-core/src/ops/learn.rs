@@ -297,23 +297,44 @@ pub fn learn_github(
     asset: Option<&str>,
     silent_args: Option<&str>,
 ) -> Result<LearnResult, LearnError> {
+    let network = profile.network.clone();
+    learn_github_with_network(profile, &network, apps, name, repo, asset, silent_args)
+}
+
+/// Adds or updates a GitHub rule in `profile` using `network` for API lookups.
+///
+/// Separate `network` lets callers load only the main profile for saving while
+/// still honoring `[network]` overrides merged from `apps.d` drop-ins.
+pub fn learn_github_with_network(
+    profile: &mut Profile,
+    network: &crate::network::NetworkConfig,
+    apps: &[InstalledApp],
+    name: &str,
+    repo: Option<&str>,
+    asset: Option<&str>,
+    silent_args: Option<&str>,
+) -> Result<LearnResult, LearnError> {
     let normalized = normalize::name(name);
     let installed = apps
         .iter()
         .find(|app| normalize::name(&app.name) == normalized);
+    let lookup_profile = Profile {
+        network: network.clone(),
+        ..profile.clone()
+    };
     let (repo, matched, from_metadata) = if let Some(repo) = repo {
         let parsed =
             parse_repo_ref(repo).ok_or_else(|| LearnError::InvalidRepo(repo.to_owned()))?;
         (parsed, false, false)
     } else if let Some(hint) = installed.and_then(metadata_repo_hint)
-        && let Ok(provider) = github_provider(profile)
+        && let Ok(provider) = github_provider(&lookup_profile)
         && let Ok(preview) = provider.preview_repo(&hint)
         && preview.latest_tag.is_some()
         && preview.selected_asset.is_some()
     {
         (preview.full_name, true, true)
     } else {
-        let matches = search_github(profile, apps, name)?;
+        let matches = search_github(&lookup_profile, apps, name)?;
         if let Some(best) = matching::pick(&matches) {
             (best.candidate.full_name.clone(), true, false)
         } else if matches.is_empty() {
@@ -405,8 +426,17 @@ pub use packages::{PackageCandidate, learn_package, search_winget};
 /// Returns [`LearnError::InvalidRepo`] for malformed references and
 /// [`LearnError::Provider`] when the GitHub request fails.
 pub fn preview_github(input: &str) -> Result<crate::providers::github::RepoPreview, LearnError> {
+    preview_github_with_profile(&Profile::default(), input)
+}
+
+/// Validates a repository reference and previews its latest release using
+/// `profile`'s configured `[network]` endpoints.
+pub fn preview_github_with_profile(
+    profile: &Profile,
+    input: &str,
+) -> Result<crate::providers::github::RepoPreview, LearnError> {
     let repo = parse_repo_ref(input).ok_or_else(|| LearnError::InvalidRepo(input.to_owned()))?;
-    github_provider(&Profile::default())
+    github_provider(profile)
         .map_err(LearnError::Provider)?
         .preview_repo(&repo)
         .map_err(LearnError::Provider)

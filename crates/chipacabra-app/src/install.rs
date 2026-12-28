@@ -187,13 +187,7 @@ where
     if blockers.is_empty() {
         return false;
     }
-    log_line(
-        log,
-        &format!(
-            "blocked by: {}",
-            chipacabra_core::blockers::message(&blockers)
-        ),
-    );
+    log_line(log, &chipacabra_core::blockers::message(&blockers));
     if !confirm_blockers(&blockers) {
         log_line(
             log,

@@ -1,13 +1,14 @@
 //! GitHub authentication commands.
 
 use std::io::Read as _;
+use std::path::Path;
 
 use anyhow::{Result, anyhow, bail};
 use chipacabra_app::settings;
 
 /// Prints the current GitHub login and API quota.
-pub(crate) fn status() -> Result<()> {
-    let status = settings::auth_status();
+pub(crate) fn status(profile_path: &Path) -> Result<()> {
+    let status = settings::auth_status_for(profile_path);
     if status.authenticated {
         println!(
             "signed in as @{} ({})",

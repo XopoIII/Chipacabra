@@ -159,6 +159,8 @@ pub enum VersionSource {
     WingetList,
     /// Windows Appx/MSIX package manifest.
     PackageManifest,
+    /// Linux distribution package manager, Flatpak, Snap or fwupd database.
+    SystemManager,
 }
 
 impl VersionSource {
@@ -172,6 +174,7 @@ impl VersionSource {
             Self::ManagerJson => "manager-json",
             Self::WingetList => "winget-list",
             Self::PackageManifest => "package-manifest",
+            Self::SystemManager => "system-manager",
         }
     }
 }

@@ -21,6 +21,7 @@ use std::path::PathBuf;
 
 use crate::model::{
     AppMeta, AppUpdate, EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions, Scope,
+    VersionSource,
 };
 use crate::providers::{ProviderCheck, ProviderError};
 use crate::version::AppVersion;
@@ -115,6 +116,7 @@ pub(crate) fn installed_host_apps() -> Vec<InstalledApp> {
 
 /// Builds an inventory row for one installed ecosystem package.
 fn installed_app(ecosystem: &str, item: InstalledPackage) -> InstalledApp {
+    let version_source = item.version.as_ref().map(|_| VersionSource::ManagerJson);
     InstalledApp {
         entry_id: EntryId::new(item.entry_id),
         name: item.name,
@@ -135,6 +137,7 @@ fn installed_app(ecosystem: &str, item: InstalledPackage) -> InstalledApp {
             ecosystem: Some(ecosystem.to_owned()),
             ecosystem_package: Some(item.package),
             ecosystem_target: item.target,
+            version_source,
             ..AppMeta::default()
         },
     }
@@ -142,6 +145,7 @@ fn installed_app(ecosystem: &str, item: InstalledPackage) -> InstalledApp {
 
 /// Builds an update row for one outdated ecosystem package.
 fn ecosystem_update(ecosystem: &str, item: OutdatedPackage) -> AppUpdate {
+    let version_source = item.installed.as_ref().map(|_| VersionSource::ManagerJson);
     let app = InstalledApp {
         entry_id: EntryId::new(item.entry_id),
         name: item.name,
@@ -162,6 +166,7 @@ fn ecosystem_update(ecosystem: &str, item: OutdatedPackage) -> AppUpdate {
             ecosystem: Some(ecosystem.to_owned()),
             ecosystem_package: Some(item.package.clone()),
             ecosystem_target: item.target,
+            version_source,
             ..AppMeta::default()
         },
     };

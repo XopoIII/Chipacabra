@@ -10,7 +10,9 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -152,9 +154,12 @@ class PackageManifestTests(unittest.TestCase):
             "releases/download/v#{version}/chipacabra-gui-#{arch}-apple-darwin.dmg",
             cask,
         )
+        self.assertNotIn("verified:", cask)
+        self.assertNotIn("macOS", cask)
         self.assertIn('app "Chipacabra.app"', cask)
 
         formula = (self.out / "homebrew/Formula/cpc.rb").read_text(encoding="utf-8")
+        self.assertIn("# frozen_string_literal: true", formula)
         self.assertIn("class Cpc < Formula", formula)
         self.assertIn('version "0.25.1"', formula)
         self.assertIn(
@@ -200,17 +205,61 @@ class PackageManifestTests(unittest.TestCase):
 
         self.assertIn("pkgname=chipacabra-bin", pkgbuild)
         self.assertIn("pkgver=0.25.1", pkgbuild)
+        self.assertIn("options=('!strip')", pkgbuild)
+        self.assertIn('noextract=("chipacabra-gui-${pkgver}.AppImage")', pkgbuild)
+        self.assertIn("chipacabra-gui-${pkgver}.AppImage::", pkgbuild)
+        self.assertIn("cpc-${pkgver}.tar.gz::", pkgbuild)
+        self.assertLess(
+            pkgbuild.index('install -Dm755 "${srcdir}/cpc" "${pkgdir}/usr/bin/cpc"'),
+            pkgbuild.index('ln -s /opt/chipacabra/chipacabra-gui.AppImage "${pkgdir}/usr/bin/chipacabra"'),
+        )
         self.assertIn(f"'{sha256(self.assets[GENERATOR.GUI_LINUX_APPIMAGE])}'", pkgbuild)
         self.assertIn(f"'{sha256(self.assets[GENERATOR.CLI_LINUX])}'", pkgbuild)
         self.assertIn(f"'{sha256(desktop.encode())}'", pkgbuild)
         self.assertIn(f"'{sha256(icon)}'", pkgbuild)
         self.assertIn("pkgbase = chipacabra-bin", srcinfo)
         self.assertIn("\tpkgver = 0.25.1", srcinfo)
+        self.assertIn("\tnoextract = chipacabra-gui-0.25.1.AppImage", srcinfo)
+        self.assertIn("\toptions = !strip", srcinfo)
+        self.assertIn("\tsource = chipacabra-gui-0.25.1.AppImage::", srcinfo)
+        self.assertIn("\tsource = cpc-0.25.1.tar.gz::", srcinfo)
         self.assertIn("Exec=/opt/chipacabra/chipacabra-gui.AppImage %U", desktop)
         source_icon = (
             ROOT / "crates/chipacabra-gui/icons/128x128.png"
         ).read_bytes()
         self.assertEqual(icon, source_icon)
+        if sys.platform.startswith("linux") and shutil.which("bash"):
+            srcdir = self.root / "aur-src"
+            pkgdir = self.root / "aur-pkg"
+            srcdir.mkdir()
+            pkgdir.mkdir()
+            (srcdir / "chipacabra-gui-0.25.1.AppImage").write_bytes(b"appimage")
+            (srcdir / "cpc").write_bytes(b"cpc")
+            (srcdir / "chipacabra.desktop").write_text(desktop, encoding="utf-8")
+            (srcdir / "chipacabra.png").write_bytes(icon)
+            run_pkg = subprocess.run(
+                [
+                    "bash",
+                    "-euo",
+                    "pipefail",
+                    "-c",
+                    'source "$1"; srcdir="$2"; pkgdir="$3"; package',
+                    "aur-test",
+                    str(aur / "PKGBUILD"),
+                    str(srcdir),
+                    str(pkgdir),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(run_pkg.returncode, 0, run_pkg.stderr)
+            self.assertTrue((pkgdir / "opt/chipacabra/chipacabra-gui.AppImage").is_file())
+            self.assertTrue((pkgdir / "usr/bin/cpc").is_file())
+            self.assertTrue((pkgdir / "usr/bin/chipacabra").is_symlink())
+            self.assertEqual(
+                os.readlink(pkgdir / "usr/bin/chipacabra"),
+                "/opt/chipacabra/chipacabra-gui.AppImage",
+            )
 
     def test_archive_is_deterministic_and_complete(self) -> None:
         archive_path = self.root / "dist" / GENERATOR.PACKAGING_ARCHIVE

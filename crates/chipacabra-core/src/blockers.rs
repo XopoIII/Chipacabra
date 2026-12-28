@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::AppUpdate;
+use crate::model::{AppUpdate, InstallSource};
 
 /// Timeout for the process listing command.
 #[cfg(any(windows, target_os = "macos"))]
@@ -54,32 +54,104 @@ pub fn message(blockers: &[Blocker]) -> String {
     format!("blocked by: {} — {HINT}", describe(blockers))
 }
 
-/// Path whose contents belong to the application: bundle, executable directory
-/// or install location.
-fn app_root(update: &AppUpdate) -> Option<PathBuf> {
-    #[cfg(target_os = "macos")]
-    if let Some(bundle) = update.app.meta.bundle_path.as_ref() {
-        return Some(bundle.clone());
-    }
-    if let Some(executable) = update.app.install.executable.as_ref()
-        && let Some(parent) = executable.parent()
-        && !parent.as_os_str().is_empty()
-    {
-        return Some(parent.to_path_buf());
-    }
-    update.app.install.location.clone()
+/// Scope to inspect for blocking processes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum BlockerTarget {
+    /// Dedicated application bundle or install directory.
+    Directory(PathBuf),
+    /// Single binary inside a shared bin directory (never scan sibling tools).
+    Executable(PathBuf),
 }
 
-/// Finds running processes whose executable lives inside the application.
+/// Directories shared by unrelated tools where scanning the parent directory
+/// would flag or terminate unrelated running processes.
+fn is_shared_bin_dir(dir: &Path) -> bool {
+    let normalized = dir
+        .to_string_lossy()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_ascii_lowercase();
+    if matches!(
+        normalized.as_str(),
+        "/bin"
+            | "/sbin"
+            | "/usr/bin"
+            | "/usr/sbin"
+            | "/usr/local/bin"
+            | "/usr/local/sbin"
+            | "/opt/homebrew/bin"
+            | "/opt/homebrew/sbin"
+            | "/opt/local/bin"
+            | "/opt/local/sbin"
+            | "/home/linuxbrew/.linuxbrew/bin"
+    ) {
+        return true;
+    }
+    [
+        "/.local/bin",
+        "/.cargo/bin",
+        "/go/bin",
+        "/.volta/bin",
+        "/.bun/bin",
+        "/.deno/bin",
+        "/.rokit/bin",
+        "/scoop/shims",
+        "/microsoft/winget/links",
+        "/microsoft/windowsapps",
+        "/appdata/roaming/npm",
+    ]
+    .iter()
+    .any(|suffix| normalized.ends_with(suffix))
+}
+
+/// Path scope whose contents belong to the application: bundle, single CLI
+/// executable, dedicated executable directory or install location.
+fn blocker_target(update: &AppUpdate) -> Option<BlockerTarget> {
+    #[cfg(target_os = "macos")]
+    if let Some(bundle) = update.app.meta.bundle_path.as_ref() {
+        return Some(BlockerTarget::Directory(bundle.clone()));
+    }
+    let single_binary = update.app.meta.cli
+        || update.app.source == InstallSource::CliTool
+        || update.app.meta.ecosystem.is_some();
+    if let Some(executable) = update.app.install.executable.as_ref() {
+        if single_binary {
+            return Some(BlockerTarget::Executable(executable.clone()));
+        }
+        if let Some(parent) = executable.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            return if is_shared_bin_dir(parent) {
+                Some(BlockerTarget::Executable(executable.clone()))
+            } else {
+                Some(BlockerTarget::Directory(parent.to_path_buf()))
+            };
+        }
+        return Some(BlockerTarget::Executable(executable.clone()));
+    }
+    if single_binary {
+        return None;
+    }
+    update
+        .app
+        .install
+        .location
+        .as_ref()
+        .filter(|location| !is_shared_bin_dir(location))
+        .cloned()
+        .map(BlockerTarget::Directory)
+}
+
+/// Finds running processes whose executable belongs to the application.
 pub fn detect(update: &AppUpdate) -> Vec<Blocker> {
-    let Some(root) = app_root(update) else {
+    let Some(target) = blocker_target(update) else {
         return Vec::new();
     };
-    detect_in(&root)
+    detect_target(&target)
 }
 
 #[cfg(target_os = "macos")]
-fn detect_in(root: &Path) -> Vec<Blocker> {
+fn detect_target(target: &BlockerTarget) -> Vec<Blocker> {
     use crate::providers::process::run_command;
 
     let output = match run_command("ps", &["-axo", "pid=,comm="], LIST_TIMEOUT) {
@@ -87,14 +159,25 @@ fn detect_in(root: &Path) -> Vec<Blocker> {
         _ => return Vec::new(),
     };
     let text = crate::text::decode_console(&output.stdout);
-    parse_ps_output(&text, root, std::process::id())
+    parse_ps_output(&text, target, std::process::id())
 }
 
 /// Builds the PowerShell script that asks the Restart Manager which processes
-/// use files below `root`.
+/// use files for `target`.
 #[cfg(windows)]
-fn restart_manager_script(root: &Path, self_pid: u32) -> String {
-    let escaped = root.to_string_lossy().replace('\'', "''");
+fn restart_manager_script(target: &BlockerTarget, self_pid: u32) -> String {
+    let files_expr = match target {
+        BlockerTarget::Directory(root) => {
+            let escaped = root.to_string_lossy().replace('\'', "''");
+            format!(
+                "@(Get-ChildItem -LiteralPath '{escaped}' -Recurse -File -Include *.exe,*.dll -ErrorAction SilentlyContinue | Select-Object -First 128 -ExpandProperty FullName)"
+            )
+        }
+        BlockerTarget::Executable(executable) => {
+            let escaped = executable.to_string_lossy().replace('\'', "''");
+            format!("@('{escaped}')")
+        }
+    };
     format!(
         r#"$ErrorActionPreference = 'SilentlyContinue'
 Add-Type @"
@@ -123,9 +206,8 @@ public static class ChipRm {{
   public static extern int RmGetList(uint handle, out uint needed, ref uint count, [In, Out] RM_PROCESS_INFO[] info, ref uint reasons);
 }}
 "@
-$root = '{escaped}'
 $selfPid = {self_pid}
-$files = @(Get-ChildItem -LiteralPath $root -Recurse -File -Include *.exe,*.dll -ErrorAction SilentlyContinue | Select-Object -First 128 -ExpandProperty FullName)
+$files = {files_expr}
 if ($files.Count -eq 0) {{ exit 1 }}
 $session = [uint32]0
 $key = New-Object System.Text.StringBuilder 256
@@ -155,12 +237,12 @@ try {{
 }
 
 #[cfg(windows)]
-fn detect_in(root: &Path) -> Vec<Blocker> {
+fn detect_target(target: &BlockerTarget) -> Vec<Blocker> {
     use base64::Engine as _;
 
     use crate::providers::process::run_command;
 
-    let script = restart_manager_script(root, std::process::id());
+    let script = restart_manager_script(target, std::process::id());
     let bytes: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
     let output = match run_command(
@@ -176,18 +258,17 @@ fn detect_in(root: &Path) -> Vec<Blocker> {
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
-fn detect_in(_root: &Path) -> Vec<Blocker> {
+fn detect_target(_target: &BlockerTarget) -> Vec<Blocker> {
     Vec::new()
 }
 
-/// Parses `ps -axo pid=,comm=` output, keeping processes inside `root`.
+/// Parses `ps -axo pid=,comm=` output, keeping processes matching `target`.
 #[cfg(target_os = "macos")]
-fn parse_ps_output(text: &str, root: &Path, self_pid: u32) -> Vec<Blocker> {
-    let root = root.to_string_lossy();
-    let root = root.trim_end_matches('/');
-    if root.is_empty() {
-        return Vec::new();
-    }
+fn parse_ps_output(text: &str, target: &BlockerTarget, self_pid: u32) -> Vec<Blocker> {
+    let canonical = match target {
+        BlockerTarget::Executable(path) => std::fs::canonicalize(path).ok(),
+        BlockerTarget::Directory(_) => None,
+    };
     let mut blockers = Vec::new();
     for line in text.lines() {
         let line = line.trim();
@@ -201,13 +282,28 @@ fn parse_ps_output(text: &str, root: &Path, self_pid: u32) -> Vec<Blocker> {
             continue;
         }
         let comm = comm.trim();
-        if comm.contains("/Contents/PlugIns/") || comm.contains("/Contents/XPCServices/") {
-            continue;
-        }
-        let inside = comm
-            .strip_prefix(root)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
-        if !inside {
+        let matches = match target {
+            BlockerTarget::Directory(root) => {
+                let root = root.to_string_lossy();
+                let root = root.trim_end_matches('/');
+                if root.is_empty()
+                    || comm.contains("/Contents/PlugIns/")
+                    || comm.contains("/Contents/XPCServices/")
+                {
+                    false
+                } else {
+                    comm.strip_prefix(root)
+                        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+                }
+            }
+            BlockerTarget::Executable(path) => {
+                comm == path.to_string_lossy()
+                    || canonical
+                        .as_ref()
+                        .is_some_and(|resolved| comm == resolved.to_string_lossy())
+            }
+        };
+        if !matches {
             continue;
         }
         let name = Path::new(comm).file_name().map_or_else(
@@ -308,50 +404,5 @@ fn close_one(_pid: &str) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::parse_ps_lines;
-    #[cfg(target_os = "macos")]
-    use super::parse_ps_output;
-    #[cfg(windows)]
-    use super::restart_manager_script;
-
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn keeps_processes_inside_the_application_bundle() {
-        let text = "\
-  100 /Applications/Krita.app/Contents/MacOS/krita
-  101 /Applications/Krita.app/Contents/Frameworks/helper
-  102 /Applications/KritaOther.app/Contents/MacOS/krita
-  103 /usr/bin/other
-  104 /Applications/Krita.app
-  105 /Applications/Krita.app/Contents/PlugIns/Finder.appex/Contents/MacOS/Finder
-  106 /Applications/Krita.app/Contents/XPCServices/Helper.xpc/Contents/MacOS/Helper
-";
-        let blockers = parse_ps_output(text, std::path::Path::new("/Applications/Krita.app"), 100);
-        assert_eq!(
-            blockers
-                .iter()
-                .map(|blocker| (blocker.pid, blocker.name.as_str()))
-                .collect::<Vec<_>>(),
-            vec![(101, "helper"), (104, "Krita.app")]
-        );
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn builds_a_restart_manager_script() {
-        let script = restart_manager_script(std::path::Path::new(r"C:\Program Files\Krita"), 42);
-        assert!(script.contains("RmStartSession"));
-        assert!(script.contains("RmRegisterResources"));
-        assert!(script.contains(r"C:\Program Files\Krita"));
-        assert!(script.contains("$selfPid = 42"));
-    }
-
-    #[test]
-    fn parses_windows_pid_name_lines() {
-        let blockers = parse_ps_lines("123|krita\r\n456|explorer\r\n", 456);
-        assert_eq!(blockers.len(), 1);
-        assert_eq!(blockers[0].pid, 123);
-        assert_eq!(blockers[0].name, "krita");
-    }
-}
+#[path = "blockers_tests.rs"]
+mod tests;

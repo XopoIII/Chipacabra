@@ -12,7 +12,7 @@ use serde::Deserialize;
 
 use crate::model::{
     AppMeta, AppUpdate, EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions,
-    SOURCE_REBOOT_PENDING, SOURCE_REBOOT_REQUIRED, Scope,
+    SOURCE_REBOOT_PENDING, SOURCE_REBOOT_REQUIRED, Scope, VersionSource,
 };
 #[cfg(target_os = "linux")]
 use crate::providers::process::run;
@@ -206,7 +206,10 @@ fn build_update(device: FwupdDevice) -> Option<AppUpdate> {
         source: InstallSource::SystemPackage,
         install: InstallInfo::default(),
         uninstall: None,
-        meta: AppMeta::default(),
+        meta: AppMeta {
+            version_source: (!installed.is_empty()).then_some(VersionSource::SystemManager),
+            ..AppMeta::default()
+        },
     };
     let notes = release.description.trim();
     let pending_reboot = device.update_state == Some(3)

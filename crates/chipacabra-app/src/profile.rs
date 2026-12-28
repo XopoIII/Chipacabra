@@ -11,6 +11,14 @@ pub fn load(profile_path: &Path) -> AppResult<Profile> {
     Profile::load_or_default_merged(profile_path).map_err(AppError::from)
 }
 
+/// Loads only the main profile file without merging `apps.d` drop-ins.
+///
+/// Mutating operations (`skip`, `unskip`, `learn`) use this so drop-in rules
+/// are never copied into the main profile on save.
+pub fn load_main(profile_path: &Path) -> AppResult<Profile> {
+    Profile::load_or_default(profile_path).map_err(AppError::from)
+}
+
 /// Loads an existing profile with its drop-ins, failing when the main file is missing.
 pub fn load_existing(profile_path: &Path) -> AppResult<Profile> {
     if !profile_path.exists() {

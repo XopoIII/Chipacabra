@@ -25,8 +25,9 @@ struct PendingLogin {
 
 /// Returns the current GitHub login, token source and API quota.
 #[tauri::command]
-pub(crate) async fn github_status() -> Result<GithubStatus, String> {
-    tauri::async_runtime::spawn_blocking(settings::auth_status)
+pub(crate) async fn github_status(profile_path: Option<String>) -> Result<GithubStatus, String> {
+    let path = crate::resolve_profile(profile_path);
+    tauri::async_runtime::spawn_blocking(move || settings::auth_status_for(&path))
         .await
         .map_err(|error| format!("github status task failed: {error}"))
 }

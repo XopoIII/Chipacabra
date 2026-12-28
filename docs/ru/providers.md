@@ -182,7 +182,7 @@ Claude Code, Gemini CLI, Antigravity CLI и другие AI-харнесы. Ин
 - Вендорские приложения без автоматического источника (CryptoPro, Ростелеком)
   остаются в **Без источника** с отдельным пояснением.
 - Установленные версии хранят источник (`version_source`: `bundle`, `bundle-build`,
-  `registry`, `executable-metadata`, `manager-json`, `winget-list`, `package-manifest`).
+  `registry`, `executable-metadata`, `manager-json`, `winget-list`, `package-manifest`, `system-manager`).
   `cpc show` и Inspector настольного приложения показывают основание для установленной и
   предложенной версий (например, установленная `bundle`, предложенная `appcast`).
   Установленные версии берутся из метаданных бандла, JSON менеджера или реестра и никогда

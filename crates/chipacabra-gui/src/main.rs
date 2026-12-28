@@ -28,6 +28,7 @@ mod self_update_cmd;
 mod self_update_watch;
 mod shell;
 mod shortcut_icon;
+mod sources_cmd;
 mod sync_cmd;
 mod touch_id;
 mod tray;
@@ -65,14 +66,53 @@ pub(crate) struct AppState {
 /// An explicit path always wins. Otherwise an existing `./apps.toml` in the
 /// current directory is preferred, then the XDG default
 /// `$XDG_CONFIG_HOME/chipacabra/apps.toml` or `~/.config/chipacabra/apps.toml`.
+/// When the XDG file does not exist yet, a legacy GUI profile from macOS
+/// Application Support or Windows cache storage is copied over once.
 pub(crate) fn resolve_profile(requested: Option<String>) -> PathBuf {
     let resolved = chipacabra_core::config::resolve_profile(requested.as_deref().map(Path::new));
-    if resolved.origin == chipacabra_core::config::ProfileOrigin::Xdg
-        && let Some(parent) = resolved.path.parent()
-    {
-        let _ = std::fs::create_dir_all(parent);
+    if resolved.origin == chipacabra_core::config::ProfileOrigin::Xdg {
+        if let Some(parent) = resolved.path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Some(legacy) = legacy_gui_profile_path() {
+            migrate_legacy_profile(&legacy, &resolved.path);
+        }
     }
     resolved.path
+}
+
+/// Copies a pre-XDG GUI `apps.toml` into `target` once without deleting the
+/// legacy file, so downgrading remains safe.
+pub(crate) fn migrate_legacy_profile(legacy: &Path, target: &Path) {
+    if target.exists() || !legacy.is_file() || legacy == target {
+        return;
+    }
+    if let Some(parent) = target.parent()
+        && std::fs::create_dir_all(parent).is_err()
+    {
+        return;
+    }
+    let _ = std::fs::copy(legacy, target);
+}
+
+/// Legacy default GUI profile path used prior to XDG discovery.
+#[cfg(target_os = "macos")]
+fn legacy_gui_profile_path() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(|home| {
+        PathBuf::from(home).join("Library/Application Support/dev.chipacabra.gui/apps.toml")
+    })
+}
+
+/// Legacy default GUI profile path used prior to XDG discovery.
+#[cfg(windows)]
+fn legacy_gui_profile_path() -> Option<PathBuf> {
+    Some(chipacabra_core::cache::cache_dir().join("apps.toml"))
+}
+
+/// Linux GUI previously resolved `./apps.toml`, which XDG discovery still prefers.
+#[cfg(not(any(target_os = "macos", windows)))]
+fn legacy_gui_profile_path() -> Option<PathBuf> {
+    None
 }
 
 /// Loads a profile with its `apps.d` drop-ins.
@@ -181,9 +221,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             checks::check_wsl_updates,
             commands::skip_update,
             commands::unskip_update,
-            commands::search_sources,
-            commands::search_package_sources,
-            commands::preview_source,
+            sources_cmd::search_sources,
+            sources_cmd::search_package_sources,
+            sources_cmd::preview_source,
             commands::learn_app,
             commands::learn_package_app,
             commands::close_blockers,

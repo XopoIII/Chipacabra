@@ -40,6 +40,11 @@ pub fn sync_list_gists() -> AppResult<Vec<GistSummary>> {
     gist_sync::list_gists().map_err(|error| AppError::other(error.to_string()))
 }
 
+/// Lists private profile Gists using the `[network]` endpoints of `profile_path`.
+pub fn sync_list_gists_for(profile_path: &Path) -> AppResult<Vec<GistSummary>> {
+    gist_sync::list_gists_for(profile_path).map_err(|error| AppError::other(error.to_string()))
+}
+
 /// Enables sync by finding or creating a Gist and linking it locally.
 pub fn sync_enable(profile_path: &Path) -> AppResult<GistSyncReport> {
     let report = gist_sync::sync_with_gist(profile_path, None)
@@ -185,9 +190,27 @@ pub fn sync_delete() -> AppResult<SyncInfo> {
     Ok(sync_info())
 }
 
+/// Deletes the linked Gist using the `[network]` endpoints of `profile_path`.
+pub fn sync_delete_for(profile_path: &Path) -> AppResult<SyncInfo> {
+    gist_sync::delete_configured_gist_for(profile_path)
+        .map_err(|error| AppError::other(error.to_string()))?;
+    Ok(sync_info())
+}
+
 /// Returns the current GitHub login, token source and API quota.
 pub fn auth_status() -> GithubStatus {
-    github_device::status_with_timeout(STATUS_TIMEOUT)
+    let resolved = chipacabra_core::config::resolve_profile(None);
+    auth_status_for(&resolved.path)
+}
+
+/// Returns the current GitHub login, token source and API quota using the
+/// `[network]` endpoints configured for `profile_path`.
+pub fn auth_status_for(profile_path: &Path) -> GithubStatus {
+    let network = chipacabra_core::config::Profile::load_or_default_merged(profile_path)
+        .ok()
+        .and_then(|profile| chipacabra_core::network::Network::resolve(&profile.network).ok())
+        .unwrap_or_default();
+    github_device::status_with_network(STATUS_TIMEOUT, &network)
 }
 
 /// Validates and stores a personal access token.

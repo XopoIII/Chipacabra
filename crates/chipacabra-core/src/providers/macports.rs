@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 #[cfg(target_os = "macos")]
-use crate::model::{AppMeta, EntryId, InstallInfo, InstallSource, ReportedVersions};
+use crate::model::{AppMeta, EntryId, InstallInfo, InstallSource, ReportedVersions, VersionSource};
 use crate::model::{AppUpdate, InstalledApp};
 #[cfg(target_os = "macos")]
 use crate::providers::update_for_package;
@@ -156,6 +156,7 @@ pub fn installed_app_packages() -> Vec<InstalledApp> {
                 uninstall: None,
                 meta: AppMeta {
                     macports_port: Some(installed.name),
+                    version_source: Some(VersionSource::ManagerJson),
                     ..AppMeta::default()
                 },
             })

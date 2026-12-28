@@ -186,6 +186,60 @@ fn profile_load_rejects_invalid_network_endpoint() {
 }
 
 #[test]
+fn merged_profile_preserves_network_overrides_and_records_dropin_conflicts() {
+    let dir = std::env::temp_dir().join(format!("chipacabra-network-merge-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("apps.d")).expect("dropin dir");
+    let main = dir.join("apps.toml");
+    let dropin = dir.join("apps.d").join("10-mirrors.toml");
+    std::fs::write(
+        &main,
+        "[network]\ngithub_api = \"https://github.main.example/api/v3\"\nosv_api = \"https://osv.main.example\"\n",
+    )
+    .expect("main writes");
+    std::fs::write(
+        &dropin,
+        "[network]\ngithub_api = \"https://github.dropin.example/api/v3\"\nnpm_registry = \"https://npm.dropin.example\"\npip_index = \"https://pypi.dropin.example/simple\"\npypi_json = \"https://pypi.dropin.example/pypi\"\ncargo_registry = \"https://crates.dropin.example/api/v1\"\ngo_proxy = \"https://goproxy.dropin.example\"\n",
+    )
+    .expect("dropin writes");
+    let (profile, diagnostics) =
+        crate::config::Profile::load_with_diagnostics(&main).expect("merged loads");
+    assert_eq!(
+        profile.network.github_api.as_deref(),
+        Some("https://github.main.example/api/v3")
+    );
+    assert_eq!(
+        profile.network.osv_api.as_deref(),
+        Some("https://osv.main.example")
+    );
+    assert_eq!(
+        profile.network.npm_registry.as_deref(),
+        Some("https://npm.dropin.example")
+    );
+    assert_eq!(
+        profile.network.pip_index.as_deref(),
+        Some("https://pypi.dropin.example/simple")
+    );
+    assert_eq!(
+        profile.network.pypi_json.as_deref(),
+        Some("https://pypi.dropin.example/pypi")
+    );
+    assert_eq!(
+        profile.network.cargo_registry.as_deref(),
+        Some("https://crates.dropin.example/api/v1")
+    );
+    assert_eq!(
+        profile.network.go_proxy.as_deref(),
+        Some("https://goproxy.dropin.example")
+    );
+    assert_eq!(diagnostics.conflicts.len(), 1);
+    assert_eq!(diagnostics.conflicts[0].target, "network.github_api");
+    assert_eq!(diagnostics.conflicts[0].kept, main);
+    assert_eq!(diagnostics.conflicts[0].ignored, dropin);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn summarizes_proxy_environment_and_masks_credentials() {
     let env = env_lookup(&[
         ("HTTPS_PROXY", "http://user:secret@proxy.example.com:8080"),

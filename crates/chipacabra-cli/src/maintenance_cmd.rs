@@ -69,6 +69,29 @@ fn execute_maintenance(
     Ok(summary)
 }
 
+/// Resolves base maintenance provider names from `--provider` filter values
+/// (stripping `:target` suffixes such as `wsl:ubuntu` so `maintenance_plan`
+/// discovers actions before `UpdateFilter::allows_maintenance` narrows them).
+fn requested_providers(filter: &crate::filters::UpdateFilter) -> Vec<String> {
+    if filter.providers.is_empty() {
+        return chipacabra_app::cleanup::default_maintenance_providers();
+    }
+    let mut providers = Vec::new();
+    for raw in &filter.providers {
+        let base = raw
+            .trim()
+            .split(':')
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
+        if !base.is_empty() && !providers.contains(&base) {
+            providers.push(base);
+        }
+    }
+    providers
+}
+
 /// Previews and optionally runs maintenance actions.
 pub(crate) fn run_maintenance(
     filter: &crate::filters::UpdateFilter,
@@ -76,16 +99,7 @@ pub(crate) fn run_maintenance(
     yes: bool,
     json: bool,
 ) -> Result<()> {
-    let providers = if filter.providers.is_empty() {
-        chipacabra_app::cleanup::default_maintenance_providers()
-    } else {
-        filter
-            .providers
-            .iter()
-            .map(|provider| provider.trim().to_ascii_lowercase())
-            .filter(|provider| !provider.is_empty())
-            .collect()
-    };
+    let providers = requested_providers(filter);
     let mut actions = chipacabra_app::cleanup::maintenance_plan(&providers);
     let had_only = filter.only.iter().any(|value| !value.trim().is_empty());
     actions.retain(|action| filter.allows_maintenance(action));
@@ -143,4 +157,23 @@ pub(crate) fn run_maintenance(
         bail!("{} maintenance action(s) failed", errors.len());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::requested_providers;
+    use crate::filters::UpdateFilter;
+
+    #[test]
+    fn extracts_base_provider_names_for_scoped_filters() {
+        let filter = UpdateFilter {
+            providers: vec![
+                "wsl:Ubuntu".to_owned(),
+                "WSL:Debian".to_owned(),
+                "brew".to_owned(),
+            ],
+            ..UpdateFilter::default()
+        };
+        assert_eq!(requested_providers(&filter), vec!["wsl", "brew"]);
+    }
 }

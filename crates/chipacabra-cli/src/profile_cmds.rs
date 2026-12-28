@@ -78,10 +78,12 @@ fn learn_with_sync(
     silent_args: Option<String>,
     sync_profile: bool,
 ) -> Result<()> {
-    let mut profile = Profile::load_or_default_merged(profile_path)?;
+    let merged = Profile::load_or_default_merged(profile_path)?;
+    let mut profile = Profile::load_or_default(profile_path)?;
     let apps = chipacabra_core::scan::installed_apps();
-    match ops::learn_github(
+    match ops::learn_github_with_network(
         &mut profile,
+        &merged.network,
         &apps,
         &name,
         repo.as_deref(),
@@ -169,5 +171,49 @@ mod tests {
             Some("macos-arm64.dmg")
         );
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn learn_saves_main_profile_without_copying_dropin_rules() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_nanos());
+        let dir = std::env::temp_dir().join(format!(
+            "chipacabra-cli-learn-dropin-{}-{stamp}",
+            std::process::id()
+        ));
+        let path = dir.join("apps.toml");
+        let dropin = dir.join("apps.d").join("10-extra.toml");
+        std::fs::create_dir_all(dropin.parent().expect("dropin parent")).expect("dir");
+        std::fs::write(
+            &path,
+            "[network]\ngithub_api = \"https://github.example.com/api/v3\"\n",
+        )
+        .expect("main writes");
+        std::fs::write(
+            &dropin,
+            "[[apps]]\nname = \"DropInApp\"\nprovider = \"github\"\nid = \"org/dropin\"\n",
+        )
+        .expect("dropin writes");
+        learn_with_sync(
+            &path,
+            "MainApp".to_owned(),
+            Some("org/main".to_owned()),
+            None,
+            None,
+            false,
+        )
+        .expect("learns");
+        let main = Profile::load(&path).expect("main loads");
+        assert_eq!(main.apps.len(), 1);
+        assert_eq!(main.apps[0].name, "MainApp");
+        assert_eq!(
+            main.network.github_api.as_deref(),
+            Some("https://github.example.com/api/v3")
+        );
+        let (merged, diagnostics) = Profile::load_with_diagnostics(&path).expect("merged loads");
+        assert_eq!(merged.apps.len(), 2);
+        assert_eq!(diagnostics.conflicts, Vec::new());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

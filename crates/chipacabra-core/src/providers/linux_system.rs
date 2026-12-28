@@ -2,6 +2,7 @@
 
 use crate::model::{
     AppMeta, AppUpdate, EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions, Scope,
+    VersionSource,
 };
 use crate::providers::{Provider, ProviderCheck, ProviderError};
 use crate::system::{self, InstalledSystemPackage, PackageManager, PackageUpdate, Target};
@@ -172,6 +173,7 @@ fn app_row(
         uninstall: None,
         meta: AppMeta {
             linux_package: Some(package.to_owned()),
+            version_source: version.map(|_| VersionSource::SystemManager),
             ..AppMeta::default()
         },
     }

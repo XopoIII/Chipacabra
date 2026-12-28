@@ -8,89 +8,6 @@ use tauri::{AppHandle, State};
 use crate::operations::ActiveOperationView;
 use crate::{AppState, UpToDateView, UpdateView, resolve_profile, update_key};
 
-/// One GitHub repository candidate shown in the Find source dialog.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct SourceCandidateView {
-    /// Canonical `owner/name`.
-    full_name: String,
-    /// Repository description.
-    description: Option<String>,
-    /// Star count.
-    stars: u64,
-    /// Primary language.
-    language: Option<String>,
-    /// Last push timestamp.
-    pushed_at: Option<String>,
-    /// Whether the repository is archived.
-    archived: bool,
-    /// Whether the repository is a fork.
-    fork: bool,
-    /// HTML URL of the repository.
-    html_url: String,
-}
-
-impl SourceCandidateView {
-    fn from_match(matched: &chipacabra_core::matching::RepoMatch) -> Self {
-        let candidate = &matched.candidate;
-        Self {
-            full_name: candidate.full_name.clone(),
-            description: candidate.description.clone(),
-            stars: candidate.stars,
-            language: candidate.language.clone(),
-            pushed_at: candidate.pushed_at.clone(),
-            archived: candidate.archived,
-            fork: candidate.fork,
-            html_url: candidate
-                .html_url
-                .clone()
-                .unwrap_or_else(|| format!("https://github.com/{}", candidate.full_name)),
-        }
-    }
-}
-
-/// Searches GitHub for repositories that could host an application.
-#[tauri::command]
-pub(crate) async fn search_sources(name: String) -> Result<Vec<SourceCandidateView>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let apps = chipacabra_core::scan::installed_apps();
-        let matches = chipacabra_app::updates::search_github(&Profile::default(), &apps, &name)
-            .map_err(|error| error.to_string())?;
-        Ok::<_, String>(
-            matches
-                .iter()
-                .map(SourceCandidateView::from_match)
-                .collect(),
-        )
-    })
-    .await
-    .map_err(|error| format!("source search task failed: {error}"))?
-}
-
-/// Searches winget/msstore packages that could update an application.
-#[tauri::command]
-pub(crate) async fn search_package_sources(
-    name: String,
-) -> Result<Vec<ops::PackageCandidate>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        chipacabra_app::updates::search_package_sources(&name).map_err(|error| error.to_string())
-    })
-    .await
-    .map_err(|error| format!("package search task failed: {error}"))?
-}
-
-/// Validates a repository URL or `owner/repo` and previews its latest release.
-#[tauri::command]
-pub(crate) async fn preview_source(
-    repo: String,
-) -> Result<chipacabra_core::providers::github::RepoPreview, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        chipacabra_app::updates::preview_github(&repo).map_err(|error| error.to_string())
-    })
-    .await
-    .map_err(|error| format!("source preview task failed: {error}"))?
-}
-
 /// Skips one offered version in the profile and moves it to the skipped cache.
 #[tauri::command]
 pub(crate) async fn skip_update(
@@ -111,7 +28,7 @@ pub(crate) async fn skip_update(
             .cloned()
             .ok_or_else(|| "update is no longer available; run a check again".to_owned())?
     };
-    let mut profile = Profile::load_or_default_merged(&path).map_err(|error| error.to_string())?;
+    let mut profile = Profile::load_or_default(&path).map_err(|error| error.to_string())?;
     profile.skip_update(&update);
     profile.save(&path).map_err(|error| error.to_string())?;
     let _ = chipacabra_core::gist_sync::auto_sync(&path);
@@ -154,7 +71,7 @@ pub(crate) async fn unskip_update(
             .cloned()
             .ok_or_else(|| "skipped update is no longer available; run a check again".to_owned())?
     };
-    let mut profile = Profile::load_or_default_merged(&path).map_err(|error| error.to_string())?;
+    let mut profile = Profile::load_or_default(&path).map_err(|error| error.to_string())?;
     if !profile.unskip_update(&update) {
         return Err("skipped version was not found in the profile".to_owned());
     }
@@ -286,10 +203,13 @@ pub(crate) async fn learn_app(
     let app_name = name.clone();
     let (repo, update, skipped_update, up_to_date, check_error) =
         tauri::async_runtime::spawn_blocking(move || {
-            let mut profile = Profile::load_or_default_merged(&path).map_err(|error| error.to_string())?;
+            let merged =
+                Profile::load_or_default_merged(&path).map_err(|error| error.to_string())?;
+            let mut profile = Profile::load_or_default(&path).map_err(|error| error.to_string())?;
             let apps = chipacabra_core::scan::installed_apps();
-            let result = ops::learn_github(
+            let result = ops::learn_github_with_network(
                 &mut profile,
+                &merged.network,
                 &apps,
                 &name,
                 repo.as_deref(),
@@ -310,18 +230,19 @@ pub(crate) async fn learn_app(
             })?;
             profile.save(&path).map_err(|error| error.to_string())?;
             let _ = chipacabra_core::gist_sync::auto_sync(&path);
-            let checked = ops::check_github_app(&profile, &apps, &name);
+            let effective = Profile::load_or_default_merged(&path).unwrap_or(profile);
+            let checked = ops::check_github_app(&effective, &apps, &name);
             let check_error = checked.errors.first().map(ToString::to_string);
             let (skipped_updates, active_updates): (Vec<_>, Vec<_>) = checked
                 .updates
                 .into_iter()
-                .partition(|update| profile.skips_update(update));
+                .partition(|update| effective.skips_update(update));
             let update = active_updates.into_iter().next();
             let skipped_update = skipped_updates.into_iter().next();
             let up_to_date =
                 if check_error.is_none() && update.is_none() && skipped_update.is_none() {
                     apps.iter().find(|app| app.name == name).map(|app| {
-                        let (provider, source) = ops::managed_app_source(&profile, app);
+                        let (provider, source) = ops::managed_app_source(&effective, app);
                         ops::UpToDateApp {
                             app: app.clone(),
                             provider,
@@ -335,6 +256,36 @@ pub(crate) async fn learn_app(
         })
         .await
         .map_err(|error| format!("learn task failed: {error}"))??;
+    finish_learn(
+        repo,
+        update,
+        skipped_update,
+        up_to_date,
+        check_error,
+        &app,
+        &state,
+        |cached| cached.provider == "github" && cached.app.name == app_name,
+    )
+}
+
+/// Applies the learned-app check outcome to the cached GUI state and tray count.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "shared cache updater for learn commands"
+)]
+fn finish_learn<F>(
+    repo: String,
+    update: Option<chipacabra_core::model::AppUpdate>,
+    skipped_update: Option<chipacabra_core::model::AppUpdate>,
+    up_to_date: Option<ops::UpToDateApp>,
+    check_error: Option<String>,
+    app: &AppHandle,
+    state: &State<'_, AppState>,
+    is_stale: F,
+) -> Result<LearnAppResult, String>
+where
+    F: Fn(&chipacabra_core::model::AppUpdate) -> bool,
+{
     let update_view = update.as_ref().map(UpdateView::from);
     let skipped_view = skipped_update.as_ref().map(UpdateView::from);
     let up_to_date_view = up_to_date.as_ref().map(UpToDateView::from);
@@ -347,11 +298,8 @@ pub(crate) async fn learn_app(
             .skipped
             .lock()
             .map_err(|_| "skipped update cache is poisoned".to_owned())?;
-        let stale = |cached: &chipacabra_core::model::AppUpdate| {
-            cached.provider == "github" && cached.app.name == app_name
-        };
-        cached.retain(|cached| !stale(cached));
-        skipped.retain(|cached| !stale(cached));
+        cached.retain(|item| !is_stale(item));
+        skipped.retain(|item| !is_stale(item));
         if let Some(update) = update {
             cached.push(update);
         }
@@ -363,7 +311,7 @@ pub(crate) async fn learn_app(
     if let Some(item) = up_to_date {
         state.upsert_up_to_date(item);
     }
-    crate::tray::set_count(&app, remaining);
+    crate::tray::set_count(app, remaining);
     Ok(LearnAppResult {
         repo,
         update: update_view,
@@ -387,18 +335,19 @@ pub(crate) async fn learn_package_app(
     let app_name = name.clone();
     let (saved_id, provider_name, update, skipped_update, up_to_date, check_error) =
         tauri::async_runtime::spawn_blocking(move || {
-            let mut profile = Profile::load_or_default_merged(&path).map_err(|error| error.to_string())?;
+            let mut profile = Profile::load_or_default(&path).map_err(|error| error.to_string())?;
             let apps = chipacabra_core::scan::installed_apps();
             let saved_id = ops::learn_package(&mut profile, &name, &provider, &id)
                 .map_err(|error| error.to_string())?;
             profile.save(&path).map_err(|error| error.to_string())?;
             let _ = chipacabra_core::gist_sync::auto_sync(&path);
-            let checked = ops::check_package_app(&profile, &apps, &name);
+            let effective = Profile::load_or_default_merged(&path).unwrap_or(profile);
+            let checked = ops::check_package_app(&effective, &apps, &name);
             let check_error = checked.errors.first().map(ToString::to_string);
             let (skipped_updates, active_updates): (Vec<_>, Vec<_>) = checked
                 .updates
                 .into_iter()
-                .partition(|update| profile.skips_update(update));
+                .partition(|update| effective.skips_update(update));
             let update = active_updates.into_iter().next();
             let skipped_update = skipped_updates.into_iter().next();
             let up_to_date = if check_error.is_none()
@@ -409,7 +358,7 @@ pub(crate) async fn learn_package_app(
                 apps.iter()
                     .find(|app| chipacabra_core::scan::normalize::coverage_key(&app.name) == key)
                     .map(|app| {
-                        let (provider, source) = ops::managed_app_source(&profile, app);
+                        let (provider, source) = ops::managed_app_source(&effective, app);
                         ops::UpToDateApp {
                             app: app.clone(),
                             provider,
@@ -430,44 +379,20 @@ pub(crate) async fn learn_package_app(
         })
         .await
         .map_err(|error| format!("learn task failed: {error}"))??;
-    let update_view = update.as_ref().map(UpdateView::from);
-    let skipped_view = skipped_update.as_ref().map(UpdateView::from);
-    let up_to_date_view = up_to_date.as_ref().map(UpToDateView::from);
-    let remaining = {
-        let mut cached = state
-            .updates
-            .lock()
-            .map_err(|_| "update cache is poisoned".to_owned())?;
-        let mut skipped = state
-            .skipped
-            .lock()
-            .map_err(|_| "skipped update cache is poisoned".to_owned())?;
-        let key = chipacabra_core::scan::normalize::coverage_key(&app_name);
-        let stale = |cached: &chipacabra_core::model::AppUpdate| {
+    let key = chipacabra_core::scan::normalize::coverage_key(&app_name);
+    finish_learn(
+        saved_id,
+        update,
+        skipped_update,
+        up_to_date,
+        check_error,
+        &app,
+        &state,
+        |cached| {
             cached.provider == provider_name
                 && chipacabra_core::scan::normalize::coverage_key(&cached.app.name) == key
-        };
-        cached.retain(|cached| !stale(cached));
-        skipped.retain(|cached| !stale(cached));
-        if let Some(update) = update {
-            cached.push(update);
-        }
-        if let Some(skipped_update) = skipped_update {
-            skipped.push(skipped_update);
-        }
-        cached.len()
-    };
-    if let Some(item) = up_to_date {
-        state.upsert_up_to_date(item);
-    }
-    crate::tray::set_count(&app, remaining);
-    Ok(LearnAppResult {
-        repo: saved_id,
-        update: update_view,
-        skipped: skipped_view,
-        up_to_date: up_to_date_view,
-        check_error,
-    })
+        },
+    )
 }
 
 /// Closes processes blocking a cached update so it can be retried.

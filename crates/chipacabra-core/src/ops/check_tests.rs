@@ -82,6 +82,36 @@ fn dedupes_one_physical_app_by_deterministic_provider_priority() {
 }
 
 #[test]
+fn dedupes_non_adjacent_duplicate_entries_across_multiple_apps() {
+    let first = app(
+        "macos-app:/applications/alpha.app",
+        "Alpha",
+        "1.0",
+        VersionSource::Bundle,
+    );
+    let second = app(
+        "macos-app:/applications/beta.app",
+        "Beta",
+        "1.0",
+        VersionSource::Bundle,
+    );
+    // After sorting by provider priority, `brew` entries for Alpha and Beta sit
+    // before `sparkle` for Alpha; non-adjacent duplicate Alpha must still dedupe.
+    let result = normalized(vec![
+        update(&first, "sparkle", "2.0"),
+        update(&second, "brew", "2.0"),
+        update(&first, "brew", "2.0"),
+    ]);
+    assert_eq!(
+        result,
+        vec![
+            ("brew".to_owned(), first.entry_id.to_string()),
+            ("brew".to_owned(), second.entry_id.to_string()),
+        ]
+    );
+}
+
+#[test]
 fn keeps_separate_physical_installs_with_different_entry_ids() {
     let first = app(
         "macos-app:/applications/example.app",

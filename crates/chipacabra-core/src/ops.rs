@@ -48,8 +48,9 @@ use check::{split_inventory, split_skipped};
 #[cfg(test)]
 use check_stages::collect;
 pub use learn::{
-    LearnError, LearnResult, PackageCandidate, UnmanagedApp, learn_github, learn_package,
-    parse_repo_ref, preview_github, search_github, search_winget, unmanaged_apps,
+    LearnError, LearnResult, PackageCandidate, UnmanagedApp, learn_github,
+    learn_github_with_network, learn_package, parse_repo_ref, preview_github,
+    preview_github_with_profile, search_github, search_winget, unmanaged_apps,
     unmanaged_apps_with_updates, unmanaged_details, unmanaged_reason, unmanaged_reason_message,
 };
 pub use plan::{UpgradePlan, upgrade_plan};

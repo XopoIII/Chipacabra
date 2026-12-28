@@ -14,9 +14,12 @@ pub(crate) fn github_sync_info() -> SyncInfo {
 
 /// Lists private profile Gists available to the signed-in account.
 #[tauri::command]
-pub(crate) async fn github_sync_list_gists() -> Result<Vec<GistSummary>, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        settings::sync_list_gists().map_err(|error| error.to_string())
+pub(crate) async fn github_sync_list_gists(
+    profile_path: Option<String>,
+) -> Result<Vec<GistSummary>, String> {
+    let path = resolve_profile(profile_path);
+    tauri::async_runtime::spawn_blocking(move || {
+        settings::sync_list_gists_for(&path).map_err(|error| error.to_string())
     })
     .await
     .map_err(|error| format!("gist list task failed: {error}"))?
@@ -82,9 +85,10 @@ pub(crate) fn github_sync_disconnect() -> Result<SyncInfo, String> {
 
 /// Deletes the linked Gist on GitHub and forgets it locally.
 #[tauri::command]
-pub(crate) async fn github_sync_delete() -> Result<SyncInfo, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        settings::sync_delete().map_err(|error| error.to_string())
+pub(crate) async fn github_sync_delete(profile_path: Option<String>) -> Result<SyncInfo, String> {
+    let path = resolve_profile(profile_path);
+    tauri::async_runtime::spawn_blocking(move || {
+        settings::sync_delete_for(&path).map_err(|error| error.to_string())
     })
     .await
     .map_err(|error| format!("sync delete task failed: {error}"))?

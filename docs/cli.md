@@ -40,7 +40,8 @@ diagnostics; see [Profile](profile.md#discovery-drop-ins-and-variables).
 | `cpc maintenance [--provider <p>]... [--only <id>]... [--exclude <id>]... [--dry-run] [--yes] [--json]` | Previews and runs source cache cleanup actions (`brew.cleanup`, `npm.cache`, `storage.*`, `chipacabra.logs`, `linux.*`, `flatpak.unused`, WSL caches and others). `--id <id>` remains an alias for `--only`. Without `--provider` all known providers are previewed. |
 | `cpc completions <bash\|zsh\|fish\|powershell>` | Prints the shell completion script to standard output (for example `cpc completions bash > ~/.local/share/bash-completion/completions/cpc`). |
 | `cpc man` | Prints the roff manual page to standard output (for example `cpc man > cpc.1`). |
-| `cpc uninstall <name\|package\|key> [--leftover <id>]... [--dry-run] [--yes] [--json]` | Checks installed software, resolves one application, shows the uninstall plan and removes it after confirmation. macOS leftovers can be selected with `--leftover`; by default the plan defaults are used. On Linux the owning distribution package, Flatpak or Snap removes the application, and user-local desktop entries under `~/.local` are quarantined. || `cpc quarantine [--json]` | Lists quarantined cleanup operations (id, creation time, label and item count). |
+| `cpc uninstall <name\|package\|key> [--leftover <id>]... [--dry-run] [--yes] [--json]` | Checks installed software, resolves one application, shows the uninstall plan and removes it after confirmation. macOS leftovers can be selected with `--leftover`; by default the plan defaults are used. On Linux the owning distribution package, Flatpak or Snap removes the application, and user-local desktop entries under `~/.local` are quarantined. |
+| `cpc quarantine [--json]` | Lists quarantined cleanup operations (id, creation time, label and item count). |
 | `cpc orphans [--json]` | Lists only review-only orphaned application data under `~/Library` or Windows `AppData` with evidence and size; `--json` prints the JSON array. |
 | `cpc storage [--path <dir>] [--limit N] [--files <MB>] [--json]` | Shows the largest directories under the chosen path (home by default) and, with `--files`, the largest files above the given size in MB; `--json` prints the same data as JSON. |
 | `cpc undo [op-id]` | Restores the newest (or named) quarantined cleanup operation: puts files back and imports registry exports. |
@@ -100,7 +101,7 @@ the GitHub API and must have a release asset for this platform before a rule is 
   `logPath` and per-item `results` (including `blockers`).
 - Version provenance is recorded in snapshots as `app.version_source` (`bundle`,
   `bundle-build`, `registry`, `executable-metadata`, `manager-json`, `winget-list`,
-  `package-manifest`), and `cpc show` reports installed and offered evidence separately
+  `package-manifest`, `system-manager`), and `cpc show` reports installed and offered evidence separately
   (for example installed `bundle`, offered `appcast`). macOS App Store updates verify the
   installed bundle version after installation; installed versions are never taken from an
   installer. One physical application is deduplicated across providers by deterministic

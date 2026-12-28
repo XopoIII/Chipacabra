@@ -36,3 +36,32 @@ fn validates_external_urls_strictly() {
     assert!(crate::shell::validate_external_url("https://example.com/a b").is_err());
     assert!(crate::shell::validate_external_url("javascript:alert(1)").is_err());
 }
+
+#[test]
+fn migrates_legacy_gui_profile_without_overwriting_existing_xdg() {
+    let root = std::env::temp_dir().join(format!("chipacabra-gui-migrate-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let legacy = root.join("legacy").join("apps.toml");
+    let target = root.join("xdg").join("chipacabra").join("apps.toml");
+    std::fs::create_dir_all(legacy.parent().expect("legacy parent")).expect("legacy dir");
+    std::fs::write(
+        &legacy,
+        "[[apps]]\nname = \"Legacy\"\nprovider = \"github\"\nid = \"a/b\"\n",
+    )
+    .expect("legacy writes");
+
+    crate::migrate_legacy_profile(&legacy, &target);
+    assert!(legacy.is_file(), "legacy copy stays intact for rollback");
+    assert_eq!(
+        std::fs::read_to_string(&target).expect("target copied"),
+        std::fs::read_to_string(&legacy).expect("legacy reads")
+    );
+
+    std::fs::write(&target, "apps = []\n").expect("target overwritten");
+    crate::migrate_legacy_profile(&legacy, &target);
+    assert_eq!(
+        std::fs::read_to_string(&target).expect("target preserved"),
+        "apps = []\n"
+    );
+    let _ = std::fs::remove_dir_all(root);
+}

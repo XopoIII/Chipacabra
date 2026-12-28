@@ -179,7 +179,7 @@ helpers. Some updates need a restart, which the user performs manually.
   remain in **No source** with a specific explanation.
 - Installed versions carry an evidence source (`version_source`: `bundle`,
   `bundle-build`, `registry`, `executable-metadata`, `manager-json`, `winget-list`,
-  `package-manifest`). `cpc show` and the desktop Inspector show the evidence for the
+  `package-manifest`, `system-manager`). `cpc show` and the desktop Inspector show the evidence for the
   installed and offered versions (for example installed `bundle`, offered `appcast`).
   Installed versions come from bundle metadata, manager JSON or registry records, never
   from an installer; macOS App Store updates verify the installed bundle version after

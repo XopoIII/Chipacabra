@@ -163,7 +163,9 @@ npm run test:coverage
   the tray menu to exit.
 - The profile follows the same discovery order as the CLI: explicit path, an existing
   local `apps.toml`, then `$XDG_CONFIG_HOME/chipacabra/apps.toml` or
-  `~/.config/chipacabra/apps.toml`; `apps.d/*.toml` drop-ins next to it are merged.
+  `~/.config/chipacabra/apps.toml`; `apps.d/*.toml` drop-ins next to it are merged. On
+  first run after upgrading on macOS or Windows, an existing legacy GUI `apps.toml` is
+  copied into the XDG path automatically when no XDG profile exists yet.
 
 ## WSL section
 

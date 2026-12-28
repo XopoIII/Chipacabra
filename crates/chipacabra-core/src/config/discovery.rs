@@ -16,7 +16,10 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::{AppRule, Profile, ProfileError};
+use super::{Profile, ProfileError};
+
+mod merge;
+use merge::merge_profile;
 
 /// Name of the drop-in directory next to the profile file.
 pub const DROPIN_DIR_NAME: &str = "apps.d";
@@ -375,98 +378,6 @@ fn expand_string<E: Fn(&str) -> Option<String> + ?Sized>(
     }
     output.push_str(rest);
     Ok(output)
-}
-
-/// Merges one profile file into the accumulated profile, recording conflicts.
-fn merge_profile(
-    target: &mut Profile,
-    incoming: Profile,
-    source: &Path,
-    rule_sources: &mut BTreeMap<String, PathBuf>,
-    policy_sources: &mut BTreeMap<String, PathBuf>,
-    conflicts: &mut Vec<MergeConflict>,
-) {
-    for rule in incoming.apps {
-        let key = rule_key(&rule);
-        if let Some(kept) = rule_sources.get(&key)
-            && kept != source
-        {
-            conflicts.push(MergeConflict {
-                target: format!("app {:?} ({})", rule.name, rule.provider),
-                kept: kept.clone(),
-                ignored: source.to_path_buf(),
-            });
-            continue;
-        }
-        rule_sources
-            .entry(key)
-            .or_insert_with(|| source.to_path_buf());
-        target.apps.push(rule);
-    }
-    let policy = incoming.policy;
-    merge_policy_field(
-        "policy.auto_cooldown_days",
-        &mut target.policy.auto_cooldown_days,
-        policy.auto_cooldown_days,
-        source,
-        policy_sources,
-        conflicts,
-    );
-    merge_policy_field(
-        "policy.auto_major_upgrades",
-        &mut target.policy.auto_major_upgrades,
-        policy.auto_major_upgrades,
-        source,
-        policy_sources,
-        conflicts,
-    );
-    merge_policy_field(
-        "policy.security_advisories",
-        &mut target.policy.security_advisories,
-        policy.security_advisories,
-        source,
-        policy_sources,
-        conflicts,
-    );
-}
-
-/// Stable identity of a rule across profile files.
-fn rule_key(rule: &AppRule) -> String {
-    format!(
-        "{}\u{1f}{}\u{1f}{}",
-        rule.name,
-        rule.provider,
-        rule.distro.as_deref().unwrap_or("")
-    )
-}
-
-/// Merges one optional policy field, keeping the first definition on conflict.
-fn merge_policy_field<T: Copy + PartialEq>(
-    name: &str,
-    slot: &mut Option<T>,
-    value: Option<T>,
-    source: &Path,
-    sources: &mut BTreeMap<String, PathBuf>,
-    conflicts: &mut Vec<MergeConflict>,
-) {
-    let Some(value) = value else {
-        return;
-    };
-    if let Some(existing) = *slot {
-        if existing != value
-            && let Some(kept) = sources.get(name)
-            && kept != source
-        {
-            conflicts.push(MergeConflict {
-                target: name.to_owned(),
-                kept: kept.clone(),
-                ignored: source.to_path_buf(),
-            });
-        }
-        return;
-    }
-    *slot = Some(value);
-    sources.insert(name.to_owned(), source.to_path_buf());
 }
 
 #[cfg(test)]

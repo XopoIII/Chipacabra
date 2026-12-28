@@ -86,7 +86,7 @@ pub(crate) fn app_for_update(
 fn version_source_for_provider(provider: &str) -> Option<crate::model::VersionSource> {
     match provider {
         "winget" | "msstore" => Some(crate::model::VersionSource::WingetList),
-        "brew" => Some(crate::model::VersionSource::ManagerJson),
+        "brew" | "macports" => Some(crate::model::VersionSource::ManagerJson),
         _ => None,
     }
 }

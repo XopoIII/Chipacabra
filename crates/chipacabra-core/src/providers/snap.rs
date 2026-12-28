@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use crate::model::{
     AppMeta, AppUpdate, EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions, Scope,
+    VersionSource,
 };
 use crate::providers::{Provider, ProviderCheck, ProviderError};
 use crate::version::AppVersion;
@@ -130,6 +131,10 @@ pub(crate) fn apply_installed(apps: &mut Vec<InstalledApp>) {
             if existing.version.is_none() {
                 existing.version = item.version.as_deref().map(AppVersion::parse);
                 existing.reported_versions.installer = item.version;
+                existing.meta.version_source = existing
+                    .version
+                    .as_ref()
+                    .map(|_| VersionSource::SystemManager);
             }
         } else {
             apps.push(installed_row(item));
@@ -140,6 +145,7 @@ pub(crate) fn apply_installed(apps: &mut Vec<InstalledApp>) {
 
 /// Application row for a snap without a desktop entry.
 fn installed_row(item: InstalledSnap) -> InstalledApp {
+    let version_source = item.version.as_ref().map(|_| VersionSource::SystemManager);
     InstalledApp {
         entry_id: EntryId::new(format!("snap:{}", item.name)),
         name: item.name.clone(),
@@ -154,6 +160,7 @@ fn installed_row(item: InstalledSnap) -> InstalledApp {
         uninstall: None,
         meta: AppMeta {
             snap_name: Some(item.name),
+            version_source,
             ..AppMeta::default()
         },
     }

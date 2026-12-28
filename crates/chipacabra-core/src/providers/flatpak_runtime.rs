@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use crate::model::{
     AppMeta, AppUpdate, EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions, Scope,
+    VersionSource,
 };
 use crate::providers::{Provider, ProviderCheck, ProviderError};
 use crate::version::AppVersion;
@@ -177,6 +178,10 @@ fn build_update(installed: &InstalledRuntime, item: RuntimeUpdate) -> AppUpdate 
         uninstall: None,
         meta: AppMeta {
             flatpak_id: Some(installed.application.clone()),
+            version_source: installed
+                .version
+                .as_ref()
+                .map(|_| VersionSource::SystemManager),
             ..AppMeta::default()
         },
     };
