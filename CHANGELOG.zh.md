@@ -6,7 +6,7 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
-## v0.25.0 - 2026-12-28
+## v0.25.1 - 2026-12-28
 
 ### 新功能
 - 为 Alpine WSL 发行版和主机上的 Alpine Linux 新增 `apk` 支持：发现、通过 `apk version -l '<'` 检查更新、通过 `apk --no-interactive upgrade`/`del` 更新和卸载、残留清理命令，以及 `apk cache clean` 维护操作。
@@ -18,6 +18,7 @@ git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 - 拒绝从运行中的 Chipacabra 卸载自身。
 - 将 Windows 缓存、历史、隔离区、日志和默认配置从安装目录 `%LOCALAPPDATA%\chipacabra` 移到 `%LOCALAPPDATA%\chipacabra-cache`，首次启动时自动迁移已知的旧文件。
 - Windows 自更新和 `install.ps1` 使用 `/UPDATE` 启动 NSIS 安装程序，清理前比较规范化路径，并修复 GUI clippy 警告和未管理应用操作覆盖。
+- Cargo 清单辅助函数在 Unix 目标上不再产生警告，自身安装路径检查在所有平台上保持一致。
 
 ## v0.24.7 - 2026-12-28
 

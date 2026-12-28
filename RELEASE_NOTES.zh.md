@@ -2,7 +2,7 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
-## Chipacabra v0.25.0
+## Chipacabra v0.25.1
 
 防止 Chipacabra 通过 PATH 扫描运行或卸载自身，将 Windows 缓存和状态移出安装目录，并新增 Alpine WSL 的 `apk` 支持以及更清晰的未管理应用处理。
 

@@ -2,7 +2,7 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
-## Chipacabra v0.25.0
+## Chipacabra v0.25.1
 
 Prevents Chipacabra from running or uninstalling itself through PATH probing, separates Windows cache and state from the installation directory, and adds Alpine WSL `apk` support plus clearer unmanaged-app handling.
 

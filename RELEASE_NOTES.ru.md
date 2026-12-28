@@ -2,7 +2,7 @@
 
 [English](RELEASE_NOTES.md) · Русский · [简体中文](RELEASE_NOTES.zh.md)
 
-## Chipacabra v0.25.0
+## Chipacabra v0.25.1
 
 Не даёт Chipacabra запускать или удалять саму себя при сканировании PATH, выносит кэш и состояние Windows из каталога установки, добавляет поддержку `apk` в Alpine WSL и улучшает работу с неуправляемыми приложениями.
 
