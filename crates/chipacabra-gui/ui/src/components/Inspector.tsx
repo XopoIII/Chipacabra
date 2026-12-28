@@ -619,6 +619,25 @@ export function Inspector(props: {
                         ? t("apps.searching")
                         : t("inspector.findUpdateSource")}
                     </button>
+                    <Show when={app.uninstallable}>
+                      <button
+                        class="btn btn-danger-ghost"
+                        type="button"
+                        aria-label={t("inspector.uninstallAria", { name: app.name })}
+                        disabled={props.uninstallBlocked ?? props.busy}
+                        title={
+                          (props.uninstallBlocked ?? props.busy)
+                            ? t("operation.blocked")
+                            : undefined
+                        }
+                        onClick={() => props.onUninstallKey(app.key ?? "", app.name)}
+                      >
+                        <span class="btn-icon">
+                          <Trash class="icon-svg" aria-hidden="true" />
+                        </span>
+                        {t("inspector.uninstall")}
+                      </button>
+                    </Show>
                   </div>
 
                   <div class="meta-section">

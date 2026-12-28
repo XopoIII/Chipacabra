@@ -26,8 +26,17 @@ pub(crate) fn self_managed(app: &InstalledApp) -> Option<SelfManaged> {
     let name = app.name.to_lowercase();
     let publisher = app.publisher.as_deref().unwrap_or_default().to_lowercase();
 
+    if app.source == crate::model::InstallSource::AppxPackage {
+        return Some(SelfManaged::new("msstore"));
+    }
     if app.entry_id.as_str().contains("steam app") {
         return Some(SelfManaged::new("steam"));
+    }
+    if name.contains("microsoft edge") {
+        return Some(SelfManaged::new("edge"));
+    }
+    if name == "chipacabra" || publisher.contains("xopoiii") {
+        return Some(SelfManaged::new("self-update"));
     }
     if publisher.starts_with("realtek") || name.starts_with("realtek") {
         return Some(SelfManaged::new("realtek"));
@@ -109,6 +118,13 @@ mod tests {
         }
     }
 
+    fn app_with_source(name: &str, publisher: &str, source: InstallSource) -> InstalledApp {
+        InstalledApp {
+            source,
+            ..app(name, publisher)
+        }
+    }
+
     #[test]
     fn classifies_self_updating_and_os_components() {
         assert_eq!(
@@ -155,6 +171,28 @@ mod tests {
                 .as_ref()
                 .map(|managed| managed.provider),
             Some("hp")
+        );
+        assert_eq!(
+            self_managed(&app("Microsoft Edge", "Microsoft Corporation"))
+                .as_ref()
+                .map(|managed| managed.provider),
+            Some("edge")
+        );
+        assert_eq!(
+            self_managed(&app("Chipacabra", "Xopoiii"))
+                .as_ref()
+                .map(|managed| managed.provider),
+            Some("self-update")
+        );
+        assert_eq!(
+            self_managed(&app_with_source(
+                "Canary Mail App",
+                "Cartasec Pte. Ltd.",
+                InstallSource::AppxPackage
+            ))
+            .as_ref()
+            .map(|managed| managed.provider),
+            Some("msstore")
         );
     }
 

@@ -29,6 +29,9 @@ pub struct Release {
     /// Release notes body (Markdown), when the release has notes.
     #[serde(default)]
     pub body: Option<String>,
+    /// Whether GitHub marks the release as a prerelease.
+    #[serde(default)]
+    pub prerelease: bool,
     /// API/HTML URL of the release.
     #[serde(default)]
     pub html_url: Option<String>,
@@ -110,6 +113,10 @@ pub struct GithubClient {
     token: Option<String>,
     cache_dir: PathBuf,
 }
+
+pub(super) mod parsing;
+pub(super) use parsing::parse_latest_release;
+use parsing::{parse_release, parse_releases};
 
 impl GithubClient {
     /// Creates a client caching responses under `cache_dir`.
@@ -205,6 +212,13 @@ impl GithubClient {
         let url = format!("https://api.github.com/repos/{package}/releases/latest");
         let body = self.get_json_maybe(package, &url, "latest")?;
         parse_latest_release(package, body)
+    }
+
+    /// Fetches recent releases of `owner/repo`, honoring the `ETag` cache.
+    pub fn releases(&self, package: &str) -> Result<Vec<Release>, ProviderError> {
+        let url = format!("https://api.github.com/repos/{package}/releases?per_page=100");
+        let body = self.get_json(package, &url, "releases")?;
+        parse_releases(package, &body)
     }
 
     /// Fetches one release by tag, honoring the `ETag` cache.
@@ -449,26 +463,6 @@ fn header_number(headers: &ureq::http::HeaderMap, name: &str) -> Option<u64> {
 pub fn format_reset(epoch: u64) -> String {
     let seconds = epoch % 86_400;
     format!("{:02}:{:02} UTC", seconds / 3600, (seconds % 3600) / 60)
-}
-
-/// Parses a latest-release response; a missing endpoint means no published release.
-pub(super) fn parse_latest_release(
-    package: &str,
-    body: Option<String>,
-) -> Result<Release, ProviderError> {
-    match body {
-        Some(body) => parse_release(package, &body),
-        None => Err(ProviderError::NoRelease(format!(
-            "github {package} has no published releases"
-        ))),
-    }
-}
-
-/// Parses a release response, naming the package in errors.
-fn parse_release(package: &str, body: &str) -> Result<Release, ProviderError> {
-    serde_json::from_str(body).map_err(|error| {
-        ProviderError::Unavailable(format!("github {package}: invalid response: {error}"))
-    })
 }
 
 /// Safe, short cache-key variant for a release tag.

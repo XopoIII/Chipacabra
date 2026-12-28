@@ -1,0 +1,38 @@
+use super::*;
+
+#[test]
+fn resolves_and_removes_unmanaged_uninstall_targets() {
+    let state = AppState::default();
+    let check_id = state.next_check_id().expect("check id");
+    let mut app = update("Loose", "loose", Some("1.0"), "1.0").app;
+    app.uninstall = Some(chipacabra_core::model::UninstallInfo {
+        key: r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Loose".to_owned(),
+        product_code: None,
+        command: r#""C:\Program Files\Loose\unins000.exe""#.to_owned(),
+        quiet_command: None,
+    });
+    let key = chipacabra_app::keys::unmanaged_key(app.entry_id.as_str());
+    state
+        .replace_results(check_id, Vec::new(), Vec::new(), Vec::new(), vec![app])
+        .expect("replace");
+    let found = state
+        .find_uninstall_target(&key)
+        .expect("finds unmanaged target");
+    assert_eq!(found.app.name, "Loose");
+    assert_eq!(found.provider, "unmanaged");
+    state
+        .remove_uninstalled(&key)
+        .expect("removes unmanaged target");
+    assert!(state.find_uninstall_target(&key).is_err());
+}
+
+#[test]
+fn validates_external_urls_strictly() {
+    assert_eq!(
+        crate::shell::validate_external_url("https://github.com/zed-industries/zed/releases"),
+        Ok("https://github.com/zed-industries/zed/releases")
+    );
+    assert!(crate::shell::validate_external_url("file:///etc/passwd").is_err());
+    assert!(crate::shell::validate_external_url("https://example.com/a b").is_err());
+    assert!(crate::shell::validate_external_url("javascript:alert(1)").is_err());
+}

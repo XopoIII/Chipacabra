@@ -228,12 +228,16 @@ fn build_update(row: UpdateRow) -> Option<AppUpdate> {
         return None;
     }
     let kb = row.kb.trim();
-    let available = if kb.is_empty() {
+    let kb_label = if kb.is_empty() {
         "latest".to_owned()
     } else if kb.to_ascii_lowercase().starts_with("kb") {
         kb.to_owned()
     } else {
         format!("KB{kb}")
+    };
+    let available = match title_version(&row.title) {
+        Some(version) => format!("{kb_label} ({version})"),
+        None => kb_label,
     };
     let categories = row.categories.trim();
     let release_notes = (!categories.is_empty()).then(|| format!("Categories: {categories}"));
@@ -270,6 +274,40 @@ fn build_update(row: UpdateRow) -> Option<AppUpdate> {
     })
 }
 
+/// Extracts a dotted version from a parenthesized title segment such as
+/// `(Version 1.469.1.0)` or `(версия 1.469.1.0)`.
+fn title_version(title: &str) -> Option<String> {
+    let mut rest = title;
+    while let Some(open) = rest.find('(') {
+        let after = &rest[open + 1..];
+        let close = after.find(')')?;
+        let inner = &after[..close];
+        if let Some(version) = inner
+            .split_whitespace()
+            .map(|token| {
+                token.trim_matches(|character: char| {
+                    !character.is_ascii_alphanumeric() && character != '.'
+                })
+            })
+            .find(|token| looks_like_dotted_version(token))
+        {
+            return Some(version.to_owned());
+        }
+        rest = &after[close + 1..];
+    }
+    None
+}
+
+/// Whether `token` is a numeric dotted version like `1.469.1.0`.
+fn looks_like_dotted_version(token: &str) -> bool {
+    token.contains('.')
+        && token.starts_with(|character: char| character.is_ascii_digit())
+        && token
+            .chars()
+            .all(|character| character.is_ascii_digit() || character == '.')
+        && !token.ends_with('.')
+}
+
 /// Whether `value` looks like an ISO date.
 fn looks_like_date(value: &str) -> bool {
     value.len() == 10
@@ -290,7 +328,7 @@ fn encode_utf16le(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{PROVIDER_ID, build_update, parse_updates, valid_update_id};
+    use super::{PROVIDER_ID, build_update, parse_updates, title_version, valid_update_id};
     use crate::model::UpdateOrigin;
 
     const ID: &str = "12345678-1234-1234-1234-1234567890ab";
@@ -316,6 +354,30 @@ mod tests {
                 .as_deref()
                 .is_some_and(|n| n.contains("Security"))
         );
+    }
+
+    #[test]
+    fn appends_parenthesized_version_to_available_label() {
+        assert_eq!(
+            title_version(
+                "\u{0423}\u{043d}\u{0438}\u{0432}\u{0435}\u{0440}\u{0441}\u{0430}\u{043b}\u{044c}\u{043d}\u{043e}\u{0435} \u{043e}\u{0431}\u{043d}\u{043e}\u{0432}\u{043b}\u{0435}\u{043d}\u{0438}\u{0435} (KB2267602, \u{0432}\u{0435}\u{0440}\u{0441}\u{0438}\u{044f} 1.469.1.0) - \u{0410}\u{043a}\u{0442}\u{0443}\u{0430}\u{043b}\u{044c}\u{043d}\u{044b}\u{0439} \u{043a}\u{0430}\u{043d}\u{0430}\u{043b} (\u{0448}\u{0438}\u{0440}\u{043e}\u{043a}\u{0438}\u{0439} \u{0432}\u{044b}\u{043f}\u{0443}\u{0441}\u{043a})"
+            )
+            .as_deref(),
+            Some("1.469.1.0")
+        );
+        assert_eq!(
+            title_version("Security Intelligence Update (Version 1.467.208.0)").as_deref(),
+            Some("1.467.208.0")
+        );
+        assert_eq!(
+            title_version("2026-12 Cumulative Update for Windows 11"),
+            None
+        );
+        let text = format!(
+            r#"{{"updates":[{{"id":"{ID}","title":"Security Intelligence Update - KB2267602 (Version 1.469.1.0)","kb":"2267602","categories":"Definition Updates","released":"2026-12-28","browse_only":false}}]}}"#
+        );
+        let updates = parse_updates(&text).expect("parses");
+        assert_eq!(updates[0].available, "KB2267602 (1.469.1.0)");
     }
 
     #[test]

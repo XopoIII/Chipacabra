@@ -138,6 +138,7 @@ fn maps_updates_to_camel_case_views() {
             },
         )],
         unmanaged: vec![crate::UnmanagedView {
+            key: "unmanaged:test:loose".to_owned(),
             name: "Loose App".to_owned(),
             reason: "no source".to_owned(),
             reason_message: chipacabra_core::i18n::TextMessage::new(
@@ -147,6 +148,7 @@ fn maps_updates_to_camel_case_views() {
             version: Some("1.0".to_owned()),
             publisher: Some("Loose Corp".to_owned()),
             install_path: Some("/Applications/Loose.app".to_owned()),
+            uninstallable: true,
             icon: None,
         }],
         sync_error: None,
@@ -162,6 +164,8 @@ fn maps_updates_to_camel_case_views() {
     assert_eq!(json["upToDate"][0]["source"], "7zip.7zip");
     assert_eq!(json["upToDate"][0]["key"], "uptodate:winget:7zip.7zip");
     assert_eq!(json["unmanaged"][0]["publisher"], "Loose Corp");
+    assert_eq!(json["unmanaged"][0]["key"], "unmanaged:test:loose");
+    assert_eq!(json["unmanaged"][0]["uninstallable"], true);
     assert_eq!(json["errors"][0]["fallback"], "one rule failed");
     assert_eq!(json["leftovers"][0]["kind"], "brokenShortcut");
     assert_eq!(json["leftovers"][0]["name"], "Gone");
@@ -224,7 +228,7 @@ fn app_state_ignores_stale_wsl_and_host_checks() {
     let host = vec![update("7-Zip", "7zip.7zip", Some("1"), "2")];
     assert_eq!(
         state
-            .replace_results(first, host, Vec::new(), Vec::new())
+            .replace_results(first, host, Vec::new(), Vec::new(), Vec::new())
             .expect("host results replace"),
         Some(1)
     );
@@ -233,13 +237,13 @@ fn app_state_ignores_stale_wsl_and_host_checks() {
     let wsl = vec![wsl_update("curl", "Ubuntu", "curl")];
     assert_eq!(
         state
-            .append_wsl_results(first, &wsl, &[], &[])
+            .append_wsl_results(first, &wsl, &[], &[], &[])
             .expect("stale WSL results are ignored"),
         None
     );
     assert_eq!(
         state
-            .replace_results(first, Vec::new(), Vec::new(), Vec::new())
+            .replace_results(first, Vec::new(), Vec::new(), Vec::new(), Vec::new())
             .expect("stale host results are ignored"),
         None
     );
@@ -250,13 +254,14 @@ fn app_state_ignores_stale_wsl_and_host_checks() {
                 vec![update("Krita", "KDE.krita", Some("1"), "2")],
                 Vec::new(),
                 Vec::new(),
+                Vec::new(),
             )
             .expect("current host results replace"),
         Some(1)
     );
     assert_eq!(
         state
-            .append_wsl_results(second, &wsl, &[], &[])
+            .append_wsl_results(second, &wsl, &[], &[], &[])
             .expect("current WSL results append"),
         Some(2)
     );
@@ -270,7 +275,7 @@ fn app_state_caches_wsl_packages_for_uninstall() {
     let state = AppState::default();
     let check_id = state.next_check_id().expect("check id");
     state
-        .replace_results(check_id, Vec::new(), Vec::new(), Vec::new())
+        .replace_results(check_id, Vec::new(), Vec::new(), Vec::new(), Vec::new())
         .expect("replace results");
     let package = wsl_update("tmux", "Ubuntu", "tmux");
     let key = update_key(&package);
@@ -283,7 +288,7 @@ fn app_state_caches_wsl_packages_for_uninstall() {
     assert_eq!(found.package, "tmux");
     assert!(matches!(found.scope, Scope::Wsl { .. }));
     state
-        .replace_results(check_id, Vec::new(), Vec::new(), Vec::new())
+        .replace_results(check_id, Vec::new(), Vec::new(), Vec::new(), Vec::new())
         .expect("clear cached packages");
     assert!(state.find_uninstall_target(&key).is_err());
 }
@@ -462,7 +467,13 @@ fn resolves_and_removes_up_to_date_and_skipped_uninstall_targets() {
         source: Some("ghostty".to_owned()),
     };
     state
-        .replace_results(check_id, Vec::new(), vec![skipped], vec![up_to_date])
+        .replace_results(
+            check_id,
+            Vec::new(),
+            vec![skipped],
+            vec![up_to_date],
+            Vec::new(),
+        )
         .expect("replace");
 
     let found_skipped = state
@@ -486,13 +497,4 @@ fn resolves_and_removes_up_to_date_and_skipped_uninstall_targets() {
     );
 }
 
-#[test]
-fn validates_external_urls_strictly() {
-    assert_eq!(
-        crate::shell::validate_external_url("https://github.com/zed-industries/zed/releases"),
-        Ok("https://github.com/zed-industries/zed/releases")
-    );
-    assert!(crate::shell::validate_external_url("file:///etc/passwd").is_err());
-    assert!(crate::shell::validate_external_url("https://example.com/a b").is_err());
-    assert!(crate::shell::validate_external_url("javascript:alert(1)").is_err());
-}
+mod extra;

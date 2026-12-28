@@ -1,9 +1,40 @@
 use super::assets::{arch_preference, select_wsl_asset, verify_sha256};
 use super::client::{Asset, Release, RepoInfo};
 use super::client::{format_reset, parse_latest_release, status_error};
-use super::{build_preview, installed_version_for_release, release_date, select_asset};
+use super::tags::{release_version, tag_prefix};
+use super::{
+    build_preview, installed_version_for_release, latest_release_for_prefix, release_date,
+    select_asset,
+};
 use crate::providers::ProviderError;
 use crate::version::AppVersion;
+
+#[test]
+fn selects_prefixed_stable_releases_in_monorepos() {
+    let make = |tag: &str, prerelease: bool| Release {
+        tag_name: tag.to_owned(),
+        assets: Vec::new(),
+        published_at: None,
+        body: None,
+        prerelease,
+        html_url: None,
+    };
+    let releases = vec![
+        make("kimi-code-desktop@1.8.1", false),
+        make("@moonshot-ai/kimi-code@2.12.0-canary.1", true),
+        make("@moonshot-ai/kimi-code@2.11.1", false),
+        make("@moonshot-ai/kimi-code@2.11.0", false),
+    ];
+    let selected =
+        latest_release_for_prefix(releases, "@moonshot-ai/kimi-code@").expect("finds CLI release");
+    assert_eq!(selected.tag_name, "@moonshot-ai/kimi-code@2.11.1");
+    assert_eq!(release_version(&selected.tag_name).as_str(), "2.11.1");
+    assert_eq!(
+        tag_prefix(&selected.tag_name),
+        Some("@moonshot-ai/kimi-code@")
+    );
+    assert!(latest_release_for_prefix(Vec::new(), "@scope/pkg@").is_none());
+}
 
 #[test]
 fn maps_auth_and_rate_limit_statuses() {
@@ -39,6 +70,7 @@ fn release() -> Release {
         tag_name: "v2.0.0".to_owned(),
         published_at: Some("2026-12-16T10:00:00Z".to_owned()),
         body: None,
+        prerelease: false,
         html_url: None,
         assets: vec![
             Asset {
@@ -295,6 +327,7 @@ fn prefers_asset_for_current_architecture() {
         tag_name: "v1.0.0".to_owned(),
         published_at: None,
         body: None,
+        prerelease: false,
         html_url: None,
         assets: vec![
             Asset {
@@ -326,6 +359,7 @@ fn selects_linux_assets_for_wsl() {
         tag_name: "v1.0.0".to_owned(),
         published_at: None,
         body: None,
+        prerelease: false,
         html_url: None,
         assets: vec![
             asset("app.exe"),

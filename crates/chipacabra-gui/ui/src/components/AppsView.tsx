@@ -2,6 +2,7 @@ import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
 import Box from "lucide-solid/icons/box";
 import Check from "lucide-solid/icons/check";
 import ChevronRight from "lucide-solid/icons/chevron-right";
+import Trash from "lucide-solid/icons/trash";
 import { t } from "../i18n";
 import type {
   AppsSubTab,
@@ -191,6 +192,7 @@ export function AppsDock(props: {
   onToggleAllWslApps: () => void;
   onFocusUnmanaged: (app: UnmanagedView) => void;
   onFindSource: (name: string) => void;
+  onUninstallUnmanaged: (app: UnmanagedView) => void;
 }) {
   const [openSection, setOpenSection] = createSignal<"wsl" | "unmanaged" | null>(null);
 
@@ -374,6 +376,21 @@ export function AppsDock(props: {
                             </span>
                           </span>
                         </button>
+                        <Show when={app.uninstallable}>
+                          <button
+                            class="btn btn-sm btn-danger-ghost"
+                            type="button"
+                            aria-label={t("inspector.uninstallAria", { name: app.name })}
+                            title={t("inspector.uninstall")}
+                            disabled={props.busy}
+                            onClick={() => props.onUninstallUnmanaged(app)}
+                          >
+                            <span class="btn-icon">
+                              <Trash class="icon-svg" aria-hidden="true" />
+                            </span>
+                            {t("inspector.uninstall")}
+                          </button>
+                        </Show>
                         <button
                           class="btn btn-sm"
                           type="button"

@@ -13,6 +13,28 @@ pub fn up_to_date_key(provider: &str, source: Option<&str>, entry_id: &str) -> S
     format!("uptodate:{provider}:{}", source.unwrap_or(entry_id))
 }
 
+/// Key identifying one unmanaged application for inspector and uninstall flows.
+pub fn unmanaged_key(entry_id: &str) -> String {
+    format!("unmanaged:{entry_id}")
+}
+
+/// Builds a synthetic [`AppUpdate`] from an unmanaged app for uninstall flows.
+pub fn unmanaged_as_update(app: &InstalledApp) -> AppUpdate {
+    let available = app.version.as_ref().map_or_default(ToString::to_string);
+    AppUpdate {
+        app: app.clone(),
+        package: app.entry_id.as_str().to_owned(),
+        available,
+        provider: "unmanaged".to_owned(),
+        source: None,
+        current_released: None,
+        available_released: None,
+        release_notes: None,
+        release_url: None,
+        scope: Scope::Host,
+    }
+}
+
 /// Builds a synthetic [`AppUpdate`] from an up-to-date app for uninstall flows.
 pub fn up_to_date_as_update(item: &ops::UpToDateApp) -> AppUpdate {
     let package = item
@@ -79,7 +101,7 @@ pub fn install_path(app: &InstalledApp) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{up_to_date_key, update_key};
+    use super::{unmanaged_key, up_to_date_key, update_key};
     use chipacabra_core::model::{
         AppMeta, AppUpdate, EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions,
         Scope,
@@ -131,5 +153,6 @@ mod tests {
             "uptodate:brew:krita"
         );
         assert_eq!(up_to_date_key("winget", None, "id"), "uptodate:winget:id");
+        assert_eq!(unmanaged_key("test:id"), "unmanaged:test:id");
     }
 }

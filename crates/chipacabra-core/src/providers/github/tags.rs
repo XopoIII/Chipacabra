@@ -30,7 +30,7 @@ pub(super) fn release_tag_candidates(
 /// Returns a tag prefix such as `rust-` or `cli/` when `tag` wraps a version.
 pub(super) fn tag_prefix(tag: &str) -> Option<&str> {
     let trimmed = tag.trim();
-    for separator in ['-', '/'] {
+    for separator in ['-', '/', '@'] {
         if let Some((head, tail)) = trimmed.rsplit_once(separator) {
             let candidate = tail.trim();
             let numeric = candidate
@@ -46,10 +46,10 @@ pub(super) fn tag_prefix(tag: &str) -> Option<&str> {
 }
 
 /// Parses a release tag into a version, stripping prefixes such as
-/// `rust-v0.50.0` or `cli/v1.2.3`.
+/// `rust-v0.50.0`, `cli/v1.2.3` or `@scope/package@2.0.0`.
 pub(super) fn release_version(tag: &str) -> AppVersion {
     let trimmed = tag.trim();
-    for separator in ['-', '/'] {
+    for separator in ['-', '/', '@'] {
         if let Some((_, tail)) = trimmed.rsplit_once(separator) {
             let candidate = tail.trim();
             let numeric = candidate

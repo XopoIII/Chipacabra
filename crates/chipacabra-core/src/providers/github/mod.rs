@@ -78,8 +78,8 @@ impl Github {
             .filter(|rule| rule.provider == "github")
             .collect();
         let mut builtin_cli_names = BTreeSet::new();
-        for (name, repo) in crate::cli::known_repos() {
-            let normalized = normalize::name(name);
+        for known in crate::cli::known_repos() {
+            let normalized = normalize::name(known.name);
             if rules
                 .iter()
                 .any(|rule| normalize::name(&rule.name) == normalized)
@@ -87,7 +87,7 @@ impl Github {
                 continue;
             }
             builtin_cli_names.insert(normalized);
-            rules.push(known_cli_rule(name, repo));
+            rules.push(known_cli_rule(known.name, known.repo, known.tag_prefix));
         }
         Self {
             client: GithubClient::new(cache_dir, token),
@@ -152,12 +152,23 @@ impl Github {
     }
 }
 
+/// Selects the newest stable release whose tag starts with `prefix`.
+fn latest_release_for_prefix(releases: Vec<Release>, prefix: &str) -> Option<Release> {
+    releases
+        .into_iter()
+        .filter(|release| !release.prerelease && release.tag_name.starts_with(prefix))
+        .max_by(|left, right| {
+            release_version(&left.tag_name).cmp(&release_version(&right.tag_name))
+        })
+}
+
 /// Built-in rule for a well-known standalone CLI tool.
-fn known_cli_rule(name: &str, repo: &str) -> AppRule {
+fn known_cli_rule(name: &str, repo: &str, tag_prefix: Option<&str>) -> AppRule {
     AppRule {
         name: name.to_owned(),
         provider: "github".to_owned(),
         id: repo.to_owned(),
+        tag_prefix: tag_prefix.map(str::to_owned),
         pin: None,
         asset: None,
         silent_args: None,
@@ -257,6 +268,25 @@ fn build_preview(
 }
 
 impl Github {
+    /// Returns the latest release for a rule, honoring an optional tag prefix
+    /// used by repositories that publish several products.
+    fn latest_release_for_rule(&self, rule: &AppRule) -> Result<Release, ProviderError> {
+        let prefix = rule
+            .tag_prefix
+            .as_deref()
+            .map(str::trim)
+            .filter(|p| !p.is_empty());
+        let Some(prefix) = prefix else {
+            return self.client.latest_release(&rule.id);
+        };
+        latest_release_for_prefix(self.client.releases(&rule.id)?, prefix).ok_or_else(|| {
+            ProviderError::NoRelease(format!(
+                "github {} has no stable release with tag prefix {prefix:?}",
+                rule.id
+            ))
+        })
+    }
+
     /// Checks host rules, excluding rules scoped to a WSL distribution.
     pub(crate) fn check_host(&self, apps: &[InstalledApp]) -> ProviderCheck {
         let mut found = ProviderCheck::default();
@@ -339,7 +369,7 @@ impl Github {
         let Some(app) = app else {
             return found;
         };
-        let release = match self.client.latest_release(&rule.id) {
+        let release = match self.latest_release_for_rule(rule) {
             Ok(release) => release,
             Err(error) => {
                 found.errors.push(error);
@@ -361,14 +391,14 @@ impl Github {
             });
             let available_released = release_date(&release);
             let mut updated_app = (*app).clone();
-            updated_app.version = installed;
+            updated_app.version.clone_from(&installed);
             let scope = distro.map_or(Scope::Host, |distro| Scope::Wsl {
                 distro: distro.to_owned(),
             });
             found.updates.push(AppUpdate {
                 app: updated_app,
                 package: rule.id.clone(),
-                available: release.tag_name,
+                available: available.as_str().to_owned(),
                 provider: "github".to_owned(),
                 source: distro.map(|_| "github".to_owned()),
                 current_released,

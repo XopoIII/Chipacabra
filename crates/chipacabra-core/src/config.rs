@@ -33,6 +33,10 @@ pub struct AppRule {
     pub provider: String,
     /// Provider-specific package or repository identifier (`owner/repo` for github).
     pub id: String,
+    /// Release tag prefix for repositories that publish several products,
+    /// for example `@scope/package@`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tag_prefix: Option<String>,
     /// Optional pinned version; updates are skipped while it is set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pin: Option<String>,
@@ -244,6 +248,7 @@ impl Profile {
             name: update.app.name.clone(),
             provider: update.provider.clone(),
             id: update.package.clone(),
+            tag_prefix: None,
             pin: None,
             asset: None,
             silent_args: None,

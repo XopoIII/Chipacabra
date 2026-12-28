@@ -154,6 +154,7 @@ pub fn learn_package(
         name: name.to_owned(),
         provider: provider.to_owned(),
         id: id.to_owned(),
+        tag_prefix: existing.as_ref().and_then(|rule| rule.tag_prefix.clone()),
         pin: existing.as_ref().and_then(|rule| rule.pin.clone()),
         asset: existing.as_ref().and_then(|rule| rule.asset.clone()),
         silent_args: existing.as_ref().and_then(|rule| rule.silent_args.clone()),

@@ -38,7 +38,7 @@ use std::sync::Mutex;
 use std::sync::atomic::AtomicU64;
 
 use chipacabra_core::config::Profile;
-use chipacabra_core::model::AppUpdate;
+use chipacabra_core::model::{AppUpdate, InstalledApp};
 use chipacabra_core::ops;
 use tauri::{AppHandle, Emitter, State};
 
@@ -53,6 +53,7 @@ pub(crate) struct AppState {
     updates: Mutex<Vec<AppUpdate>>,
     skipped: Mutex<Vec<AppUpdate>>,
     up_to_date: Mutex<Vec<ops::UpToDateApp>>,
+    unmanaged: Mutex<Vec<InstalledApp>>,
     wsl_packages: Mutex<Vec<AppUpdate>>,
     check_generation: Mutex<u64>,
     self_update_checked_at: AtomicU64,
@@ -103,7 +104,16 @@ fn default_profile_path() -> PathBuf {
 }
 
 /// Default profile location when no local `apps.toml` exists.
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+fn default_profile_path() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA").map_or_else(
+        || PathBuf::from("apps.toml"),
+        |local| PathBuf::from(local).join("chipacabra").join("apps.toml"),
+    )
+}
+
+/// Default profile location when no local `apps.toml` exists.
+#[cfg(not(any(target_os = "macos", windows)))]
 fn default_profile_path() -> PathBuf {
     PathBuf::from("apps.toml")
 }
@@ -124,7 +134,7 @@ async fn check_updates(
     let check_id = state.next_check_id()?;
     let wsl_pending = cfg!(windows);
     let tray_app = app.clone();
-    let (updates, skipped_updates, up_to_date_apps, packages, view) =
+    let (updates, skipped_updates, up_to_date_apps, unmanaged_apps, packages, view) =
         tauri::async_runtime::spawn_blocking(move || {
             let sync_error = match chipacabra_core::gist_sync::auto_sync(&path) {
                 Ok(_) => None,
@@ -152,15 +162,20 @@ async fn check_updates(
                 report.updates,
                 report.skipped,
                 report.up_to_date,
+                report.unmanaged,
                 packages,
                 view,
             ))
         })
         .await
         .map_err(|error| format!("check task failed: {error}"))??;
-    if let Some(count) =
-        state.replace_results(check_id, updates, skipped_updates, up_to_date_apps)?
-    {
+    if let Some(count) = state.replace_results(
+        check_id,
+        updates,
+        skipped_updates,
+        up_to_date_apps,
+        unmanaged_apps,
+    )? {
         tray::set_count(&tray_app, count);
     }
     state.cache_wsl_packages(check_id, &packages)?;

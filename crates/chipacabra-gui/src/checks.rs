@@ -1,6 +1,6 @@
 //! Host and background WSL2 update checks for the desktop GUI.
 
-use chipacabra_core::model::AppUpdate;
+use chipacabra_core::model::{AppUpdate, InstalledApp};
 use chipacabra_core::ops;
 use chipacabra_core::state::CheckSnapshot;
 use serde::Serialize;
@@ -89,6 +89,7 @@ impl AppState {
         updates: Vec<AppUpdate>,
         skipped: Vec<AppUpdate>,
         up_to_date: Vec<ops::UpToDateApp>,
+        unmanaged: Vec<InstalledApp>,
     ) -> Result<Option<usize>, String> {
         let generation = self
             .check_generation
@@ -109,6 +110,10 @@ impl AppState {
             .up_to_date
             .lock()
             .map_err(|_| "up-to-date cache is poisoned".to_owned())?;
+        let mut unmanaged_cache = self
+            .unmanaged
+            .lock()
+            .map_err(|_| "unmanaged cache is poisoned".to_owned())?;
         let mut wsl_packages = self
             .wsl_packages
             .lock()
@@ -116,6 +121,7 @@ impl AppState {
         *cached = updates;
         *skipped_cache = skipped;
         *up_to_date_cache = up_to_date;
+        *unmanaged_cache = unmanaged;
         wsl_packages.clear();
         Ok(Some(cached.len()))
     }
@@ -127,6 +133,7 @@ impl AppState {
         updates: &[AppUpdate],
         skipped: &[AppUpdate],
         up_to_date: &[ops::UpToDateApp],
+        unmanaged: &[InstalledApp],
     ) -> Result<Option<usize>, String> {
         let generation = self
             .check_generation
@@ -147,9 +154,14 @@ impl AppState {
             .up_to_date
             .lock()
             .map_err(|_| "up-to-date cache is poisoned".to_owned())?;
+        let mut unmanaged_cache = self
+            .unmanaged
+            .lock()
+            .map_err(|_| "unmanaged cache is poisoned".to_owned())?;
         cached.extend(updates.iter().cloned());
         skipped_cache.extend(skipped.iter().cloned());
         up_to_date_cache.extend(up_to_date.iter().cloned());
+        unmanaged_cache.extend(unmanaged.iter().cloned());
         Ok(Some(cached.len()))
     }
 
@@ -217,7 +229,7 @@ impl AppState {
             .up_to_date
             .lock()
             .map_err(|_| "up-to-date cache is poisoned".to_owned())?;
-        up_to_date
+        if let Some(found) = up_to_date
             .iter()
             .find(|item| {
                 up_to_date_key(
@@ -227,6 +239,18 @@ impl AppState {
                 ) == key
             })
             .map(up_to_date_as_update)
+        {
+            return Ok(found);
+        }
+        drop(up_to_date);
+        let unmanaged = self
+            .unmanaged
+            .lock()
+            .map_err(|_| "unmanaged cache is poisoned".to_owned())?;
+        unmanaged
+            .iter()
+            .find(|app| chipacabra_app::keys::unmanaged_key(app.entry_id.as_str()) == key)
+            .map(chipacabra_app::keys::unmanaged_as_update)
             .ok_or_else(|| "unknown application; run a check first".to_owned())
     }
 
@@ -251,6 +275,10 @@ impl AppState {
                     item.app.entry_id.as_str(),
                 ) != key
             });
+        }
+        if let Ok(mut unmanaged) = self.unmanaged.lock() {
+            unmanaged
+                .retain(|app| chipacabra_app::keys::unmanaged_key(app.entry_id.as_str()) != key);
         }
         Ok(cached.len())
     }
@@ -312,6 +340,7 @@ pub(crate) async fn check_wsl_updates(
         &report.updates,
         &report.skipped,
         &report.up_to_date,
+        &report.unmanaged,
     )?;
     state.cache_wsl_packages(check_id, &report.wsl_packages)?;
     if let Some(count) = count {

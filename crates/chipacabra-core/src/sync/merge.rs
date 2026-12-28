@@ -330,6 +330,11 @@ fn merge_rule(
         name: key.name.clone(),
         provider: key.provider.clone(),
         id,
+        tag_prefix: base_rule
+            .and_then(|rule| rule.tag_prefix.as_deref())
+            .or(local_rule.tag_prefix.as_deref())
+            .or(remote_rule.tag_prefix.as_deref())
+            .map(str::to_owned),
         pin,
         asset,
         silent_args,

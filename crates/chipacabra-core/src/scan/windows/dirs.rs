@@ -22,7 +22,7 @@ const HELPER_MARKERS: [&str; 8] = [
 ];
 
 /// Directory names that never contain applications.
-const IGNORED_DIRS: [&str; 21] = [
+const IGNORED_DIRS: [&str; 22] = [
     "common files",
     "windowsapps",
     "modifiablewindowsapps",
@@ -36,6 +36,7 @@ const IGNORED_DIRS: [&str; 21] = [
     // Vendor buckets full of helpers rather than applications, or OS
     // components that are never updated through the uninstall database.
     "adobe",
+    "crypto pro",
     "hewlett-packard",
     "hp",
     "ene",

@@ -25,6 +25,8 @@ pub(crate) struct CrateInstall {
     pub(crate) source: Option<String>,
     /// Features the crate was installed with.
     pub(crate) features: Vec<String>,
+    /// Executable file names installed by this crate.
+    pub(crate) bins: Vec<String>,
     /// Whether the crate was installed with all features.
     pub(crate) all_features: bool,
     /// Whether default features were disabled.
@@ -92,6 +94,13 @@ pub(crate) fn parse_crates_metadata(text: &str) -> Vec<CrateInstall> {
                     .get("no_default_features")
                     .and_then(serde_json::Value::as_bool)
                     .unwrap_or(false);
+                if let Some(bins) = entry.get("bins").and_then(serde_json::Value::as_array) {
+                    install.bins = bins
+                        .iter()
+                        .filter_map(serde_json::Value::as_str)
+                        .map(str::to_owned)
+                        .collect();
+                }
                 Some(install)
             })
             .collect()
@@ -144,6 +153,7 @@ pub(crate) fn parse_install_key(key: &str) -> Option<CrateInstall> {
         version: version.to_owned(),
         source,
         features: Vec::new(),
+        bins: Vec::new(),
         all_features: false,
         no_default_features: false,
     })
@@ -193,29 +203,73 @@ pub(crate) fn parse_latest_version(text: &str) -> Result<Option<String>, serde_j
     Ok(latest)
 }
 
-/// Installed crates on the host.
+/// Installed crates on the host, with executable paths inside Cargo's `bin`.
 pub(crate) fn installed() -> Vec<InstalledPackage> {
-    installed_from(read_metadata())
+    let Some(home) = cargo_home() else {
+        return Vec::new();
+    };
+    let bin_dir = home.join("bin");
+    read_metadata_in(&home)
+        .into_iter()
+        .map(|install| {
+            let executable = install.bins.first().map(|bin| bin_dir.join(bin));
+            let location = executable.as_ref().map(|_| bin_dir.clone());
+            let mut package = installed_package(&install);
+            package.location = location;
+            package.executable = executable;
+            package
+        })
+        .collect()
+}
+
+/// Canonical lowercase paths of binaries owned by `cargo install`.
+pub(crate) fn managed_bin_paths() -> std::collections::BTreeSet<String> {
+    let Some(home) = cargo_home() else {
+        return std::collections::BTreeSet::new();
+    };
+    let dir = home.join("bin");
+    read_metadata_in(&home)
+        .into_iter()
+        .flat_map(|install| install.bins)
+        .map(|bin| normalize_bin_path(&dir.join(bin)))
+        .collect()
+}
+
+/// Normalized path key for comparing executable paths.
+fn normalize_bin_path(path: &Path) -> String {
+    let resolved = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut text = resolved.to_string_lossy().into_owned();
+    #[cfg(windows)]
+    {
+        if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+            text = format!(r"\\{rest}");
+        } else if let Some(rest) = text.strip_prefix(r"\\?\") {
+            text = rest.to_owned();
+        }
+    }
+    text.replace('\\', "/").to_ascii_lowercase()
+}
+
+/// Builds the inventory row for one parsed Cargo install.
+fn installed_package(install: &CrateInstall) -> InstalledPackage {
+    InstalledPackage {
+        name: install.name.clone(),
+        entry_id: package_entry_id(
+            "cargo",
+            crate_target(install.source.as_deref()).as_deref(),
+            &install.name,
+        ),
+        package: install.name.clone(),
+        version: Some(install.version.clone()),
+        target: crate_target(install.source.as_deref()),
+        location: None,
+        executable: None,
+    }
 }
 
 /// Converts parsed Cargo metadata into inventory rows.
 pub(crate) fn installed_from(installs: Vec<CrateInstall>) -> Vec<InstalledPackage> {
-    installs
-        .into_iter()
-        .map(|install| InstalledPackage {
-            name: install.name.clone(),
-            entry_id: package_entry_id(
-                "cargo",
-                crate_target(install.source.as_deref()).as_deref(),
-                &install.name,
-            ),
-            package: install.name,
-            version: Some(install.version),
-            target: crate_target(install.source.as_deref()),
-            location: None,
-            executable: None,
-        })
-        .collect()
+    installs.iter().map(installed_package).collect()
 }
 
 /// Checks registry-installed crates against crates.io.
@@ -362,81 +416,5 @@ pub(crate) fn uninstall_preview(update: &AppUpdate) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        CrateInstall, install_args, parse_crates_metadata, parse_install_key, parse_latest_version,
-    };
-
-    #[test]
-    fn parses_json_and_toml_metadata() {
-        let json = r#"{"installs":{
-            "ripgrep 14.1.1 (registry+https://github.com/rust-lang/crates.io-index)":{"bins":["rg"]},
-            "cargo-about 0.9.2 (registry+https://github.com/rust-lang/crates.io-index)":{"bins":["cargo-about"],"features":["cli"],"all_features":false,"no_default_features":false},
-            "cargo-edit 0.12.0 (git+https://github.com/killercup/cargo-edit#abc)":{"bins":["cargo-add"]}
-        }}"#;
-        let installs = parse_crates_metadata(json);
-        assert_eq!(installs.len(), 3);
-        let about = installs
-            .iter()
-            .find(|install| install.name == "cargo-about")
-            .expect("cargo-about parsed");
-        assert_eq!(about.features, vec!["cli".to_owned()]);
-        assert!(!about.all_features);
-        let edit = installs
-            .iter()
-            .find(|install| install.name == "cargo-edit")
-            .expect("cargo-edit parsed");
-        assert!(
-            edit.source
-                .as_deref()
-                .is_some_and(|s| s.starts_with("git+"))
-        );
-        let ripgrep = installs
-            .iter()
-            .find(|install| install.name == "ripgrep")
-            .expect("ripgrep parsed");
-        assert_eq!(ripgrep.version, "14.1.1");
-        let toml = "[v1]\n\"fd 10.2.0 (registry+https://github.com/rust-lang/crates.io-index)\" = [\"fd\"]\n";
-        let installs = parse_crates_metadata(toml);
-        assert_eq!(installs.len(), 1);
-        assert_eq!(installs[0].name, "fd");
-        assert_eq!(installs[0].version, "10.2.0");
-    }
-
-    #[test]
-    fn preserves_install_features_when_updating() {
-        let install = CrateInstall {
-            name: "cargo-about".to_owned(),
-            version: "0.9.2".to_owned(),
-            source: None,
-            features: vec!["cli".to_owned()],
-            all_features: false,
-            no_default_features: false,
-        };
-        assert_eq!(
-            install_args("cargo-about", None, Some(&install)).expect("args"),
-            vec!["install", "--force", "--features", "cli", "cargo-about"]
-        );
-        assert_eq!(
-            install_args("ripgrep", None, None).expect("args"),
-            vec!["install", "--force", "ripgrep"]
-        );
-    }
-
-    #[test]
-    fn parses_install_keys_and_latest_version() {
-        let item = parse_install_key("foo 1.2.3").expect("bare key");
-        assert_eq!(item.source, None);
-        assert!(parse_install_key("-bad 1.0").is_none());
-        let body = r#"{"crate":{"max_stable_version":"2.0.0","max_version":"2.1.0-rc.1"}}"#;
-        assert_eq!(
-            parse_latest_version(body).expect("json").as_deref(),
-            Some("2.0.0")
-        );
-        let prerelease = r#"{"crate":{"max_stable_version":null,"max_version":"0.1.0-alpha"}}"#;
-        assert_eq!(
-            parse_latest_version(prerelease).expect("json").as_deref(),
-            Some("0.1.0-alpha")
-        );
-    }
-}
+#[path = "cargo_tests.rs"]
+mod tests;

@@ -256,6 +256,7 @@ mod tests {
             assets: names.iter().map(|name| asset(name)).collect(),
             published_at: None,
             body: None,
+            prerelease: false,
             html_url: None,
         }
     }
@@ -366,6 +367,39 @@ mod tests {
             select_cli_asset_for(&opencode, None, "opencode", "macos", "x86_64")
                 .map(|item| item.name.as_str()),
             Some("opencode-darwin-x64.zip")
+        );
+
+        let kimi = release(&[
+            "kimi-code-darwin-arm64.tar.gz",
+            "kimi-code-win32-arm64.zip",
+            "kimi-code-win32-x64.zip",
+            "kimi-code-win32-x64.zip.sha256",
+            "manifest.json",
+        ]);
+        assert_eq!(
+            select_cli_asset_for(&kimi, None, "kimi", "windows", "x86_64")
+                .map(|item| item.name.as_str()),
+            Some("kimi-code-win32-x64.zip")
+        );
+        let chai = release(&[
+            "chai-darwin-arm64.tar.gz",
+            "chai-windows-x86_64.zip",
+            "checksums.txt",
+            "install.ps1",
+        ]);
+        assert_eq!(
+            select_cli_asset_for(&chai, None, "chai", "windows", "x86_64")
+                .map(|item| item.name.as_str()),
+            Some("chai-windows-x86_64.zip")
+        );
+        let fd = release(&[
+            "fd-v10.5.2-aarch64-apple-darwin.tar.gz",
+            "fd-v10.5.2-x86_64-pc-windows-msvc.zip",
+        ]);
+        assert_eq!(
+            select_cli_asset_for(&fd, None, "fd", "windows", "x86_64")
+                .map(|item| item.name.as_str()),
+            Some("fd-v10.5.2-x86_64-pc-windows-msvc.zip")
         );
     }
 }

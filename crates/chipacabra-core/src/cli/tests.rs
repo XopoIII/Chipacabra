@@ -144,6 +144,12 @@ fn skips_managed_and_system_locations() {
         "/Users/me/.gemini/antigravity-cli/bin/agentapi"
     )));
     assert!(is_managed_path(Path::new(
+        r"C:\Users\me\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_8wekyb3d8bbwe\ffmpeg-9.1\bin\ffmpeg.exe"
+    )));
+    assert!(is_managed_path(Path::new(
+        r"C:\Users\me\AppData\Local\Microsoft\WinGet\Links\protoc.exe"
+    )));
+    assert!(is_managed_path(Path::new(
         "/usr/lib/node_modules/@openai/codex/bin/codex.js"
     )));
     assert!(!is_managed_path(Path::new("/home/user/.local/bin/codex")));
@@ -159,6 +165,8 @@ fn skips_managed_and_system_locations() {
     assert!(is_ignored_name("codex-code-mode-host"));
     assert!(is_ignored_name("chai.previous"));
     assert!(is_ignored_name("opensc-uninstall"));
+    assert!(is_ignored_name("cargo-clippy"));
+    assert!(is_ignored_name("rustup"));
     if cfg!(unix) {
         assert!(is_system_dir(Path::new("/usr/bin")));
         assert!(is_system_dir(Path::new("/Library/Apple/usr/bin")));

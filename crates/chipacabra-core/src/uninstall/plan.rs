@@ -62,6 +62,21 @@ pub fn plan_command(app: &InstalledApp) -> Result<Option<CommandPlan>, Uninstall
     Ok(None)
 }
 
+/// Whether an application has a known removal method.
+///
+/// Matches the cases `uninstall` supports: a parsed uninstaller command, a
+/// standalone CLI executable, or an install directory. Used by the GUI to
+/// decide whether to offer the uninstall action for unmanaged apps.
+pub fn can_uninstall(app: &InstalledApp) -> bool {
+    if matches!(plan_command(app), Ok(Some(_))) {
+        return true;
+    }
+    if app.meta.cli {
+        return app.install.executable.is_some();
+    }
+    app.install.location.is_some()
+}
+
 /// Parses a command line with Windows quoting rules.
 fn parse_command(command: &str) -> Result<CommandPlan, UninstallError> {
     let mut parts = split_args(command).into_iter();

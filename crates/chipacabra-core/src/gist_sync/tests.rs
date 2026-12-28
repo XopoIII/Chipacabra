@@ -77,6 +77,7 @@ fn rule(name: &str, id: &str) -> AppRule {
         name: name.to_owned(),
         provider: "github".to_owned(),
         id: id.to_owned(),
+        tag_prefix: None,
         pin: None,
         asset: None,
         silent_args: None,

@@ -205,11 +205,13 @@ describe("App (Obsidian Minimal)", () => {
         leftovers: LEFTOVERS,
         unmanaged: [
           {
+            key: "unmanaged:appx:amnezia",
             name: "AmneziaVPN",
             reason: "Not managed by any provider",
             version: "4.8.0",
             publisher: "Amnezia",
             installPath: "/Applications/AmneziaVPN.app",
+            uninstallable: true,
           },
         ],
         syncError: null,
@@ -695,6 +697,7 @@ describe("App (Obsidian Minimal)", () => {
     click(byText(host, ".apps-accordion-toggle", "No update source"));
     await flush();
     expect(host.textContent).toContain("AmneziaVPN");
+    expect(host.querySelector('button[aria-label="Uninstall AmneziaVPN"]')).toBeTruthy();
 
     // The toolbar provider filter includes the no-source group.
     click(host.querySelector('button[aria-label="Filter by provider"]'));

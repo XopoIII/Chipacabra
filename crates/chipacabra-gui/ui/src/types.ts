@@ -189,12 +189,14 @@ export type LeftoverSummary = {
 };
 
 export type UnmanagedView = {
+  key?: string;
   name: string;
   reason: string;
   reasonMessage?: TextMessage;
   version?: string | null;
   publisher?: string | null;
   installPath?: string | null;
+  uninstallable?: boolean;
   icon?: string | null;
 };
 

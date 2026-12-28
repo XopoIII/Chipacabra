@@ -25,7 +25,7 @@ pub(super) fn install_update(
         .ok_or_else(|| {
             ProviderError::Unavailable(format!("no github rule for {}", update.package))
         })?;
-    let release = provider.client.latest_release(&rule.id)?;
+    let release = provider.latest_release_for_rule(rule)?;
     if distro.is_none() && update.app.meta.cli {
         return super::cli_install::install_cli_update(provider, rule, update, &release, progress);
     }

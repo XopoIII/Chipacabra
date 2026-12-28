@@ -317,6 +317,8 @@ pub(crate) struct CheckProgress {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct UnmanagedView {
+    /// Stable key used by inspector and uninstall flows.
+    pub(crate) key: String,
     /// Display name of the application.
     pub(crate) name: String,
     /// Why no source covers it.
@@ -329,6 +331,8 @@ pub(crate) struct UnmanagedView {
     pub(crate) publisher: Option<String>,
     /// Install folder or application bundle path, when known.
     pub(crate) install_path: Option<String>,
+    /// Whether an uninstall action is available for this application.
+    pub(crate) uninstallable: bool,
     /// PNG application icon as a data URL, when one could be extracted.
     pub(crate) icon: Option<String>,
 }
@@ -337,12 +341,14 @@ impl UnmanagedView {
     /// Builds an unmanaged application view from a scanned app and reason message.
     pub(crate) fn from_app(app: &InstalledApp, reason: TextMessage) -> Self {
         Self {
+            key: chipacabra_app::keys::unmanaged_key(app.entry_id.as_str()),
             name: app.name.clone(),
             reason: reason.fallback.clone(),
             reason_message: reason,
             version: app.version.as_ref().map(ToString::to_string),
             publisher: app.publisher.clone(),
             install_path: install_path(app),
+            uninstallable: chipacabra_core::uninstall::plan::can_uninstall(app),
             icon: chipacabra_core::icon::icon_data_url(app),
         }
     }

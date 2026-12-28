@@ -16,8 +16,9 @@ use crate::process_env;
 
 use probe::probe_version;
 
-/// Known CLI display names paired with their GitHub release repositories.
-pub(crate) fn known_repos() -> Vec<(&'static str, &'static str)> {
+/// Known CLI display names paired with their GitHub release repositories
+/// and optional release tag prefixes.
+pub(crate) fn known_repos() -> Vec<known::KnownRepo> {
     known::known_repo_rules().collect()
 }
 
@@ -36,7 +37,7 @@ fn app_stem(app: &InstalledApp) -> Option<String> {
 
 /// Built-in GitHub repository covering a discovered CLI application.
 pub(crate) fn known_repo_for_app(app: &InstalledApp) -> Option<&'static str> {
-    known::known_repo_for_stem(&app_stem(app)?)
+    known::known_repo_for_stem(&app_stem(app)?).map(|rule| rule.repo)
 }
 
 /// Built-in direct-manifest identifier covering a discovered CLI application.
@@ -61,6 +62,7 @@ pub(crate) fn installed_apps() -> Vec<InstalledApp> {
 fn scan_dirs(dirs: &[PathBuf]) -> Vec<InstalledApp> {
     let mut seen: BTreeSet<PathBuf> = BTreeSet::new();
     let mut seen_stems: BTreeSet<String> = BTreeSet::new();
+    let managed_cargo_bins = crate::ecosystems::cargo::managed_bin_paths();
     let mut candidates: Vec<(PathBuf, PathBuf)> = Vec::new();
     for dir in dirs {
         if !is_scan_dir(dir) || !dir.is_dir() {
@@ -84,7 +86,11 @@ fn scan_dirs(dirs: &[PathBuf]) -> Vec<InstalledApp> {
                 continue;
             }
             let real = canonical_path(&path);
-            if is_managed_path(&real) || is_npm_shim(&path) || is_ruby_gem_binstub(&real) {
+            if is_managed_path(&real)
+                || is_npm_shim(&path)
+                || is_ruby_gem_binstub(&real)
+                || managed_cargo_bins.contains(&normalized_path(&real))
+            {
                 continue;
             }
             if !seen.insert(real.clone()) || !seen_stems.insert(stem.to_ascii_lowercase()) {
@@ -118,6 +124,13 @@ fn canonical_path(path: &Path) -> PathBuf {
         }
     }
     resolved
+}
+
+/// Lowercase slash-separated path key for set lookups.
+fn normalized_path(path: &Path) -> String {
+    path.to_string_lossy()
+        .replace('\\', "/")
+        .to_ascii_lowercase()
 }
 
 /// Whether `real` lives inside a versioned self-managed CLI layout whose
@@ -201,6 +214,21 @@ fn is_ignored_name(stem: &str) -> bool {
             | "corepack"
             | "codex-code-mode-host"
             | "opensc-uninstall"
+            // Rust toolchain proxies; managed by rustup, not standalone tools.
+            | "cargo"
+            | "cargo-clippy"
+            | "cargo-fmt"
+            | "cargo-miri"
+            | "clippy-driver"
+            | "rls"
+            | "rust-analyzer"
+            | "rust-gdb"
+            | "rust-gdbgui"
+            | "rust-lldb"
+            | "rustc"
+            | "rustdoc"
+            | "rustfmt"
+            | "rustup"
     ) || lower.starts_with('.')
         || Path::new(&lower)
             .extension()
@@ -319,6 +347,8 @@ fn is_managed_path(real: &Path) -> bool {
         "/pipx/venvs/",
         "/uv/tools/",
         "/.cargo/bin/",
+        "/rustup/toolchains/",
+        "/.cache/opencode/bin/",
         "/go/bin/",
         "/.nvm/",
         "/.volta/bin/",
@@ -331,6 +361,8 @@ fn is_managed_path(real: &Path) -> bool {
         "/.asdf/",
         "/.mise/",
         "/.gemini/antigravity-cli/bin/",
+        "/microsoft/winget/packages/",
+        "/microsoft/winget/links/",
         "/applications/",
         ".app/",
         "/library/apple/",

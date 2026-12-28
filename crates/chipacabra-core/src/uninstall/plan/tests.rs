@@ -1,6 +1,6 @@
 use super::{
-    CommandPlan, appx_command, is_safe_install_location, name_candidates, plan_command,
-    shortcut_matches, temp_entry_matches,
+    CommandPlan, appx_command, can_uninstall, is_safe_install_location, name_candidates,
+    plan_command, shortcut_matches, temp_entry_matches,
 };
 use crate::model::{
     EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions, UninstallInfo,
@@ -37,6 +37,29 @@ fn plan(program: &str, args: &[&str]) -> CommandPlan {
         program: program.to_owned(),
         args: args.iter().map(|arg| (*arg).to_owned()).collect(),
     }
+}
+
+#[test]
+fn reports_whether_an_application_can_be_uninstalled() {
+    let with_command = app(
+        "Example",
+        Some(info(
+            Some(r#""C:\Program Files\Example\unins000.exe""#),
+            None,
+            None,
+        )),
+    );
+    assert!(can_uninstall(&with_command));
+    let bare = app("Nothing", None);
+    assert!(!can_uninstall(&bare));
+    let mut cli = bare.clone();
+    cli.meta.cli = true;
+    assert!(!can_uninstall(&cli));
+    cli.install.executable = Some(PathBuf::from(r"C:\Users\me\.local\bin\tool.exe"));
+    assert!(can_uninstall(&cli));
+    let mut located = bare;
+    located.install.location = Some(PathBuf::from(r"C:\Program Files\Example"));
+    assert!(can_uninstall(&located));
 }
 
 #[test]

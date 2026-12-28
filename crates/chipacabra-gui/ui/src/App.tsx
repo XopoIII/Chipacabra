@@ -2097,6 +2097,7 @@ function App() {
       setSkipped((previous) => previous.filter((update) => keyOf(update) !== key));
       setUpToDate((previous) => previous.filter((app) => upToDateKeyOf(app) !== key));
       setWslApps((previous) => previous.filter((app) => app.key !== key));
+      setUnmanaged((previous) => previous.filter((app) => app.key !== key));
       setSelected(
         (previous) => new Set([...previous].filter((selectedKey) => selectedKey !== key)),
       );
@@ -2888,6 +2889,7 @@ function App() {
             onToggleAllWslApps={toggleAllWslApps}
             onFocusUnmanaged={(app) => focusInspector({ kind: "unmanaged", name: app.name })}
             onFindSource={(name) => void openSourceDialog(name)}
+            onUninstallUnmanaged={(app) => void openUninstallPlan(app.key ?? "", app.name)}
           />
         </Show>
 
