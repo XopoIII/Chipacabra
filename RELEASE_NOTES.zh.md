@@ -2,6 +2,14 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
+## Chipacabra v0.24.6
+
+修复应用报告带厂商后缀的版本而 winget 认为版本相同时的虚假 winget 更新提示。
+
+### 亮点
+
+- **消除 FFmpeg / winget 规则的虚假更新：** 显式 winget 配置规则现在从 `winget list --id <id> --exact` 读取已安装版本，并优先于应用或 CLI 报告的版本。Gyan FFmpeg 的 `9.1-full_build-www.gyan.dev` 会被识别为 winget 已报告的同一版本 `9.1`，不再重复提示更新。
+
 ## Chipacabra v0.24.5
 
 修复独立 CLI 卸载后仍残留二进制文件的问题，并让 Windows 快捷方式图标刷新为所选吉祥物颜色而不是停留在旧缓存图标。

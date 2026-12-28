@@ -6,6 +6,11 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.6 - 2026-12-28
+
+### 修复
+- 修复显式配置文件 winget 规则在被发现应用报告带构建后缀的版本（例如 FFmpeg `9.1-full_build-www.gyan.dev` 与 winget 的 `9.1`）时误报更新的问题：规则检查现在从 `winget list --id <id> --exact` 读取已安装版本并优先使用它，而不是应用/CLI 报告的版本，因此相同版本不会再被提示更新。
+
 ## v0.24.5 - 2026-12-28
 
 ### 修复

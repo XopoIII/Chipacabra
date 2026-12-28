@@ -2,6 +2,14 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.24.6
+
+Fixes false winget update offers when the app reports a vendor-suffixed version that winget considers equal.
+
+### Highlights
+
+- **No phantom FFmpeg / winget rule updates:** Explicit winget profile rules now read the installed version reported by `winget list --id <id> --exact` and prefer it over the app or CLI version. The Gyan FFmpeg build's `9.1-full_build-www.gyan.dev` is therefore recognized as the same `9.1` winget already reports instead of offering `9.1` again.
+
 ## Chipacabra v0.24.5
 
 Fixes standalone CLI uninstall leaving binaries behind, and makes Windows shell shortcut icons refresh to the chosen mascot color instead of staying on a stale cached icon.

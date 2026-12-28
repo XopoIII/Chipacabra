@@ -12,9 +12,45 @@ use crate::version::AppVersion;
 
 use super::classify::{FailureKind, classify, failure_error, is_retryable};
 use super::{
-    CHECK_TIMEOUT, UPDATE_TIMEOUT, WingetRow, find_rule_app, match_inventory, parse_upgrade_table,
-    release_dates, uninstall_args, winget_release_date, winget_show_version,
+    CHECK_TIMEOUT, SHOW_TIMEOUT, UPDATE_TIMEOUT, WingetRow, find_rule_app, match_inventory,
+    parse_upgrade_table, release_dates, uninstall_args, winget_release_date, winget_show_version,
 };
+
+/// Reads the installed version of one exact winget package id from `winget list`.
+pub(super) fn winget_installed_version(id: &str) -> Option<String> {
+    let output = run_command(
+        "winget",
+        &["list", "--id", id, "--exact", "--disable-interactivity"],
+        SHOW_TIMEOUT,
+    )
+    .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    parse_list_version(&crate::text::decode_console(&output.stdout), id)
+}
+
+/// Extracts the Version column for `id` from a `winget list` table.
+pub(super) fn parse_list_version(text: &str, id: &str) -> Option<String> {
+    for line in text.lines() {
+        let tokens: Vec<&str> = line.split_whitespace().collect();
+        if tokens.len() < 4 {
+            continue;
+        }
+        if !matches!(*tokens.last()?, "winget" | "msstore") {
+            continue;
+        }
+        if !tokens.iter().any(|token| token.eq_ignore_ascii_case(id)) {
+            continue;
+        }
+        let version = (*tokens.get(tokens.len() - 2)?).trim_start_matches(['<', '>']);
+        if version.is_empty() || version.eq_ignore_ascii_case("unknown") {
+            return None;
+        }
+        return Some(version.to_owned());
+    }
+    None
+}
 
 /// Number of attempts for a transient winget download failure.
 const UPDATE_ATTEMPTS: u32 = 3;
@@ -129,19 +165,22 @@ impl Winget {
                 continue;
             };
             let available = AppVersion::parse(&version);
-            let newer = app
-                .version
+            let installed = winget_installed_version(&rule.id)
+                .map(|installed| AppVersion::parse(&installed))
+                .or_else(|| app.version.clone());
+            let newer = installed
                 .as_ref()
                 .is_none_or(|installed| installed < &available);
             if !newer {
                 continue;
             }
-            let current_released = app
-                .version
+            let current_released = installed
                 .as_ref()
                 .and_then(|installed| winget_release_date(&rule.id, installed.as_str()));
+            let mut updated_app = app.clone();
+            updated_app.version = installed;
             found.updates.push(AppUpdate {
-                app: app.clone(),
+                app: updated_app,
                 package: rule.id.clone(),
                 available: version,
                 provider: "winget".to_owned(),

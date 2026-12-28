@@ -169,6 +169,35 @@ Version: 1.33.0
 }
 
 #[test]
+fn parses_installed_version_from_winget_list() {
+    use super::provider::parse_list_version;
+
+    let output = "\
+Name   Id          Version Source
+-------------------------------------
+FFmpeg Gyan.FFmpeg 9.1     winget
+";
+    assert_eq!(
+        parse_list_version(output, "Gyan.FFmpeg").as_deref(),
+        Some("9.1")
+    );
+    assert_eq!(
+        parse_list_version(
+            "Name Id Version Source\nApp Foo.Bar Unknown winget\n",
+            "Foo.Bar"
+        ),
+        None
+    );
+    assert_eq!(
+        parse_list_version(
+            "Name Id Version Source\nOther Vendor.App 2.0 msstore\n",
+            "Gyan.FFmpeg"
+        ),
+        None
+    );
+}
+
+#[test]
 fn passes_the_source_when_upgrading() {
     let update = AppUpdate {
         app: synthesized(&row("Store App", "9NBLGGH4NNS1", None, "2.0")),

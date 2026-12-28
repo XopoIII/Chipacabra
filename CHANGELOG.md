@@ -6,6 +6,11 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.6 - 2026-12-28
+
+### Bug fixes
+- Fixed false winget updates for explicit profile rules when the discovered app reports a vendor-suffixed version (for example FFmpeg `9.1-full_build-www.gyan.dev` vs winget `9.1`): rule checks now read the installed version from `winget list --id <id> --exact` and prefer it over the app/CLI-reported version, so equal versions are no longer offered as updates.
+
 ## v0.24.5 - 2026-12-28
 
 ### Bug fixes
