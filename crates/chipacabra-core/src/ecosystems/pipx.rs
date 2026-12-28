@@ -173,6 +173,7 @@ pub(crate) fn check(network: &Network) -> EcosystemCheck {
 }
 
 /// Checks parsed pipx environments using default endpoints.
+#[cfg(windows)]
 pub(crate) fn check_apps(apps: Vec<PipxApp>) -> EcosystemCheck {
     check_apps_with_network(apps, &Network::default())
 }

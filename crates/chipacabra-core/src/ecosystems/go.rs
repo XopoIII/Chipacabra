@@ -256,6 +256,7 @@ pub(crate) fn check(network: &Network) -> EcosystemCheck {
 }
 
 /// Checks parsed Go tools against the public module proxy.
+#[cfg(windows)]
 pub(crate) fn check_tools(tools: Vec<GoTool>) -> EcosystemCheck {
     check_tools_with(tools, &Network::default())
 }

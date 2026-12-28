@@ -282,6 +282,7 @@ pub(crate) fn check(network: &crate::network::Network) -> EcosystemCheck {
 }
 
 /// Checks parsed Cargo installs against the public crates.io endpoint.
+#[cfg(windows)]
 pub(crate) fn check_installs(installs: Vec<CrateInstall>) -> EcosystemCheck {
     check_installs_with(installs, &crate::network::Network::default())
 }
