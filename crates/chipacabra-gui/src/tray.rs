@@ -118,6 +118,7 @@ pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
         let _ = window.set_icon(build_window_icon(color, true));
     }
     crate::dock_icon::apply(app, color, true);
+    crate::shortcut_icon::apply(color, true);
     app.manage(TrayMenu { check });
     Ok(())
 }
@@ -136,6 +137,7 @@ pub(crate) fn apply_icon_color(app: &AppHandle, color: IconColor, dark_surface: 
         let _ = window.set_icon(build_window_icon(color, dark_surface));
     }
     crate::dock_icon::apply(app, color, dark_surface);
+    crate::shortcut_icon::apply(color, dark_surface);
 }
 
 /// Returns the persisted mascot icon color key for the GUI frontend.

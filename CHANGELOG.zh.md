@@ -6,6 +6,14 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.4 - 2026-12-28
+
+### 修复
+- 移除了桌面更新对话框中发行说明的内层滚动条，现在整个对话框只使用单一滚动区域。
+- 自更新发行说明会按系统语言选择：俄语（`ru`）和中文（`zh`）系统从 `latest.json` 读取翻译后的 `notesRu` / `notesZh` 字段，其他语言或缺少翻译时回退到英文。
+- 按照 Windows 11 透明图标规范重新设计了 Windows/Linux 标准应用图标：移除背景底板，使用透明背景和更大的吉祥物（宽度 `936/1024`），并重新生成了内置 PNG/ICO 资源。
+- 选定的吉祥物颜色和主题现在也会应用到 Windows 开始菜单、桌面和固定任务栏快捷方式图标（生成的多尺寸 `.ico`）以及可写的 Linux 用户启动器图标，此外还有实时更新的托盘、窗口、Dock 和侧边栏图标。
+
 ## v0.24.3 - 2026-12-28
 
 ### 修复

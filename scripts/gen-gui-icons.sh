@@ -1,6 +1,6 @@
 #!/bin/sh
 # Regenerates the pixel-art Chupacabra SVGs and platform-aligned Tauri GUI icons
-# (Apple HIG 824/1024 squircle for macOS .icns; 896/1024 standard for Windows/Linux).
+# (Apple HIG 824/1024 squircle for macOS .icns; transparent 936/1024 mascot for Windows/Linux).
 # Requires Cargo, ImageMagick (`magick`) and the Tauri CLI (`ui/node_modules/.bin/tauri`).
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"

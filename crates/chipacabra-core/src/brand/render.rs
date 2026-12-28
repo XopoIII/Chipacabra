@@ -34,36 +34,43 @@ fn inside_inset_rounded_rect(px: u32, py: u32, margin: u32, tile_side: u32, radi
     (dx * dx + dy * dy) <= radius * radius
 }
 
-/// Renders a platform-aligned badged app, Dock, or window icon into `size × size` RGBA.
+/// Renders a platform-aligned app, Dock, or window icon into `size × size` RGBA.
 ///
 /// - [`BadgeLayout::MacOsDock`]: Apple HIG `824/1024` squircle (~10% outer margin),
 ///   matching native macOS Dock icon scale.
-/// - [`BadgeLayout::Standard`]: Windows 11 & Linux GNOME/Freedesktop `896/1024`
-///   (`112/128`) tile with crisp `64/1024` (`8/128`) pixel cells filling the tile.
+/// - [`BadgeLayout::Standard`]: transparent Windows 11 & Linux icon with no
+///   background plate; the mascot spans `936/1024` of the width (`72/1024`
+///   cells), leaving room for the transparent edge recommended by Windows.
+///
+/// Windows 11 taskbar and Start icons are displayed without tile padding, and
+/// Microsoft recommends transparent icon backgrounds; a plated icon is scaled
+/// down and gets a system backplate. Linux Freedesktop icons also look native
+/// with a transparent background.
 pub fn render_badge_rgba(size: u32, layout: BadgeLayout, mode: RenderMode) -> Vec<u8> {
     let side = size.max(16);
     let mut buf = vec![0_u8; (side as usize) * (side as usize) * 4];
-    let bg_rgb = match mode {
-        RenderMode::Color(p) => p.tile_bg,
-        RenderMode::Monochrome { badge_bg, .. } => badge_bg,
-    };
 
-    let (margin, radius_pct, cell_divisor) = match layout {
-        BadgeLayout::MacOsDock => ((side * 100 + 512) / 1024, 225_u32, 23_u32),
-        BadgeLayout::Standard => ((side * 64 + 512) / 1024, 210_u32, 16_u32),
-    };
-    let tile_side = side.saturating_sub(margin * 2).max(1);
-    let radius = (tile_side * radius_pct) / 1000;
-
-    for py in 0..side {
-        for px in 0..side {
-            if inside_inset_rounded_rect(px, py, margin, tile_side, radius) {
-                write_rgba(&mut buf, side, px, py, bg_rgb);
+    if layout == BadgeLayout::MacOsDock {
+        let bg_rgb = match mode {
+            RenderMode::Color(p) => p.tile_bg,
+            RenderMode::Monochrome { badge_bg, .. } => badge_bg,
+        };
+        let margin = (side * 100 + 512) / 1024;
+        let tile_side = side.saturating_sub(margin * 2).max(1);
+        let radius = (tile_side * 225) / 1000;
+        for py in 0..side {
+            for px in 0..side {
+                if inside_inset_rounded_rect(px, py, margin, tile_side, radius) {
+                    write_rgba(&mut buf, side, px, py, bg_rgb);
+                }
             }
         }
     }
 
-    let scale = (side / cell_divisor).max(1);
+    let scale = match layout {
+        BadgeLayout::MacOsDock => (side / 23).max(1),
+        BadgeLayout::Standard => ((side * 72) / 1024).max(1),
+    };
     let art_w = scale * WIDTH as u32;
     let art_h = scale * HEIGHT as u32;
     let origin_x = side.saturating_sub(art_w) / 2;
@@ -143,15 +150,17 @@ fn write_rgba(buf: &mut [u8], side: u32, x: u32, y: u32, rgb: Rgb) {
 /// Renders a crisp `1024×1024` desktop app icon SVG matching the requested platform layout.
 ///
 /// - [`BadgeLayout::MacOsDock`]: `824×824` squircle (`x=100, rx=186`) with `44×44` cells.
-/// - [`BadgeLayout::Standard`]: `896×896` tile (`x=64, rx=188`) with `64×64` cells.
+/// - [`BadgeLayout::Standard`]: transparent canvas with `936×864` mascot (`72×72` cells).
 pub fn render_app_icon_svg(layout: BadgeLayout, mode: RenderMode) -> String {
-    let bg = match mode {
-        RenderMode::Color(p) => p.tile_bg.hex(),
-        RenderMode::Monochrome { badge_bg, .. } => badge_bg.hex(),
-    };
-    let (margin, tile, rx, cell) = match layout {
-        BadgeLayout::MacOsDock => (100_usize, 824_usize, 186_usize, 44_usize),
-        BadgeLayout::Standard => (64_usize, 896_usize, 188_usize, 64_usize),
+    let (background, cell) = match layout {
+        BadgeLayout::MacOsDock => {
+            let bg = match mode {
+                RenderMode::Color(p) => p.tile_bg.hex(),
+                RenderMode::Monochrome { badge_bg, .. } => badge_bg.hex(),
+            };
+            (Some(bg), 44_usize)
+        }
+        BadgeLayout::Standard => (None, 72_usize),
     };
     let origin_x = (1024 - WIDTH * cell) / 2;
     let origin_y = (1024 - HEIGHT * cell) / 2;
@@ -159,10 +168,12 @@ pub fn render_app_icon_svg(layout: BadgeLayout, mode: RenderMode) -> String {
     let mut svg = String::from(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1024\" height=\"1024\" viewBox=\"0 0 1024 1024\">\n",
     );
-    let _ = writeln!(
-        svg,
-        "  <rect x=\"{margin}\" y=\"{margin}\" width=\"{tile}\" height=\"{tile}\" rx=\"{rx}\" fill=\"{bg}\"/>"
-    );
+    if let Some(bg) = background {
+        let _ = writeln!(
+            svg,
+            "  <rect x=\"100\" y=\"100\" width=\"824\" height=\"824\" rx=\"186\" fill=\"{bg}\"/>"
+        );
+    }
     svg.push_str("  <g shape-rendering=\"crispEdges\">\n");
     for y in 0..HEIGHT {
         for x in 0..WIDTH {
@@ -390,13 +401,15 @@ mod tests {
         // Center tile is opaque.
         assert_eq!(mac_dock[(128 * 256 + 128) * 4 + 3], 0xff);
 
-        // The Windows/Linux window icon fills the tile (104/128 px wide mascot)
-        // so it matches native taskbar icon sizes instead of looking shrunken.
+        // The transparent Windows/Linux window icon fills the target area with
+        // a 117/128 px wide mascot so it matches native taskbar icon sizes.
         let win_icon = render_badge_rgba(
             128,
             BadgeLayout::Standard,
             IconColor::Mint.resolve_badge(true),
         );
+        assert_eq!(win_icon[3], 0);
+        assert_eq!(win_icon[(64 * 128 + 64) * 4 + 3], 0xff);
         let body = IconColor::Mint.palette().body;
         let mut min_x = 128;
         let mut max_x = 0;
@@ -412,7 +425,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((min_x, max_x), (12, 115));
+        assert_eq!((min_x, max_x), (5, 121));
     }
 
     #[test]
@@ -428,7 +441,9 @@ mod tests {
             BadgeLayout::Standard,
             RenderMode::Color(IconColor::Mint.palette()),
         );
-        assert!(std_svg.contains("width=\"896\" height=\"896\""));
+        assert!(!std_svg.contains("width=\"896\" height=\"896\""));
+        assert!(!std_svg.contains("#1e222a"));
+        assert!(std_svg.contains("width=\"72\" height=\"72\""));
 
         let mono_svg = render_compact_svg(false, RenderMode::monochrome_for_surface(false));
         assert!(mono_svg.contains("viewBox=\"0 0 16 16\""));

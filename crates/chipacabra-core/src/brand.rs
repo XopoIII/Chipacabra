@@ -67,7 +67,8 @@ pub struct Palette {
 pub enum BadgeLayout {
     /// Apple HIG macOS icon grid (`824×824` squircle on `1024×1024`, ~10% outer margin).
     MacOsDock,
-    /// Windows 11 & Linux Freedesktop/GNOME icon grid (`896×896` / `112×112` on `128×128`).
+    /// Windows 11 & Linux transparent icon with no tile background,
+    /// sized to the native taskbar safe area.
     Standard,
 }
 

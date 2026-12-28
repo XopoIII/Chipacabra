@@ -26,6 +26,7 @@ mod operations;
 mod removal;
 mod self_update_cmd;
 mod shell;
+mod shortcut_icon;
 mod sync_cmd;
 mod touch_id;
 mod tray;

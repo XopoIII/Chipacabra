@@ -2,6 +2,17 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
+## Chipacabra v0.24.4
+
+修复更新对话框的双重滚动条，按系统语言本地化发行说明，并让 Windows/Linux 图标和吉祥物颜色符合 Windows 11 原生规范。
+
+### 亮点
+
+- **更新对话框单一滚动条：** 发行说明不再拥有嵌套滚动区域，整个对话框统一滚动。
+- **系统语言发行说明：** 俄语和中文系统从 `latest.json` 读取翻译后的 `notesRu` / `notesZh` 发行说明，其他语言回退到英文。
+- **Windows 11 风格图标：** Windows/Linux 标准应用图标改为透明背景和更大的吉祥物，而不是深色底板，并重新生成了内置 PNG/ICO 资源。
+- **所有图标使用所选颜色：** 吉祥物颜色和主题设置现在还会更新 Windows 开始菜单、桌面和固定任务栏快捷方式图标（生成的多尺寸 `.ico`）以及可写的 Linux 用户启动器图标，同时保留实时更新的托盘、窗口、Dock 和侧边栏图标。
+
 ## Chipacabra v0.24.3
 
 修复了将无关二进制误识别为 Antigravity CLI 的内置 CLI 检测问题，并让 Windows/Linux 任务栏图标与其他原生应用图标大小一致。

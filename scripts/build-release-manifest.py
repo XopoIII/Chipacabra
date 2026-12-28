@@ -92,6 +92,12 @@ def build_cli_manifest(dist: pathlib.Path, version: str, published: str) -> dict
     return manifest
 
 
+def read_release_notes(path: pathlib.Path) -> str:
+    if not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8").strip()
+
+
 def build_latest_json(dist: pathlib.Path, version: str, published: str) -> dict | None:
     platforms = {}
     for platform, filename in GUI_PLATFORMS.items():
@@ -107,16 +113,21 @@ def build_latest_json(dist: pathlib.Path, version: str, published: str) -> dict 
             }
     if not platforms:
         return None
-    notes = ""
-    notes_path = pathlib.Path("RELEASE_NOTES.md")
-    if notes_path.is_file():
-        notes = notes_path.read_text(encoding="utf-8").strip()
-    return {
+    latest = {
         "version": version,
-        "notes": notes,
+        "notes": read_release_notes(pathlib.Path("RELEASE_NOTES.md")),
         "pub_date": published,
         "platforms": platforms,
     }
+    localized = {
+        "notesRu": pathlib.Path("RELEASE_NOTES.ru.md"),
+        "notesZh": pathlib.Path("RELEASE_NOTES.zh.md"),
+    }
+    for key, path in localized.items():
+        text = read_release_notes(path)
+        if text:
+            latest[key] = text
+    return latest
 
 
 def main() -> int:

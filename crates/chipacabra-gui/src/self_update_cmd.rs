@@ -263,6 +263,29 @@ async fn install_desktop_linux(app: AppHandle) -> Result<(), String> {
     app.restart();
 }
 
+/// Picks localized release notes from the updater JSON for the system locale.
+///
+/// Uses `notesRu` for Russian and `notesZh` for Chinese systems; any other
+/// locale, missing translation, or empty string falls back to English `notes`.
+fn select_localized_notes(
+    raw_json: &serde_json::Value,
+    locale: Option<&str>,
+    fallback: Option<String>,
+) -> Option<String> {
+    let key = match locale.map(str::to_ascii_lowercase).as_deref() {
+        Some(tag) if tag.starts_with("ru") => "notesRu",
+        Some(tag) if tag.starts_with("zh") => "notesZh",
+        _ => return fallback,
+    };
+    raw_json
+        .get(key)
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|notes| !notes.is_empty())
+        .map(str::to_owned)
+        .or(fallback)
+}
+
 /// Checks the Tauri updater endpoint for a desktop release.
 async fn check_desktop_plugin(app: AppHandle) -> Result<Option<SelfUpdateView>, String> {
     use tauri_plugin_updater::UpdaterExt;
@@ -272,11 +295,15 @@ async fn check_desktop_plugin(app: AppHandle) -> Result<Option<SelfUpdateView>, 
         .build()
         .map_err(|error| error.to_string())?;
     let update = updater.check().await.map_err(|error| error.to_string())?;
-    Ok(update.map(|update| SelfUpdateView {
-        current_version: update.current_version,
-        version: update.version,
-        notes: update.body,
-        date: update.date.map(|date| date.to_string()),
+    Ok(update.map(|update| {
+        let locale = sys_locale::get_locale();
+        let notes = select_localized_notes(&update.raw_json, locale.as_deref(), update.body);
+        SelfUpdateView {
+            current_version: update.current_version,
+            version: update.version,
+            notes,
+            date: update.date.map(|date| date.to_string()),
+        }
     }))
 }
 
@@ -368,8 +395,50 @@ fn install_cli_update(app: &AppHandle) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::linux_uses_tauri_updater;
+    use super::{linux_uses_tauri_updater, select_localized_notes};
+    use serde_json::json;
     use tauri::utils::config::BundleType;
+
+    #[test]
+    fn selects_release_notes_for_the_system_locale() {
+        let raw = json!({
+            "notes": "English notes",
+            "notesRu": "Russian notes",
+            "notesZh": "Chinese notes",
+        });
+        let english = Some("English notes".to_owned());
+        assert_eq!(
+            select_localized_notes(&raw, Some("ru-RU"), english.clone()).as_deref(),
+            Some("Russian notes")
+        );
+        assert_eq!(
+            select_localized_notes(&raw, Some("zh-Hans-CN"), english.clone()).as_deref(),
+            Some("Chinese notes")
+        );
+        assert_eq!(
+            select_localized_notes(&raw, Some("de-DE"), english.clone()).as_deref(),
+            Some("English notes")
+        );
+        assert_eq!(
+            select_localized_notes(&raw, None, english.clone()).as_deref(),
+            Some("English notes")
+        );
+    }
+
+    #[test]
+    fn falls_back_to_english_when_translation_is_missing_or_blank() {
+        let raw = json!({ "notes": "English notes", "notesRu": "   " });
+        assert_eq!(
+            select_localized_notes(&raw, Some("ru"), Some("English notes".to_owned())).as_deref(),
+            Some("English notes")
+        );
+        let old = json!({ "notes": "English notes" });
+        assert_eq!(
+            select_localized_notes(&old, Some("zh-CN"), Some("English notes".to_owned()))
+                .as_deref(),
+            Some("English notes")
+        );
+    }
 
     #[test]
     fn selects_tauri_updater_for_linux_appimage_and_deb_only() {

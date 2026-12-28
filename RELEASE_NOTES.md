@@ -2,6 +2,17 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.24.4
+
+Fixes the update dialog's double scrollbar, localizes release notes for the system language, and brings the Windows/Linux icon and mascot colors in line with native Windows 11 conventions.
+
+### Highlights
+
+- **Single scrollbar in the update dialog:** Release notes no longer have their own nested scroll area; the dialog scrolls as one pane.
+- **System-language release notes:** Russian and Chinese systems read translated `notesRu` / `notesZh` release notes from `latest.json`, and other locales fall back to English.
+- **Windows 11-style icon:** The standard Windows/Linux app icon now uses a transparent background with a larger mascot instead of a dark tile, and the bundled PNG/ICO assets were regenerated.
+- **Icon color everywhere:** The mascot color and theme setting now also updates Windows Start Menu, Desktop, and pinned-taskbar shortcut icons (generated multi-size `.ico` files) and writable Linux user launcher icons, alongside the live tray, window, Dock, and sidebar icons.
+
 ## Chipacabra v0.24.3
 
 Fixes built-in CLI detection that misidentified unrelated binaries as Antigravity CLI, and makes the Windows/Linux taskbar icon match native app icon sizes.

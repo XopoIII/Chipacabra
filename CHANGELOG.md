@@ -6,6 +6,14 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.24.4 - 2026-12-28
+
+### Bug fixes
+- Removed the nested release-notes scrollbar in the desktop update dialog so the whole dialog scrolls as a single pane.
+- Localized self-update release notes from the system locale: Russian (`ru`) and Chinese (`zh`) systems read the translated `notesRu` / `notesZh` fields from `latest.json`, while other locales and missing translations fall back to English.
+- Redesigned the standard Windows/Linux app icon with a transparent background and a larger mascot (`936/1024` wide, no bounding plate), following Windows 11 transparent-icon guidance, and regenerated the bundled PNG/ICO assets.
+- Applied the selected mascot color and theme to Windows Start Menu, Desktop, and pinned taskbar shortcut icons via generated multi-size `.ico` files, and to writable Linux user launcher icons, in addition to the live tray, window, Dock, and sidebar icons.
+
 ## v0.24.3 - 2026-12-28
 
 ### Bug fixes

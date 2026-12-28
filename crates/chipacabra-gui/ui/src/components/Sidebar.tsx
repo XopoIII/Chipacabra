@@ -62,7 +62,7 @@ export function Sidebar(props: {
         </span>
         <span class="brand-text">
           <span class="brand-name">Chipacabra</span>
-          <span class="brand-sub">v0.24.3</span>
+          <span class="brand-sub">v0.24.4</span>
         </span>
         <Show when={(props.updateAvailableVersion || props.updateBusy) && props.onOpenUpdate}>
           <button
