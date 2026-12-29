@@ -6,9 +6,12 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
-## Unreleased
+## v0.26.0 - 2026-12-29
 
 ### 功能
+- 包管理器发布清单：每次发布都会在 `chipacabra-packaging.tar.gz` 中生成确定性的 WinGet、Homebrew cask/formula、Scoop 与 AUR（`chipacabra-bin`）清单，附带离线校验测试及符合 `brew style` 的 `depends_on :macos`。
+- CLI 易用性与版本化 JSON：新增 shell 补全（`cpc completions`）、man 手册（`cpc man`）、共享更新过滤器（`--provider`、`--exclude`、`--major`、`--minor`、`--patch`、`--security` 等）以及所有 `--json` 命令统一的 `chipacabra.cli.v1` 信封格式。
+- 配置、代理与可移植性：新增 XDG 配置发现（`~/.config/chipacabra/apps.toml`）、`apps.d/*.toml` 片段合并与旧 GUI 配置迁移，支持本机 `[network]` / `[mirrors]` 代理和私有端点配置，提供确定性 `cpc export` / `cpc import`（`json`、`brewfile`、`winget`），以及无人值守 `included_apps.txt` / `excluded_apps.txt` 名单、`user`/`elevated`/`system` 执行上下文和 Windows 任务计划程序与 Intune 部署模板。
 - 条件化发布代码签名：配置仓库 secret 时，发布 workflow 支持 Windows Authenticode（`WINDOWS_CERTIFICATE` / `WINDOWS_CERTIFICATE_PASSWORD`、`signtool`、Tauri 安装程序签名及 `Get-AuthenticodeSignature` 验证）以及 macOS Developer ID 签名与公证/装订（`MACOS_CERTIFICATE` / `MACOS_CERTIFICATE_PASSWORD` / `MACOS_SIGNING_IDENTITY`、`MACOS_NOTARY_KEY` 或 `MACOS_NOTARY_APPLE_ID` 凭据、`codesign` hardened runtime、`notarytool`、`stapler`、`spctl` 验证）；未签名路径仍然可用，每个版本附带 `SIGNING.txt` 状态文件，打包文档说明了 secret、验证方法及 SmartScreen/Gatekeeper 行为。
 - 阻塞进程与提权体验：GUI 和 TUI 检查器现在会在安装前检测阻塞进程，显示进程名与恢复提示并提供关闭后重试；Windows 上的交互式 `cpc upgrade` 通过单个 elevated helper 进程（一次 UAC 提示）运行机器范围更新，流式输出进度/结果、记录阻塞进程与恢复提示，而用户级更新保持直接执行。
 - 发布响应：新增 GitHub issue 表单（bug、feature request、私有安全公告指针以及 contributing/docs 链接）、简短指向开发/本地化/打包指南的 CONTRIBUTING.md、可执行的发布检查清单（`docs/release-checklist.md` en/ru/zh 与 `scripts/release-checklist.sh --dry-run`，验证版本、打包清单、部署模板、社区文件和静态检查）、CI 试运行/社区检查，以及记录在案的对比/路线图说明门槛（渠道和 P0 项上线前不发布）。
@@ -17,14 +20,18 @@ git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 - 自定义软件源与无来源应用接入：识别 Homebrew 自定义 tap 和 Scoop bucket 并记录来源（`brew_tap`、`scoop_bucket`），由各自管理器检查和更新；无需网络即可发现本机 npm/pip/Cargo 注册表配置并在 `cpc doctor`（**Package sources**）中显示，自定义或 git 来源的 Cargo 包在检查中明确标记为不支持。`cpc learn` 成为完整的 GUI 流程，提供启发式匹配置信度、仓库/资源预览、执行与验证方案，并可在来源对话框和 Inspector 中撤销/删除规则（`cpc unlearn`、规则按钮）；不内置应用目录。
 - 并发与挂起保护：独立提供方检查通过有界且结果顺序确定的工作池运行，相关提供方通过按管理器的锁共享包管理器；工作线程继承取消与超时作用域。新增可选的本机 `[timeouts]` 配置（`check_seconds`、`install_seconds`、`http_seconds`、`retries`）；超时命令会连同进程树终止，并报告挂起的命令、预算和尝试次数，只读检查支持有限重试。未添加后台轮询循环。
 - 版本语义与跳过：可选 `skip_until` 临时跳过（GUI 对话框提供永久/7/30 天；`cpc skip --until YYYY-MM-DD|Nd|Nw` 与 `--days N`；过期后再次提供）、全局 `[policy] major_only` 与按规则的 `major_only` 过滤器及恢复覆盖；`schema = 2` 配置迁移保留 `pin` 和 `skip` 列表；版本解析忽略 `+` 构建元数据，为发布/包选择增加确定性平局规则，并加固 `v` 前缀、厂商后缀、构建日期和多安装版本的测试夹具。管理器的固定仍然优先。
-- 更新可见性：行显示提供方/来源详情、安装日期（Windows 注册表 `InstallDate`）和来自历史的最后更新日期；缺失值标记为“未知”。GUI/TUI 检查器显示来源、安装位置和版本依据并提供复制操作，发布说明位于更新操作上方；更新列表可排序（GUI 排序按钮，TUI `S` 键）。快照字段保持可选且向后兼容。
+- 更新可见性：行显示提供方/来源详情、安装日期（Windows 注册表 `InstallDate`、macOS Homebrew 元数据及 `.app` 包时间戳）和来自历史的最后更新日期；缺失值标记为“未知”。GUI/TUI 检查器显示来源、安装位置和版本依据并提供复制操作，发布说明位于更新操作上方；更新列表可排序（GUI 排序按钮，TUI `S` 键）。快照字段保持可选且向后兼容。
 - 通过已安装的 `paru`、`yay` 或 `pikaur` 辅助工具新增 Arch Linux AUR 支持：在 System 分区检查并显示来源、已安装/可用版本及 VCS“新提交”标记；通过缓存的 AUR RPC 查询为 pacman 清单标记来源（仓库、AUR、本地、未知外部）。
 - 选择性 AUR 更新在仓库更新之后把所有选中的包合并到一次交互式辅助工具调用；“更新全部 AUR”是 CLI（`cpc upgrade --aur-all`）、TUI 和桌面 GUI 中的单独显式操作。保存的辅助工具偏好和按操作选择器解决存在多个工具的情况。
 - 桌面 GUI 通过 PTY（`portable-pty`）在内嵌 xterm.js 终端中运行 AUR 辅助工具，保留 PKGBUILD 审查、密钥导入和 sudo 提示；TUI 临时把真实终端交给辅助工具。
 - AUR 更新只能交互进行，永远不会在无人值守或计划运行时使用；拒绝以 root 运行，从不传递跳过审查的标志，也不保存终端输出。
+- 原生 macOS 通知：打包后的 `Chipacabra.app` 使用 `UNUserNotificationCenter`（并为 `cpc` 与计划运行提供 `--notify` 辅助入口），让 macOS 横幅显示 Chipacabra 应用图标而非 Script Editor。
 
 ### 修复
-- 修复在真实 Arch Linux 上发现的 AUR 辅助工具输出处理问题：从可用版本中移除 `yay` 的更新时长后缀（`[64d6h]`），跳过带 `[ignored]` 标记的 `paru` 行以保持 pacman 的 `IgnorePkg`/`IgnoreGroup` 权威性，并正确解析带填充空格的 `pikaur` 输出。AUR 检查现在与更新会话一样拒绝以 root 运行；非交互的宽泛 `cpc upgrade --all`/`--auto --json` 会在 `results` 中附带 `reason: "interactive-required"` 的已跳过 AUR 行。
+- 修复在真实 Arch Linux 上发现的 AUR 辅助工具输出处理问题：从可用版本中移除 `yay` 的更新时长后缀（`[64d6h]`），在 `paru`/`yay`/`pikaur` 与 `pacman -Qu` 中跳过带 `[ignored]` 标记的行以保持 pacman 的 `IgnorePkg`/`IgnoreGroup` 权威性，将 `latest-commit` VCS 更新标记为 `devel`，并正确解析带填充空格的 `pikaur` 输出。AUR 检查现在与更新会话一样拒绝以 root 运行；非交互的宽泛 `cpc upgrade --all`/`--auto --json` 会在 `results` 中附带 `reason: "interactive-required"` 的已跳过 AUR 行。
+- 加固 GUI AUR PTY 会话：向 `portable-pty` 命令应用 Linux AppImage 主机环境隔离，避免 `pikaur`（Python）与 `pacman` 在 `.AppImage` 内崩溃；将 root 拒绝检查前移至 PTY 启动之前；并在 `<AurTerminal>` 完成事件监听挂载前缓冲早期输出与结束事件（`aur_terminal_attach`）。
+- 加固 macOS 提供方与诊断：在 App Store 批处理与 Touch ID `sudo` 中保留超时与取消作用域，修复 MacPorts 提权 AppleScript 的 `PATH` 分隔符，将过期 Homebrew formula 与扫描清单匹配以保留 `brew_tap` 来源，发现 XDG 与 macOS Application Support 中的 `pip.conf`，允许 JSON 导入 `aur` 规则，在计划任务中从主机 `PATH` 解析 `cpc`，并在尚未记录辅助路径时回退查找 `/Applications/Chipacabra.app`。
+- 修复 `.github/workflows/release.yml` 中 macOS 签名校验在 `pipefail` 模式下 `grep -q` 的 `shellcheck`（`SC2337`）隐患。
 
 ## v0.25.1 - 2026-12-28
 

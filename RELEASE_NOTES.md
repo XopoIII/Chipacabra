@@ -2,6 +2,17 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.26.0
+
+Adds interactive Arch Linux AUR support (`paru`/`yay`/`pikaur`), deterministic export/import and unattended deployment workflows, `chipacabra://` deep links, custom package source discovery, timed skips and bounded parallel checks with timeouts, preflight blocker UX and Windows single-UAC upgrades, native macOS notifications, Spanish UI with a community localization pipeline, and package manager release manifests.
+
+### Highlights
+
+- **Interactive Arch Linux AUR support (#9):** Checks AUR updates via installed `paru`, `yay` or `pikaur` in the System section alongside `pacman` (showing source, versions, VCS `devel` markers, and AUR/local/foreign inventory classification via cached AUR RPC while honoring `IgnorePkg`/`IgnoreGroup`). Selected AUR packages run in one batched interactive invocation (`<helper> -S ...`) after repository updates, with an explicit **Update all AUR** action (`cpc upgrade --aur-all`), an embedded xterm.js PTY terminal in the desktop GUI (with Linux AppImage host-env isolation and buffered early output), and strict refusal of root or unattended runs.
+- **Faster, safer checks & version policy:** Independent providers run through a bounded deterministic worker pool with per-manager locks and optional `[timeouts]` (`check_seconds`, `install_seconds`, `http_seconds`, `retries`). Added `skip_until` timed skips (`cpc skip --until 7d`, GUI 7/30-day/permanent options), global and per-rule `major_only` policy, sortable update lists, provenance/install dates in GUI & TUI Inspectors, and preflight blocking-process detection with close-and-retry plus single-UAC machine-wide `cpc upgrade` on Windows.
+- **Custom sources, deep links & CLI ergonomics:** Detects Homebrew custom taps (`brew_tap`), Scoop buckets (`scoop_bucket`), and local npm/pip/Cargo registries in `cpc doctor`, upgrades `cpc learn` with GUI preview & undo (`cpc unlearn`), adds `chipacabra://check` / `chipacabra://update/<provider>/<package>` deep links and `cpc open`, adds `cpc export` / `cpc import`, `cpc completions` / `cpc man`, shared update filters, XDG `apps.toml` + `apps.d/` drop-ins, `[network]`/`[mirrors]` proxy support, and unattended allow/block lists with execution contexts.
+- **Native macOS notifications, Spanish UI & packaging manifests:** Bundled `Chipacabra.app` delivers banners via `UNUserNotificationCenter` (plus `--notify` helper for CLI/scheduled runs) with the Chipacabra app icon instead of Script Editor; GUI/TUI catalogs moved to Weblate/Crowdin-compatible JSON under `locales/` with a new Spanish (`es`) UI and RTL-safe layout; releases attach deterministic WinGet, Homebrew, Scoop and AUR manifests (`chipacabra-packaging.tar.gz`) and `SIGNING.txt` status alongside conditional Authenticode/Developer ID signing hooks.
+
 ## Chipacabra v0.25.1
 
 Prevents Chipacabra from running or uninstalling itself through PATH probing, separates Windows cache and state from the installation directory, and adds Alpine WSL `apk` support plus clearer unmanaged-app handling.

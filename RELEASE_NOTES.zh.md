@@ -2,6 +2,17 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
+## Chipacabra v0.26.0
+
+新增交互式 Arch Linux AUR 支持（`paru`/`yay`/`pikaur`）、确定性导出/导入与无人值守部署、`chipacabra://` deep link、自定义软件源发现、定时跳过与带超时的有界并发检查、阻塞进程预检与 Windows 单次 UAC 升级、原生 macOS 通知、西班牙语界面与社区本地化管线，以及包管理器发布清单。
+
+### 亮点
+
+- **交互式 Arch Linux AUR 支持（#9）：** 通过已安装的 `paru`、`yay` 或 `pikaur` 在 System 分区与 `pacman` 并列检查 AUR 更新（显示来源、版本、VCS `devel` 标记、通过缓存 AUR RPC 分类 AUR/本地/未知外部包，并遵守 `IgnorePkg`/`IgnoreGroup`）。所选 AUR 包在仓库更新后合并为一次交互式调用（`<helper> -S ...`），提供单独的 **更新全部 AUR** 操作（`cpc upgrade --aur-all`）、桌面 GUI 内嵌 xterm.js PTY 终端（支持 Linux AppImage 主机环境隔离与早期输出缓冲），并严格拒绝 root 或无人值守运行。
+- **更快速可靠的检查与版本策略：** 独立提供方在有界确定性工作池中并发运行，配备按管理器锁与可选 `[timeouts]`。新增 `skip_until` 定时跳过（`cpc skip --until 7d`、GUI 7/30 天/永久选项）、`major_only` 策略、更新列表排序、GUI/TUI 检查器中的安装日期与来源证据、阻塞进程预检与关闭重试，以及 Windows 上机器范围 `cpc upgrade` 的单次 UAC 提权。
+- **自定义源、deep link 与 CLI 体验：** 在 `cpc doctor` 中发现 Homebrew 自定义 tap（`brew_tap`）、Scoop bucket（`scoop_bucket`）与本机 npm/pip/Cargo 注册表；升级 `cpc learn` 的 GUI 预览与撤销流程（`cpc unlearn`）；新增 `chipacabra://check`、`chipacabra://update/<provider>/<package>` 与 `cpc open`，以及 `cpc export`/`cpc import`、`cpc completions`/`cpc man`、共享过滤器、XDG `apps.toml` + `apps.d/`、`[network]`/`[mirrors]` 代理与无人值守名单和执行上下文。
+- **原生 macOS 通知、西班牙语界面与打包清单：** 打包的 `Chipacabra.app` 通过 `UNUserNotificationCenter`（及供 CLI/计划任务调用的 `--notify`）显示带 Chipacabra 图标的原生通知；GUI/TUI 字符串迁移至 `locales/` 下的 Weblate/Crowdin 兼容 JSON 目录，新增西班牙语（`es`）界面与 RTL 安全布局；发布附带确定性 WinGet/Homebrew/Scoop/AUR 清单（`chipacabra-packaging.tar.gz`）、`SIGNING.txt` 及条件化签名/公证钩子。
+
 ## Chipacabra v0.25.1
 
 防止 Chipacabra 通过 PATH 扫描运行或卸载自身，将 Windows 缓存和状态移出安装目录，并新增 Alpine WSL 的 `apk` 支持以及更清晰的未管理应用处理。
