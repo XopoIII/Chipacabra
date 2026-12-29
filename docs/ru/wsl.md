@@ -60,7 +60,7 @@ wsl.exe -d <distro> --exec env LC_ALL=C sh -c <script>
 | `cargo` | Читает `$CARGO_HOME/.crates2.json` или `.crates.toml`; установки из реестра сравниваются с `crates.io`. Git-источники попадают в инвентарь, но автоматически не проверяются. | `cargo install --force <crate>` (или `--git <url>` для git-источника). | `cargo uninstall <crate>`. |
 | `pip` | `python -m pip list --outdated --format=json` через глобальный базовый Python; виртуальные окружения пропускаются. | `python -m pip install --upgrade <пакет>`. | `python -m pip uninstall -y <пакет>`. |
 | `pipx` | `pipx list --json`; основной пакет каждого окружения сравнивается с версией на `pypi.org`. | `pipx upgrade <окружение>`. | `pipx uninstall <окружение>`. |
-| `gem` | `gem outdated`; установленные версии — из `gem list --local`. | `gem update --no-document <гем>`. | `gem uninstall -aIx <гем>`. |
+| `gem` | `gem outdated`; установленные версии — из `gem list --local`; default-гемы Ruby пропускаются. | `gem update --conservative --no-document <гем>`. | `gem uninstall -aIx <гем>`. |
 | `go` | `go version -m` для каждого бинарника в `GOBIN` и `GOPATH/bin`; последние версии — из `proxy.golang.org`. | `go install <путь пакета>@latest` по пути пакета из метаданных бинарника. | Удаляет установленный бинарник. |
 
 Обновления, заблокированные зависимостью Python из Debian (`RECORD file not found`),

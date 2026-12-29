@@ -58,7 +58,7 @@ wsl.exe -d <distro> --exec env LC_ALL=C sh -c <script>
 | `cargo` | Reads `$CARGO_HOME/.crates2.json` or `.crates.toml`; registry installs are compared with `crates.io`. Git sources are listed as installed but not checked automatically. | `cargo install --force <crate>` (or `--git <url>` for a git source). | `cargo uninstall <crate>`. |
 | `pip` | `python -m pip list --outdated --format=json` using a global base Python interpreter; virtual environments and packages installed by the distribution package manager under `/usr/lib` are skipped. | `python -m pip install --upgrade <distribution>`. | `python -m pip uninstall -y <distribution>`. |
 | `pipx` | `pipx list --json`; each main package is compared with its version on `pypi.org`. | `pipx upgrade <environment>`. | `pipx uninstall <environment>`. |
-| `gem` | `gem outdated`; installed versions come from `gem list --local`. | `gem update --no-document <gem>`. | `gem uninstall -aIx <gem>`. |
+| `gem` | `gem outdated`; installed versions come from `gem list --local`; default-only Ruby gems are skipped. | `gem update --conservative --no-document <gem>`. | `gem uninstall -aIx <gem>`. |
 | `go` | `go version -m` for every binary in `GOBIN` and `GOPATH/bin`; latest versions come from `proxy.golang.org`. | `go install <package path>@latest` using the package path recorded in the binary metadata. | Removes the installed binary. |
 
 Upgrades blocked by a Debian-managed Python dependency (`RECORD file not found`) are retried

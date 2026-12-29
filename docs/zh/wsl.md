@@ -40,7 +40,7 @@ wsl.exe -d <distro> --exec env LC_ALL=C sh -c <脚本>
 | `cargo` | 读取 `$CARGO_HOME/.crates2.json` 或 `.crates.toml`；注册表安装与 `crates.io` 比较。git 来源仅列入清单，不自动检查。 | `cargo install --force <crate>`（git 来源使用 `--git <url>`）。 | `cargo uninstall <crate>`。 |
 | `pip` | 通过全局基础 Python 解释器运行 `python -m pip list --outdated --format=json`；跳过虚拟环境。 | `python -m pip install --upgrade <包>`。 | `python -m pip uninstall -y <包>`。 |
 | `pipx` | `pipx list --json`；每个主包与 `pypi.org` 上的版本比较。 | `pipx upgrade <环境>`。 | `pipx uninstall <环境>`。 |
-| `gem` | `gem outdated`；已安装版本来自 `gem list --local`。 | `gem update --no-document <gem>`。 | `gem uninstall -aIx <gem>`。 |
+| `gem` | `gem outdated`；已安装版本来自 `gem list --local`；跳过 Ruby 默认 gem。 | `gem update --conservative --no-document <gem>`。 | `gem uninstall -aIx <gem>`。 |
 | `go` | 对 `GOBIN` 和 `GOPATH/bin` 中的每个二进制运行 `go version -m`；最新版本来自 `proxy.golang.org`。 | 使用二进制元数据记录的包路径运行 `go install <包路径>@latest`。 | 删除已安装的二进制文件。 |
 
 如果 Debian 管理的 Python 依赖导致升级失败（`RECORD file not found`），会使用

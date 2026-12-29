@@ -141,6 +141,20 @@ irm https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.ps1 |
 (macOS) или `CHIPACABRA_LAUNCH=gui|tui|none`; `CHIPACABRA_NO_LAUNCH=1` отключает
 вопрос. Чтобы сначала посмотреть скрипт, скачайте его в файл и запустите.
 
+Homebrew (настольное приложение macOS и CLI `cpc`):
+
+```sh
+brew install --cask chipacabra
+brew install cpc
+```
+
+Scoop (CLI `cpc` в Windows):
+
+```powershell
+scoop bucket add chipacabra https://github.com/XopoIII/scoop-bucket
+scoop install cpc
+```
+
 Готовые архивы также можно скачать вручную со страницы
 [релизов GitHub](https://github.com/Xopoiii/Chipacabra/releases):
 

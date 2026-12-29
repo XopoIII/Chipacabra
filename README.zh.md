@@ -100,6 +100,20 @@ irm https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.ps1 |
 `CHIPACABRA_LAUNCH=gui|tui|none`；`CHIPACABRA_NO_LAUNCH=1` 可跳过询问。若想先检查脚本，
 可先把它下载为文件再运行。
 
+Homebrew（macOS 桌面应用和 `cpc` CLI）：
+
+```sh
+brew install --cask chipacabra
+brew install cpc
+```
+
+Scoop（Windows `cpc` CLI）：
+
+```powershell
+scoop bucket add chipacabra https://github.com/XopoIII/scoop-bucket
+scoop install cpc
+```
+
 也可以从 [GitHub Releases](https://github.com/Xopoiii/Chipacabra/releases) 手动下载预编译归档：
 
 | 归档 | 平台 |

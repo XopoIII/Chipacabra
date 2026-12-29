@@ -147,6 +147,20 @@ change locations, set `CHIPACABRA_VERSION=vX.Y.Z`, `CHIPACABRA_INSTALL_DIR`,
 `CHIPACABRA_NO_LAUNCH=1` to skip the prompt. To inspect a script first, download it to a
 file and run it.
 
+Homebrew (macOS desktop app and `cpc` CLI):
+
+```sh
+brew install --cask chipacabra
+brew install cpc
+```
+
+Scoop (Windows `cpc` CLI):
+
+```powershell
+scoop bucket add chipacabra https://github.com/XopoIII/scoop-bucket
+scoop install cpc
+```
+
 Prebuilt archives can also be downloaded manually from
 [GitHub Releases](https://github.com/Xopoiii/Chipacabra/releases):
 
