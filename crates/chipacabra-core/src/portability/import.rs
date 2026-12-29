@@ -130,6 +130,9 @@ pub fn apply_import(profile: &mut Profile, plan: &ImportPlan) {
     if let Some(enabled) = plan.policy.auto_major_upgrades {
         profile.policy.auto_major_upgrades = Some(enabled);
     }
+    if let Some(enabled) = plan.policy.major_only {
+        profile.policy.major_only = Some(enabled);
+    }
     if let Some(enabled) = plan.policy.security_advisories {
         profile.policy.security_advisories = Some(enabled);
     }
@@ -224,6 +227,16 @@ fn merge_policy(plan: &mut ImportPlan, imported: Policy, local: &Policy) {
             Some(current) => {
                 plan.skipped
                     .push(policy_skip("policy.auto_major_upgrades", current, value));
+            }
+        }
+    }
+    if let Some(value) = imported.major_only {
+        match local.major_only {
+            None => plan.policy.major_only = Some(value),
+            Some(current) if current == value => {}
+            Some(current) => {
+                plan.skipped
+                    .push(policy_skip("policy.major_only", current, value));
             }
         }
     }

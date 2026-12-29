@@ -354,6 +354,7 @@ pub fn agent_status(timeout: Duration) -> ureq::Agent {
 
 /// Shared agent configuration.
 fn agent_config(timeout: Duration, status_as_error: bool) -> ureq::Agent {
+    let timeout = crate::timeouts::http_timeout(timeout);
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(timeout))
         .http_status_as_error(status_as_error)

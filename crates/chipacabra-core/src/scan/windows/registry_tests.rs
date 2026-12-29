@@ -75,6 +75,11 @@ fn selects_the_newer_reported_version() {
         .0
         .expect("version");
     assert_eq!(version.as_str(), "2.0");
+    // Equal semantic spellings keep the registry version deterministically.
+    let version = selected_version(Some("1.0"), Some("v1.0.0"))
+        .0
+        .expect("version");
+    assert_eq!(version.as_str(), "1.0");
     assert_eq!(selected_version(None, None).0, None);
 }
 

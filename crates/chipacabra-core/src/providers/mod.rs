@@ -118,7 +118,7 @@ pub(crate) fn update_for_package(
 }
 
 /// A source that can check for and install updates.
-pub trait Provider {
+pub trait Provider: Sync {
     /// Stable identifier used in profiles, for example `winget`.
     fn id(&self) -> &'static str;
 
@@ -188,8 +188,15 @@ pub enum ProviderError {
     #[error("provider backend is not available: {0}")]
     Unavailable(String),
     /// The provider command did not finish in time and was killed.
-    #[error("provider command timed out")]
-    Timeout,
+    #[error("command timed out after {timeout} (attempt {attempts}): {step}")]
+    Timeout {
+        /// Program and arguments of the hung step.
+        step: String,
+        /// Formatted timeout budget.
+        timeout: String,
+        /// Attempt count, including retries.
+        attempts: u32,
+    },
     /// The user stopped the operation and the provider command was killed.
     #[error("cancelled")]
     Cancelled,

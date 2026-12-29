@@ -428,6 +428,8 @@ mod tests {
                 silent_args: None,
                 sha256: None,
                 skip: Vec::new(),
+                skip_until: std::collections::BTreeMap::new(),
+                major_only: None,
                 auto: true,
                 assets: std::collections::BTreeMap::new(),
                 distro: None,

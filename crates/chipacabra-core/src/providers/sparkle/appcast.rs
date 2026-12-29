@@ -62,6 +62,9 @@ pub(super) fn compare_items(left: &AppcastItem, right: &AppcastItem) -> std::cmp
             AppVersion::parse(left.display_version())
                 .cmp(&AppVersion::parse(right.display_version()))
         })
+        .then_with(|| left.version.cmp(&right.version))
+        .then_with(|| left.display_version().cmp(right.display_version()))
+        .then_with(|| left.url.cmp(&right.url))
 }
 
 /// Whether an appcast item is newer than the installed application.

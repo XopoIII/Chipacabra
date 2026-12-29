@@ -301,7 +301,7 @@ pub(super) fn parse_profile_text<E: Fn(&str) -> Option<String> + ?Sized>(
     expand_value(&mut value, "", env)?;
     let profile: Profile = value.try_into()?;
     crate::network::Network::resolve(&profile.network)?;
-    Ok(profile)
+    profile.migrate()
 }
 
 /// Expands environment variables in every string value of a TOML tree.

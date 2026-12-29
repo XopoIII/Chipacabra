@@ -9,6 +9,7 @@ use crate::providers::ProviderError;
 /// Returns [`ProviderError`] when the provider has no uninstall command or it
 /// fails.
 pub fn uninstall_update(update: &AppUpdate) -> Result<(), ProviderError> {
+    let _guard = crate::providers::parallel::lock_provider(&update.provider);
     match update.provider.as_str() {
         "scoop" => crate::providers::scoop::uninstall(&update.package),
         "chocolatey" => crate::providers::chocolatey::uninstall(&update.package),

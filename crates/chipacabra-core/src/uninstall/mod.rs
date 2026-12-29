@@ -128,7 +128,7 @@ impl System for RealSystem {
         let output =
             crate::providers::process::run_command(program, args, timeout).map_err(|error| {
                 match error {
-                    ProviderError::Timeout => UninstallError::Timeout,
+                    ProviderError::Timeout { .. } => UninstallError::Timeout,
                     other => UninstallError::Unavailable(other.to_string()),
                 }
             })?;

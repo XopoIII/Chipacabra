@@ -394,6 +394,11 @@ pub fn evaluate_update(
         "no auto = true rule and no include-list match".clone_into(&mut decision.detail);
         return decision;
     };
+    if profile.filters_major_only(update) {
+        "major-only".clone_into(&mut decision.reason);
+        "withheld by a major-only update filter".clone_into(&mut decision.detail);
+        return decision;
+    }
     if !crate::policy::allows_auto(&profile.policy, update, hints, today_days) {
         "policy".clone_into(&mut decision.reason);
         "blocked by [policy] cooldown or major-version limits".clone_into(&mut decision.detail);

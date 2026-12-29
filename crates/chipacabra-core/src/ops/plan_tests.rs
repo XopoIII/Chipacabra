@@ -66,6 +66,7 @@ fn brew_cask_and_formula_plans_reflect_source() {
 fn github_plan_lists_direct_download_and_verification_chain() {
     let update = sample_update("github", "BurntSushi/ripgrep", None);
     let profile = Profile {
+        schema: crate::config::PROFILE_SCHEMA_VERSION,
         apps: vec![AppRule {
             name: "BurntSushi/ripgrep".to_owned(),
             provider: "github".to_owned(),
@@ -78,12 +79,15 @@ fn github_plan_lists_direct_download_and_verification_chain() {
             silent_args: None,
             sha256: Some("abc123".to_owned()),
             skip: Vec::new(),
+            skip_until: std::collections::BTreeMap::new(),
+            major_only: None,
             auto: false,
             assets: std::collections::BTreeMap::new(),
             distro: None,
         }],
         policy: Policy::default(),
         network: crate::network::NetworkConfig::default(),
+        timeouts: crate::timeouts::TimeoutConfig::default(),
     };
     let plan = upgrade_plan(&profile, &update);
     assert!(plan.command.is_none());

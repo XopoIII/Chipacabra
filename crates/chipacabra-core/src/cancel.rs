@@ -56,6 +56,11 @@ impl CancelToken {
     }
 }
 
+/// Captures the active scoped token, when this thread is inside [`scope`].
+pub fn capture() -> Option<CancelToken> {
+    SCOPED.with(|cell| cell.borrow().clone())
+}
+
 /// Runs `operation` with `token` as the active cancellation scope on this thread.
 ///
 /// While the scope is active, [`is_requested`] reports only this token. A

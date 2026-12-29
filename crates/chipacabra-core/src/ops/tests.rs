@@ -120,6 +120,7 @@ fn scanned(source: InstallSource, name: &str) -> InstalledApp {
 #[test]
 fn lists_managed_apps_without_updates_as_up_to_date() {
     let profile = Profile {
+        schema: crate::config::PROFILE_SCHEMA_VERSION,
         apps: vec![AppRule {
             name: "Tracked".to_owned(),
             provider: "github".to_owned(),
@@ -132,12 +133,15 @@ fn lists_managed_apps_without_updates_as_up_to_date() {
             silent_args: None,
             sha256: None,
             skip: Vec::new(),
+            skip_until: std::collections::BTreeMap::new(),
+            major_only: None,
             auto: false,
             assets: std::collections::BTreeMap::new(),
             distro: None,
         }],
         policy: crate::policy::Policy::default(),
         network: crate::network::NetworkConfig::default(),
+        timeouts: crate::timeouts::TimeoutConfig::default(),
     };
     let tracked = scanned(InstallSource::WindowsRegistry, "Tracked");
     let loose = scanned(InstallSource::WindowsRegistry, "Loose");
@@ -157,6 +161,7 @@ fn lists_managed_apps_without_updates_as_up_to_date() {
 #[test]
 fn reports_only_apps_no_provider_or_rule_covers() {
     let profile = Profile {
+        schema: crate::config::PROFILE_SCHEMA_VERSION,
         apps: vec![AppRule {
             name: "Tracked".to_owned(),
             provider: "github".to_owned(),
@@ -169,12 +174,15 @@ fn reports_only_apps_no_provider_or_rule_covers() {
             silent_args: None,
             sha256: None,
             skip: Vec::new(),
+            skip_until: std::collections::BTreeMap::new(),
+            major_only: None,
             auto: false,
             assets: std::collections::BTreeMap::new(),
             distro: None,
         }],
         policy: crate::policy::Policy::default(),
         network: crate::network::NetworkConfig::default(),
+        timeouts: crate::timeouts::TimeoutConfig::default(),
     };
     let apps = vec![
         scanned(InstallSource::WindowsRegistry, "Tracked"),
@@ -221,6 +229,7 @@ fn excludes_apps_already_offered_or_skipped_from_unmanaged() {
 #[test]
 fn learn_with_explicit_repo_preserves_other_fields() {
     let mut profile = Profile {
+        schema: crate::config::PROFILE_SCHEMA_VERSION,
         apps: vec![AppRule {
             name: "Krita".to_owned(),
             provider: "github".to_owned(),
@@ -233,12 +242,15 @@ fn learn_with_explicit_repo_preserves_other_fields() {
             silent_args: Some("/S".to_owned()),
             sha256: Some("abc".to_owned()),
             skip: vec!["2.0".to_owned()],
+            skip_until: std::collections::BTreeMap::new(),
+            major_only: None,
             auto: false,
             assets: std::collections::BTreeMap::new(),
             distro: None,
         }],
         policy: crate::policy::Policy::default(),
         network: crate::network::NetworkConfig::default(),
+        timeouts: crate::timeouts::TimeoutConfig::default(),
     };
     let result = learn_github(&mut profile, &[], "Krita", Some("KDE/krita"), None, None)
         .expect("explicit repo never searches");

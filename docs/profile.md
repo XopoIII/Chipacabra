@@ -15,6 +15,8 @@ A profile pulled from someone else's repository is executable input: treat it li
 ## Schema
 
 ```toml
+schema = 2
+
 [[apps]]
 name = "7-Zip"
 provider = "winget"
@@ -39,6 +41,7 @@ name = "Krita"
 provider = "winget"
 id = "KDE.Krita"
 skip = ["6.0.0"]
+skip_until = { "6.0.1" = "2026-01-15" }
 auto = true
 
 [[apps]]
@@ -63,13 +66,20 @@ sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 | `assets` | no | Per-platform overrides, for example `assets = { "macos-aarch64" = "macos-arm64", "windows-x86_64" = "win-x64.exe" }`. The lookup tries `os-arch`, then `os`, then legacy `asset`. |
 | `silent_args` | no | Arguments passed to the installer for a silent install; split with Windows quoting rules. For WSL archives this is the extraction directory (default `/usr/local`); on a Linux host archives extract into `silent_args` or `~/.local/opt/<name>`; for `.sh` assets these are the script arguments. |
 | `sha256` | no | Expected SHA-256 of the downloaded asset, hex or prefixed with `sha256:`. Required for Linux host and WSL installs unless GitHub publishes an asset digest. |
-| `skip` | no | Offered versions to skip until a different version is released; compared as versions (`v1.0` equals `1.0`). |
+| `skip` | no | Offered versions to skip permanently until a different version is released; compared as versions (`v1.0` equals `1.0`). |
+| `skip_until` | no | Offered versions to skip until a `YYYY-MM-DD` date as an inline table, for example `{ "6.0.1" = "2026-01-15" }`; the version is offered again on that date. Expired entries are ignored. |
+| `major_only` | no | Optional `true`/`false` override for the global `[policy] major_only` filter. When enabled only major-version updates are offered; withheld updates stay in the Skipped section and restoring one sets this rule to `false`. |
 | `auto` | no | `true` lets unattended runs (`cpc upgrade --auto`, `cpc auto --mode auto`) install this rule's updates. Default `false`. |
 | `distro` | no | WSL distribution the rule targets for GitHub Releases; absent means the host (Windows, macOS or Linux). |
 
 A rule is identified by `name` + `provider` + `distro`; saving the same combination
 replaces the rule. An example profile with comments is in
 [`configs/apps.example.toml`](../configs/apps.example.toml).
+
+Profiles are written with `schema = 2`. Legacy profiles without the field are treated as
+schema 1 and migrated on load; existing `pin` values and permanent `skip` lists are
+preserved. Unsupported newer schema versions and invalid `skip_until` dates are rejected
+with an explicit error.
 
 ## Discovery, drop-ins and variables
 
@@ -137,6 +147,32 @@ osv_api = "https://osv.example.com"               # OSV API base for advisory lo
   WSL2 ecosystem commands use their in-distribution configuration instead of the host
   `[network]` table.
 
+## Timeouts and retries
+
+Optional top-level `[timeouts]` overrides command/HTTP budgets and enables retries for
+timed-out read-only check commands. Like `[network]`, it is machine-local and is not
+synchronized.
+
+```toml
+[timeouts]
+check_seconds = 120      # read-only provider check command (default per provider)
+install_seconds = 900    # update/install command (default per provider)
+http_seconds = 60        # one HTTP request (default per client)
+retries = 1              # timed-out check retries, 0-3 (default 0)
+```
+
+- Values are seconds; `0` is rejected and values above 86400 are invalid.
+- `check_seconds` replaces the per-provider default timeout for read-only checks;
+  `install_seconds` replaces it for update/install commands; `http_seconds` applies to
+  every HTTP client built through the shared network agent.
+- `retries` applies only to read-only check timeouts, never to installs or other
+  mutating commands; each attempt gets the same timeout budget. A hung command is killed
+  together with its process tree and the error reports the command, budget and attempt
+  count.
+- Independent provider checks run through a bounded worker pool (at most four workers)
+  with deterministic result order; shared package managers are serialized by per-manager
+  locks. No background polling loops are started.
+
 ## Automatic update policy
 
 Optional top-level `[policy]` controls unattended `auto = true` installs only; manual
@@ -146,6 +182,7 @@ Optional top-level `[policy]` controls unattended `auto = true` installs only; m
 [policy]
 auto_cooldown_days = 7         # omit or 0 to disable
 auto_major_upgrades = false    # omit to keep legacy behaviour (major auto allowed)
+major_only = true              # only offer major-version updates (optional)
 security_advisories = true     # opt-in OSV advisory lookup
 ```
 
@@ -155,6 +192,10 @@ security_advisories = true     # opt-in OSV advisory lookup
   without introducing another, or a Sparkle critical update, bypasses the cooldown.
 - `auto_major_upgrades = false`: a newer major version is not installed automatically
   (manual installs still work). Unknown versions keep legacy behaviour.
+- `major_only = true`: only major-version updates are offered globally. Withheld updates
+  remain in the Skipped section and can be restored per rule with `major_only = false`;
+  updates whose installed or offered major version is unknown are withheld while the filter
+  is active. System updates ignore this filter.
 - Sparkle appcasts also contribute `minimumAutoupdateVersion` and phased-rollout delays
   for automatic runs; critical updates bypass the cooldown/rollout only.
 - Missing release dates are treated as legacy allowed, not as a guarantee.
@@ -177,10 +218,19 @@ security_advisories = true     # opt-in OSV advisory lookup
   distribution.
 - **`brew`**: pinned formulae and casks reported by `brew outdated --json=v2 --greedy`
   are skipped; casks are matched to scanned `.app` bundles by compact name.
-- **Any provider**: `skip` withholds the listed offered versions, matched by rule name
-  or package id; a newer version is offered again. `cpc skip <package>` and the GUI/TUI
-  skip actions append to this list, `cpc unskip <package>` clears it. During sync the
-  skip lists from both machines are unioned.
+- **Any provider**: `skip` withholds the listed offered versions permanently and
+  `skip_until` withholds a version only until its `YYYY-MM-DD` end date (exclusive, so it
+  is offered again on that date), matched by rule name or package id. `cpc skip <package>`
+  (with `--until YYYY-MM-DD`, `--until 7d`/`2w` or `--days N` for temporary skips), the
+  TUI skip action and the GUI skip dialog (permanent, 7 or 30 days) update these lists;
+  `cpc unskip <package>` clears them. During sync skip lists are unioned and timed skips
+  keep the later end date for the same version.
+- **Major-only filter**: `[policy] major_only = true` or rule `major_only = true`
+  withholds updates that do not bump the leading numeric major version; a rule value
+  overrides the global policy. These updates stay in the Skipped section and restoring
+  one sets `major_only = false` for that rule. `pin` rules and package-manager pins
+  (`brew pin`, `choco pin`, winget rules with `pin`) remain authoritative and are never
+  overridden by skip or filter actions.
 - **Unattended runs**: `auto = true` marks a rule as safe to install without asking in
   `cpc upgrade --auto` and `cpc auto --mode auto`. Any provider works (for provider-
   discovered updates, add a rule with the matching `name` or `id`); rules without
@@ -226,7 +276,9 @@ under `<cache>/chipacabra/profile-sync/`. Rules are identified by `name` + `prov
 `distro`; additions on both machines are combined, fields changed on only one side are kept, and
 deletions apply when the other side did not edit the rule. If both sides changed the
 same field differently, sync stops with a conflict list and leaves both files untouched.
-Skip lists from both sides are unioned; `auto` follows the usual one-sided merge.
+Skip lists from both sides are unioned, timed skips keep the later end date for the same
+version, `major_only` follows the usual one-sided merge (a real conflict is reported), and
+`auto` follows the usual one-sided merge.
 If the shared file does not exist yet, it is created from the local profile.
 
 ## `learn` and merging

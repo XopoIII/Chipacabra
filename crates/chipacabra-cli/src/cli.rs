@@ -45,10 +45,18 @@ pub(crate) enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Skips the offered version of an update until a newer one appears.
+    /// Skips the offered version of an update until a newer one appears,
+    /// optionally only until a date or for a number of days.
     Skip {
         /// Package id to skip, as printed by `check`.
         package: String,
+        /// Skip only until this date (`YYYY-MM-DD`, `Nd` or `Nw`);
+        /// the version is offered again on that date.
+        #[arg(long)]
+        until: Option<String>,
+        /// Skip for this many days (shorthand for `--until Nd`).
+        #[arg(long, conflicts_with = "until")]
+        days: Option<u32>,
     },
     /// Clears skipped versions for a package.
     Unskip {

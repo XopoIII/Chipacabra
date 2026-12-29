@@ -202,6 +202,7 @@ pub fn sync_with_backend_resolutions<B: GistBackend>(
     }
     let remote_local = Profile {
         network: crate::network::NetworkConfig::default(),
+        timeouts: crate::timeouts::TimeoutConfig::default(),
         ..local.clone()
     };
     let text = toml::to_string_pretty(&remote_local).map_err(ProfileError::Serialize)?;
@@ -233,6 +234,7 @@ fn sync_existing<B: GistBackend>(
     choices: &BTreeMap<RuleKey, ConflictSide>,
 ) -> Result<GistSyncReport, GistSyncError> {
     let local_network = local.network.clone();
+    let local_timeouts = local.timeouts;
     let mut last_error = String::from("remote changed concurrently");
     for _ in 0..MAX_SYNC_ATTEMPTS {
         let remote_text = match client.get_file(id) {
@@ -245,7 +247,7 @@ fn sync_existing<B: GistBackend>(
         let remote: Profile = if remote_text.trim().is_empty() {
             Profile::default()
         } else {
-            toml::from_str::<Profile>(&remote_text).map_err(ProfileError::from)?
+            Profile::from_toml_str(&remote_text)?
         };
         let base = Profile::load_or_default(&base_path_in(base_root, id))?;
         let merged = merge_profiles_with(&base, &local, &remote, choices).map_err(|conflicts| {
@@ -275,6 +277,7 @@ fn sync_existing<B: GistBackend>(
         }
         let local_merged = Profile {
             network: local_network.clone(),
+            timeouts: local_timeouts,
             ..merged.clone()
         };
         write_profile(local_path, &local_merged)?;

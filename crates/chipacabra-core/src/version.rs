@@ -51,10 +51,15 @@ impl AppVersion {
     /// string without alphanumeric characters simply has no segments.
     pub fn parse(raw: &str) -> Self {
         let raw = raw.trim();
-        let cleaned = raw
+        let without_prefix = raw
             .strip_prefix(['v', 'V'])
             .filter(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
             .unwrap_or(raw);
+        // Build metadata (`+build.20240501`, `+deb12u1`) is informational
+        // and does not change precedence, matching SemVer.
+        let cleaned = without_prefix
+            .split_once('+')
+            .map_or(without_prefix, |(core, _)| core);
         let mut parts = Vec::new();
         let mut segment = String::new();
         let mut digits: Option<bool> = None;
@@ -81,6 +86,23 @@ impl AppVersion {
     /// The version exactly as reported by its source.
     pub fn as_str(&self) -> &str {
         &self.raw
+    }
+
+    /// Leading numeric major component, when the version starts with one.
+    pub fn major(&self) -> Option<u64> {
+        match self.parts.first()? {
+            Part::Number(value) => Some(*value),
+            Part::Text(_) => None,
+        }
+    }
+
+    /// Orders two versions by precedence, then by their original text.
+    ///
+    /// Precedence alone treats `v1.0` and `1.0` as equal; callers that pick
+    /// one of several equivalent candidates need a deterministic tie-breaker.
+    #[must_use]
+    pub fn cmp_deterministic(&self, other: &Self) -> Ordering {
+        self.cmp(other).then_with(|| self.raw.cmp(&other.raw))
     }
 }
 
@@ -178,6 +200,47 @@ mod tests {
         assert!(cmp("10.1beta04 (build 6620)", "v10.0.3").is_gt());
         assert!(cmp("1.2.3-beta2", "1.2.3-beta10").is_lt());
         assert!(cmp("1.0.0-rc1", "1.0.0").is_lt());
+    }
+
+    #[test]
+    fn handles_vendor_suffixes_build_dates_and_build_metadata() {
+        // Distro revisions keep numeric ordering after the dash.
+        assert!(cmp("1.2.3-1ubuntu1", "1.2.3-2").is_lt());
+        assert!(cmp("1.2.3-1ubuntu2", "1.2.3-1ubuntu1").is_gt());
+        // A trailing vendor label behaves like a pre-release suffix, so the
+        // bare upstream version is not re-offered over it.
+        assert_eq!(
+            cmp("1.2.3-1ubuntu1", "1.2.3-1ubuntu1"),
+            std::cmp::Ordering::Equal
+        );
+        assert!(cmp("9.1-full_build", "9.1").is_lt());
+        // Date-based versions compare as numeric segments.
+        assert!(cmp("2024.05.12", "2024.05.13").is_lt());
+        assert!(cmp("2025.01.01", "2024.12.31").is_gt());
+        // SemVer build metadata never changes precedence.
+        assert_eq!(
+            AppVersion::parse("1.2.3+build.42"),
+            AppVersion::parse("1.2.3")
+        );
+        assert_eq!(
+            AppVersion::parse("1.2.3+deb12u1"),
+            AppVersion::parse("1.2.3")
+        );
+        assert_eq!(AppVersion::parse("1.2.3+20240501").major(), Some(1));
+    }
+
+    #[test]
+    fn major_and_deterministic_tie_break_ignore_equal_spellings() {
+        assert_eq!(AppVersion::parse("v2.3.4").major(), Some(2));
+        assert_eq!(AppVersion::parse("  V10.0 ").major(), Some(10));
+        assert_eq!(AppVersion::parse("beta").major(), None);
+        let prefixed = AppVersion::parse("v1.0");
+        let bare = AppVersion::parse("1.0");
+        assert_eq!(prefixed.cmp(&bare), std::cmp::Ordering::Equal);
+        assert_eq!(
+            prefixed.cmp_deterministic(&bare),
+            prefixed.raw.cmp(&bare.raw)
+        );
     }
 
     #[test]

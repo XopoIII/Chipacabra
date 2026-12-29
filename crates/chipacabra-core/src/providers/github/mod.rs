@@ -176,7 +176,9 @@ fn latest_release_for_prefix(releases: Vec<Release>, prefix: &str) -> Option<Rel
         .into_iter()
         .filter(|release| !release.prerelease && release.tag_name.starts_with(prefix))
         .max_by(|left, right| {
-            release_version(&left.tag_name).cmp(&release_version(&right.tag_name))
+            release_version(&left.tag_name)
+                .cmp_deterministic(&release_version(&right.tag_name))
+                .then_with(|| left.tag_name.cmp(&right.tag_name))
         })
 }
 
@@ -194,6 +196,8 @@ fn known_cli_rule(name: &str, repo: &str, tag_prefix: Option<&str>) -> AppRule {
         silent_args: None,
         sha256: None,
         skip: Vec::new(),
+        skip_until: BTreeMap::new(),
+        major_only: None,
         auto: false,
         assets: BTreeMap::new(),
         distro: None,

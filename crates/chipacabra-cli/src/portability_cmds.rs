@@ -145,6 +145,7 @@ fn print_import_json(applied: bool, plan: &ImportPlan) -> Result<()> {
 fn policy_change_count(plan: &ImportPlan) -> usize {
     usize::from(plan.policy.auto_cooldown_days.is_some())
         + usize::from(plan.policy.auto_major_upgrades.is_some())
+        + usize::from(plan.policy.major_only.is_some())
         + usize::from(plan.policy.security_advisories.is_some())
 }
 
@@ -179,6 +180,9 @@ fn print_import_plan(plan: &ImportPlan) {
         }
         if let Some(enabled) = plan.policy.auto_major_upgrades {
             println!("  auto_major_upgrades = {enabled}");
+        }
+        if let Some(enabled) = plan.policy.major_only {
+            println!("  major_only = {enabled}");
         }
         if let Some(enabled) = plan.policy.security_advisories {
             println!("  security_advisories = {enabled}");

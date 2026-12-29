@@ -1,11 +1,12 @@
 //! Three-way profile merge and rule-level conflict reporting.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
 use crate::config::{AppRule, Profile};
-use crate::version::AppVersion;
+
+mod helpers;
 
 /// Identity of one profile rule: name, provider and optional WSL distribution.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -166,9 +167,11 @@ pub fn merge_profiles_with(
     if conflicts.is_empty() {
         let policy = merge_policy(base.policy, local.policy, remote.policy, &mut conflicts)?;
         Ok(Profile {
+            schema: crate::config::PROFILE_SCHEMA_VERSION,
             apps: rules,
             policy,
             network: crate::network::NetworkConfig::default(),
+            timeouts: crate::timeouts::TimeoutConfig::default(),
         })
     } else {
         Err(conflicts)
@@ -223,6 +226,13 @@ fn merge_policy(
             base.auto_major_upgrades,
             local.auto_major_upgrades,
             remote.auto_major_upgrades,
+            &mut policy_conflicts,
+        ),
+        major_only: pick(
+            "major_only",
+            base.major_only,
+            local.major_only,
+            remote.major_only,
             &mut policy_conflicts,
         ),
         security_advisories: pick(
@@ -348,6 +358,8 @@ fn merge_rule(
     )
     .and_then(|value| crate::config::ExecutionContext::parse(&value));
     let skip = union_skip(base_rule, Some(local_rule), Some(remote_rule));
+    let skip_until = union_skip_until(base_rule, Some(local_rule), Some(remote_rule));
+    let major_only = merge_major_only(base_rule, local_rule, remote_rule, &label, conflicts);
     let auto = merge_auto(base_rule, local_rule, remote_rule, &label, conflicts);
     let assets = merge_assets(base_rule, local_rule, remote_rule, &label, conflicts);
     Some(AppRule {
@@ -366,106 +378,12 @@ fn merge_rule(
         silent_args,
         sha256,
         skip,
+        skip_until,
+        major_only,
         auto,
         assets,
         distro: key.distro.clone(),
     })
 }
 
-/// Three-way merge of per-platform asset overrides, key by key.
-fn merge_assets(
-    base: Option<&AppRule>,
-    local: &AppRule,
-    remote: &AppRule,
-    label: &str,
-    conflicts: &mut Vec<String>,
-) -> BTreeMap<String, String> {
-    let mut keys = BTreeSet::new();
-    for rule in [base, Some(local), Some(remote)].into_iter().flatten() {
-        keys.extend(rule.assets.keys().cloned());
-    }
-    let mut merged = BTreeMap::new();
-    for key in keys {
-        let base_value = base
-            .and_then(|rule| rule.assets.get(&key))
-            .map(String::as_str);
-        let local_value = local.assets.get(&key).map(String::as_str);
-        let remote_value = remote.assets.get(&key).map(String::as_str);
-        let value = if local_value == remote_value {
-            local_value
-        } else if local_value == base_value {
-            remote_value
-        } else if remote_value == base_value {
-            local_value
-        } else {
-            conflicts.push(format!(
-                "{label}: assets.{key} differs (local {local_value:?}, remote {remote_value:?})"
-            ));
-            local_value
-        };
-        if let Some(value) = value {
-            merged.insert(key, value.to_owned());
-        }
-    }
-    merged
-}
-
-/// Three-way merge of the `auto` flag; a real conflict is reported.
-fn merge_auto(
-    base: Option<&AppRule>,
-    local: &AppRule,
-    remote: &AppRule,
-    label: &str,
-    conflicts: &mut Vec<String>,
-) -> bool {
-    let base = base.is_some_and(|rule| rule.auto);
-    if local.auto == remote.auto {
-        local.auto
-    } else if local.auto == base {
-        remote.auto
-    } else if remote.auto == base {
-        local.auto
-    } else {
-        conflicts.push(format!("{label}: auto differs"));
-        local.auto
-    }
-}
-
-/// Unions skipped versions from all three sides without duplicates.
-fn union_skip(
-    base: Option<&AppRule>,
-    local: Option<&AppRule>,
-    remote: Option<&AppRule>,
-) -> Vec<String> {
-    let mut skip: Vec<String> = Vec::new();
-    for version in [base, local, remote]
-        .into_iter()
-        .flatten()
-        .flat_map(|rule| rule.skip.iter())
-    {
-        let parsed = AppVersion::parse(version);
-        if !skip
-            .iter()
-            .any(|existing| AppVersion::parse(existing) == parsed)
-        {
-            skip.push(version.clone());
-        }
-    }
-    skip
-}
-
-/// Indexes rules by their `(name, provider, distro)` identity.
-fn index(profile: &Profile) -> BTreeMap<RuleKey, AppRule> {
-    let mut map = BTreeMap::new();
-    for rule in &profile.apps {
-        map.insert(
-            RuleKey {
-                name: rule.name.clone(),
-                provider: rule.provider.clone(),
-                distro: rule.distro.clone(),
-            },
-            rule.clone(),
-        );
-    }
-    map
-}
+use helpers::{index, merge_assets, merge_auto, merge_major_only, union_skip, union_skip_until};

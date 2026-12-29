@@ -4,6 +4,8 @@
 # dotfiles) and edit it. apps.toml is git-ignored on purpose: it describes your
 # machines, not the project.
 
+schema = 2
+
 [[apps]]
 name = "7-Zip"
 provider = "winget"
@@ -30,11 +32,21 @@ id = "7zip.7zip"
 pin = "26.02"
 
 [[apps]]
-# Skip one offered version; a newer version is offered again.
+# Skip one offered version permanently; a newer version is offered again.
 name = "Krita"
 provider = "winget"
 id = "KDE.Krita"
 skip = ["6.0.0"]
+
+[[apps]]
+# Temporarily skip a version until a date (offered again on that date).
+# `major_only = true` (or `[policy] major_only = true`) offers only major
+# version updates and keeps minor updates in the Skipped section.
+name = "Example"
+provider = "winget"
+id = "Vendor.App"
+skip_until = { "1.2.3" = "2026-01-15" }
+major_only = false
 
 [[apps]]
 # Allow unattended runs (`cpc upgrade --auto`, `cpc auto --mode auto`) to install it.
@@ -63,8 +75,16 @@ asset = "linux-amd64.tar.gz"
 silent_args = "/usr/local"
 sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
+# Optional command/HTTP timeout overrides and retry policy (machine-local).
+# [timeouts]
+# check_seconds = 120
+# install_seconds = 900
+# http_seconds = 60
+# retries = 1
+
 # Optional policy for unattended `auto = true` installs (manual commands unaffected).
 # [policy]
 # auto_cooldown_days = 7
 # auto_major_upgrades = false
+# major_only = false
 # security_advisories = true

@@ -366,6 +366,12 @@ pub fn learn_github_with_network(
         skip: existing
             .as_ref()
             .map_or_else(Vec::new, |rule| rule.skip.clone()),
+        skip_until: existing
+            .as_ref()
+            .map_or_else(std::collections::BTreeMap::new, |rule| {
+                rule.skip_until.clone()
+            }),
+        major_only: existing.as_ref().and_then(|rule| rule.major_only),
         auto: existing.as_ref().is_some_and(|rule| rule.auto),
         assets,
         distro: None,

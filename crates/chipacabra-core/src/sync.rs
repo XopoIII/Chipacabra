@@ -81,10 +81,12 @@ fn sync_profiles_in(
     let report = report_for(&local, &merged, remote_created);
     let local_merged = Profile {
         network: local.network.clone(),
+        timeouts: local.timeouts,
         ..merged.clone()
     };
     let remote_merged = Profile {
         network: crate::network::NetworkConfig::default(),
+        timeouts: crate::timeouts::TimeoutConfig::default(),
         ..merged
     };
     write_profile(local_path, &local_merged)?;

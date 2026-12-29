@@ -440,10 +440,34 @@ describe("App (Obsidian Minimal)", () => {
     expect(invokeMap.close_blockers).toHaveBeenCalledWith({ key: "winget:ZedIndustries.Zed" });
     expect(host.textContent).not.toContain("zed.exe (pid 4242)");
 
-    // Skip remaining update
+    // Skip remaining update: cancel, backdrop and Escape keep the dialog open
+    // until a duration is chosen.
     click(host.querySelector('button[aria-label^="Skip typescript"]'));
     await flush();
-    expect(invokeMap.skip_update).toHaveBeenCalled();
+    expect(host.querySelector('.modal-backdrop[aria-label="Skip update"]')).toBeTruthy();
+    click(byText(host, ".modal-footer button", "Cancel"));
+    await flush();
+    expect(host.querySelector('.modal-backdrop[aria-label="Skip update"]')).toBeNull();
+    click(host.querySelector('button[aria-label^="Skip typescript"]'));
+    await flush();
+    click(host.querySelector('.modal-backdrop[aria-label="Skip update"]'));
+    await flush();
+    expect(host.querySelector('.modal-backdrop[aria-label="Skip update"]')).toBeNull();
+    click(host.querySelector('button[aria-label^="Skip typescript"]'));
+    await flush();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await flush();
+    expect(host.querySelector('.modal-backdrop[aria-label="Skip update"]')).toBeNull();
+    click(host.querySelector('button[aria-label^="Skip typescript"]'));
+    await flush();
+    expect(host.textContent).toContain("Skip typescript 5.9.1");
+    click(byText(host, ".skip-choice-list button", "Skip for 7 days"));
+    await flush();
+    expect(invokeMap.skip_update).toHaveBeenCalledWith({
+      profilePath: null,
+      key: "npm:typescript@v22.0.0",
+      days: 7,
+    });
 
     // Open Skipped group, focus skipped item, restore it
     click(byText(host, ".group-toggle", "Skipped updates"));
@@ -1438,6 +1462,8 @@ describe("App (Obsidian Minimal)", () => {
     // Skip error
     click(host.querySelector('button[aria-label^="Skip Zed"]'));
     await flush();
+    click(byText(host, ".skip-choice-list button", "Skip this version"));
+    await flush();
 
     // Restore error
     click(byText(host, ".group-toggle", "Skipped updates"));
@@ -2169,6 +2195,8 @@ describe("App (Obsidian Minimal)", () => {
     await flush();
     click(byText(host, ".inspector button", "Skip"));
     await flush();
+    click(byText(host, ".skip-choice-list button", "Skip this version"));
+    await flush();
 
     // Apps tab: provider filter + Up to date Reveal + Unmanaged search failure (both rejected)
     click(byText(host, "button.nav-item", "Apps"));
@@ -2281,6 +2309,8 @@ describe("App (Obsidian Minimal)", () => {
     await flush();
     // Skip the single npm update -> clears providerFilter in removeUpdates
     click(host.querySelector('button[aria-label^="Skip typescript"]'));
+    await flush();
+    click(byText(host, ".skip-choice-list button", "Skip this version"));
     await flush();
 
     // Filter to winget then refresh with empty updates -> clears providerFilter in runCheck

@@ -164,11 +164,215 @@ fn records_installed_and_offered_version_sources() {
 }
 
 #[test]
-fn version_edge_fixtures_cover_prefix_and_vendor_suffixes() {
+fn version_edge_fixtures_cover_prefix_vendor_and_build_dates() {
     assert!(AppVersion::parse("1.9") < AppVersion::parse("v2.0"));
     assert_eq!(AppVersion::parse("v2.0"), AppVersion::parse("2.0"));
     // A vendor-suffixed installed version sorts before the bare offered
     // version, which is why winget rule checks prefer `winget list` evidence.
     assert!(AppVersion::parse("9.1-full_build") < AppVersion::parse("9.1"));
     assert_eq!(AppVersion::parse("9.1"), AppVersion::parse("9.1.0"));
+    // Debian-style vendor revisions and distro build metadata.
+    assert!(AppVersion::parse("1.2.3-1ubuntu1") < AppVersion::parse("1.2.3-2"));
+    assert_eq!(
+        AppVersion::parse("1.2.3+deb12u1"),
+        AppVersion::parse("1.2.3")
+    );
+    assert!(AppVersion::parse("2024.05.12") < AppVersion::parse("2024.05.13"));
+}
+
+#[test]
+fn major_only_filter_withholds_non_major_and_keeps_major_updates() {
+    let minor = app(
+        "macos-app:/applications/minor.app",
+        "Minor",
+        "1.9",
+        VersionSource::Bundle,
+    );
+    let major = app(
+        "macos-app:/applications/major.app",
+        "Major",
+        "1.0",
+        VersionSource::Bundle,
+    );
+    let mut profile = Profile::default();
+    profile.policy.major_only = Some(true);
+    let mut report = CheckReport {
+        updates: vec![
+            update(&minor, "sparkle", "1.9.5"),
+            update(&major, "sparkle", "2.0"),
+        ],
+        ..CheckReport::default()
+    };
+    combine_report(&profile, &BTreeSet::new(), &mut report);
+    assert_eq!(report.updates.len(), 1);
+    assert_eq!(report.updates[0].app.name, "Major");
+    assert_eq!(report.skipped.len(), 1);
+    assert_eq!(report.skipped[0].app.name, "Minor");
+}
+
+#[test]
+fn multiple_installed_versions_pick_the_newest_offer_deterministically() {
+    let app = app(
+        "macos-app:/applications/example.app",
+        "Example",
+        "1.0",
+        VersionSource::Bundle,
+    );
+    let mut first = update(&app, "sparkle", "1.5");
+    let mut second = update(&app, "sparkle", "2.0");
+    first.package = "example.package".to_owned();
+    second.package = "example.package".to_owned();
+    let forward = normalized(vec![first.clone(), second.clone()]);
+    let reverse = normalized(vec![second, first]);
+    assert_eq!(forward, reverse);
+    assert_eq!(forward.len(), 1);
+    // Both inputs retain the higher offered version.
+    let mut report = CheckReport {
+        updates: vec![
+            update(&app, "sparkle", "1.5"),
+            update(&app, "sparkle", "2.0"),
+        ],
+        ..CheckReport::default()
+    };
+    combine_report(&Profile::default(), &BTreeSet::new(), &mut report);
+    assert_eq!(report.updates[0].available, "2.0");
+}
+
+struct SlowProvider {
+    manager: &'static str,
+    tag: &'static str,
+    delay_ms: u64,
+    state: std::sync::Arc<ProviderConcurrency>,
+}
+
+#[derive(Default)]
+struct ProviderConcurrency {
+    active: std::sync::atomic::AtomicUsize,
+    peak: std::sync::atomic::AtomicUsize,
+}
+
+impl crate::providers::Provider for SlowProvider {
+    fn id(&self) -> &'static str {
+        self.manager
+    }
+
+    fn check(&self, _apps: &[InstalledApp]) -> crate::providers::ProviderCheck {
+        use std::sync::atomic::Ordering;
+        let current = self.state.active.fetch_add(1, Ordering::SeqCst) + 1;
+        self.state.peak.fetch_max(current, Ordering::SeqCst);
+        std::thread::sleep(std::time::Duration::from_millis(self.delay_ms));
+        self.state.active.fetch_sub(1, Ordering::SeqCst);
+        let app = app(self.tag, self.tag, "1.0", VersionSource::Bundle);
+        let mut item = update(&app, self.manager, "2.0");
+        item.package = self.tag.to_owned();
+        crate::providers::ProviderCheck {
+            updates: vec![item],
+            ..crate::providers::ProviderCheck::default()
+        }
+    }
+}
+
+#[test]
+fn parallel_check_stage_runner_preserves_order_and_bounds_parallelism() {
+    let state = std::sync::Arc::new(ProviderConcurrency::default());
+    let first = SlowProvider {
+        manager: "order-a",
+        tag: "first",
+        delay_ms: 90,
+        state: std::sync::Arc::clone(&state),
+    };
+    let second = SlowProvider {
+        manager: "order-b",
+        tag: "second",
+        delay_ms: 10,
+        state: std::sync::Arc::clone(&state),
+    };
+    let third = SlowProvider {
+        manager: "order-c",
+        tag: "third",
+        delay_ms: 50,
+        state: std::sync::Arc::clone(&state),
+    };
+    let tasks = [
+        crate::ops::StageTask {
+            label: "first stage",
+            provider: &first,
+        },
+        crate::ops::StageTask {
+            label: "second stage",
+            provider: &second,
+        },
+        crate::ops::StageTask {
+            label: "third stage",
+            provider: &third,
+        },
+    ];
+    let mut labels = Vec::new();
+    let mut progress = |label: &str, percent: u8| labels.push((label.to_owned(), percent));
+    let mut runner = crate::ops::StageRunner {
+        progress: &mut progress,
+        step: 0,
+        provider_count: 3,
+    };
+    let mut report = CheckReport::default();
+    runner.check_parallel(&tasks, &[], &mut report);
+    assert_eq!(
+        report
+            .updates
+            .iter()
+            .map(|item| item.package.as_str())
+            .collect::<Vec<_>>(),
+        vec!["first", "second", "third"]
+    );
+    assert_eq!(
+        labels
+            .iter()
+            .map(|(label, _)| label.as_str())
+            .collect::<Vec<_>>(),
+        vec!["first stage", "second stage", "third stage"]
+    );
+    assert!(state.peak.load(std::sync::atomic::Ordering::SeqCst) >= 2);
+    assert!(
+        state.peak.load(std::sync::atomic::Ordering::SeqCst)
+            <= crate::providers::parallel::MAX_WORKERS
+    );
+}
+
+#[test]
+fn parallel_check_stage_runner_serializes_shared_managers() {
+    let state = std::sync::Arc::new(ProviderConcurrency::default());
+    let first = SlowProvider {
+        manager: "winget",
+        tag: "one",
+        delay_ms: 80,
+        state: std::sync::Arc::clone(&state),
+    };
+    let second = SlowProvider {
+        manager: "msstore",
+        tag: "two",
+        delay_ms: 80,
+        state: std::sync::Arc::clone(&state),
+    };
+    let tasks = [
+        crate::ops::StageTask {
+            label: "one",
+            provider: &first,
+        },
+        crate::ops::StageTask {
+            label: "two",
+            provider: &second,
+        },
+    ];
+    let mut progress = |_: &str, _: u8| {};
+    let mut runner = crate::ops::StageRunner {
+        progress: &mut progress,
+        step: 0,
+        provider_count: 2,
+    };
+    let started = std::time::Instant::now();
+    let mut report = CheckReport::default();
+    runner.check_parallel(&tasks, &[], &mut report);
+    assert_eq!(report.updates.len(), 2);
+    assert_eq!(state.peak.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert!(started.elapsed() >= std::time::Duration::from_millis(140));
 }

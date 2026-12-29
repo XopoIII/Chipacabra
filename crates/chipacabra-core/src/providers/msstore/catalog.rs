@@ -292,7 +292,7 @@ pub(super) fn select_package<'a>(
         .strip_prefix("windows-appx:")
         .map(str::to_ascii_lowercase);
     let installed_version = app.version.as_ref();
-    let installed_major = installed_version.and_then(|version| version_major(version.as_str()));
+    let installed_major = installed_version.and_then(AppVersion::major);
 
     let compatible: Vec<&StorePackage> = product
         .packages
@@ -312,7 +312,8 @@ pub(super) fn select_package<'a>(
         .iter()
         .copied()
         .filter(|package| {
-            installed_major.is_some() && version_major(&package.version) == installed_major
+            installed_major.is_some()
+                && AppVersion::parse(&package.version).major() == installed_major
         })
         .collect();
     let candidates = if same_major.is_empty() {
@@ -322,19 +323,10 @@ pub(super) fn select_package<'a>(
     };
     candidates.into_iter().max_by(|left, right| {
         AppVersion::parse(&left.version)
-            .cmp(&AppVersion::parse(&right.version))
+            .cmp_deterministic(&AppVersion::parse(&right.version))
             .then_with(|| arch_rank(&right.arch).cmp(&arch_rank(&left.arch)))
+            .then_with(|| left.family.cmp(&right.family))
     })
-}
-
-/// Numeric first segment of a version string.
-fn version_major(version: &str) -> Option<&str> {
-    version
-        .trim()
-        .trim_start_matches(['v', 'V'])
-        .split('.')
-        .next()
-        .filter(|major| !major.is_empty())
 }
 
 /// Whether a package architecture can run on this machine.
@@ -458,6 +450,32 @@ mod tests {
         );
         let selected = select_package(&product, &installed).expect("package selected");
         assert_eq!(selected.family, "Vendor.App_abc123");
+    }
+
+    #[test]
+    fn picks_equal_store_versions_deterministically() {
+        let mut product = parse_product(PRODUCT)
+            .expect("json parses")
+            .expect("product exists");
+        product.packages.push(StorePackage {
+            family: "Vendor.App_abc123".to_owned(),
+            version: "1.54.399.0".to_owned(),
+            arch: "neutral".to_owned(),
+            release_notes: None,
+            release_date: None,
+        });
+        let installed = app(
+            "windows-appx:vendor.app_abc123",
+            "1.51.331.0",
+            InstallSource::AppxPackage,
+        );
+        let first = select_package(&product, &installed).expect("package selected");
+        let first_version = first.version.clone();
+        let first_arch = first.arch.clone();
+        product.packages.reverse();
+        let second = select_package(&product, &installed).expect("package selected");
+        assert_eq!(first_version, second.version);
+        assert_eq!(first_arch, second.arch);
     }
 
     #[test]

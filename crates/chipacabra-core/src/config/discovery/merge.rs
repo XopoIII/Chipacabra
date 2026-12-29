@@ -7,6 +7,10 @@ use super::super::{AppRule, Profile};
 use super::MergeConflict;
 
 /// Merges one profile file into the accumulated profile, recording conflicts.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one place lists every merged top-level field and its source"
+)]
 pub(super) fn merge_profile(
     target: &mut Profile,
     incoming: Profile,
@@ -45,6 +49,14 @@ pub(super) fn merge_profile(
         "policy.auto_major_upgrades",
         &mut target.policy.auto_major_upgrades,
         policy.auto_major_upgrades,
+        source,
+        field_sources,
+        conflicts,
+    );
+    merge_field(
+        "policy.major_only",
+        &mut target.policy.major_only,
+        policy.major_only,
         source,
         field_sources,
         conflicts,
@@ -110,6 +122,39 @@ pub(super) fn merge_profile(
         "network.osv_api",
         &mut target.network.osv_api,
         network.osv_api,
+        source,
+        field_sources,
+        conflicts,
+    );
+    let timeouts = incoming.timeouts;
+    merge_field(
+        "timeouts.check_seconds",
+        &mut target.timeouts.check_seconds,
+        timeouts.check_seconds,
+        source,
+        field_sources,
+        conflicts,
+    );
+    merge_field(
+        "timeouts.install_seconds",
+        &mut target.timeouts.install_seconds,
+        timeouts.install_seconds,
+        source,
+        field_sources,
+        conflicts,
+    );
+    merge_field(
+        "timeouts.http_seconds",
+        &mut target.timeouts.http_seconds,
+        timeouts.http_seconds,
+        source,
+        field_sources,
+        conflicts,
+    );
+    merge_field(
+        "timeouts.retries",
+        &mut target.timeouts.retries,
+        timeouts.retries,
         source,
         field_sources,
         conflicts,

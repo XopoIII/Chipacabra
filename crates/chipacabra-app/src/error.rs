@@ -71,7 +71,7 @@ impl AppError {
 fn provider_code(error: &ProviderError) -> &'static str {
     match error {
         ProviderError::Unavailable(_) => "provider.unavailable",
-        ProviderError::Timeout => "provider.timeout",
+        ProviderError::Timeout { .. } => "provider.timeout",
         ProviderError::Cancelled => "cancelled",
         ProviderError::CommandFailed { .. } => "provider.commandFailed",
         ProviderError::ChecksumMismatch { .. } => "provider.checksumMismatch",

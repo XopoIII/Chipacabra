@@ -62,6 +62,7 @@ fn sample_apps() -> Vec<InstalledApp> {
 
 fn sample_profile() -> Profile {
     Profile {
+        schema: crate::config::PROFILE_SCHEMA_VERSION,
         apps: vec![
             empty_rule("Zed", "github", "zed-industries/zed", None),
             empty_rule("7-Zip", "winget", "7zip.7zip", None),
@@ -69,12 +70,14 @@ fn sample_profile() -> Profile {
         policy: Policy {
             auto_cooldown_days: Some(7),
             auto_major_upgrades: Some(false),
+            major_only: None,
             security_advisories: None,
         },
         network: crate::network::NetworkConfig {
             github_api: Some("https://ghe.example/api/v3".to_owned()),
             ..crate::network::NetworkConfig::default()
         },
+        timeouts: crate::timeouts::TimeoutConfig::default(),
     }
 }
 
@@ -159,6 +162,7 @@ fn json_round_trip_restores_rules_and_policy_without_overwriting_locals() {
         policy: Policy {
             auto_cooldown_days: Some(7),
             auto_major_upgrades: Some(false),
+            major_only: None,
             security_advisories: None,
         },
         ..Profile::default()

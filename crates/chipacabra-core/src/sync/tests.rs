@@ -14,6 +14,8 @@ fn rule(name: &str, provider: &str, id: &str) -> AppRule {
         silent_args: None,
         sha256: None,
         skip: Vec::new(),
+        skip_until: std::collections::BTreeMap::new(),
+        major_only: None,
         auto: false,
         assets: std::collections::BTreeMap::new(),
         distro: None,
@@ -104,6 +106,53 @@ fn unions_skipped_versions_without_duplicates() {
     assert_eq!(
         merged.apps[0].skip,
         vec!["1.0".to_owned(), "2.0".to_owned()]
+    );
+}
+
+#[test]
+fn unions_timed_skips_and_merges_major_only_with_conflicts() {
+    let mut local = rule("Krita", "github", "KDE/krita");
+    local
+        .skip_until
+        .insert("1.0".to_owned(), "2026-01-10".to_owned());
+    local.major_only = Some(true);
+    let mut remote = rule("Krita", "github", "KDE/krita");
+    remote
+        .skip_until
+        .insert("v1.0".to_owned(), "2026-02-01".to_owned());
+    remote
+        .skip_until
+        .insert("2.0".to_owned(), "2026-01-05".to_owned());
+    let merged = merge_profiles(
+        &profile(vec![]),
+        &profile(vec![local]),
+        &profile(vec![remote]),
+    )
+    .expect("no conflicts");
+    assert_eq!(
+        merged.apps[0].skip_until.get("1.0").map(String::as_str),
+        Some("2026-02-01")
+    );
+    assert_eq!(
+        merged.apps[0].skip_until.get("2.0").map(String::as_str),
+        Some("2026-01-05")
+    );
+    assert_eq!(merged.apps[0].major_only, Some(true));
+
+    let mut left = rule("Krita", "github", "KDE/krita");
+    left.major_only = Some(true);
+    let mut right = rule("Krita", "github", "KDE/krita");
+    right.major_only = Some(false);
+    let conflicts = merge_profiles(
+        &profile(vec![]),
+        &profile(vec![left]),
+        &profile(vec![right]),
+    )
+    .expect_err("major_only conflict");
+    assert!(
+        conflicts
+            .iter()
+            .any(|line| line.contains("major_only differs"))
     );
 }
 
@@ -212,6 +261,8 @@ fn keeps_network_config_machine_local_during_sync() {
     let remote_path = root.join("remote.toml");
     let mut local = profile(vec![rule("Local", "github", "Owner/local")]);
     local.network.npm_registry = Some("https://registry.example.com".to_owned());
+    local.timeouts.retries = Some(2);
+    local.timeouts.check_seconds = Some(45);
     let remote = profile(vec![rule("Remote", "github", "Owner/remote")]);
     local.save(&local_path).expect("local saves");
     remote.save(&remote_path).expect("remote saves");
@@ -223,10 +274,16 @@ fn keeps_network_config_machine_local_during_sync() {
         local_loaded.network.npm_registry.as_deref(),
         Some("https://registry.example.com")
     );
+    assert_eq!(local_loaded.timeouts.retries, Some(2));
+    assert_eq!(local_loaded.timeouts.check_seconds, Some(45));
     let remote_loaded = Profile::load(&remote_path).expect("remote reloads");
     assert!(
         remote_loaded.network.is_default(),
         "shared profile must not carry machine-local network settings"
+    );
+    assert!(
+        remote_loaded.timeouts.is_default(),
+        "shared profile must not carry machine-local timeout settings"
     );
     assert_eq!(local_loaded.apps.len(), 2);
     let _ = std::fs::remove_dir_all(root);

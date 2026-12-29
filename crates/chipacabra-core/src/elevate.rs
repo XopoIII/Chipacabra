@@ -69,7 +69,7 @@ fn run_script_windows(script: &str, timeout: Duration) -> Result<String, String>
         timeout,
     )
     .map_err(|error| match error {
-        crate::providers::ProviderError::Timeout => "elevated helper timed out".to_owned(),
+        crate::providers::ProviderError::Timeout { .. } => "elevated helper timed out".to_owned(),
         other => format!("cannot start elevated helper: {other}"),
     })?;
     let parsed = std::fs::read_to_string(&result_path)
@@ -148,7 +148,7 @@ pub fn run_program_elevated(
             timeout,
         )
         .map_err(|error| match error {
-            crate::providers::ProviderError::Timeout => ElevateError::Timeout,
+            crate::providers::ProviderError::Timeout { .. } => ElevateError::Timeout,
             other => ElevateError::Failed(format!("cannot start elevated helper: {other}")),
         })?;
         if output.status.code() == Some(1223) {

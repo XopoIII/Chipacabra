@@ -2818,6 +2818,11 @@ select:focus-visible {
   flex-shrink: 0;
 }
 
+.skip-choice-list {
+  display: grid;
+  gap: 8px;
+}
+
 .modal-footer-spacer {
   margin-right: auto;
 }

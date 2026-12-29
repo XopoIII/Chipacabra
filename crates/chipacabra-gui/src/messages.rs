@@ -38,7 +38,14 @@ pub(crate) fn provider_error_message(error: &ProviderError) -> TextMessage {
         ProviderError::Unavailable(detail) => {
             TextMessage::new("provider.error.unavailable", fallback).with_param("detail", detail)
         }
-        ProviderError::Timeout => TextMessage::new("provider.error.timeout", fallback),
+        ProviderError::Timeout {
+            step,
+            timeout,
+            attempts,
+        } => TextMessage::new("provider.error.timeout", fallback)
+            .with_param("step", step)
+            .with_param("timeout", timeout)
+            .with_param("attempts", attempts.to_string()),
         ProviderError::Cancelled => TextMessage::new("provider.error.cancelled", fallback),
         ProviderError::CommandFailed {
             program,

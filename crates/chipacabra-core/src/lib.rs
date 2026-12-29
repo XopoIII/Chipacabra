@@ -49,6 +49,7 @@ pub mod storage;
 pub mod sync;
 pub(crate) mod system;
 pub mod text;
+pub mod timeouts;
 pub mod trust;
 pub mod unattended;
 pub mod uninstall;

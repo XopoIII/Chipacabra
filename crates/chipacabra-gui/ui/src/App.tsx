@@ -134,6 +134,7 @@ import {
 } from "./components/Dialogs";
 import { Inspector, type ResolvedInspector } from "./components/Inspector";
 import { Sidebar } from "./components/Sidebar";
+import { SkipDialog } from "./components/SkipDialog";
 import { Toolbar } from "./components/Toolbar";
 import { UpdatesView } from "./components/UpdatesView";
 
@@ -226,6 +227,7 @@ function App() {
   );
 
   const [skippingKey, setSkippingKey] = createSignal<string | null>(null);
+  const [skipDialogTarget, setSkipDialogTarget] = createSignal<UpdateView | null>(null);
   const [restoringKey, setRestoringKey] = createSignal<string | null>(null);
   const [confirmLeftover, setConfirmLeftover] = createSignal<string | null>(null);
   const [aurConfirm, setAurConfirm] = createSignal<
@@ -1135,12 +1137,18 @@ function App() {
 
   let installInFlight = false;
 
-  async function skipUpdate(update: UpdateView) {
+  function requestSkip(update: UpdateView) {
+    if (isSystemUpdate(update) || busy()) return;
+    setSkipDialogTarget(update);
+  }
+
+  async function skipUpdate(update: UpdateView, days: number | null = null) {
     if (isSystemUpdate(update)) return;
     const key = keyOf(update);
+    setSkipDialogTarget(null);
     setSkippingKey(key);
     try {
-      await invoke("skip_update", { profilePath: null, key });
+      await invoke("skip_update", { profilePath: null, key, days });
       removeUpdates((candidate) => keyOf(candidate) === key);
       setSkipped((previous) => [
         ...previous.filter((candidate) => keyOf(candidate) !== key),
@@ -1154,13 +1162,21 @@ function App() {
       pushActivity({
         name: update.name,
         ok: true,
-        detail: uiMessage("activity.skippedDetail", {
-          version: displayVersion(update.available),
-        }),
-        tooltip: uiMessage("activity.skippedTooltip", {
-          name: update.name,
-          available: update.available,
-        }),
+        detail: uiMessage(
+          days === null ? "activity.skippedDetail" : "activity.skippedTimedDetail",
+          {
+            version: displayVersion(update.available),
+            count: days === null ? "" : String(days),
+          },
+        ),
+        tooltip: uiMessage(
+          days === null ? "activity.skippedTooltip" : "activity.skippedTimedTooltip",
+          {
+            name: update.name,
+            available: update.available,
+            count: days === null ? "" : String(days),
+          },
+        ),
       });
     } catch (error) {
       const message = String(error);
@@ -2384,6 +2400,10 @@ function App() {
       if (event.key === "Escape") closeAurConfirm();
       return;
     }
+    if (skipDialogTarget()) {
+      if (event.key === "Escape" && skippingKey() === null) setSkipDialogTarget(null);
+      return;
+    }
 
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
@@ -3010,7 +3030,7 @@ function App() {
               onFocusUpdate={(update) => focusInspector({ kind: "update", key: keyOf(update) })}
               onFocusSkipped={(update) => focusInspector({ kind: "skipped", key: keyOf(update) })}
               onQuickUpdate={(update) => void installKeys([keyOf(update)])}
-              onSkip={(update) => void skipUpdate(update)}
+              onSkip={requestSkip}
               onRestoreSkipped={(update) => void restoreSkipped(update)}
             />
           </Show>
@@ -3270,7 +3290,7 @@ function App() {
         leftoverBytes={leftoverTotal()}
         providers={updateProviders()}
         onInstallOne={(update) => void installKeys([keyOf(update)])}
-        onSkip={(update) => void skipUpdate(update)}
+        onSkip={requestSkip}
         onRestoreSkipped={(update) => void restoreSkipped(update)}
         onUninstallKey={(key, name) => void openUninstallPlan(key, name)}
         onFindSource={(name) => void openSourceDialog(name)}
@@ -3419,6 +3439,15 @@ function App() {
         onToggleAll={toggleAllBatchPlanItems}
         onConfirm={() => void confirmBatchUninstall()}
         onClose={closeBatchUninstall}
+      />
+
+      <SkipDialog
+        update={skipDialogTarget()}
+        busy={skippingKey() !== null || busy()}
+        onConfirm={(update, days) => void skipUpdate(update, days)}
+        onClose={() => {
+          if (skippingKey() === null) setSkipDialogTarget(null);
+        }}
       />
 
       <AurConfirmDialog

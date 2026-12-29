@@ -264,8 +264,37 @@ fn print_security_info(info: &chipacabra_core::osv::SecurityInfo) {
     }
 }
 
+/// Parses `--until` as an absolute date or a relative `Nd`/`Nw` duration.
+pub(crate) fn parse_skip_until(input: &str, today_days: i64) -> Result<String> {
+    use chipacabra_core::policy::{format_date_days, parse_date_days};
+    let trimmed = input.trim();
+    if parse_date_days(trimmed).is_some() {
+        return Ok(trimmed.to_owned());
+    }
+    let (digits, unit) = match trimmed.chars().last() {
+        Some('d' | 'D') => (&trimmed[..trimmed.len() - 1], 1_i64),
+        Some('w' | 'W') => (&trimmed[..trimmed.len() - 1], 7_i64),
+        _ => {
+            bail!("invalid --until value {input:?}: expected YYYY-MM-DD, Nd or Nw");
+        }
+    };
+    let amount: u32 = digits.parse().map_err(|_| {
+        anyhow::anyhow!("invalid --until value {input:?}: expected YYYY-MM-DD, Nd or Nw")
+    })?;
+    if amount == 0 {
+        bail!("--until duration must be at least one day");
+    }
+    let until = today_days.saturating_add(i64::from(amount).saturating_mul(unit));
+    Ok(format_date_days(until))
+}
+
 /// Skips the offered version of one update in the local profile.
-pub(crate) fn skip(profile_path: &Path, package: &str) -> Result<()> {
+pub(crate) fn skip(
+    profile_path: &Path,
+    package: &str,
+    until: Option<&str>,
+    days: Option<u32>,
+) -> Result<()> {
     let context = OperationContext::new();
     let results = chipacabra_app::updates::check_silent(profile_path, CheckMode::All, &context)?;
     for error in &results.errors {
@@ -274,6 +303,7 @@ pub(crate) fn skip(profile_path: &Path, package: &str) -> Result<()> {
     let Some(update) = results
         .updates
         .iter()
+        .chain(&results.skipped)
         .find(|update| update.package == package)
     else {
         if !results.errors.is_empty() {
@@ -281,6 +311,23 @@ pub(crate) fn skip(profile_path: &Path, package: &str) -> Result<()> {
         }
         bail!("no update offered for package {package}");
     };
+    if let Some(days) = days {
+        let date = chipacabra_app::updates::skip_update_days(profile_path, update, days)?;
+        println!(
+            "skipped {} {} until {date}",
+            update.app.name, update.available
+        );
+        return Ok(());
+    }
+    if let Some(input) = until {
+        let date = parse_skip_until(input, chipacabra_core::policy::today_days())?;
+        chipacabra_app::updates::skip_update_until(profile_path, update, &date)?;
+        println!(
+            "skipped {} {} until {date}",
+            update.app.name, update.available
+        );
+        return Ok(());
+    }
     chipacabra_app::updates::skip_update(profile_path, update)?;
     println!("skipped {} {}", update.app.name, update.available);
     Ok(())

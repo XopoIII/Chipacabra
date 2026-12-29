@@ -134,6 +134,27 @@ fn profile_helpers_load_save_and_skip_versions() {
             .expect("loads")
             .skips_update(&item)
     );
+
+    let until = crate::updates::skip_update_days(&path, &item, 7).expect("timed skip saves");
+    assert_eq!(until.len(), 10);
+    let loaded = crate::profile::load(&path).expect("loads");
+    assert_eq!(
+        loaded.apps[0]
+            .skip_until
+            .get(&item.available)
+            .map(String::as_str),
+        Some(until.as_str())
+    );
+    assert!(loaded.skips_update(&item));
+    crate::updates::unskip_update(&path, &item).expect("unskips timed");
+    crate::updates::skip_update_until(&path, &item, "2030-01-01").expect("date skip saves");
+    assert_eq!(
+        crate::profile::load(&path).expect("loads").apps[0]
+            .skip_until
+            .get(&item.available)
+            .map(String::as_str),
+        Some("2030-01-01")
+    );
     let _ = std::fs::remove_file(path);
 }
 
@@ -251,7 +272,11 @@ fn install_helpers_classify_blockers_and_summaries() {
         }
     ));
     assert!(!crate::install::error_allows_blockers(
-        &ProviderError::Timeout
+        &ProviderError::Timeout {
+            step: "winget upgrade".to_owned(),
+            timeout: "15m".to_owned(),
+            attempts: 1,
+        }
     ));
     let summary = InstallSummary::default();
     assert_eq!(summary.succeeded, 0);

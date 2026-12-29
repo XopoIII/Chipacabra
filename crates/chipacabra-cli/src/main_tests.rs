@@ -405,6 +405,54 @@ fn parses_upgrade_dry_run_command() {
 }
 
 #[test]
+fn parses_skip_until_dates_and_relative_durations() {
+    let cli = Cli::try_parse_from(["cpc", "skip", "KDE.Krita", "--until", "2026-01-15"])
+        .expect("skip until date parses");
+    match cli.command {
+        Some(Command::Skip {
+            package,
+            until,
+            days,
+        }) => {
+            assert_eq!(package, "KDE.Krita");
+            assert_eq!(until.as_deref(), Some("2026-01-15"));
+            assert_eq!(days, None);
+        }
+        other => panic!("unexpected command {other:?}"),
+    }
+    let cli = Cli::try_parse_from(["cpc", "skip", "KDE.Krita", "--days", "14"])
+        .expect("skip days parses");
+    assert!(matches!(
+        cli.command,
+        Some(Command::Skip {
+            until: None,
+            days: Some(14),
+            ..
+        })
+    ));
+    assert!(
+        Cli::try_parse_from(["cpc", "skip", "KDE.Krita", "--until", "7d", "--days", "7"]).is_err()
+    );
+
+    let today = chipacabra_core::policy::parse_date_days("2026-01-10").expect("date");
+    assert_eq!(
+        crate::commands::parse_skip_until("2026-02-01", today).expect("date"),
+        "2026-02-01"
+    );
+    assert_eq!(
+        crate::commands::parse_skip_until("7d", today).expect("days"),
+        "2026-01-17"
+    );
+    assert_eq!(
+        crate::commands::parse_skip_until("2w", today).expect("weeks"),
+        "2026-01-24"
+    );
+    assert!(crate::commands::parse_skip_until("tomorrow", today).is_err());
+    assert!(crate::commands::parse_skip_until("0d", today).is_err());
+    assert!(crate::commands::parse_skip_until("2026-02-30", today).is_err());
+}
+
+#[test]
 fn parses_upgrade_aur_flags() {
     let cli = Cli::try_parse_from([
         "cpc",

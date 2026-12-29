@@ -13,6 +13,7 @@ use crate::{AppState, UpToDateView, UpdateView, resolve_profile, update_key};
 pub(crate) async fn skip_update(
     profile_path: Option<String>,
     key: String,
+    days: Option<u32>,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
@@ -29,7 +30,13 @@ pub(crate) async fn skip_update(
             .ok_or_else(|| "update is no longer available; run a check again".to_owned())?
     };
     let mut profile = Profile::load_or_default(&path).map_err(|error| error.to_string())?;
-    profile.skip_update(&update);
+    if let Some(days) = days {
+        profile
+            .skip_update_days(&update, days, chipacabra_core::policy::today_days())
+            .map_err(|error| error.to_string())?;
+    } else {
+        profile.skip_update(&update);
+    }
     profile.save(&path).map_err(|error| error.to_string())?;
     let _ = chipacabra_core::gist_sync::auto_sync(&path);
     let remaining = {

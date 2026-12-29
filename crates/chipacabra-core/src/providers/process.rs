@@ -18,6 +18,9 @@ use super::ProviderError;
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+/// Maximum command description length included in timeout errors.
+const COMMAND_DESCRIPTION_LIMIT: usize = 160;
+
 /// Event delivered to an observed command while it is running.
 pub(crate) enum ProcessEvent<'a> {
     /// A chunk arrived from stdout or stderr.
@@ -31,7 +34,9 @@ pub(crate) enum ProcessEvent<'a> {
 
 /// Runs a command while reporting output chunks and idle ticks.
 ///
-/// `timeout` still bounds the whole run, exactly like [`run`].
+/// `timeout` still bounds the whole run, exactly like [`run`]. Active
+/// `[timeouts]` scopes can override the budget; read-only check scopes also
+/// retry timed-out attempts according to the configured retry count.
 ///
 /// # Errors
 /// Returns [`ProviderError`] when the command cannot be started or times out.
@@ -44,6 +49,33 @@ where
     F: FnMut(ProcessEvent<'_>),
 {
     prepare_command(&mut command);
+    let step = describe_command(&command);
+    let timeout = crate::timeouts::command_timeout(timeout);
+    let max_attempts = crate::timeouts::check_retries().saturating_add(1);
+    let mut attempt = 1;
+    loop {
+        match run_once(&mut command, timeout, &step, attempt, &mut observer) {
+            Err(ProviderError::Timeout { .. })
+                if attempt < max_attempts && !crate::cancel::is_requested() =>
+            {
+                attempt += 1;
+            }
+            result => return result,
+        }
+    }
+}
+
+/// Runs one attempt of a prepared command while reporting output chunks.
+fn run_once<F>(
+    command: &mut Command,
+    timeout: Duration,
+    step: &str,
+    attempt: u32,
+    observer: &mut F,
+) -> Result<Output, ProviderError>
+where
+    F: FnMut(ProcessEvent<'_>),
+{
     let program = command.get_program().to_string_lossy().into_owned();
     let mut child = command
         .spawn()
@@ -66,7 +98,7 @@ where
         let elapsed = started.elapsed();
         if elapsed >= timeout {
             terminate(&mut child);
-            return Err(ProviderError::Timeout);
+            return Err(timeout_error(step, timeout, attempt));
         }
         let wait = Duration::from_millis(100).min(timeout.saturating_sub(elapsed));
         match receiver.recv_timeout(wait) {
@@ -91,7 +123,7 @@ where
     }
     let status = match status {
         Some(status) => status,
-        None => wait_for_exit(&mut child, &program, started, timeout)?,
+        None => wait_for_exit(&mut child, &program, started, timeout, step, attempt)?,
     };
     let _ = stdout_thread.join();
     let _ = stderr_thread.join();
@@ -100,6 +132,45 @@ where
         stdout,
         stderr,
     })
+}
+
+/// Builds a bounded command description for hung-step errors.
+fn describe_command(command: &Command) -> String {
+    let mut text = command.get_program().to_string_lossy().into_owned();
+    for arg in command.get_args() {
+        text.push(' ');
+        text.push_str(&arg.to_string_lossy());
+    }
+    if text.chars().count() > COMMAND_DESCRIPTION_LIMIT {
+        let mut shortened: String = text.chars().take(COMMAND_DESCRIPTION_LIMIT - 3).collect();
+        shortened.push_str("...");
+        shortened
+    } else {
+        text
+    }
+}
+
+/// Formats a timeout budget for user-facing errors.
+fn format_timeout(timeout: Duration) -> String {
+    let millis = timeout.as_millis();
+    if millis == 0 {
+        "<1ms".to_owned()
+    } else if millis < 1000 {
+        format!("{millis}ms")
+    } else if timeout.subsec_millis() == 0 {
+        format!("{}s", timeout.as_secs())
+    } else {
+        format!("{:.2}s", timeout.as_secs_f64())
+    }
+}
+
+/// Builds the explicit hung-step timeout error.
+fn timeout_error(step: &str, timeout: Duration, attempts: u32) -> ProviderError {
+    ProviderError::Timeout {
+        step: step.to_owned(),
+        timeout: format_timeout(timeout),
+        attempts,
+    }
 }
 
 /// Applies host environment sanitization, PATH, piped stdio, and platform
@@ -128,6 +199,8 @@ fn wait_for_exit(
     program: &str,
     started: Instant,
     timeout: Duration,
+    step: &str,
+    attempt: u32,
 ) -> Result<std::process::ExitStatus, ProviderError> {
     loop {
         if crate::cancel::is_requested() {
@@ -137,7 +210,7 @@ fn wait_for_exit(
         let elapsed = started.elapsed();
         if elapsed >= timeout {
             terminate(child);
-            return Err(ProviderError::Timeout);
+            return Err(timeout_error(step, timeout, attempt));
         }
         let wait = Duration::from_millis(100).min(timeout.saturating_sub(elapsed));
         match child.wait_timeout(wait) {
@@ -289,9 +362,26 @@ pub(crate) fn split_args(input: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::split_args;
+    use crate::providers::ProviderError;
+    use crate::timeouts::{TimeoutConfig, scope_check, scope_install};
 
     fn split(input: &str) -> Vec<String> {
         split_args(input)
+    }
+
+    fn slow_command() -> std::process::Command {
+        #[cfg(windows)]
+        {
+            let mut command = std::process::Command::new("cmd");
+            command.args(["/C", "ping -n 6 127.0.0.1 > nul"]);
+            command
+        }
+        #[cfg(not(windows))]
+        {
+            let mut command = std::process::Command::new("/bin/sh");
+            command.args(["-c", "sleep 60 & sleep 60"]);
+            command
+        }
     }
 
     #[test]
@@ -318,19 +408,75 @@ mod tests {
         assert_eq!(split(r"a\\b"), [r"a\\b"]);
     }
 
-    #[cfg(unix)]
     #[test]
-    fn timeout_kills_child_process_group_holding_pipes() {
-        let mut command = std::process::Command::new("/bin/sh");
-        command.args(["-c", "sleep 60 & sleep 60"]);
+    fn timeout_kills_child_process_tree_and_reports_hung_step() {
         let started = std::time::Instant::now();
-        let error = super::run(command, std::time::Duration::from_millis(250))
+        let error = super::run(slow_command(), std::time::Duration::from_millis(250))
             .expect_err("command should time out");
-        assert!(matches!(error, crate::providers::ProviderError::Timeout));
+        let ProviderError::Timeout {
+            step,
+            timeout,
+            attempts,
+        } = error
+        else {
+            panic!("expected timeout error, got a different error");
+        };
+        assert!(step.contains(if cfg!(windows) { "cmd" } else { "sh" }));
+        assert_eq!(timeout, "250ms");
+        assert_eq!(attempts, 1);
         assert!(
             started.elapsed() < std::time::Duration::from_secs(3),
             "timed-out process tree held pipes open: {:?}",
             started.elapsed()
         );
+    }
+
+    #[test]
+    fn check_scope_retries_timed_out_read_only_commands() {
+        let config = TimeoutConfig {
+            check_seconds: Some(1),
+            retries: Some(1),
+            ..TimeoutConfig::default()
+        };
+        let started = std::time::Instant::now();
+        let error = scope_check(&config, || {
+            super::run(slow_command(), std::time::Duration::from_secs(120))
+        })
+        .expect_err("command should time out on every attempt");
+        let ProviderError::Timeout {
+            timeout, attempts, ..
+        } = error
+        else {
+            panic!("expected timeout error");
+        };
+        assert_eq!(timeout, "1s");
+        assert_eq!(attempts, 2);
+        let elapsed = started.elapsed();
+        assert!(elapsed >= std::time::Duration::from_millis(1500));
+        assert!(elapsed < std::time::Duration::from_secs(6));
+    }
+
+    #[test]
+    fn install_scope_overrides_timeout_without_retrying() {
+        let config = TimeoutConfig {
+            install_seconds: Some(1),
+            retries: Some(3),
+            ..TimeoutConfig::default()
+        };
+        let started = std::time::Instant::now();
+        let error = scope_install(&config, || {
+            super::run(slow_command(), std::time::Duration::from_millis(250))
+        })
+        .expect_err("command should time out");
+        let ProviderError::Timeout {
+            attempts, timeout, ..
+        } = error
+        else {
+            panic!("expected timeout error");
+        };
+        assert_eq!(attempts, 1);
+        assert_eq!(timeout, "1s");
+        assert!(started.elapsed() >= std::time::Duration::from_millis(800));
+        assert!(started.elapsed() < std::time::Duration::from_secs(3));
     }
 }

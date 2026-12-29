@@ -109,6 +109,22 @@ pub fn skip_update(profile_path: &Path, update: &AppUpdate) -> AppResult<()> {
     profile::save_and_sync(&profile, profile_path)
 }
 
+/// Skips one offered version for `days` days from now and returns the
+/// `YYYY-MM-DD` end date.
+pub fn skip_update_days(profile_path: &Path, update: &AppUpdate, days: u32) -> AppResult<String> {
+    let mut profile = profile::load_main(profile_path)?;
+    let until = profile.skip_update_days(update, days, chipacabra_core::policy::today_days())?;
+    profile::save_and_sync(&profile, profile_path)?;
+    Ok(until)
+}
+
+/// Skips one offered version until an explicit `YYYY-MM-DD` date.
+pub fn skip_update_until(profile_path: &Path, update: &AppUpdate, until: &str) -> AppResult<()> {
+    let mut profile = profile::load_main(profile_path)?;
+    profile.skip_update_until(update, until)?;
+    profile::save_and_sync(&profile, profile_path)
+}
+
 /// Clears every skipped version of a package id.
 pub fn unskip_package(profile_path: &Path, package: &str) -> AppResult<usize> {
     let mut profile = profile::load_main(profile_path)?;

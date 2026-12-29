@@ -44,6 +44,8 @@ fn rule(name: &str, provider: &str, id: &str) -> AppRule {
         silent_args: None,
         sha256: None,
         skip: Vec::new(),
+        skip_until: std::collections::BTreeMap::new(),
+        major_only: None,
         auto: false,
         assets: std::collections::BTreeMap::new(),
         distro: None,
@@ -250,6 +252,22 @@ security_advisories = true
         diagnostics.conflicts[0].ignored,
         root.join("apps.d").join("policy.toml")
     );
+    std::fs::remove_dir_all(root).expect("temp cleans");
+}
+
+#[test]
+fn timeout_fields_merge_across_dropins() {
+    let root = temp_dir("merge-timeouts");
+    let main = root.join("apps.toml");
+    write(&main, "[timeouts]\ncheck_seconds = 45\n");
+    write(
+        &root.join("apps.d").join("timeouts.toml"),
+        "[timeouts]\ncheck_seconds = 10\nhttp_seconds = 20\n",
+    );
+    let (profile, diagnostics) = Profile::load_with_diagnostics(&main).expect("profile loads");
+    assert_eq!(profile.timeouts.check_seconds, Some(45));
+    assert_eq!(profile.timeouts.http_seconds, Some(20));
+    assert_eq!(diagnostics.conflicts[0].target, "timeouts.check_seconds");
     std::fs::remove_dir_all(root).expect("temp cleans");
 }
 

@@ -34,6 +34,14 @@ fn selects_prefixed_stable_releases_in_monorepos() {
         Some("@moonshot-ai/kimi-code@")
     );
     assert!(latest_release_for_prefix(Vec::new(), "@scope/pkg@").is_none());
+
+    let duplicates = vec![make("cli-v1.2.0", false), make("cli-1.2.0", false)];
+    let first = latest_release_for_prefix(duplicates.clone(), "cli-").expect("duplicate release");
+    let mut reversed = duplicates;
+    reversed.reverse();
+    let second = latest_release_for_prefix(reversed, "cli-").expect("duplicate release");
+    assert_eq!(first.tag_name, second.tag_name);
+    assert_eq!(first.tag_name, "cli-v1.2.0");
 }
 
 #[test]

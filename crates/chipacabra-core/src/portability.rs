@@ -362,6 +362,8 @@ pub(crate) fn empty_rule(name: &str, provider: &str, id: &str, source: Option<&s
         silent_args: None,
         sha256: None,
         skip: Vec::new(),
+        skip_until: BTreeMap::new(),
+        major_only: None,
         auto: false,
         assets: BTreeMap::new(),
         distro: None,

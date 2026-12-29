@@ -32,6 +32,7 @@ use crate::scan::normalize;
 use crate::wsl::Wsl;
 
 mod check;
+mod check_providers;
 mod check_stages;
 #[cfg(windows)]
 mod coverage;
@@ -48,6 +49,8 @@ pub use check::{
 use check::{split_inventory, split_skipped};
 #[cfg(test)]
 use check_stages::collect;
+#[cfg(test)]
+use check_stages::{StageRunner, StageTask};
 pub use learn::{
     LearnError, LearnResult, PackageCandidate, UnmanagedApp, learn_github,
     learn_github_with_network, learn_package, parse_repo_ref, preview_github,
@@ -65,7 +68,8 @@ pub use up_to_date::{UpToDateApp, managed_app_source};
 pub struct CheckReport {
     /// Updates offered, sorted deterministically by name and package.
     pub updates: Vec<AppUpdate>,
-    /// Updates withheld because their offered version is skipped in the profile.
+    /// Updates withheld because their offered version is skipped, timed out or
+    /// filtered out by a major-only rule.
     pub skipped: Vec<AppUpdate>,
     /// Managed applications with no active or skipped update.
     pub up_to_date: Vec<UpToDateApp>,
@@ -103,6 +107,18 @@ pub fn install(profile: &Profile, update: &AppUpdate) -> Result<(), ProviderErro
 /// Returns [`ProviderError`] when no provider knows the update or the
 /// installation command fails.
 pub fn install_with_progress(
+    profile: &Profile,
+    update: &AppUpdate,
+    progress: crate::progress::ProgressSink<'_>,
+) -> Result<(), ProviderError> {
+    let _guard = crate::providers::parallel::lock_provider(&update.provider);
+    crate::timeouts::scope_install(&profile.timeouts, || {
+        install_with_progress_inner(profile, update, progress)
+    })
+}
+
+/// Runs one update inside the manager lock and install timeout scope.
+fn install_with_progress_inner(
     profile: &Profile,
     update: &AppUpdate,
     progress: crate::progress::ProgressSink<'_>,

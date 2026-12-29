@@ -199,7 +199,7 @@ pub(crate) fn run(job: &ElevatedJob, timeout: Duration) -> Result<ElevatedOutcom
         timeout,
     )
     .map_err(|error| match error {
-        crate::providers::ProviderError::Timeout => UninstallError::Timeout,
+        crate::providers::ProviderError::Timeout { .. } => UninstallError::Timeout,
         other => UninstallError::Unavailable(format!("cannot start elevated helper: {other}")),
     })?;
     let result = std::fs::read_to_string(&result_path)

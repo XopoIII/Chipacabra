@@ -92,7 +92,10 @@ npm run test:coverage
   select host rows for batch installation, while each host row also exposes quick
   **Update** and **Skip** actions. Versions are rendered in monospace with tabular
   numbers, build metadata after `+` hidden in the row and shown in the Inspector, and
-  major bumps highlighted.
+  major bumps highlighted. The **Skip** action opens a dialog offering a permanent skip or
+  temporary skips for 7 or 30 days; temporary skips store a `skip_until` date and the
+  version is offered again on that date. Restoring a skipped update clears its skip entry
+  or overrides a major-only filter for that rule.
 - The **Inspector** displays rich package details from `chipacabra-core`: publisher,
   provider and package ID (one-click copy), discovery source, bundle ID, install path
   with **Reveal in file manager**, raw versions when build metadata is present, an

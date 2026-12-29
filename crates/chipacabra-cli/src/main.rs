@@ -48,7 +48,11 @@ fn main() -> Result<()> {
         Some(Command::Scan { json, unmanaged }) => commands::scan(json, unmanaged, &profile)?,
         Some(Command::Check { filter, json }) => commands::check(&profile, &filter, json)?,
         Some(Command::Show { package, json }) => commands::show(&profile, &package, json)?,
-        Some(Command::Skip { package }) => commands::skip(&profile, &package)?,
+        Some(Command::Skip {
+            package,
+            until,
+            days,
+        }) => commands::skip(&profile, &package, until.as_deref(), days)?,
         Some(Command::Unskip { package }) => commands::unskip(&profile, &package)?,
         Some(Command::Upgrade {
             id,

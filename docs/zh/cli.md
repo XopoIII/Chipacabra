@@ -19,7 +19,7 @@ cpc [--profile <路径>] <命令>
 | `cpc scan [--json]`（别名 `cpc apps`） | 列出已安装的应用。表格以制表符分隔：名称、版本、来源、详情。`--json` 输出完整清单 JSON。`--unmanaged` 只保留没有来源或配置规则可更新的应用。 |
 | `cpc check [--provider <p>]... [--only <id>]... [--exclude <id>]... [--json]` | 运行所有已配置的来源，打印可用更新和待清理残留。过滤器缩小显示的更新和退出码范围；`--json` 以版本化信封输出过滤后的快照。写入 `last-check.json`。有匹配更新时退出码为 10，有来源失败时为 1，否则为 0。 |
 | `cpc show <包> [--json]` | 打印某个可用更新的发布详情、执行与验证计划、预检到的阻塞进程、版本依据及更新说明：版本、发布日期、链接、底层命令或下载方式、验证链和说明。文本输出还会显示提供方来源、安装日期和最后更新日期（未记录时显示 `unknown`）；`--json` 输出含 `plan`、`blockers`、`versionEvidence`、`source`、`installDate` 和 `lastUpdated` 的 JSON。 |
-| `cpc skip <包>` | 将当前提供的版本加入配置规则的 `skip` 列表，并在启用 Gist 同步时推送；出现更新版本时会再次提示。 |
+| `cpc skip <包> [--until <YYYY-MM-DD or Nd or Nw>] [--days <n>]` | 将当前提供的版本加入规则永久的 `skip` 列表，或加入 `skip_until` 直到指定日期/时长（到结束日期后再次提供）；在启用 Gist 同步时推送配置。`--until` 接受绝对日期 `YYYY-MM-DD` 或相对天数/周数（`7d`、`2w`）；`--days N` 是 `Nd` 的简写。 |
 | `cpc unskip <包>` | 清空 `id` 与该包匹配的规则的跳过列表。 |
 | `cpc upgrade --id <包> [过滤器] [--dry-run] [--json]` | 先运行 `check`，然后安装包 id 匹配的那个更新（使用 `--dry-run` 时仅打印确切执行与验证计划而不安装）。 |
 | `cpc upgrade --all [过滤器] [--yes] [--keep-going\|--stop-on-error] [--dry-run] [--json]` | 先运行 `check`，然后逐个安装所有匹配的可用更新（或使用 `--dry-run` 预览计划）。打印批处理摘要；详见下方选项。 |

@@ -9,6 +9,8 @@
 ## 结构
 
 ```toml
+schema = 2
+
 [[apps]]
 name = "7-Zip"
 provider = "winget"
@@ -27,6 +29,7 @@ name = "Krita"
 provider = "winget"
 id = "KDE.Krita"
 skip = ["6.0.0"]
+skip_until = { "6.0.1" = "2026-01-15" }
 auto = true
 
 [[apps]]
@@ -51,11 +54,13 @@ sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 | `assets` | 否 | 按平台覆盖的映射，例如 `assets = { "macos-aarch64" = "macos-arm64", "windows-x86_64" = "win-x64.exe" }`。查找顺序为 `os-arch`、`os`，最后是旧的 `asset`。 |
 | `silent_args` | 否 | 传给安装程序的静默安装参数；按 Windows 引号规则拆分。对于 WSL 归档，这是解压目录（默认 `/usr/local`）；在 Linux 主机上归档解压到 `silent_args` 或 `~/.local/opt/<名称>`；对于 `.sh` 资源，这是脚本参数。 |
 | `sha256` | 否 | 下载文件的预期 SHA-256，十六进制或带 `sha256:` 前缀。除非 GitHub 发布资源摘要，否则 Linux 主机和 WSL 安装都必须提供。 |
-| `skip` | 否 | 要跳过的已提供版本，直到出现其他版本；按版本比较（`v1.0` 等于 `1.0`）。 |
+| `skip` | 否 | 永久跳过的已提供版本，直到出现其他版本；按版本比较（`v1.0` 等于 `1.0`）。 |
+| `skip_until` | 否 | 跳过已提供版本直到 `YYYY-MM-DD` 日期（内联表，例如 `{ "6.0.1" = "2026-01-15" }`）；到该日期后再次提供。过期条目会被忽略。 |
+| `major_only` | 否 | 可选的 `true`/`false` 覆盖全局 `[policy] major_only` 过滤器。启用后只提供 major 版本更新；被隐藏的更新仍显示在 Skipped 分区，恢复其中一个会把该规则设为 `false`。 |
 | `auto` | 否 | `true` 允许无人值守运行（`cpc upgrade --auto`、`cpc auto --mode auto`）安装该规则的更新。默认 `false`。 |
 | `distro` | 否 | GitHub Releases 规则针对的 WSL 发行版；省略时表示主机（Windows、macOS 或 Linux）。 |
 
-规则由 `name` + `provider` + `distro` 标识；保存相同的组合会替换原规则。同步时 `skip` 列表取并集，`auto` 按普通字段合并（单侧修改会保留）。带注释的示例配置见 [`configs/apps.example.toml`](../../configs/apps.example.toml)。
+规则由 `name` + `provider` + `distro` 标识；保存相同的组合会替换原规则。配置文件写入 `schema = 2`。没有该字段的旧配置按 schema 1 处理并在加载时迁移；现有 `pin` 和永久 `skip` 列表会保留。不支持的新 schema 版本和无效的 `skip_until` 日期会明确报错。同步时 `skip` 列表取并集，临时跳过对同一版本保留较晚的结束日期，`major_only` 和 `auto` 按普通字段合并（真实冲突会报告）。带注释的示例配置见 [`configs/apps.example.toml`](../../configs/apps.example.toml)。
 
 ## 查找、片段与变量
 
@@ -95,6 +100,24 @@ osv_api = "https://osv.example.com"               # OSV 漏洞查询 API 基址
 - `cargo_registry` 只改变用于检查更新的兼容 crates.io 的元数据端点。crate 安装使用 Cargo 自身的 registry 配置，Chipacabra 不会自动更新从私有或 git 来源安装的 crate（它们会显示为由其来源管理）。
 - `[network]` 是本机配置，不会通过 `cpc sync` 或 Gist 同步。WSL2 内的生态系统命令使用发行版内部配置，而不是主机的 `[network]` 表。
 
+## 超时与重试
+
+可选的顶层 `[timeouts]` 表覆盖命令和 HTTP 超时预算，并为只读检查命令的超时启用重试。
+与 `[network]` 一样，它是本机配置，不会同步。
+
+```toml
+[timeouts]
+check_seconds = 120      # 只读提供方检查命令（默认按提供方）
+install_seconds = 900    # 更新/安装命令（默认按提供方）
+http_seconds = 60        # 单次 HTTP 请求（默认按客户端）
+retries = 1              # 检查超时重试次数，0-3（默认 0）
+```
+
+- 单位为秒；`0` 会被拒绝，大于 86400 的值无效。
+- `check_seconds` 覆盖只读检查的提供方默认超时；`install_seconds` 覆盖更新/安装命令的默认超时；`http_seconds` 应用于通过共享网络代理创建的所有 HTTP 客户端。
+- `retries` 仅适用于只读检查超时，绝不用于安装或其他修改操作；每次尝试使用相同超时预算。挂起命令会连同进程树一起终止，错误会报告命令、超时预算和尝试次数。
+- 独立提供方检查通过有界工作池（最多四个工作线程）运行，结果顺序确定；共享包管理器通过按管理器的锁串行化。不会启动后台轮询循环。
+
 ## 自动更新策略
 
 可选的顶层 `[policy]` 仅控制 `auto = true` 的无人值守安装；手动 `cpc upgrade --all`/`--id` 和 GUI 选择不受限制。
@@ -103,11 +126,13 @@ osv_api = "https://osv.example.com"               # OSV 漏洞查询 API 基址
 [policy]
 auto_cooldown_days = 7         # 省略或 0 表示关闭
 auto_major_upgrades = false    # 省略保持旧行为（允许自动 major 升级）
+major_only = true              # 仅提供 major 版本更新（可选）
 security_advisories = true     # 可选启用 OSV 公告查询
 ```
 
 - `auto_cooldown_days`：当发布日期已知时（GitHub Releases、winget、Microsoft Store、Mac App Store、Windows 驱动和 Sparkle），自动运行会跳过早于该天数的新版本。修复已知公告且未引入新公告的安全更新，以及 Sparkle 重要更新，可绕过冷却期。
 - `auto_major_upgrades = false`：不会自动安装新的 major 版本（仍可手动安装）；版本未知时保持旧行为。
+- `major_only = true`：全局只提供 major 版本更新。被隐藏的更新保留在 Skipped 分区，可通过规则的 `major_only = false` 恢复；当已安装或提供的 major 版本未知时也会隐藏。系统更新忽略该过滤器。
 - Sparkle appcast 还会为自动运行提供 `minimumAutoupdateVersion` 和分阶段发布延迟；重要更新只绕过冷却/分阶段限制。
 - 缺少发布日期时按旧行为允许，而不是安全保证。
 
@@ -117,7 +142,8 @@ security_advisories = true     # 可选启用 OSV 公告查询
 - **`msstore`**：显式规则会把已安装应用映射到 Microsoft Store 产品 id；最新兼容包版本来自公开的 Microsoft Store 显示目录（失败时回退到 `winget show --source msstore`），并通过 `winget install --source msstore` 安装更新。
 - **`github`**：只有当至少有一条 `provider = "github"` 的规则时才会运行。规则的 `name` 必须匹配已安装的应用；带 `pin` 的规则被跳过。发布版本与已安装版本比较，当版本更新或已安装版本未知时选择最新发布。没有 `distro` 的规则针对主机；带有 `distro = "<名称>"` 的规则针对该 WSL 发行版内已安装的生态包。
 - **`brew`**：`brew outdated --json=v2 --greedy` 中固定的 formula 和 cask 会被跳过；cask 按紧凑名称与扫描到的 `.app` 包匹配。
-- **任何来源**：`skip` 会隐藏列出的已提供版本，按规则名称或包 id 匹配；出现更新版本时会再次提供。`cpc skip <包>` 以及 GUI/TUI 的 Skip 操作会追加到该列表，`cpc unskip <包>` 会清空它。同步时两端的 skip 列表会取并集。
+- **任何来源**：`skip` 永久隐藏列出的版本，`skip_until` 仅隐藏版本到 `YYYY-MM-DD` 日期（不含该日期，到该日期后再次提供），按规则名称或包 id 匹配。`cpc skip <包>`（临时跳过可用 `--until YYYY-MM-DD`、`--until 7d`/`2w` 或 `--days N`）、TUI 跳过键和 GUI 跳过对话框（永久、7 或 30 天）都会更新这些列表；`cpc unskip <包>` 会清空它们。同步时 skip 列表取并集，同一版本的临时跳过保留较晚的结束日期。
+- **仅 major 过滤器**：`[policy] major_only = true` 或规则 `major_only = true` 会隐藏未提升首位数字 major 的更新；规则值覆盖全局策略。这些更新保留在 Skipped 分区，恢复其中一个会把该规则设为 `major_only = false`。`pin` 规则和管理器的固定（`brew pin`、`choco pin`、带 `pin` 的 winget 规则）仍然有效，不会被跳过或过滤操作覆盖。
 - **无人值守运行**：`auto = true` 表示该规则可在 `cpc upgrade --auto` 和 `cpc auto --mode auto` 中无需询问地安装。任何来源都适用（对自动发现的来源，添加匹配 `name` 或 `id` 的规则）；没有 `auto` 的规则永远不会自动安装；仍会执行正常的签名验证和 skip 规则。
 
 ## 安装包选择与验证
