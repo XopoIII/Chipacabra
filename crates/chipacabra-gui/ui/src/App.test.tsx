@@ -4582,6 +4582,65 @@ describe("App (Obsidian Minimal)", () => {
     click(host.querySelector('button[aria-label="Select rack"]'));
     await flush();
     expect(byText(host, "button", "Update 3")).toBeTruthy();
+
+    // Clearing the visible selection leaves the explicitly selected dependency gem.
+    click(byText(host, "button", "Clear selection"));
+    await flush();
+    expect(byText(host, "button", "Update 1")).toBeTruthy();
+    expect(host.querySelector('button[aria-label="Select rack"]')?.className).toContain(
+      "checked",
+    );
+  });
+
+  it("drops a selected update when its source is ignored and persists the change", async () => {
+    const gemUpdate: UpdateView = {
+      package: "rake",
+      provider: "gem",
+      name: "rake",
+      version: "13.0.6",
+      available: "13.2.1",
+      currentReleased: null,
+      availableReleased: null,
+      category: "ecosystem",
+    };
+    invokeMap.load_view_settings = () => ({
+      groupMode: "flat",
+      providerFilter: [],
+      collapsedProviders: [],
+      ignoredProviders: [],
+    });
+    invokeMap.save_view_settings = (args?: Record<string, unknown>) => args?.view;
+    invokeMap.check_updates = (): CheckView => ({
+      updates: [SAMPLE_UPDATES[0]!, gemUpdate],
+      skipped: [],
+      upToDate: [],
+      errors: [],
+      leftovers: [],
+      unmanaged: [],
+      syncError: null,
+      checkId: 32,
+      wslPending: false,
+    });
+
+    mountApp();
+    await flush();
+
+    click(byText(host, "button", "Select all"));
+    await flush();
+    expect(byText(host, "button", "Update 2")).toBeTruthy();
+
+    click(host.querySelector('button[aria-label="Settings"]'));
+    await flush();
+    const gemCheckbox = [...host.querySelectorAll<HTMLInputElement>(".ignored-source-row input")].find(
+      (input) => input.closest(".ignored-source-row")?.textContent?.includes("gem"),
+    );
+    click(gemCheckbox);
+    await flush();
+    expect(byText(host, "button", "Update 1")).toBeTruthy();
+    const savedView = mocks.invoke.mock.calls
+      .filter(([cmd]) => cmd === "save_view_settings")
+      .at(-1)?.[1]?.view as { ignoredProviders: string[] };
+    expect(savedView.ignoredProviders).toEqual(["gem"]);
   });
 
   it("applies a persisted provider filter across tabs and persists clearing it", async () => {
