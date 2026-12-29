@@ -109,7 +109,6 @@ import {
   keyOf,
   matchesNameOrPackage,
   mergeBy,
-  nextUpdateSort,
   normalizeIconColor,
   sortUpdates,
   packageKey,
@@ -3182,7 +3181,7 @@ function App() {
               systemMode={activeTab() === "system"}
               onInstallAllAur={() => void startAurAll()}
               sortMode={sortMode()}
-              onCycleSort={() => setSortMode((current) => nextUpdateSort(current))}
+              onSortChange={(mode) => setSortMode(mode)}
               hostFiltered={hostFiltered()}
               providerGroups={providerGroups()}
               groupMode={groupMode()}

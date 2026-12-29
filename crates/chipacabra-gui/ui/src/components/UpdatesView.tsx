@@ -27,6 +27,7 @@ import {
   providerLabel,
   requiresRestart,
   sourceLabel,
+  UPDATE_SORT_ORDER,
   updateSortLabel,
   versionBump,
   wslManagers,
@@ -212,7 +213,7 @@ export function UpdatesView(props: {
   onRestoreSkipped: (update: UpdateView) => void;
   onInstallAllAur?: () => void;
   sortMode: UpdateSortMode;
-  onCycleSort: () => void;
+  onSortChange: (mode: UpdateSortMode) => void;
 }) {
   function renderRow(update: UpdateView, disableCheck = false) {
     const key = keyOf(update);
@@ -285,14 +286,22 @@ export function UpdatesView(props: {
                 ? t("system.section", { count: props.hostFiltered.length })
                 : t("updates.hostUpdates", { count: props.hostFiltered.length })}
             </span>
-            <button
-              class="btn btn-sm btn-ghost"
-              type="button"
+            <select
+              class="sort-select"
               aria-label={t("updates.sortAria")}
-              onClick={props.onCycleSort}
+              value={props.sortMode}
+              onChange={(event) =>
+                props.onSortChange(event.currentTarget.value as UpdateSortMode)
+              }
             >
-              {t("updates.sortBy", { field: updateSortLabel(props.sortMode) })}
-            </button>
+              <For each={UPDATE_SORT_ORDER}>
+                {(mode) => (
+                  <option value={mode}>
+                    {t("updates.sortBy", { field: updateSortLabel(mode) })}
+                  </option>
+                )}
+              </For>
+            </select>
             <Show when={props.hostFiltered.some((update) => !isPendingReboot(update))}>
               <button
                 class="btn btn-sm"

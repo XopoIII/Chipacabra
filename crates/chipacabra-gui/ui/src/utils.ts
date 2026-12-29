@@ -259,7 +259,7 @@ export function formatDateOnly(unixSeconds: number): string {
   return `${year}-${month}-${day}`;
 }
 
-const UPDATE_SORT_ORDER: UpdateSortMode[] = [
+export const UPDATE_SORT_ORDER: UpdateSortMode[] = [
   "default",
   "name",
   "installed",

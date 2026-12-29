@@ -442,10 +442,19 @@ describe("App AUR flow", () => {
     expect(host.textContent).toContain("installed 2024-05-01");
     expect(host.textContent).toContain("updated 2026-12-20");
 
-    // Cycle sort order and verify the button label follows.
-    click(host.querySelector('button[aria-label="Change update sort order"]'));
+    // Change sort order via the selector and verify the selected option updates.
+    const sortSelect = host.querySelector<HTMLSelectElement>(
+      'select[aria-label="Change update sort order"]',
+    );
+    expect(sortSelect).toBeTruthy();
+    expect(sortSelect?.value).toBe("default");
+    if (sortSelect) {
+      sortSelect.value = "name";
+      sortSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     await flush();
-    expect(host.textContent).toContain("Sort: name");
+    expect(sortSelect?.value).toBe("name");
+    expect(sortSelect?.selectedOptions[0]?.textContent).toBe("Sort: name");
 
     // Inspector shows release notes before actions and copies metadata.
     click(byText(host, "button.row-body", "yay-bin"));
