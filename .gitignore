@@ -55,10 +55,6 @@ llms-full.txt
 
 # Planning notes are local working documents, never part of the repository.
 PLAN.md
-AUR_PLAN.md
-WORK_PLAN.md
-plans/
-*.plan.md
 
 # Personal profile and machine-local state: never commit what describes your machines.
 apps.toml
