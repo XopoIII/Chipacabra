@@ -328,6 +328,27 @@ describe("App (Obsidian Minimal)", () => {
     click(byText(host, ".filter-option", "All providers"));
     await flush();
 
+    // Category shortcut selects the whole category and toggles it back off.
+    click(host.querySelector('button[aria-label="Filter by provider"]'));
+    await flush();
+    click(byText(host, ".filter-category", "Language ecosystems"));
+    await flush();
+    expect(host.querySelectorAll(".item-row").length).toBe(1);
+    click(byText(host, ".filter-category", "Language ecosystems"));
+    await flush();
+    expect(host.querySelectorAll(".item-row").length).toBe(2);
+
+    // Adding a second provider with a non-empty filter keeps multi-select active.
+    click(host.querySelector('button[aria-label="Filter by provider"]'));
+    await flush();
+    click(byText(host, ".filter-option", "winget"));
+    await flush();
+    click(byText(host, ".filter-option", "npm"));
+    await flush();
+    expect(host.querySelectorAll(".item-row").length).toBe(2);
+    click(byText(host, ".filter-option", "All providers"));
+    await flush();
+
     // Search with no matches & clear button & Escape
     const search = host.querySelector<HTMLInputElement>(".search-input");
     inputText(search, "nonexistent-xyz");
@@ -4475,6 +4496,13 @@ describe("App (Obsidian Minimal)", () => {
     // Ignored gem update is listed under Ignored sources, not in the normal groups.
     expect(host.textContent).toContain("Ignored sources");
     expect(host.querySelectorAll(".group-card").length).toBe(3);
+    const ignoredCard = [...host.querySelectorAll<HTMLElement>(".group-card")].find((card) =>
+      card.textContent?.includes("Ignored sources"),
+    );
+    click(ignoredCard?.querySelector(".group-toggle"));
+    await flush();
+    click(ignoredCard?.querySelector(".group-toggle"));
+    await flush();
     click(byText(host, "button", "Select all"));
     await flush();
     click(byText(host, "button.install-button", "Update 2"));
@@ -4499,6 +4527,18 @@ describe("App (Obsidian Minimal)", () => {
       .at(-1);
     const savedView = saveCall?.[1]?.view as { ignoredProviders: string[] };
     expect(savedView.ignoredProviders).toEqual([]);
+
+    // Adding another ignored source also persists the new list.
+    const wingetCheckbox = [...host.querySelectorAll<HTMLInputElement>(".ignored-source-row input")].find(
+      (input) => input.closest(".ignored-source-row")?.textContent?.includes("winget"),
+    );
+    expect(wingetCheckbox?.checked).toBe(false);
+    click(wingetCheckbox);
+    await flush();
+    const addedView = mocks.invoke.mock.calls
+      .filter(([cmd]) => cmd === "save_view_settings")
+      .at(-1)?.[1]?.view as { ignoredProviders: string[] };
+    expect(addedView.ignoredProviders).toEqual(["winget"]);
   });
 
   it("annotates dependency gems and keeps them out of Select all", async () => {
