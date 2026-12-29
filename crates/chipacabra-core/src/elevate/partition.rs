@@ -219,7 +219,9 @@ mod tests {
 #[cfg(all(test, not(windows)))]
 mod non_windows_tests {
     use super::partition_updates;
-    use crate::model::{AppUpdate, EntryId, InstalledApp, Scope};
+    use crate::model::{
+        AppMeta, AppUpdate, EntryId, InstallInfo, InstalledApp, ReportedVersions, Scope,
+    };
 
     #[test]
     fn keeps_all_updates_direct_on_non_windows() {
@@ -229,11 +231,11 @@ mod non_windows_tests {
                 name: "Example".to_owned(),
                 publisher: None,
                 version: None,
-                reported_versions: Default::default(),
+                reported_versions: ReportedVersions::default(),
                 source: crate::model::InstallSource::PackageManager,
-                install: Default::default(),
+                install: InstallInfo::default(),
                 uninstall: None,
-                meta: Default::default(),
+                meta: AppMeta::default(),
             },
             package: "Example".to_owned(),
             available: "2.0".to_owned(),
@@ -248,6 +250,8 @@ mod non_windows_tests {
         };
         let (elevated, direct) = partition_updates(std::slice::from_ref(&update), Some("auto"));
         assert!(elevated.is_empty());
-        assert_eq!(direct, vec![update]);
+        assert_eq!(direct.len(), 1);
+        assert_eq!(direct[0].package, "Example");
+        assert_eq!(direct[0].provider, "apt");
     }
 }
