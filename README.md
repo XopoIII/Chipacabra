@@ -133,6 +133,21 @@ Windows (PowerShell):
 irm https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.ps1 | iex
 ```
 
+Homebrew (macOS desktop app & CLI, Linux CLI):
+
+```sh
+brew tap XopoIII/tap
+brew install --cask chipacabra   # macOS desktop app
+brew install cpc                 # CLI & interactive TUI
+```
+
+Scoop (Windows CLI):
+
+```powershell
+scoop bucket add xopoiii https://github.com/XopoIII/scoop-bucket
+scoop install xopoiii/cpc
+```
+
 The install scripts verify both archives against `SHA256SUMS` before installing. On
 macOS, `Chipacabra.app` is installed into `/Applications` (asking for administrator
 rights when needed), registered with Launch Services, and `cpc` goes to `~/.local/bin`

@@ -92,10 +92,30 @@ def build_cli_manifest(dist: pathlib.Path, version: str, published: str) -> dict
     return manifest
 
 
-def read_release_notes(path: pathlib.Path) -> str:
+def extract_version_notes(text: str, version: str) -> str:
+    """Returns only the `## Chipacabra v<version>` section from a notes file."""
+    version = version.lstrip("v")
+    heading = f"## Chipacabra v{version}"
+    lines = text.splitlines()
+    start = None
+    for index, line in enumerate(lines):
+        if line.strip() == heading:
+            start = index
+            break
+    if start is None:
+        return text.strip()
+    end = len(lines)
+    for index in range(start + 1, len(lines)):
+        if lines[index].startswith("## "):
+            end = index
+            break
+    return "\n".join(lines[start:end]).strip()
+
+
+def read_release_notes(path: pathlib.Path, version: str) -> str:
     if not path.is_file():
         return ""
-    return path.read_text(encoding="utf-8").strip()
+    return extract_version_notes(path.read_text(encoding="utf-8"), version)
 
 
 def build_latest_json(dist: pathlib.Path, version: str, published: str) -> dict | None:
@@ -115,7 +135,7 @@ def build_latest_json(dist: pathlib.Path, version: str, published: str) -> dict 
         return None
     latest = {
         "version": version,
-        "notes": read_release_notes(pathlib.Path("RELEASE_NOTES.md")),
+        "notes": read_release_notes(pathlib.Path("RELEASE_NOTES.md"), version),
         "pub_date": published,
         "platforms": platforms,
     }
@@ -124,7 +144,7 @@ def build_latest_json(dist: pathlib.Path, version: str, published: str) -> dict 
         "notesZh": pathlib.Path("RELEASE_NOTES.zh.md"),
     }
     for key, path in localized.items():
-        text = read_release_notes(path)
+        text = read_release_notes(path, version)
         if text:
             latest[key] = text
     return latest
@@ -135,6 +155,7 @@ def main() -> int:
     parser.add_argument("--version", required=True)
     parser.add_argument("--dist", default="dist")
     parser.add_argument("--date", default=None)
+    parser.add_argument("--notes-out", default=None)
     args = parser.parse_args()
     version = args.version.lstrip("v")
     published = args.date or datetime.datetime.now(datetime.timezone.utc).strftime(
@@ -149,6 +170,13 @@ def main() -> int:
     if latest is not None:
         (dist / "latest.json").write_text(
             json.dumps(latest, indent=2) + "\n", encoding="utf-8"
+        )
+    if args.notes_out:
+        notes_path = pathlib.Path(args.notes_out)
+        notes_path.parent.mkdir(parents=True, exist_ok=True)
+        notes_path.write_text(
+            read_release_notes(pathlib.Path("RELEASE_NOTES.md"), version) + "\n",
+            encoding="utf-8",
         )
     print(f"wrote CLI manifest for {version}")
     if latest is not None:

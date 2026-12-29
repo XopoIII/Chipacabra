@@ -91,6 +91,21 @@ Windows（PowerShell）：
 irm https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.ps1 | iex
 ```
 
+Homebrew（macOS 桌面应用与 CLI，Linux CLI）：
+
+```sh
+brew tap XopoIII/tap
+brew install --cask chipacabra   # macOS 桌面应用
+brew install cpc                 # CLI 与交互式 TUI
+```
+
+Scoop（Windows CLI）：
+
+```powershell
+scoop bucket add xopoiii https://github.com/XopoIII/scoop-bucket
+scoop install xopoiii/cpc
+```
+
 安装脚本会在安装前用 `SHA256SUMS` 校验两个归档。macOS 上会把 `Chipacabra.app` 装到
 `/Applications`（需要时会请求管理员权限）并在 Launch Services 注册，把 `cpc` 装到
 `~/.local/bin` 并在缺少时写入 zsh 配置。Linux 上会把 `cpc` 和桌面应用装到 `~/.local/bin`，并在 `~/.local/share/applications` 添加桌面条目。Windows 上会为当前用户安装桌面应用并创建开始菜单和桌面快捷方式，把

@@ -686,7 +686,10 @@ jobs:
         env:
           VERSION: ${{ needs.preflight.outputs.version }}
         run: |
-          python3 scripts/build-release-manifest.py --version "$VERSION" --dist dist
+          python3 scripts/build-release-manifest.py \
+            --version "$VERSION" \
+            --dist dist \
+            --notes-out target/RELEASE_NOTES_CURRENT.md
           python3 - <<'PY'
           import json
           import pathlib
@@ -746,7 +749,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release ${TAG} already exists; uploading assets"
           else
-            args=(--verify-tag --title "$TITLE" --notes-file RELEASE_NOTES.md)
+            args=(--verify-tag --title "$TITLE" --notes-file target/RELEASE_NOTES_CURRENT.md)
             if [ "$PRERELEASE" = "true" ]; then
               args+=(--prerelease)
             fi
