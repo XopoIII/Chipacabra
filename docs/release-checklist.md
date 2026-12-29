@@ -50,9 +50,11 @@ green run on `main` before tagging.
    `crates/chipacabra-gui/ui/package.json`, `crates/chipacabra-gui/ui/package-lock.json`
    and `crates/chipacabra-gui/ui/src/components/Sidebar.tsx`.
 3. Update `CHANGELOG.md` / `CHANGELOG.ru.md` / `CHANGELOG.zh.md` and
-   `RELEASE_NOTES.md` / `RELEASE_NOTES.ru.md` / `RELEASE_NOTES.zh.md` together. Check
-   that documentation does not claim unimplemented providers, install channels or
-   signing guarantees.
+   `RELEASE_NOTES.md` / `RELEASE_NOTES.ru.md` / `RELEASE_NOTES.zh.md` together. The
+   release notes describe only the current release: replace the previous release
+   section instead of keeping older versions there (history lives in the changelog and
+   GitHub Releases). Check that documentation does not claim unimplemented providers,
+   install channels or signing guarantees.
 4. Review issue templates, `CONTRIBUTING.md` and the guides in [docs/README.md](README.md)
    for released features and limitations.
 5. Run `sh scripts/release-checklist.sh --dry-run` and fix every failure.

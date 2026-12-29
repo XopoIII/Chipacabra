@@ -42,8 +42,9 @@ CI 在每次推送的静态检查任务中运行相同的试运行。带 `--dry-
    `crates/chipacabra-gui/ui/package-lock.json` 和
    `crates/chipacabra-gui/ui/src/components/Sidebar.tsx` 中升级版本。
 3. 同时更新 `CHANGELOG.md` / `CHANGELOG.ru.md` / `CHANGELOG.zh.md` 和
-   `RELEASE_NOTES.md` / `RELEASE_NOTES.ru.md` / `RELEASE_NOTES.zh.md`。检查文档没有宣称
-   尚未实现的提供方、安装渠道或签名保证。
+   `RELEASE_NOTES.md` / `RELEASE_NOTES.ru.md` / `RELEASE_NOTES.zh.md`。发行说明只描述当前
+   版本：替换上一个版本的段落，不要在文件中累积所有版本（历史保留在更新日志和 GitHub
+   Releases 中）。检查文档没有宣称尚未实现的提供方、安装渠道或签名保证。
 4. 对照已发布功能和限制，审阅 issue 模板、`CONTRIBUTING.md` 以及
    [docs/README.md](README.md) 中的指南。
 5. 运行 `sh scripts/release-checklist.sh --dry-run` 并修复所有失败。

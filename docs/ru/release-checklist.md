@@ -51,9 +51,11 @@ CI запускает тот же сухой прогон в задаче ста
    `crates/chipacabra-gui/ui/package.json`, `crates/chipacabra-gui/ui/package-lock.json`
    и `crates/chipacabra-gui/ui/src/components/Sidebar.tsx`.
 3. Обновите `CHANGELOG.md` / `CHANGELOG.ru.md` / `CHANGELOG.zh.md` и
-   `RELEASE_NOTES.md` / `RELEASE_NOTES.ru.md` / `RELEASE_NOTES.zh.md` вместе. Проверьте,
-   что документация не обещает нереализованные провайдеры, каналы установки или гарантии
-   подписи.
+   `RELEASE_NOTES.md` / `RELEASE_NOTES.ru.md` / `RELEASE_NOTES.zh.md` вместе. Текст
+   релиза описывает только текущий выпуск: замените раздел предыдущего релиза, а не
+   копите в файле все версии (история остаётся в changelog и GitHub Releases).
+   Проверьте, что документация не обещает нереализованные провайдеры, каналы установки
+   или гарантии подписи.
 4. Просмотрите шаблоны issues, `CONTRIBUTING.md` и руководства в
    [docs/README.md](README.md) на соответствие выпущенным возможностям и ограничениям.
 5. Запустите `sh scripts/release-checklist.sh --dry-run` и исправьте все ошибки.
