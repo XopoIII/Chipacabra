@@ -292,6 +292,7 @@ pub(crate) fn check_tools_with(tools: Vec<GoTool>, network: &Network) -> Ecosyst
             target: None,
             location: tool.path.parent().map(Path::to_path_buf),
             executable: Some(tool.path),
+            required_by: Vec::new(),
         });
     }
     found

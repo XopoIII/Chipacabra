@@ -84,6 +84,7 @@ fn push_updates(found: &mut EcosystemCheck, env_target: Option<&str>, output: &O
                     target,
                     location: None,
                     executable: None,
+                    required_by: Vec::new(),
                 });
             }
         }

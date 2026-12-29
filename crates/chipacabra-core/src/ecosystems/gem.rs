@@ -17,7 +17,8 @@ use super::{EcosystemCheck, InstalledPackage, OutdatedPackage, package_entry_id}
 #[path = "gem_parse.rs"]
 mod parse;
 pub(crate) use parse::{
-    filter_default_only, parse_default_only, parse_installed, parse_outdated, valid_name,
+    annotate_required_by, filter_default_only, parse_default_only, parse_dependency_graph,
+    parse_installed, parse_outdated, valid_name,
 };
 
 /// Directories reported by `gem env` that determine how updates are written.
@@ -53,6 +54,8 @@ pub(crate) struct GemOutdated {
     pub(crate) installed: String,
     /// Latest version `RubyGems` offers.
     pub(crate) available: String,
+    /// Installed gems that declare this gem as a runtime dependency.
+    pub(crate) required_by: Vec<String>,
 }
 
 /// Parses the installation directories from `gem env` output.
@@ -348,7 +351,7 @@ pub(crate) fn check() -> EcosystemCheck {
             errors: vec![gem_failed("gem outdated", &output)],
         };
     }
-    let items = if items.is_empty() {
+    let mut items = if items.is_empty() {
         items
     } else {
         let default_only = run_gem(&["list", "--local"], QUERY_TIMEOUT)
@@ -358,6 +361,14 @@ pub(crate) fn check() -> EcosystemCheck {
             .map_or_default(|list| parse_default_only(&stdout(&list)));
         filter_default_only(items, &default_only)
     };
+    if !items.is_empty() {
+        let graph = run_gem(&["dependency", "--local"], QUERY_TIMEOUT)
+            .ok()
+            .flatten()
+            .filter(|output| output.status.success())
+            .map_or_default(|output| parse_dependency_graph(&stdout(&output)));
+        annotate_required_by(&mut items, &graph);
+    }
     EcosystemCheck {
         updates: items
             .into_iter()
@@ -370,6 +381,7 @@ pub(crate) fn check() -> EcosystemCheck {
                 target: None,
                 location: None,
                 executable: None,
+                required_by: item.required_by,
             })
             .collect(),
         errors: Vec::new(),

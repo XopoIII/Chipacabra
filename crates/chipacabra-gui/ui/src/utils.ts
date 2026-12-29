@@ -231,6 +231,11 @@ export function isPendingReboot(update: UpdateView): boolean {
   return update.source === "reboot-pending";
 }
 
+/** Whether another installed package declares this update as a runtime dependency. */
+export function isDependencyOnly(update: UpdateView): boolean {
+  return (update.requiredBy?.length ?? 0) > 0;
+}
+
 /** Whether installing an update will require a system restart afterwards. */
 export function requiresRestart(update: UpdateView): boolean {
   return update.source === "reboot";

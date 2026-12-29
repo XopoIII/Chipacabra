@@ -212,6 +212,7 @@ pub(crate) fn check_apps_with_network(apps: Vec<PipxApp>, network: &Network) -> 
             target: None,
             location: None,
             executable: None,
+            required_by: Vec::new(),
         });
     }
     found

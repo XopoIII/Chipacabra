@@ -42,7 +42,7 @@ pub(crate) fn check(distro: &str) -> EcosystemCheck {
             errors: vec![failed("gem outdated", &output)],
         };
     }
-    let items = if items.is_empty() {
+    let mut items = if items.is_empty() {
         items
     } else {
         let default_only = run_gem(distro, &["list", "--local"], CHECK_TIMEOUT)
@@ -54,6 +54,16 @@ pub(crate) fn check(distro: &str) -> EcosystemCheck {
             });
         host_gem::filter_default_only(items, &default_only)
     };
+    if !items.is_empty() {
+        let graph = run_gem(distro, &["dependency", "--local"], CHECK_TIMEOUT)
+            .ok()
+            .flatten()
+            .filter(|output| output.status.success())
+            .map_or_default(|output| {
+                host_gem::parse_dependency_graph(&crate::text::decode_console(&output.stdout))
+            });
+        host_gem::annotate_required_by(&mut items, &graph);
+    }
     EcosystemCheck {
         updates: items
             .into_iter()
@@ -66,6 +76,7 @@ pub(crate) fn check(distro: &str) -> EcosystemCheck {
                 target: None,
                 location: None,
                 executable: None,
+                required_by: item.required_by,
             })
             .collect(),
         errors: Vec::new(),

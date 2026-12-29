@@ -1,6 +1,7 @@
 use super::{
-    GemEnvironment, GemUpdateMode, clean_gem_output, filter_default_only, gem_output_failed_text,
-    parse_default_only, parse_gem_env, parse_installed, parse_outdated, update_args,
+    GemEnvironment, GemUpdateMode, annotate_required_by, clean_gem_output, filter_default_only,
+    gem_output_failed_text, parse_default_only, parse_dependency_graph, parse_gem_env,
+    parse_installed, parse_outdated, update_args,
 };
 use std::path::PathBuf;
 
@@ -109,6 +110,39 @@ fn parses_default_only_gems_and_filters_their_updates() {
     );
     assert_eq!(filtered.len(), 1);
     assert_eq!(filtered[0].name, "rake");
+}
+
+#[test]
+fn annotates_outdated_gems_with_installing_requirers() {
+    let graph = parse_dependency_graph(
+        "Gem sinatra-4.2.2\n\
+         \x20 logger (>= 1.6.0)\n\
+         \x20 rack (>= 3.0.0, < 4)\n\
+         \x20 rack-test (~> 2, development)\n\
+         \n\
+         Gem rack-protection-4.2.2\n\
+         \x20 rack (>= 3.0.0, < 4)\n\
+         \n\
+         Gem rack-3.2.9\n\
+         \x20 minitest (~> 5.0, development)\n",
+    );
+    assert_eq!(
+        graph.get("rack"),
+        Some(&vec!["rack-protection".to_owned(), "sinatra".to_owned()])
+    );
+    assert_eq!(graph.get("logger"), Some(&vec!["sinatra".to_owned()]));
+    assert_eq!(graph.get("rack-test"), None);
+    assert_eq!(graph.get("minitest"), None);
+
+    let mut items = parse_outdated("logger (0.9.0 < 1.0.0)\nrack (3.0.0 < 3.2.9)\n");
+    annotate_required_by(&mut items, &graph);
+    assert_eq!(items[0].name, "logger");
+    assert_eq!(items[0].required_by, vec!["sinatra".to_owned()]);
+    assert_eq!(items[1].name, "rack");
+    assert_eq!(
+        items[1].required_by,
+        vec!["rack-protection".to_owned(), "sinatra".to_owned()]
+    );
 }
 
 #[test]

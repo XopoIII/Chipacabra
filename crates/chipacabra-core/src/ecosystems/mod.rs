@@ -68,6 +68,8 @@ pub(crate) struct OutdatedPackage {
     pub(crate) location: Option<PathBuf>,
     /// Executable path, when known.
     pub(crate) executable: Option<PathBuf>,
+    /// Installed gems that declare this package as a runtime dependency.
+    pub(crate) required_by: Vec<String>,
 }
 
 /// Result of checking one ecosystem: partial updates and errors.
@@ -168,6 +170,7 @@ fn ecosystem_update(ecosystem: &str, item: OutdatedPackage) -> AppUpdate {
             ecosystem_package: Some(item.package.clone()),
             ecosystem_target: item.target,
             version_source,
+            required_by: item.required_by,
             ..AppMeta::default()
         },
     };

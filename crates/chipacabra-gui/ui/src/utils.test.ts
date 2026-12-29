@@ -16,6 +16,7 @@ import {
   formatSpeed,
   initials,
   installProgressFraction,
+  isDependencyOnly,
   isEffectiveDarkTheme,
   isElevationCancelled,
   isLinuxPlatform,
@@ -60,6 +61,12 @@ const sampleUpdate = (overrides: Partial<UpdateView> = {}): UpdateView => ({
 });
 
 describe("utils", () => {
+  it("detects dependency-only gem updates from requiredBy", () => {
+    expect(isDependencyOnly(sampleUpdate())).toBe(false);
+    expect(isDependencyOnly(sampleUpdate({ requiredBy: [] }))).toBe(false);
+    expect(isDependencyOnly(sampleUpdate({ requiredBy: ["sinatra"] }))).toBe(true);
+  });
+
   afterEach(() => {
     localStorage.clear();
     document.documentElement.removeAttribute("data-theme");

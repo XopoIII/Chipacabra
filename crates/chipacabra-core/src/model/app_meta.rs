@@ -103,4 +103,7 @@ pub struct AppMeta {
     /// Unix timestamp of the last successful Chipacabra update for this app, when recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_updated: Option<u64>,
+    /// Installed gems that declare this gem as a runtime dependency.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_by: Vec<String>,
 }

@@ -136,6 +136,7 @@
   "inspector.package": "Package ID",
   "inspector.provider": "Provider",
   "inspector.source": "Source",
+  "inspector.requiredBy": "Required by",
   "inspector.publisher": "Publisher",
   "inspector.bundleId": "Bundle ID",
   "inspector.path": "Path",

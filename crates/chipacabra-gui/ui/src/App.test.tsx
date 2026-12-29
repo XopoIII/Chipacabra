@@ -4501,6 +4501,49 @@ describe("App (Obsidian Minimal)", () => {
     expect(savedView.ignoredProviders).toEqual([]);
   });
 
+  it("annotates dependency gems and keeps them out of Select all", async () => {
+    const rack: UpdateView = {
+      package: "rack",
+      provider: "gem",
+      name: "rack",
+      version: "3.0.0",
+      available: "3.2.9",
+      currentReleased: null,
+      availableReleased: null,
+      category: "ecosystem",
+      requiredBy: ["sinatra", "rack-protection"],
+    };
+    invokeMap.check_updates = (): CheckView => ({
+      updates: [SAMPLE_UPDATES[0]!, SAMPLE_UPDATES[1]!, rack],
+      skipped: [],
+      upToDate: [],
+      errors: [],
+      leftovers: [],
+      unmanaged: [],
+      syncError: null,
+      checkId: 31,
+      wslPending: false,
+    });
+
+    mountApp();
+    await flush();
+
+    click(byText(host, "button", "Select all"));
+    await flush();
+    expect(byText(host, "button", "Update 2")).toBeTruthy();
+
+    const rackRow = [...host.querySelectorAll<HTMLElement>(".item-row")].find((row) =>
+      row.textContent?.includes("rack"),
+    );
+    click(rackRow?.querySelector(".row-body"));
+    await flush();
+    expect(host.textContent).toContain("Dependency of sinatra, rack-protection");
+
+    click(host.querySelector('button[aria-label="Select rack"]'));
+    await flush();
+    expect(byText(host, "button", "Update 3")).toBeTruthy();
+  });
+
   it("applies a persisted provider filter across tabs and persists clearing it", async () => {
     invokeMap.load_view_settings = () => ({
       groupMode: "flat",

@@ -136,6 +136,7 @@
   "inspector.package": "ID de paquete",
   "inspector.provider": "Proveedor",
   "inspector.source": "Origen",
+  "inspector.requiredBy": "Requerido por",
   "inspector.publisher": "Publicador",
   "inspector.bundleId": "ID de paquete (bundle)",
   "inspector.path": "Ruta",

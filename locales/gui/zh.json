@@ -321,6 +321,7 @@
   "inspector.uninstall": "卸载",
   "inspector.removeSourceRule": "删除来源规则",
   "inspector.packageMetadata": "软件包元数据",
+  "inspector.dependencyOf": "是 {names} 的依赖",
   "inspector.packageId": "软件包 ID",
   "inspector.copyPackageId": "复制软件包 ID",
   "inspector.discovered": "发现方式",

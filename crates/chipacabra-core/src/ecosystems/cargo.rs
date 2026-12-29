@@ -326,6 +326,7 @@ pub(crate) fn check_installs_with(
             target: None,
             location: None,
             executable: None,
+            required_by: Vec::new(),
         });
     }
     if !skipped.is_empty() {

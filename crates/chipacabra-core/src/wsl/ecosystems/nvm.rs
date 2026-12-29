@@ -74,6 +74,7 @@ pub(crate) fn check(distro: &str) -> EcosystemCheck {
             target: Some(version),
             location: None,
             executable: None,
+            required_by: Vec::new(),
         });
     }
     found

@@ -136,6 +136,7 @@
   "inspector.package": "ID пакета",
   "inspector.provider": "Провайдер",
   "inspector.source": "Источник",
+  "inspector.requiredBy": "Зависимость для",
   "inspector.publisher": "Издатель",
   "inspector.bundleId": "Bundle ID",
   "inspector.path": "Путь",

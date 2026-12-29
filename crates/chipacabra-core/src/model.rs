@@ -296,6 +296,14 @@ pub struct AppUpdate {
 }
 
 impl AppUpdate {
+    /// Whether another installed package declares this update as a runtime dependency.
+    ///
+    /// Such gems are annotated in inspection views and skipped by bulk selection
+    /// unless the user selects them explicitly.
+    pub fn is_dependency_only(&self) -> bool {
+        !self.app.meta.required_by.is_empty()
+    }
+
     /// Returns the installed and offered version strings with their evidence sources.
     pub fn version_evidence(&self) -> VersionEvidence {
         VersionEvidence {

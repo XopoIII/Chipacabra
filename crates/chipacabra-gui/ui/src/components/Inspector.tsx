@@ -252,6 +252,15 @@ export function Inspector(props: {
                       <span class="notes-content">{t("inspector.restartRequiredNote")}</span>
                     </div>
                   </Show>
+                  <Show when={update.requiredBy && update.requiredBy.length > 0}>
+                    <div class="notes-card">
+                      <span class="notes-content">
+                        {t("inspector.dependencyOf", {
+                          names: (update.requiredBy ?? []).join(", "),
+                        })}
+                      </span>
+                    </div>
+                  </Show>
 
                   <Show when={props.blockers.length > 0}>
                     <div class="meta-section">

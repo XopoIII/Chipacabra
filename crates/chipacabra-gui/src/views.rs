@@ -136,6 +136,9 @@ pub(crate) struct UpdateView {
     pub(crate) release_notes: Option<String>,
     /// Link to the offered release's page or notes, when known.
     pub(crate) release_url: Option<String>,
+    /// Installed gems that declare this package as a runtime dependency.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) required_by: Vec<String>,
     /// PNG application icon as a data URL, when one could be extracted.
     pub(crate) icon: Option<String>,
     /// Install folder or application bundle path, when known.
@@ -191,6 +194,7 @@ impl UpdateView {
             available_released: update.available_released.clone(),
             release_notes: update.release_notes.clone(),
             release_url: update.release_url.clone(),
+            required_by: update.app.meta.required_by.clone(),
             icon: update
                 .scope
                 .is_host()

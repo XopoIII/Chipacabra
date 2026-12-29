@@ -103,6 +103,7 @@ import {
   formatUninstallTooltip,
   formatWarningDetail,
   installProgressFraction,
+  isDependencyOnly,
   isEffectiveDarkTheme,
   isElevationCancelled,
   isPendingReboot,
@@ -665,7 +666,9 @@ function App() {
   });
 
   const allVisibleSelected = createMemo(() => {
-    const visible = hostFiltered().filter((update) => !isPendingReboot(update));
+    const visible = hostFiltered().filter(
+      (update) => !isPendingReboot(update) && !isDependencyOnly(update),
+    );
     return visible.length > 0 && visible.every((update) => selected().has(keyOf(update)));
   });
 
@@ -2605,7 +2608,9 @@ function App() {
   }
 
   function toggleAllVisible() {
-    const visible = hostFiltered().filter((update) => !isPendingReboot(update));
+    const visible = hostFiltered().filter(
+      (update) => !isPendingReboot(update) && !isDependencyOnly(update),
+    );
     setSelected((previous) => {
       const next = new Set(previous);
       if (allVisibleSelected()) {

@@ -267,6 +267,7 @@ pub(crate) fn check(network: &Network) -> EcosystemCheck {
                         target: env.target.clone(),
                         location: None,
                         executable: None,
+                        required_by: Vec::new(),
                     });
                 }
             }

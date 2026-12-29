@@ -321,6 +321,7 @@
   "inspector.uninstall": "Удалить",
   "inspector.removeSourceRule": "Удалить правило источника",
   "inspector.packageMetadata": "Метаданные пакета",
+  "inspector.dependencyOf": "Зависимость для {names}",
   "inspector.packageId": "ID пакета",
   "inspector.copyPackageId": "Копировать ID пакета",
   "inspector.discovered": "Обнаружено через",

@@ -335,6 +335,7 @@ impl App {
                             .get(index)
                             .filter(|update| {
                                 !update.is_pending_reboot()
+                                    && !update.is_dependency_only()
                                     && !self.is_provider_ignored(&update.provider)
                             })
                             .map(chipacabra_app::update_key),

@@ -77,7 +77,11 @@ WSL2 the same ecosystems are checked per distribution (see [WSL2 updates](wsl.md
 - Ruby gems from `gem` and Go tools installed with `go install` (compared with
   `proxy.golang.org`). Updates use `gem update --conservative --no-document <name>` so
   other gems and dependencies are not upgraded implicitly; default gems bundled with Ruby
-  (`default:` in `gem list --local`) are not offered for update by default.
+  (`default:` in `gem list --local`) are not offered for update by default. Local
+  `gem dependency --local` specs annotate gems required by other installed gems (shown
+  as "Required by" in the Inspector); dependency-only gems are skipped by Select all and
+  `cpc upgrade --all` unless explicitly selected with `--id`, `--only`, `--provider` or
+  an auto rule.
 
 Machine-local registry configuration is discovered without a network request: npm
 `registry`/`@scope:registry` entries from `~/.npmrc` or `NPM_CONFIG_REGISTRY`, pip
@@ -148,7 +152,7 @@ profile rules (use pacman/helper ignore configuration) and never run unattended.
 | `cargo` | All | Reads Cargo metadata files and compares registry crates with crates.io. | `cargo install --force <crate>` (or `--git <url>`); uninstalls with `cargo uninstall`. |
 | `pip` | All | `pip list --outdated --format=json` with interpreter fallbacks. | `pip install --upgrade <distribution>`; uninstalls with `pip uninstall -y`. |
 | `pipx` | All | `pipx list --json` plus PyPI version lookups for each main package. | `pipx upgrade <environment>`; uninstalls with `pipx uninstall`. |
-| `gem` | All | `gem outdated`; installed versions come from `gem list --local`; default-only gems are skipped. | `gem update --conservative --no-document <gem>`; uninstalls with `gem uninstall -aIx`. |
+| `gem` | All | `gem outdated`; installed versions come from `gem list --local`; default-only gems are skipped and local dependency specs annotate gems required by other installed gems. | `gem update --conservative --no-document <gem>`; uninstalls with `gem uninstall -aIx`. |
 | `go` | All | `go version -m` for binaries in `GOBIN`/`GOPATH/bin`; latest versions come from `proxy.golang.org`. | `go install <module>@latest`; uninstall removes the installed binary. |
 | `drivers` | Windows | Windows Update Agent COM API (`Microsoft.Update.Session`) searches visible `Type='Driver'` updates served through Microsoft Update; installed versions come from `Win32_PnPSignedDriver` by device name, and updates not newer than the installed version are skipped. Driver titles are parsed for offered versions; when a title has no version, the row shows `latest` with the driver release date. | Downloads and installs the selected update through Windows Update Agent in one elevated PowerShell helper (UAC); Windows enforces driver signature verification at install time. Uninstalling a driver row removes a bound third-party `oemNN.inf` package with `pnputil /delete-driver ... /uninstall /force`, or hides the Windows Update offer when no installed package exists. |
 | `windows-update` | Windows | Windows Update Agent COM API searches visible `Type='Software'` updates (security, critical, cumulative and feature updates); preview/browse-only rows are skipped and the KB number is shown as the available version. | Downloads and installs the selected update through Windows Update Agent in one elevated PowerShell helper (UAC), accepting the update EULA when required. A restart may be needed after installation. |

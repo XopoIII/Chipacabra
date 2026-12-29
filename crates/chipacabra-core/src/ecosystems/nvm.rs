@@ -187,6 +187,7 @@ pub(crate) fn check() -> EcosystemCheck {
             target: Some(version),
             executable: node_program(&dir),
             location: Some(dir),
+            required_by: Vec::new(),
         });
     }
     found

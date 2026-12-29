@@ -88,6 +88,7 @@ pub(crate) fn check(distro: &str) -> EcosystemCheck {
                     target: None,
                     location: None,
                     executable: None,
+                    required_by: Vec::new(),
                 })
                 .collect(),
             errors: Vec::new(),

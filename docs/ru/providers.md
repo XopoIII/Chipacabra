@@ -76,7 +76,13 @@ Chipacabra делит работу на две части: сканер стро
 - Python-пакеты из `pip` и изолированные приложения из `pipx` (сравнение с PyPI), а также
   Python-пакеты внутри WSL.
 - Гемы Ruby из `gem` и инструменты Go из `go install` (сравнение с
-  `proxy.golang.org`).
+  `proxy.golang.org`). Обновления используют `gem update --conservative --no-document <имя>`,
+  чтобы не обновлять косвенно другие гемы и зависимости; default-гемы Ruby
+  (`default:` в `gem list --local`) по умолчанию не предлагаются. Локальные спецификации
+  `gem dependency --local` помечают гемы, необходимые другим установленным гемам (в
+  Inspector показывается «Зависимость для»); такие зависимые гемы исключаются из
+  «Выбрать все» и `cpc upgrade --all`, пока не выбраны явно через `--id`, `--only`,
+  `--provider` или правило auto.
 
 Конфигурация реестров на машине обнаруживается без сетевых запросов: npm `registry`/`@scope:registry` из `~/.npmrc` или `NPM_CONFIG_REGISTRY`, pip `index-url`/`extra-index-url` из пользовательского `pip.conf`/`pip.ini` или переменных `PIP_*`, а также Cargo `[registries]` и `[source.crates-io] replace-with` из `$CARGO_HOME/config(.toml)`. npm и pip сами читают эти файлы, поэтому их пакеты проверяются и обновляются через настроенный реестр. Проверка Cargo использует только совместимый с crates.io endpoint в `[network] cargo_registry`; пользовательские реестры Cargo и замены источников помечаются как неподдерживаемые в `cpc doctor` (**Package sources**) и в ошибках проверки `cargo` для установленных из них пакетов. Bucket'ы Scoop (включая пользовательские) обнаруживаются на диске в `<root>/buckets` и `install.json`/манифестах bucket'ов, записываются в `scoop_bucket` и проверяются/обновляются через `scoop status` и `scoop update` так же, как официальные.
 
@@ -101,7 +107,7 @@ Chipacabra делит работу на две части: сканер стро
 | `cargo` | Все | Читает файлы метаданных Cargo и сравнивает крейты crates.io с crates.io; крейты из пользовательских/git-источников помечаются как непроверяемые автоматически. | `cargo install --force <crate>` (или `--git <url>`); удаление через `cargo uninstall`. |
 | `pip` | Все | `pip list --outdated --format=json` с запасными интерпретаторами. | `pip install --upgrade <пакет>`; удаление через `pip uninstall -y`. |
 | `pipx` | Все | `pipx list --json` и поиск версий основных пакетов на PyPI. | `pipx upgrade <окружение>`; удаление через `pipx uninstall`. |
-| `gem` | Все | `gem outdated`; установленные версии — из `gem list --local`; default-гемы Ruby пропускаются. | `gem update --conservative --no-document <гем>`; удаление через `gem uninstall -aIx`. |
+| `gem` | Все | `gem outdated`; установленные версии — из `gem list --local`; default-гемы Ruby пропускаются, а локальный граф зависимостей помечает гемы, нужные другим установленным гемам. | `gem update --conservative --no-document <гем>`; удаление через `gem uninstall -aIx`. |
 | `go` | Все | `go version -m` для бинарников в `GOBIN`/`GOPATH/bin`; последние версии — из `proxy.golang.org`. | `go install <модуль>@latest`; удаление убирает установленный бинарник. |
 | `drivers` | Windows | COM API Windows Update Agent (`Microsoft.Update.Session`) ищет видимые обновления `Type='Driver'` из Microsoft Update; установленные версии берутся из `Win32_PnPSignedDriver` по имени устройства, а обновления не новее установленной версии пропускаются. Версия из заголовка драйвера разбирается, а при её отсутствии показывается `latest` и дата выпуска драйвера. | Скачивает и ставит выбранное обновление через Windows Update Agent одним повышенным PowerShell-помощником (UAC); Windows проверяет подпись драйвера при установке. Удаление строки драйвера убирает привязанный сторонний пакет `oemNN.inf` командой `pnputil /delete-driver ... /uninstall /force` или скрывает предложение в Windows Update, если установленного пакета нет. |
 | `windows-update` | Windows | COM API Windows Update Agent ищет видимые обновления `Type='Software'` (безопасность, критические, накопительные и функциональные); предварительные (`BrowseOnly`) строки пропускаются, номер KB показывается как доступная версия. | Скачивает и ставит выбранное обновление через Windows Update Agent одним повышенным PowerShell-помощником (UAC), при необходимости принимая EULA. После установки может потребоваться перезагрузка. |

@@ -321,6 +321,7 @@
   "inspector.uninstall": "Uninstall",
   "inspector.removeSourceRule": "Remove source rule",
   "inspector.packageMetadata": "Package metadata",
+  "inspector.dependencyOf": "Dependency of {names}",
   "inspector.packageId": "Package ID",
   "inspector.copyPackageId": "Copy package ID",
   "inspector.discovered": "Discovered",

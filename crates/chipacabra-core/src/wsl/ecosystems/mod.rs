@@ -202,6 +202,7 @@ fn build_update(distro: &str, manager: &str, item: OutdatedPackage) -> AppUpdate
             ecosystem: Some(manager.to_owned()),
             ecosystem_package: Some(item.package.clone()),
             ecosystem_target: item.target,
+            required_by: item.required_by,
             ..AppMeta::default()
         },
     };

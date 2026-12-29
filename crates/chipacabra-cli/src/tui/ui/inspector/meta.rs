@@ -92,6 +92,14 @@ pub(super) fn push_update_meta(
             theme.muted(),
         ));
     }
+    if !update.app.meta.required_by.is_empty() {
+        lines.push(kv_line(
+            t(locale, "inspector.requiredBy"),
+            update.app.meta.required_by.join(", "),
+            Style::new().fg(theme.text),
+            theme.muted(),
+        ));
+    }
     let evidence = update.version_evidence();
     let installed_source = evidence
         .installed_source

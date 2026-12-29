@@ -1,6 +1,6 @@
 //! Pure parsing helpers for RubyGems command output.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::GemOutdated;
 use crate::version::AppVersion;
@@ -118,8 +118,67 @@ pub(crate) fn parse_outdated(text: &str) -> Vec<GemOutdated> {
             name: name.to_owned(),
             installed: installed.to_owned(),
             available: available.to_owned(),
+            required_by: Vec::new(),
         });
     }
     items.sort_by(|left, right| left.name.cmp(&right.name));
     items
+}
+
+/// Parses `gem dependency --local` into `dependency -> requiring gems`.
+///
+/// Only runtime dependencies are recorded; entries marked `, development` are
+/// skipped. The map is deterministic (sorted keys and sorted requiring gems).
+pub(crate) fn parse_dependency_graph(text: &str) -> BTreeMap<String, Vec<String>> {
+    let mut graph: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut parent: Option<String> = None;
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix("Gem ") {
+            parent = parse_spec_header(rest.trim());
+            continue;
+        }
+        if !line.chars().next().is_some_and(char::is_whitespace) {
+            continue;
+        }
+        let Some(parent_name) = parent.as_deref() else {
+            continue;
+        };
+        let trimmed = line.trim();
+        if trimmed.contains(", development)") {
+            continue;
+        }
+        let Some(dependency) = trimmed.split_whitespace().next() else {
+            continue;
+        };
+        if !valid_name(dependency) || dependency == parent_name {
+            continue;
+        }
+        graph
+            .entry(dependency.to_owned())
+            .or_default()
+            .insert(parent_name.to_owned());
+    }
+    graph
+        .into_iter()
+        .map(|(dependency, parents)| (dependency, parents.into_iter().collect()))
+        .collect()
+}
+
+/// Splits a `gem dependency` header `name-version` into the gem name.
+fn parse_spec_header(header: &str) -> Option<String> {
+    let (name, version) = header.rsplit_once('-')?;
+    if !valid_name(name) || !version.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    Some(name.to_owned())
+}
+
+/// Annotates outdated gems with the installed gems that require them.
+pub(crate) fn annotate_required_by(
+    items: &mut [GemOutdated],
+    graph: &BTreeMap<String, Vec<String>>,
+) {
+    for item in items {
+        item.required_by = graph.get(&item.name).cloned().unwrap_or_default();
+    }
 }

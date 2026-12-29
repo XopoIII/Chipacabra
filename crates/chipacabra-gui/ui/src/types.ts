@@ -77,6 +77,7 @@ export type UpdateView = {
   availableReleased: string | null;
   releaseNotes?: string | null;
   releaseUrl?: string | null;
+  requiredBy?: string[];
   icon?: string | null;
   wslDistro?: string | null;
   manager?: string | null;

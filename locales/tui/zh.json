@@ -136,6 +136,7 @@
   "inspector.package": "包 ID",
   "inspector.provider": "来源",
   "inspector.source": "发现方式",
+  "inspector.requiredBy": "被以下包依赖",
   "inspector.publisher": "发布者",
   "inspector.bundleId": "Bundle ID",
   "inspector.path": "路径",

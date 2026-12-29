@@ -346,6 +346,7 @@ fn select_updates(
         if !selection_allowed(
             &update.provider,
             &update.package,
+            update.is_dependency_only(),
             options,
             allowed_auto,
             settings,
@@ -370,6 +371,7 @@ fn select_updates(
 fn selection_allowed(
     provider: &str,
     package: &str,
+    dependency_only: bool,
     options: &UpgradeOptions<'_>,
     allowed_auto: bool,
     settings: &chipacabra_core::gui_settings::GuiSettings,
@@ -380,8 +382,16 @@ fn selection_allowed(
         .providers
         .iter()
         .any(|candidate| candidate.trim().eq_ignore_ascii_case(provider));
-    let ignored = !explicit_id && !explicit_provider && settings.provider_ignored(provider);
-    explicit_id || (!ignored && (options.all || (options.auto && allowed_auto)))
+    let explicit_only = options.filter.only.iter().any(|candidate| {
+        let value = candidate.trim();
+        !value.is_empty()
+            && (value.eq_ignore_ascii_case(provider) || value.eq_ignore_ascii_case(package))
+    });
+    let explicit = explicit_id || explicit_provider || explicit_only;
+    let ignored = !explicit && settings.provider_ignored(provider);
+    let dependency_excluded = dependency_only && !explicit && !allowed_auto && options.all;
+    explicit_id
+        || (!ignored && !dependency_excluded && (options.all || (options.auto && allowed_auto)))
 }
 
 /// Serializable batch summary for `cpc upgrade`.

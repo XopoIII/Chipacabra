@@ -1,4 +1,5 @@
 mod actions;
+mod gem_dependency;
 mod ignored;
 mod learn;
 mod self_update;
