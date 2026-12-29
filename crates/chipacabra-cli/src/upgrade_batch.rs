@@ -170,6 +170,7 @@ pub(crate) fn run_batch(
 }
 
 /// Merges one batch summary into another.
+#[cfg(any(windows, test))]
 fn merge_summary(into: &mut InstallSummary, other: InstallSummary) {
     into.succeeded = into.succeeded.saturating_add(other.succeeded);
     into.failed = into.failed.saturating_add(other.failed);
