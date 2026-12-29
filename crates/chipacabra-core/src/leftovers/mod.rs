@@ -7,6 +7,7 @@
 #[cfg(any(target_os = "macos", windows, test))]
 mod assess;
 mod autostart;
+mod file_associations;
 #[cfg(target_os = "linux")]
 mod linux;
 mod orphans;
@@ -42,6 +43,8 @@ pub enum LeftoverKind {
     LinuxResidualConfig,
     /// A Linux dependency that no installed package requires anymore.
     LinuxOrphanedPackage,
+    /// A dead per-user Windows file-association `ProgID`.
+    OrphanedAssociation,
 }
 
 /// How risky removing a leftover is.
@@ -126,6 +129,7 @@ pub fn scan(apps: &[InstalledApp]) -> Vec<Leftover> {
     );
     items.extend(autostart::scan());
     items.extend(orphans::scan(apps));
+    items.extend(file_associations::scan());
     #[cfg(target_os = "linux")]
     items.extend(linux::scan());
     items.sort_by(|left, right| {
@@ -199,6 +203,9 @@ pub fn clean_with(id: &str, allow_risky: bool) -> Result<LeftoverOutcome, String
     }
     if id.starts_with("orphandata:") {
         return orphans::clean(id, allow_risky);
+    }
+    if id.starts_with("association:") {
+        return file_associations::clean(id);
     }
     Err("unknown leftover".to_owned())
 }

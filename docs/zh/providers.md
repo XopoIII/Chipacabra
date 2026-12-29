@@ -57,7 +57,7 @@ Chipacabra 把工作分成两部分：扫描器构建已安装应用的清单，
 | `cargo` | 全部 | 读取 Cargo 元数据文件并将 crates.io 来源的 crate 与 crates.io 比较；自定义注册表或 git 来源的 crate 标记为不自动检查。 | `cargo install --force <crate>`（或 `--git <url>`）；使用 `cargo uninstall` 卸载。 |
 | `pip` | 全部 | `pip list --outdated --format=json`，并回退到其他解释器。 | `pip install --upgrade <包>`；使用 `pip uninstall -y` 卸载。 |
 | `pipx` | 全部 | `pipx list --json`，并为每个主包查询 PyPI 版本。 | `pipx upgrade <环境>`；使用 `pipx uninstall` 卸载。 |
-| `gem` | 全部 | `gem outdated`；已安装版本来自 `gem list --local`。 | `gem update --no-document <gem>`；使用 `gem uninstall -aIx` 卸载。 |
+| `gem` | 全部 | `gem outdated`；已安装版本来自 `gem list --local`；跳过 Ruby 默认 gem。 | `gem update --conservative --no-document <gem>`；使用 `gem uninstall -aIx` 卸载。 |
 | `go` | 全部 | 对 `GOBIN`/`GOPATH/bin` 中的二进制运行 `go version -m`；最新版本来自 `proxy.golang.org`。 | `go install <模块>@latest`；卸载会删除已安装的二进制。 |
 | `drivers` | Windows | Windows Update Agent COM API（`Microsoft.Update.Session`）搜索 Microsoft Update 提供的可见 `Type='Driver'` 更新；已安装版本通过 `Win32_PnPSignedDriver` 按设备名称匹配，不比已安装版本新的更新会被跳过。会从驱动标题解析可用版本；没有版本时显示 `latest` 和驱动发布日期。 | 通过一个提权的 PowerShell 辅助程序（UAC）使用 Windows Update Agent 下载并安装选中的更新；Windows 在安装时强制验证驱动签名。卸载驱动行会用 `pnputil /delete-driver ... /uninstall /force` 移除绑定的第三方 `oemNN.inf` 包；没有已安装包时则隐藏 Windows Update 中的提议。 |
 | `windows-update` | Windows | Windows Update Agent COM API 搜索可见的 `Type='Software'` 更新（安全、关键、累积和功能更新）；跳过预览（`BrowseOnly`）条目，KB 编号显示为可用版本。 | 通过一个提权的 PowerShell 辅助程序（UAC）使用 Windows Update Agent 下载并安装选中更新，必要时接受 EULA。安装后可能需要重启。 |

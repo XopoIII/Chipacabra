@@ -19,6 +19,7 @@ pub(in crate::tui) enum SettingsItem {
     IconColor,
     Language,
     Mouse,
+    IgnoredSources,
     GithubDeviceLogin,
     GithubPatLogin,
     GithubLogout,
@@ -46,6 +47,11 @@ pub(in crate::tui) enum SettingsSubMode {
         input: String,
         gists: Vec<GistSummary>,
         cursor: usize,
+    },
+    /// Selecting providers excluded from bulk updates.
+    IgnoredSources {
+        cursor: usize,
+        providers: Vec<String>,
     },
 }
 
@@ -104,6 +110,7 @@ impl SettingsModal {
             SettingsItem::IconColor,
             SettingsItem::Language,
             SettingsItem::Mouse,
+            SettingsItem::IgnoredSources,
         ];
         if signed_in {
             list.push(SettingsItem::GithubLogout);
@@ -165,6 +172,10 @@ impl App {
                 cursor,
             } => {
                 self.on_gist_link_key(key, input, gists, cursor, &mut modal);
+                true
+            }
+            SettingsSubMode::IgnoredSources { cursor, providers } => {
+                self.on_ignored_sources_key(key, cursor, providers, &mut modal);
                 true
             }
         };
@@ -303,6 +314,12 @@ impl App {
                 self.prefs.mouse_dirty = true;
                 self.save_tui_preferences();
             }
+            SettingsItem::IgnoredSources => {
+                modal.mode = SettingsSubMode::IgnoredSources {
+                    cursor: 0,
+                    providers: self.all_provider_ids(),
+                };
+            }
             SettingsItem::GithubPatLogin => {
                 modal.mode = SettingsSubMode::PatInput {
                     input: String::new(),
@@ -382,6 +399,50 @@ impl App {
             SettingsWorker::Schedule(mode) => {
                 worker::spawn_schedule_update(self.profile_path.clone(), mode, self.tx.clone());
             }
+        }
+    }
+
+    /// Handles keys in the ignored-sources picker.
+    fn on_ignored_sources_key(
+        &mut self,
+        key: KeyEvent,
+        mut cursor: usize,
+        providers: Vec<String>,
+        modal: &mut SettingsModal,
+    ) {
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('q') => {
+                modal.mode = SettingsSubMode::List;
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                cursor = cursor.saturating_sub(1);
+                modal.mode = SettingsSubMode::IgnoredSources { cursor, providers };
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                if !providers.is_empty() {
+                    cursor = (cursor + 1).min(providers.len() - 1);
+                }
+                modal.mode = SettingsSubMode::IgnoredSources { cursor, providers };
+            }
+            KeyCode::Enter | KeyCode::Char(' ') => {
+                if let Some(provider) = providers.get(cursor) {
+                    self.toggle_ignored_provider(provider);
+                    modal.message = Some(format!(
+                        "ignored sources: {}",
+                        if self.ignored_providers().is_empty() {
+                            "none".to_owned()
+                        } else {
+                            self.ignored_providers()
+                                .iter()
+                                .cloned()
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        }
+                    ));
+                }
+                modal.mode = SettingsSubMode::IgnoredSources { cursor, providers };
+            }
+            _ => {}
         }
     }
 

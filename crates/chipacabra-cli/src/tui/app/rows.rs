@@ -31,7 +31,8 @@ pub(in crate::tui) fn row_update<'a>(
         UpdateRow::Skipped(index) => results.skipped.get(*index),
         UpdateRow::ProviderHeader { .. }
         | UpdateRow::WslDistroHeader { .. }
-        | UpdateRow::SkippedHeader { .. } => None,
+        | UpdateRow::SkippedHeader { .. }
+        | UpdateRow::IgnoredHeader { .. } => None,
     }
 }
 
@@ -61,6 +62,8 @@ pub(in crate::tui) enum UpdateRow {
     SkippedHeader { count: usize, collapsed: bool },
     /// Skipped update index into `results.skipped`.
     Skipped(usize),
+    /// Collapsible header for updates from ignored sources.
+    IgnoredHeader { count: usize, collapsed: bool },
 }
 
 impl UpdateRow {
@@ -70,6 +73,7 @@ impl UpdateRow {
             Self::ProviderHeader { provider, .. } => Some(format!("provider:{provider}")),
             Self::WslDistroHeader { distro, .. } => Some(format!("wsl:{distro}")),
             Self::SkippedHeader { .. } => Some("skipped".to_owned()),
+            Self::IgnoredHeader { .. } => Some("ignored".to_owned()),
             Self::Active(_) | Self::WslUpdate(_) | Self::Skipped(_) => None,
         }
     }
@@ -243,11 +247,16 @@ fn push_skipped_rows(
     }
 }
 
-/// Builds visible update rows: host updates (flat or by provider), WSL2 distros, then skipped.
+/// Builds visible update rows: active updates, WSL2 distros, skipped, then ignored sources.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "row builder mirrors the current view state"
+)]
 pub(super) fn update_rows(
     results: &CheckResults,
     filter: &str,
     provider_filter: Option<&str>,
+    ignored_providers: &BTreeSet<String>,
     group_mode: GroupMode,
     collapsed: &BTreeSet<String>,
     section: Section,
@@ -255,12 +264,15 @@ pub(super) fn update_rows(
 ) -> Vec<UpdateRow> {
     let needle = filter.to_lowercase();
     let mut host_indices = Vec::new();
+    let mut ignored_indices = Vec::new();
     let mut wsl_by_distro: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for (index, update) in results.updates.iter().enumerate() {
         if !update_matches(update, &needle, provider_filter, section) {
             continue;
         }
-        if section == Section::Updates
+        if ignored_providers.contains(&update.provider.trim().to_ascii_lowercase()) {
+            ignored_indices.push(index);
+        } else if section == Section::Updates
             && let Some(distro) = update.scope.wsl_distro()
         {
             wsl_by_distro
@@ -276,6 +288,7 @@ pub(super) fn update_rows(
             compare_updates(&results.updates[*left], &results.updates[*right], sort)
         };
         host_indices.sort_by(&mut by_sort);
+        ignored_indices.sort_by(&mut by_sort);
         for indices in wsl_by_distro.values_mut() {
             indices.sort_by(&mut by_sort);
         }
@@ -286,6 +299,16 @@ pub(super) fn update_rows(
     if section == Section::Updates {
         push_wsl_rows(wsl_by_distro, collapsed, &mut rows);
         push_skipped_rows(results, &needle, provider_filter, collapsed, &mut rows);
+    }
+    if !ignored_indices.is_empty() {
+        let is_collapsed = collapsed.contains("ignored");
+        rows.push(UpdateRow::IgnoredHeader {
+            count: ignored_indices.len(),
+            collapsed: is_collapsed,
+        });
+        if !is_collapsed {
+            rows.extend(ignored_indices.into_iter().map(UpdateRow::Active));
+        }
     }
     rows
 }

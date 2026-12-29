@@ -42,6 +42,18 @@ pub(crate) fn check(distro: &str) -> EcosystemCheck {
             errors: vec![failed("gem outdated", &output)],
         };
     }
+    let items = if items.is_empty() {
+        items
+    } else {
+        let default_only = run_gem(distro, &["list", "--local"], CHECK_TIMEOUT)
+            .ok()
+            .flatten()
+            .filter(|list| list.status.success())
+            .map_or_default(|list| {
+                host_gem::parse_default_only(&crate::text::decode_console(&list.stdout))
+            });
+        host_gem::filter_default_only(items, &default_only)
+    };
     EcosystemCheck {
         updates: items
             .into_iter()
@@ -93,7 +105,7 @@ pub(crate) fn update_with_progress(
         )));
     }
     let command = format!(
-        "\"$p\" update --no-document {}",
+        "\"$p\" update --conservative --no-document {}",
         crate::ecosystems::command::shell_quote(name)
     );
     let body = format!(

@@ -319,7 +319,7 @@ fn plan_ecosystem(ecosystem: &str, update: &AppUpdate, wsl_distro: Option<&str>)
         "cargo" => Some(format!("cargo install --force {pkg}")),
         "pip" => Some(format!("pip install --upgrade {pkg}")),
         "pipx" => Some(format!("pipx upgrade {pkg}")),
-        "gem" => Some(format!("gem update --no-document {pkg}")),
+        "gem" => Some(format!("gem update --conservative --no-document {pkg}")),
         "go" => Some(format!("go install {}@latest", update.package)),
         _ => None,
     };

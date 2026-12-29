@@ -18,6 +18,15 @@ export type AppsSubTab = "all" | "upToDate" | "wsl" | "unmanaged";
 
 export type GroupMode = "flat" | "provider";
 
+export type UpdateCategory = "application" | "ecosystem" | "system";
+
+export type ViewSettings = {
+  groupMode: GroupMode;
+  providerFilter: string[];
+  collapsedProviders: string[];
+  ignoredProviders: string[];
+};
+
 export type Phase = "checking" | "ready" | "installing";
 
 export type DeepLink =
@@ -80,6 +89,7 @@ export type UpdateView = {
   executableVersion?: string | null;
   versionEvidence?: VersionEvidence;
   origin?: UpdateOrigin;
+  category?: UpdateCategory;
   devel?: boolean;
   installDate?: string | null;
   lastUpdated?: number | null;
@@ -133,6 +143,7 @@ export type UpToDateView = {
   publisher?: string | null;
   version: string | null;
   provider: string;
+  category?: UpdateCategory;
   source?: string | null;
   icon?: string | null;
   installPath?: string | null;
@@ -149,6 +160,7 @@ export type WslAppView = {
   package: string;
   distro: string;
   manager: string;
+  category?: UpdateCategory;
   target?: string | null;
   version: string | null;
   available?: string | null;
@@ -162,7 +174,8 @@ export type LeftoverKind =
   | "linuxResidualConfig"
   | "linuxOrphanedPackage"
   | "orphanedAutostart"
-  | "orphanedData";
+  | "orphanedData"
+  | "orphanedAssociation";
 
 export type LeftoverView = {
   id: string;

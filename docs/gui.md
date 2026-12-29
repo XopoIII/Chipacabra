@@ -69,9 +69,13 @@ npm run test:coverage
 - Three-pane layout: a left **Navigation rail** with live counters for **Updates**,
   **System**, **Apps**, **Cleanup** and **Activity** (plus WSL2 background scan status,
   **Undo cleanup**, **Doctor** and **Settings**), a central workspace with a unified
-  toolbar (live filter, provider filter, flat/provider grouping and refresh) and bottom
+  toolbar (live filter, multi-select source filter grouped into Applications / Language
+  ecosystems / System, flat/provider grouping and refresh) and bottom
   action bar, and a right **Inspector** panel that folds into a slide-over drawer below
-  840 px.
+  840 px. Grouping, collapsed groups and the source filter are remembered across restarts
+  and shared between Updates, System and Apps; an active filter shows visible/total and
+  ignored counts, an explicit empty state with **Clear filter**, and is never silently
+  reset on refresh.
 - **System** is a separate top-level tab for operating-system updates: Windows Update
   and drivers, macOS `softwareupdate`, Linux distribution packages and firmware, and
   Flatpak runtimes. System rows can be installed from the tab (or in a batch) and
@@ -120,7 +124,8 @@ npm run test:coverage
   exists the dialog shows it with **Remove rule** to undo or replace the source; rule-backed
   update and **Up to date** Inspector entries also expose **Remove source rule**.
 - **Cleanup** lists detected leftovers with detection reason, approximate size, risk
-  tag and total cleanable space; cleaning moves items to quarantine, and the quarantine
+  tag and total cleanable space; on Windows this includes dead per-user file-association
+  ProgIDs (exported to quarantine and restorable with undo); cleaning moves items to quarantine, and the quarantine
   is pruned automatically on start (7 days / 512 MB), with **Undo cleanup** in the
   navigation rail (`cpc undo`). Below the leftovers, **Source cleanup** clears provider
   caches, old package versions and logs, Cargo `target/` build directories, browser and
@@ -146,7 +151,9 @@ npm run test:coverage
   Chupacabra **Icon color**: Auto monochrome / Mint / Coral / Blue, updating the
   sidebar mark, macOS Dock and menu bar template, and Windows/Linux tray and window
   icon live, shared with the TUI and CLI), **Language** (System /
-  English / Russian / Simplified Chinese / Spanish), **GitHub** (OAuth Device Flow login,
+  English / Russian / Simplified Chinese / Spanish), **Ignored sources** (providers whose
+  pending updates are excluded from **Select all** and bulk updates, shown under
+  **Ignored sources** in Updates while staying visible in Apps), **GitHub** (OAuth Device Flow login,
   personal access token, signed-in login and API quota, sign out; tokens stay in the
   OS keychain), **Sync across machines** (enable or link a private GitHub Gist,
   **Sync now**, **Disconnect** and confirmed **Delete Gist**) and updates: the desktop

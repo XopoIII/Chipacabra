@@ -29,14 +29,15 @@ diagnostics; see [Profile](profile.md#discovery-drop-ins-and-variables).
 | `cpc skip <package> [--until <YYYY-MM-DD or Nd or Nw>] [--days <n>]` | Adds the offered version to the rule's permanent `skip` list, or to `skip_until` until the given date/duration (the version is offered again on the end date); pushes the profile when Gist sync is enabled. `--until` accepts an absolute `YYYY-MM-DD` date or relative days/weeks (`7d`, `2w`); `--days N` is shorthand for `Nd`. |
 | `cpc unskip <package>` | Clears skipped versions for rules whose `id` matches the package and pushes the profile when Gist sync is enabled. |
 | `cpc upgrade --id <package> [filters] [--dry-run] [--json]` | Runs `check`, then installs the update whose package id matches (or prints its exact execution and verification plan with `--dry-run`). |
-| `cpc upgrade --all [filters] [--yes] [--keep-going\|--stop-on-error] [--dry-run] [--json]` | Runs `check`, then installs every matching offered update one by one (or previews the plan with `--dry-run`). Prints a batch summary; see the options below. |
-| `cpc upgrade --auto [filters] [--yes] [--keep-going\|--stop-on-error] [--dry-run] [--json]` | Installs only matching updates allowed by a rule with `auto = true` (or previews the plan with `--dry-run`). |
+| `cpc upgrade --all [filters] [--yes] [--keep-going\|--stop-on-error] [--dry-run] [--json]` | Runs `check`, then installs every matching offered update one by one (or previews the plan with `--dry-run`). Prints a batch summary; providers ignored in local settings are excluded unless named explicitly with `--provider` or `--id`; see the options below. |
+| `cpc upgrade --auto [filters] [--yes] [--keep-going\|--stop-on-error] [--dry-run] [--json]` | Installs only matching updates allowed by a rule with `auto = true` (or previews the plan with `--dry-run`). Updates from ignored providers are skipped. |
 | `cpc upgrade --aur-all [--aur-helper <helper>] [--dry-run] [--json]` | Explicit Arch Linux AUR action: runs one interactive helper session (`helper -Sua`) for every outdated AUR package. Requires an interactive terminal; non-TTY runs refuse it with `interactive-required`. `--dry-run` previews the single batched helper command. |
 | `cpc self-update [--check] [--yes] [--json]` | Checks the signed release manifest for a newer `cpc` (Windows, macOS and Linux), downloads the CLI archive, verifies its SHA-256 and Minisign signature and atomically replaces the running binary. `--check` only reports availability and exits 10 when an update exists; non-interactive installs require `--yes`; development builds are refused. |
 | `cpc auto [--mode notify\|auto] [--dry-run] [--silent] [--log <path>] [--include-list <path>] [--exclude-list <path>]` | Unattended scheduled entry point: saves the snapshot, then notifies about available updates (`notify`, default) or installs allowlisted ones and notifies the result (`auto`). Supports plain-text wildcard allow/block lists next to the profile, per-rule execution contexts, `--dry-run` preview of effective rules and context, and silent deployment mode with a stable audit log path. Exits `10` in `notify` mode when updates exist and `1` on errors; see [Deployment and unattended runs](deployment.md). |
 | `cpc auth login [--token-stdin]` / `status` / `logout` | Signs in with GitHub Device Flow or a personal access token from stdin, shows the account and API quota, or removes the stored token. |
-| `cpc doctor [--fix] [--json]` | Checks the resolved profile path and loaded/ignored/conflicting profile files, effective network endpoints and proxy settings, provider tools, GitHub account, cache, last snapshot and scheduler. `--fix` applies safe automatic fixes (cache directory, default notification schedule, follow-up check, macOS `mas`). Exits 1 when a check fails. |
-| `cpc leftovers [--json]` | Scans and prints cleanup leftovers without provider checks: name, kind, risk, size, reason and id. `--json` prints the full JSON array. |
+| `cpc doctor [--fix] [--json]` | Checks the resolved profile path and loaded/ignored/conflicting profile files, effective network endpoints and proxy settings, provider tools, GitHub account, file associations (Windows), cache, last snapshot and scheduler. `--fix` applies safe automatic fixes (cache directory, default notification schedule, follow-up check, macOS `mas`). Exits 1 when a check fails. |
+| `cpc leftovers [--json]` | Scans and prints cleanup leftovers without provider checks: name, kind, risk, size, reason and id. `--json` prints the full JSON array. On Windows this includes dead per-user file-association ProgIDs whose executable is missing. |
+| `cpc associations [--json]` | Read-only Windows report of per-user file associations and dead handler ProgIDs. Never changes default handlers or `UserChoice`; dead entries are cleaned only through `cpc clean` with quarantine and undo. `--json` prints the report. |
 | `cpc clean [--id <id>]... [--all] [--include-review] [--dry-run] [--yes] [--json]` (alias `cleanup`) | Shows a leftover cleanup plan and moves selected items to quarantine after confirmation. Without a selection it prints the plan; `--all` selects safe items, `--include-review` adds review-risk items; explicit `--id` may select any item, including risky ones, after confirmation. Risky items (orphan folders containing documents, databases, keys or executables) are never selected by `--all`. A failed quarantine keeps the item in place. Non-interactive terminals require `--yes`. |
 | `cpc maintenance [--provider <p>]... [--only <id>]... [--exclude <id>]... [--dry-run] [--yes] [--json]` | Previews and runs source cache cleanup actions (`brew.cleanup`, `npm.cache`, `storage.*`, `chipacabra.logs`, `linux.*`, `flatpak.unused`, WSL caches and others). `--id <id>` remains an alias for `--only`. Without `--provider` all known providers are previewed. |
 | `cpc completions <bash\|zsh\|fish\|powershell>` | Prints the shell completion script to standard output (for example `cpc completions bash > ~/.local/share/bash-completion/completions/cpc`). |
@@ -246,16 +247,16 @@ with `1`–`5` or `Tab` / `Shift+Tab`, and open `Doctor` (`d`), `Settings` (`s`)
 | `Up`/`Down` or `k`/`j` | Move the cursor. |
 | `J`/`K` | Scroll the right Inspector panel. |
 | `PageUp`/`PageDown`, `Home`/`G` | Jump by 10 rows or to the first/last row. |
-| `Space` / `a` | Toggle selection of the current row / all visible selectable rows (non-risky in Cleanup). |
+| `Space` / `a` | Toggle selection of the current row / all visible selectable rows (non-risky in Cleanup; ignored sources are excluded). |
 | `/` or `Ctrl+K` | Start editing the live search filter (`Enter` applies, `Esc` clears). |
-| `p` / `g` | Cycle provider filter / toggle Flat vs By-provider grouping (Updates and System). |
+| `p` / `g` | Cycle provider filter / toggle Flat vs By-provider grouping (Updates and System); both are remembered across restarts. |
 | `u` | Updates / System: install selected (or highlighted) updates. Cleanup: clean leftovers / run maintenance. Never uninstalls. |
 | `i` | Updates: skip or restore the highlighted update (not available for System updates). |
 | `x` | Updates / Apps: uninstall selected or highlighted application(s) via the interactive Uninstall Preview modal (with selectable leftovers on macOS). |
 | `n` / `Enter` | Details / release notes / toggle group header / Find Source for unmanaged apps. |
 | `o` / `e` / `y` | Open release URL in browser / reveal install path / copy CLI upgrade command (OSC 52). |
 | `r` / `R` | Refresh current section / retry failed updates. |
-| `d` / `s` / `z` | Open Doctor diagnostics (`f` fixes), Settings (Check for updates, Theme, Icon color, Language, Mouse, GitHub, Gist Sync, Scheduler), or Quarantine/Undo picker. |
+| `d` / `s` / `z` | Open Doctor diagnostics (`f` fixes), Settings (Check for updates, Theme, Icon color, Language, Mouse, Ignored sources, GitHub, Gist Sync, Scheduler), or Quarantine/Undo picker. |
 | `U` | Open the cpc self-update modal (an automatic startup check shows a banner and a rail action when a newer release exists). |
 | `I` / `L` / `?` | Toggle right Inspector / open session log / open shortcuts help. |
 | `Esc` / `c` | Clear filters, close modal, cancel running operation, or close blocking processes and retry. |
@@ -266,9 +267,14 @@ Settings (`s`) lets you switch between `Terminal (ANSI)` (default), `One Dark` a
 monochrome, `Mint`, `Coral`, `Blue` — rendered with Unicode half-blocks in the
 Navigation Rail and in `cpc` / `cpc doctor` banners and shared with the desktop GUI),
 pick the interface language (`System`, `English`, `Russian`, `Simplified Chinese`, `Spanish`),
-toggle mouse support, sign in to GitHub (OAuth Device Flow or PAT), manage
+toggle mouse support, choose **Ignored sources** (providers excluded from bulk updates),
+sign in to GitHub (OAuth Device Flow or PAT), manage
 GitHub Gist profile sync, enable or disable the daily scheduler, and check for `cpc`
-updates. The self-update modal (`U`, or **Check for updates** in Settings) verifies the
+updates. Grouping, provider filter, collapsed provider groups and ignored sources are
+stored in local `gui-settings.json`. Updates from ignored providers stay in the
+inventory and check results, appear under a collapsible **Ignored sources** group in
+Updates/System, can still be updated explicitly, and are excluded from select-all,
+`cpc upgrade --all` and `cpc auto`. The self-update modal (`U`, or **Check for updates** in Settings) verifies the
 signed release manifest, downloads the archive with progress and installs the new `cpc`
 binary; the new version is used after restarting `cpc`. The TUI also checks for updates
 once at startup and shows a non-blocking banner when one is available.

@@ -279,7 +279,8 @@ impl App {
             }
             UpdateRow::ProviderHeader { .. }
             | UpdateRow::WslDistroHeader { .. }
-            | UpdateRow::SkippedHeader { .. } => {}
+            | UpdateRow::SkippedHeader { .. }
+            | UpdateRow::IgnoredHeader { .. } => {}
         }
     }
 }

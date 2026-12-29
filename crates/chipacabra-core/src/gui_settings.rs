@@ -43,6 +43,43 @@ pub struct GuiSettings {
     /// notifications carry the Chipacabra application icon.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub macos_notify_helper: Option<String>,
+    /// Persisted update list grouping mode (`flat` or `provider`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updates_group_mode: Option<String>,
+    /// Selected provider ids for the update/application view filter; empty means all.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub provider_filter: Vec<String>,
+    /// Provider groups collapsed in the update list.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub collapsed_providers: Vec<String>,
+    /// Local policy: providers whose pending updates are excluded from bulk updates.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ignored_providers: Vec<String>,
+}
+
+impl GuiSettings {
+    /// Whether `provider` is ignored for bulk update selection.
+    #[must_use]
+    pub fn provider_ignored(&self, provider: &str) -> bool {
+        let wanted = provider.trim();
+        self.ignored_providers
+            .iter()
+            .any(|ignored| ignored.trim().eq_ignore_ascii_case(wanted))
+    }
+
+    /// Returns the ignored provider ids trimmed, lowercased, sorted and deduplicated.
+    #[must_use]
+    pub fn ignored_provider_list(&self) -> Vec<String> {
+        let mut list: Vec<String> = self
+            .ignored_providers
+            .iter()
+            .map(|provider| provider.trim().to_ascii_lowercase())
+            .filter(|provider| !provider.is_empty())
+            .collect();
+        list.sort();
+        list.dedup();
+        list
+    }
 }
 
 /// Summary of one completed Gist synchronization stored locally.
@@ -184,5 +221,31 @@ mod tests {
             serde_json::from_str::<GuiSettings>(&notified_json).expect("parses notified versions"),
             with_notifications
         );
+    }
+
+    #[test]
+    fn round_trips_view_settings_and_matches_ignored_providers() {
+        let settings = GuiSettings {
+            updates_group_mode: Some("provider".to_owned()),
+            provider_filter: vec!["brew".to_owned(), "gem".to_owned()],
+            collapsed_providers: vec!["winget".to_owned()],
+            ignored_providers: vec!["gem".to_owned(), " NPM ".to_owned(), "gem".to_owned()],
+            ..GuiSettings::default()
+        };
+        let json = serde_json::to_string(&settings).expect("serializes view settings");
+        assert_eq!(
+            serde_json::from_str::<GuiSettings>(&json).expect("parses view settings"),
+            settings
+        );
+        assert!(settings.provider_ignored("gem"));
+        assert!(settings.provider_ignored("npm"));
+        assert!(!settings.provider_ignored("brew"));
+        assert_eq!(
+            settings.ignored_provider_list(),
+            vec!["gem".to_owned(), "npm".to_owned()]
+        );
+        let empty: GuiSettings = serde_json::from_str("{}").expect("empty settings parse");
+        assert_eq!(empty.provider_filter, Vec::<String>::new());
+        assert_eq!(empty.ignored_providers, Vec::<String>::new());
     }
 }

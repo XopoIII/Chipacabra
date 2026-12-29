@@ -42,6 +42,7 @@ pub(crate) fn upgrade(profile_path: &Path, options: UpgradeOptions<'_>) -> Resul
         bail!("pass --id <package>, --all, --auto or --aur-all");
     }
     let profile = Profile::load_or_default_merged(profile_path)?;
+    let settings = chipacabra_core::gui_settings::load();
     let context = OperationContext::new();
     let results = chipacabra_app::updates::check_silent(profile_path, CheckMode::All, &context)?;
     for error in &results.errors {
@@ -50,7 +51,7 @@ pub(crate) fn upgrade(profile_path: &Path, options: UpgradeOptions<'_>) -> Resul
     let selected_all: Vec<AppUpdate> = if options.aur_all {
         all_aur_updates(&results)
     } else {
-        select_updates(&profile, &results, &options)
+        select_updates(&profile, &results, &options, &settings)
     };
     let known_total = if options.aur_all {
         selected_all.len()
@@ -332,6 +333,7 @@ fn select_updates(
     profile: &Profile,
     results: &CheckResults,
     options: &UpgradeOptions<'_>,
+    settings: &chipacabra_core::gui_settings::GuiSettings,
 ) -> Vec<AppUpdate> {
     let today = policy::today_days();
     let mut selected = Vec::new();
@@ -341,10 +343,13 @@ fn select_updates(
         }
         let allowed_auto =
             profile.allows_auto_with(update, results.hints.get(&update_key(update)), today);
-        let matched = options.all
-            || (options.auto && allowed_auto)
-            || options.id == Some(update.package.as_str());
-        if !matched {
+        if !selection_allowed(
+            &update.provider,
+            &update.package,
+            options,
+            allowed_auto,
+            settings,
+        ) {
             continue;
         }
         if update.is_pending_reboot() {
@@ -359,6 +364,24 @@ fn select_updates(
         selected.push(update.clone());
     }
     selected
+}
+
+/// Whether one update passes bulk selection flags while honoring ignored providers.
+fn selection_allowed(
+    provider: &str,
+    package: &str,
+    options: &UpgradeOptions<'_>,
+    allowed_auto: bool,
+    settings: &chipacabra_core::gui_settings::GuiSettings,
+) -> bool {
+    let explicit_id = options.id == Some(package);
+    let explicit_provider = options
+        .filter
+        .providers
+        .iter()
+        .any(|candidate| candidate.trim().eq_ignore_ascii_case(provider));
+    let ignored = !explicit_id && !explicit_provider && settings.provider_ignored(provider);
+    explicit_id || (!ignored && (options.all || (options.auto && allowed_auto)))
 }
 
 /// Serializable batch summary for `cpc upgrade`.
@@ -413,4 +436,70 @@ fn print_summary(summary: &UpgradeSummary, json: bool) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{UpgradeOptions, selection_allowed};
+    use chipacabra_core::gui_settings::GuiSettings;
+
+    fn options<'a>(
+        id: Option<&'a str>,
+        all: bool,
+        auto: bool,
+        filter: &'a crate::filters::UpdateFilter,
+    ) -> UpgradeOptions<'a> {
+        UpgradeOptions {
+            id,
+            all,
+            auto,
+            aur_all: false,
+            aur_helper: None,
+            dry_run: false,
+            json: false,
+            close_blockers: false,
+            yes: false,
+            stop_on_error: false,
+            filter,
+        }
+    }
+
+    #[test]
+    fn ignored_provider_is_excluded_from_bulk_but_explicit_selection_wins() {
+        let ignored = GuiSettings {
+            ignored_providers: vec!["gem".to_owned()],
+            ..GuiSettings::default()
+        };
+        let empty = crate::filters::UpdateFilter::default();
+        let all = options(None, true, false, &empty);
+        assert!(!selection_allowed("gem", "rake", &all, false, &ignored));
+        assert!(selection_allowed(
+            "winget", "Git.Git", &all, false, &ignored
+        ));
+        let explicit_id = options(Some("rake"), false, false, &empty);
+        assert!(selection_allowed(
+            "gem",
+            "rake",
+            &explicit_id,
+            false,
+            &ignored
+        ));
+        let provider_filter = crate::filters::UpdateFilter {
+            providers: vec!["gem".to_owned()],
+            ..crate::filters::UpdateFilter::default()
+        };
+        let explicit_provider = options(None, true, false, &provider_filter);
+        assert!(selection_allowed(
+            "gem",
+            "rake",
+            &explicit_provider,
+            false,
+            &ignored
+        ));
+        let auto = options(None, false, true, &empty);
+        assert!(!selection_allowed("gem", "rake", &auto, true, &ignored));
+        assert!(selection_allowed(
+            "winget", "Git.Git", &auto, true, &ignored
+        ));
+    }
 }

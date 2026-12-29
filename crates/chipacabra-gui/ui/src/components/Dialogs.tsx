@@ -49,6 +49,7 @@ import {
   packageKey,
   plural,
   progressLabel,
+  providerDisplayName,
   resolveText,
   touchIdNeedsFullDiskAccess,
 } from "../utils";
@@ -200,6 +201,9 @@ export function SettingsDialog(props: {
   cliUpdateProgress: SelfUpdateProgress | null;
   onCheckCliUpdate: () => void;
   onInstallCliUpdate: () => void;
+  ignoredProviders: Set<string>;
+  availableProviders: string[];
+  onToggleIgnoredProvider: (provider: string) => void;
   onClose: () => void;
 }) {
   const systemLanguageHint = () => {
@@ -756,6 +760,35 @@ export function SettingsDialog(props: {
                     </For>
                   </div>
                 </Show>
+              </Show>
+            </section>
+
+            <section class="settings-card">
+              <div class="settings-title">{t("settings.ignoredSources")}</div>
+              <p class="settings-line muted">{t("settings.ignoredSourcesHint")}</p>
+              <Show
+                when={props.availableProviders.length > 0}
+                fallback={
+                  <p class="settings-line muted">{t("settings.ignoredSourcesEmpty")}</p>
+                }
+              >
+                <div class="ignored-source-list">
+                  <For each={props.availableProviders}>
+                    {(provider) => {
+                      const key = provider.toLowerCase();
+                      return (
+                        <label class="ignored-source-row">
+                          <input
+                            type="checkbox"
+                            checked={props.ignoredProviders.has(key)}
+                            onChange={() => props.onToggleIgnoredProvider(provider)}
+                          />
+                          <span>{providerDisplayName(provider)}</span>
+                        </label>
+                      );
+                    }}
+                  </For>
+                </div>
               </Show>
             </section>
 

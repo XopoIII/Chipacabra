@@ -4,14 +4,30 @@ import Layers from "lucide-solid/icons/layers";
 import RefreshCw from "lucide-solid/icons/refresh-cw";
 import Search from "lucide-solid/icons/search";
 import X from "lucide-solid/icons/x";
-import { t } from "../i18n";
-import type { GroupMode, NavTab } from "../types";
-import { NO_SOURCE_FILTER, providerDisplayName } from "../utils";
+import { t, type TranslationKey } from "../i18n";
+import type { GroupMode, NavTab, UpdateCategory } from "../types";
+import {
+  NO_SOURCE_FILTER,
+  UPDATE_CATEGORY_ORDER,
+  providerCategory,
+  providerDisplayName,
+} from "../utils";
 
 function providerOptionLabel(provider: string): string {
   if (provider === "wsl") return "WSL2";
   if (provider === NO_SOURCE_FILTER) return t("apps.noSourceTab");
   return providerDisplayName(provider);
+}
+
+function categoryLabelKey(category: UpdateCategory): TranslationKey {
+  switch (category) {
+    case "ecosystem":
+      return "toolbar.categoryEcosystem";
+    case "system":
+      return "toolbar.categorySystem";
+    default:
+      return "toolbar.categoryApplication";
+  }
 }
 
 export function Toolbar(props: {
@@ -22,10 +38,13 @@ export function Toolbar(props: {
   onQueryChange: (value: string) => void;
   searchRef: (el: HTMLInputElement) => void;
   providers: Array<[string, number]>;
-  providerFilter: string | null;
+  providerFilter: Set<string>;
   filterOpen: boolean;
   onToggleFilter: () => void;
-  onSelectProvider: (provider: string | null) => void;
+  onProviderFilterChange: (providers: Set<string>) => void;
+  visibleCount: number;
+  totalCount: number;
+  ignoredCount: number;
   groupMode: GroupMode;
   onToggleGroupMode: () => void;
   busy: boolean;
@@ -36,6 +55,37 @@ export function Toolbar(props: {
       props.activeTab === "system" ||
       props.activeTab === "apps") &&
     props.providers.length > 1;
+
+  const isProviderActive = (provider: string) =>
+    props.providerFilter.size === 0 || props.providerFilter.has(provider);
+
+  const categoryProviders = (category: UpdateCategory) =>
+    props.providers.filter(([provider]) => providerCategory(provider) === category);
+
+  const categories = () =>
+    UPDATE_CATEGORY_ORDER.filter((category) => categoryProviders(category).length > 0);
+
+  function toggleProvider(provider: string) {
+    const next = new Set(props.providerFilter);
+    if (props.providerFilter.size === 0) {
+      // With no filter every provider is shown; picking one narrows to it,
+      // matching the previous single-provider filter behavior.
+      props.onProviderFilterChange(new Set([provider]));
+      return;
+    }
+    if (next.has(provider)) next.delete(provider);
+    else next.add(provider);
+    props.onProviderFilterChange(next);
+  }
+
+  function toggleCategory(category: UpdateCategory) {
+    const providers = categoryProviders(category).map(([provider]) => provider);
+    if (providers.length === 0) return;
+    const isOnly =
+      props.providerFilter.size === providers.length &&
+      providers.every((provider) => props.providerFilter.has(provider));
+    props.onProviderFilterChange(isOnly ? new Set() : new Set(providers));
+  }
 
   return (
     <header class="toolbar" data-tauri-drag-region>
@@ -92,13 +142,13 @@ export function Toolbar(props: {
         <Show when={showProviderFilter()}>
           <div class="filter-wrap">
             <button
-              class={`icon-btn${props.providerFilter ? " active" : ""}`}
+              class={`icon-btn${props.providerFilter.size > 0 ? " active" : ""}`}
               type="button"
               aria-label={t("toolbar.filterProviderAria")}
               title={
-                props.providerFilter
+                props.providerFilter.size > 0
                   ? t("toolbar.providerTitle", {
-                      provider: providerOptionLabel(props.providerFilter),
+                      provider: [...props.providerFilter].sort().join(", "),
                     })
                   : t("toolbar.filterByProvider")
               }
@@ -110,27 +160,68 @@ export function Toolbar(props: {
             <Show when={props.filterOpen}>
               <div class="filter-popover" role="menu">
                 <button
-                  class={`filter-option${props.providerFilter === null ? " active" : ""}`}
+                  class={`filter-option${props.providerFilter.size === 0 ? " active" : ""}`}
                   type="button"
-                  onClick={() => props.onSelectProvider(null)}
+                  onClick={() => props.onProviderFilterChange(new Set())}
                 >
                   <span>{t("toolbar.allProviders")}</span>
                 </button>
-                <For each={props.providers}>
-                  {([provider, count]) => (
-                    <button
-                      class={`filter-option${props.providerFilter === provider ? " active" : ""}`}
-                      type="button"
-                      onClick={() => props.onSelectProvider(provider)}
-                    >
-                      <span>{providerOptionLabel(provider)}</span>
-                      <span class="filter-count">{count}</span>
-                    </button>
+                <For each={categories()}>
+                  {(category) => (
+                    <div class="filter-group">
+                      <button
+                        class={`filter-category${
+                          categoryProviders(category).every(([provider]) =>
+                            isProviderActive(provider),
+                          )
+                            ? " active"
+                            : ""
+                        }`}
+                        type="button"
+                        onClick={() => toggleCategory(category)}
+                      >
+                        <span>{t(categoryLabelKey(category))}</span>
+                        <span class="filter-count">
+                          {categoryProviders(category).reduce((sum, [, count]) => sum + count, 0)}
+                        </span>
+                      </button>
+                      <For each={categoryProviders(category)}>
+                        {([provider, count]) => (
+                          <button
+                            class={`filter-option${isProviderActive(provider) ? " active" : ""}`}
+                            type="button"
+                            onClick={() => toggleProvider(provider)}
+                          >
+                            <span>{providerOptionLabel(provider)}</span>
+                            <span class="filter-count">{count}</span>
+                          </button>
+                        )}
+                      </For>
+                    </div>
                   )}
                 </For>
               </div>
             </Show>
           </div>
+        </Show>
+        <Show
+          when={
+            (props.activeTab === "updates" ||
+              props.activeTab === "system" ||
+              props.activeTab === "apps") &&
+            (props.providerFilter.size > 0 || props.ignoredCount > 0)
+          }
+        >
+          <span class="toolbar-filter-status" title={t("toolbar.filteredTitle")}>
+            {t("toolbar.filteredCount", {
+              visible: props.visibleCount,
+              total: props.totalCount,
+            })}
+            <Show when={props.ignoredCount > 0}>
+              {" "}
+              · {t("toolbar.ignoredCount", { count: props.ignoredCount })}
+            </Show>
+          </span>
         </Show>
 
         <Show when={props.activeTab === "updates"}>

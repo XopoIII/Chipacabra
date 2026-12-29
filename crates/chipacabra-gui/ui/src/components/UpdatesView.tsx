@@ -187,6 +187,11 @@ export function UpdatesView(props: {
   updates: UpdateView[];
   systemMode?: boolean;
   hostFiltered: UpdateView[];
+  ignoredUpdates: UpdateView[];
+  ignoredOpen: boolean;
+  onToggleIgnored: () => void;
+  providerFilterActive: boolean;
+  onClearProviderFilter: () => void;
   providerGroups: ProviderGroup[];
   groupMode: GroupMode;
   collapsedProviders: Set<string>;
@@ -512,6 +517,46 @@ export function UpdatesView(props: {
           </div>
         </Show>
 
+        <Show when={props.ignoredUpdates.length > 0}>
+          <div class="group-card">
+            <div class="group-head">
+              <button
+                class="group-toggle"
+                type="button"
+                aria-expanded={props.ignoredOpen ? "true" : "false"}
+                onClick={props.onToggleIgnored}
+              >
+                <span class={`group-caret${props.ignoredOpen ? " open" : ""}`}>
+                  <ChevronRight class="icon-svg" aria-hidden="true" />
+                </span>
+                <span class="group-title">{t("updates.ignoredSources")}</span>
+                <span class="group-count">{props.ignoredUpdates.length}</span>
+              </button>
+            </div>
+            <Show when={props.ignoredOpen}>
+              <div class="group-body">
+                <For each={props.ignoredUpdates}>{(update) => renderRow(update)}</For>
+              </div>
+            </Show>
+          </div>
+        </Show>
+
+        <Show
+          when={props.providerFilterActive &&
+            props.hostFiltered.length === 0 &&
+            props.wslGroups.length === 0 &&
+            props.ignoredUpdates.length === 0 &&
+            !props.checkError}
+        >
+          <div class="empty-state">
+            <span class="empty-title">{t("updates.filterEmptyTitle")}</span>
+            <span class="empty-desc">{t("updates.filterEmptyDesc")}</span>
+            <button class="btn btn-sm" type="button" onClick={props.onClearProviderFilter}>
+              {t("updates.clearFilter")}
+            </button>
+          </div>
+        </Show>
+
         <Show
           when={
             props.phase !== "installing" &&
@@ -539,6 +584,8 @@ export function UpdatesView(props: {
             props.updates.length > 0 &&
             props.hostFiltered.length === 0 &&
             props.wslGroups.length === 0 &&
+            props.ignoredUpdates.length === 0 &&
+            !props.providerFilterActive &&
             !props.checkError
           }
         >

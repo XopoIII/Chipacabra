@@ -92,6 +92,19 @@ pub(super) fn draw_toolbar(frame: &mut Frame, area: Rect, app: &App, hits: &mut 
         spans.push(Span::raw(" "));
     }
 
+    // Ignored sources indicator (Updates & System)
+    if matches!(app.section(), Section::Updates | Section::System) && app.ignored_update_count() > 0
+    {
+        let label = format!(
+            " {}: {} ",
+            t(locale, "toolbar.ignoredPrefix"),
+            app.ignored_update_count()
+        );
+        x = x.saturating_add(crate::tui::format::display_width(&label) + 1);
+        spans.push(Span::styled(label, theme.pill_muted()));
+        spans.push(Span::raw(" "));
+    }
+
     // Refresh pill
     let refresh_label = format!(" {} r ", icons::REFRESH);
     let refresh_w = crate::tui::format::display_width(&refresh_label);

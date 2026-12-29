@@ -179,7 +179,7 @@ export function AppsView(props: {
 
 export function AppsDock(props: {
   subTab: AppsSubTab;
-  providerFilter: string | null;
+  providerFilter: Set<string>;
   query: string;
   wslApps: WslAppView[];
   unmanaged: UnmanagedView[];
@@ -211,28 +211,32 @@ export function AppsDock(props: {
   createEffect(
     () => ({
       subTab: props.subTab,
-      provider: props.providerFilter,
+      provider: [...props.providerFilter].sort().join(","),
       needle: props.query.trim(),
       wslVisible: showWsl(),
       unmanagedVisible: showUnmanaged(),
     }),
     (state) => {
-      const { subTab, provider, needle, wslVisible, unmanagedVisible } = state;
+      const { subTab, needle, wslVisible, unmanagedVisible } = state;
+      const wslSelected = props.providerFilter.has("wsl");
+      const unmanagedSelected = props.providerFilter.has(NO_SOURCE_FILTER);
+      const onlyWsl = wslSelected && props.providerFilter.size === 1;
+      const onlyUnmanaged = unmanagedSelected && props.providerFilter.size === 1;
       setOpenSection((current) => {
         if (current === "wsl" && !wslVisible) return null;
         if (current === "unmanaged" && !unmanagedVisible) return null;
         return current;
       });
 
-      if (subTab === "wsl" || provider === "wsl") {
+      if (subTab === "wsl" || onlyWsl) {
         if (wslVisible) setOpenSection("wsl");
         return;
       }
-      if (subTab === "unmanaged" || provider === NO_SOURCE_FILTER) {
+      if (subTab === "unmanaged" || onlyUnmanaged) {
         if (unmanagedVisible) setOpenSection("unmanaged");
         return;
       }
-      if (subTab === "all" && provider === null && needle) {
+      if (subTab === "all" && props.providerFilter.size === 0 && needle) {
         if (wslVisible && !unmanagedVisible) setOpenSection("wsl");
         else if (unmanagedVisible && !wslVisible) setOpenSection("unmanaged");
       }

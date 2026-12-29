@@ -96,6 +96,7 @@ fn maps_updates_to_camel_case_views() {
             "executableVersion": null,
             "versionEvidence": serde_json::to_value(zip.version_evidence()).expect("evidence"),
             "origin": "application",
+            "category": "application",
             "devel": false,
             "plan": serde_json::to_value(chipacabra_core::ops::upgrade_plan(&Profile::default(), &zip)).expect("plan"),
         })

@@ -82,6 +82,7 @@ import type {
   UpToDateView,
   UpdateSortMode,
   UpdateView,
+  ViewSettings,
   WslAppView,
   WslCheckProgress,
   WslGroup,
@@ -169,6 +170,8 @@ function App() {
   const [appsSubTab, setAppsSubTab] = createSignal<AppsSubTab>("all");
   const [groupMode, setGroupMode] = createSignal<GroupMode>("flat");
   const [collapsedProviders, setCollapsedProviders] = createSignal<Set<string>>(new Set());
+  const [providerFilter, setProviderFilter] = createSignal<Set<string>>(new Set());
+  const [ignoredProviders, setIgnoredProviders] = createSignal<Set<string>>(new Set());
 
   const [updates, setUpdates] = createSignal<UpdateView[]>([]);
   const [skipped, setSkipped] = createSignal<UpdateView[]>([]);
@@ -183,7 +186,6 @@ function App() {
   const [inspectorMobileOpen, setInspectorMobileOpen] = createSignal(false);
 
   const [query, setQuery] = createSignal("");
-  const [providerFilter, setProviderFilter] = createSignal<string | null>(null);
   const [filterOpen, setFilterOpen] = createSignal(false);
   const [sortMode, setSortMode] = createSignal<UpdateSortMode>("default");
 
@@ -491,6 +493,18 @@ function App() {
     activeTab() === "apps" ? appProviders() : updateProviders(),
   );
 
+  const allSourceProviders = createMemo(() => {
+    const providers = new Set<string>([...ignoredProviders()]);
+    for (const update of updates()) providers.add(update.provider);
+    for (const update of skipped()) providers.add(update.provider);
+    for (const app of upToDate()) providers.add(app.provider);
+    if (wslApps().length > 0) providers.add("wsl");
+    if (unmanaged().length > 0) providers.add(NO_SOURCE_FILTER);
+    return [...providers].sort();
+  });
+
+
+
   const cleanupProviders = createMemo(() => {
     const counts = new Map<string, number>();
     for (const update of updates()) {
@@ -504,17 +518,30 @@ function App() {
       .sort((left, right) => left.provider.localeCompare(right.provider));
   });
 
+  const providerFilterAllows = (provider: string) => {
+    const filter = providerFilter();
+    return filter.size === 0 || filter.has(provider);
+  };
+  const providerIsIgnored = (provider: string) =>
+    ignoredProviders().has(provider.trim().toLowerCase());
+
   const filteredUpdates = createMemo(() => {
     const needle = query().trim().toLowerCase();
-    const provider = providerFilter();
     const matching = tabUpdates().filter((update) => {
-      if (provider !== null && update.provider !== provider) return false;
+      if (!providerFilterAllows(update.provider)) return false;
       return matchesNameOrPackage(needle, update.name, update.package);
     });
     return sortUpdates(matching, sortMode());
   });
 
-  const hostFiltered = createMemo(() => filteredUpdates().filter((update) => !update.wslDistro));
+  const visibleUpdates = createMemo(() =>
+    filteredUpdates().filter((update) => !providerIsIgnored(update.provider)),
+  );
+  const ignoredUpdates = createMemo(() =>
+    filteredUpdates().filter((update) => providerIsIgnored(update.provider)),
+  );
+
+  const hostFiltered = createMemo(() => visibleUpdates().filter((update) => !update.wslDistro));
 
   const providerGroups = createMemo<ProviderGroup[]>(() => {
     const map = new Map<string, UpdateView[]>();
@@ -531,7 +558,7 @@ function App() {
   const wslGroups = createMemo<WslGroup[]>(() => {
     if (activeTab() !== "updates") return [];
     const groups = new Map<string, UpdateView[]>();
-    for (const update of filteredUpdates()) {
+    for (const update of visibleUpdates()) {
       const distro = update.wslDistro;
       if (!distro) continue;
       const list = groups.get(distro) ?? [];
@@ -545,19 +572,16 @@ function App() {
 
   const filteredUpToDate = createMemo(() => {
     const needle = query().trim().toLowerCase();
-    const provider = providerFilter();
-    if (provider === "wsl" || provider === NO_SOURCE_FILTER) return [];
     return upToDate().filter(
       (app) =>
-        (provider === null || app.provider === provider) &&
+        providerFilterAllows(app.provider) &&
         matchesNameOrPackage(needle, app.name, app.source),
     );
   });
 
   const filteredWslApps = createMemo(() => {
     const needle = query().trim().toLowerCase();
-    const provider = providerFilter();
-    if (provider !== null && provider !== "wsl") return [];
+    if (!providerFilterAllows("wsl")) return [];
     return wslApps().filter((app) => matchesNameOrPackage(needle, app.name, app.package));
   });
 
@@ -568,10 +592,32 @@ function App() {
 
   const filteredUnmanaged = createMemo(() => {
     const needle = query().trim().toLowerCase();
-    const provider = providerFilter();
-    if (provider !== null && provider !== NO_SOURCE_FILTER) return [];
+    if (!providerFilterAllows(NO_SOURCE_FILTER)) return [];
     return unmanaged().filter((app) => matchesNameOrPackage(needle, app.name, null));
   });
+
+  const ignoredUpdateCount = createMemo(() => ignoredUpdates().length);
+
+  const filteredVisibleCount = createMemo(() => {
+    if (activeTab() === "apps") {
+      return filteredUpToDate().length + filteredWslApps().length + filteredUnmanaged().length;
+    }
+    return (
+      hostFiltered().length +
+      wslGroups().reduce((total, group) => total + group.updates.length, 0)
+    );
+  });
+
+  const tabTotalCount = createMemo(() => {
+    if (activeTab() === "apps") {
+      return upToDate().length + wslApps().length + unmanaged().length;
+    }
+    return tabUpdates().length;
+  });
+
+  const activeIgnoredCount = createMemo(() =>
+    activeTab() === "updates" || activeTab() === "system" ? ignoredUpdateCount() : 0,
+  );
 
   const filteredLeftovers = createMemo(() => {
     const needle = query().trim().toLowerCase();
@@ -835,9 +881,73 @@ function App() {
     }).catch(() => {});
   }
 
+  function persistViewSettings(
+    overrides: {
+      groupMode?: GroupMode;
+      providerFilter?: Set<string>;
+      collapsedProviders?: Set<string>;
+      ignoredProviders?: Set<string>;
+    } = {},
+  ) {
+    const view: ViewSettings = {
+      groupMode: overrides.groupMode ?? groupMode(),
+      providerFilter: [...(overrides.providerFilter ?? providerFilter())].sort(),
+      collapsedProviders: [...(overrides.collapsedProviders ?? collapsedProviders())].sort(),
+      ignoredProviders: [...(overrides.ignoredProviders ?? ignoredProviders())].sort(),
+    };
+    void invoke("save_view_settings", { view }).catch(() => {});
+  }
+
+  async function loadViewSettings() {
+    try {
+      const saved = await invoke<ViewSettings | null>("load_view_settings");
+      if (!saved) return;
+      if (saved.groupMode === "provider" || saved.groupMode === "flat") {
+        setGroupMode(saved.groupMode);
+      }
+      setProviderFilter(new Set(saved.providerFilter ?? []));
+      setCollapsedProviders(new Set(saved.collapsedProviders ?? []));
+      setIgnoredProviders(new Set((saved.ignoredProviders ?? []).map((p) => p.toLowerCase())));
+    } catch {
+      // Missing persisted settings fall back to defaults.
+    }
+  }
+
+  function updateGroupMode(next: GroupMode) {
+    setGroupMode(next);
+    persistViewSettings({ groupMode: next });
+  }
+
+  function updateProviderFilter(next: Set<string>) {
+    setProviderFilter(next);
+    if (next.size === 0) setFilterOpen(false);
+    persistViewSettings({ providerFilter: next });
+  }
+
+  function updateIgnoredProviders(next: Set<string>) {
+    setIgnoredProviders(next);
+    const ignored = new Set([...next].map((provider) => provider.toLowerCase()));
+    setSelected((previous) =>
+      new Set(
+        [...previous].filter((key) => {
+          const update = updates().find((candidate) => keyOf(candidate) === key);
+          return !update || !ignored.has(update.provider.toLowerCase());
+        }),
+      ),
+    );
+    persistViewSettings({ ignoredProviders: next });
+  }
+
+  function toggleIgnoredSource(provider: string) {
+    const next = new Set(ignoredProviders());
+    const key = provider.toLowerCase();
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    updateIgnoredProviders(next);
+  }
+
   function selectTab(tab: NavTab) {
     setActiveTab(tab);
-    setProviderFilter(null);
     setFilterOpen(false);
     setQuery("");
     // Keep the overview visible instead of selecting the first row automatically.
@@ -858,12 +968,6 @@ function App() {
   function removeUpdates(shouldRemove: (update: UpdateView) => boolean) {
     const remaining = updates().filter((update) => !shouldRemove(update));
     setUpdates(remaining);
-    if (
-      providerFilter() !== null &&
-      !remaining.some((update) => update.provider === providerFilter())
-    ) {
-      setProviderFilter(null);
-    }
   }
 
   function applyInstalledUpdate(update: UpdateView) {
@@ -962,14 +1066,13 @@ function App() {
       setLeftovers(result.leftovers ?? []);
       setUnmanaged(result.unmanaged ?? []);
       setSyncError(result.syncError ?? null);
-      if (
-        providerFilter() !== null &&
-        !result.updates.some((update) => update.provider === providerFilter())
-      ) {
-        setProviderFilter(null);
-      }
       const available = new Set(
-        result.updates.filter((update) => !isPendingReboot(update)).map(keyOf),
+        result.updates
+          .filter(
+            (update) =>
+              !isPendingReboot(update) && !providerIsIgnored(update.provider),
+          )
+          .map(keyOf),
       );
       setSelected((previous) => new Set([...previous].filter((key) => available.has(key))));
       if (result.wslPending && typeof result.checkId === "number") {
@@ -2515,12 +2618,11 @@ function App() {
   }
 
   function toggleProviderGroup(provider: string) {
-    setCollapsedProviders((previous) => {
-      const next = new Set(previous);
-      if (next.has(provider)) next.delete(provider);
-      else next.add(provider);
-      return next;
-    });
+    const next = new Set(collapsedProviders());
+    if (next.has(provider)) next.delete(provider);
+    else next.add(provider);
+    setCollapsedProviders(next);
+    persistViewSettings({ collapsedProviders: next });
   }
 
   function toggleDistro(distro: string) {
@@ -2827,16 +2929,18 @@ function App() {
   });
 
   queueMicrotask(() => {
-    void loadActiveOperations();
-    void loadHistory();
-    void loadDoctor();
-    void loadTouchId();
-    void loadQuarantine();
-    void checkSelfUpdate({ manual: false });
-    void checkCliUpdate({ manual: false });
-    void consumeDeepLink();
-    void resumeActiveInstall().then((resumed) => {
-      if (!resumed) void runCheck();
+    void loadViewSettings().finally(() => {
+      void loadActiveOperations();
+      void loadHistory();
+      void loadDoctor();
+      void loadTouchId();
+      void loadQuarantine();
+      void checkSelfUpdate({ manual: false });
+      void checkCliUpdate({ manual: false });
+      void consumeDeepLink();
+      void resumeActiveInstall().then((resumed) => {
+        if (!resumed) void runCheck();
+      });
     });
   });
 
@@ -2924,13 +3028,13 @@ function App() {
           providerFilter={providerFilter()}
           filterOpen={filterOpen()}
           onToggleFilter={() => setFilterOpen((open) => !open)}
-          onSelectProvider={(provider) => {
-            setProviderFilter(provider);
-            setFilterOpen(false);
-          }}
+          onProviderFilterChange={updateProviderFilter}
+          visibleCount={filteredVisibleCount()}
+          totalCount={tabTotalCount()}
+          ignoredCount={activeIgnoredCount()}
           groupMode={groupMode()}
           onToggleGroupMode={() =>
-            setGroupMode((mode) => (mode === "flat" ? "provider" : "flat"))
+            updateGroupMode(groupMode() === "flat" ? "provider" : "flat")
           }
           busy={busy()}
           onRefresh={() => void runCheck(true)}
@@ -3183,6 +3287,11 @@ function App() {
               sortMode={sortMode()}
               onSortChange={(mode) => setSortMode(mode)}
               hostFiltered={hostFiltered()}
+              ignoredUpdates={ignoredUpdates()}
+              ignoredOpen={!collapsedProviders().has("ignored")}
+              onToggleIgnored={() => toggleProviderGroup("ignored")}
+              providerFilterActive={providerFilter().size > 0}
+              onClearProviderFilter={() => updateProviderFilter(new Set())}
               providerGroups={providerGroups()}
               groupMode={groupMode()}
               collapsedProviders={collapsedProviders()}
@@ -3551,6 +3660,9 @@ function App() {
         cliUpdateProgress={cliUpdateProgress()}
         onCheckCliUpdate={() => void checkCliUpdate()}
         onInstallCliUpdate={() => void installCliUpdate()}
+        ignoredProviders={ignoredProviders()}
+        availableProviders={allSourceProviders()}
+        onToggleIgnoredProvider={toggleIgnoredSource}
         onClose={() => setSettingsOpen(false)}
       />
 

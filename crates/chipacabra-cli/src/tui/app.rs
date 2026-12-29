@@ -59,6 +59,7 @@ pub(super) struct App {
     cleanup_sub_tab: CleanupSubTab,
     group_mode: GroupMode,
     provider_filter: Option<String>,
+    ignored_providers: BTreeSet<String>,
     collapsed_groups: BTreeSet<String>,
     phase: Phase,
     status: String,
@@ -115,12 +116,24 @@ impl App {
     pub(super) fn new(profile: Profile, profile_path: PathBuf) -> Self {
         let (tx, rx) = mpsc::channel();
         let prefs = UiPrefs::load();
+        let saved = chipacabra_core::gui_settings::load();
         let interrupted = chipacabra_app::activity::recover_interrupted();
         let history = chipacabra_app::activity::history();
         let quarantine = chipacabra_app::cleanup::quarantine_list();
 
+        let group_mode = match saved.updates_group_mode.as_deref() {
+            Some("provider") => GroupMode::ByProvider,
+            _ => GroupMode::Flat,
+        };
+        let provider_filter = saved.provider_filter.first().cloned();
+        let ignored_providers: BTreeSet<String> =
+            saved.ignored_provider_list().into_iter().collect();
         let mut collapsed_groups = BTreeSet::new();
         collapsed_groups.insert("skipped".to_owned());
+        collapsed_groups.insert("ignored".to_owned());
+        for provider in &saved.collapsed_providers {
+            collapsed_groups.insert(format!("provider:{}", provider.trim().to_ascii_lowercase()));
+        }
 
         Self {
             profile,
@@ -129,8 +142,9 @@ impl App {
             section: Section::Updates,
             apps_sub_tab: AppsSubTab::All,
             cleanup_sub_tab: CleanupSubTab::Leftovers,
-            group_mode: GroupMode::Flat,
-            provider_filter: None,
+            group_mode,
+            provider_filter,
+            ignored_providers,
             collapsed_groups,
             phase: Phase::Checking,
             status: "starting check...".to_owned(),
@@ -420,11 +434,89 @@ impl App {
             &self.results,
             &self.filter.text,
             self.provider_filter.as_deref(),
+            &self.ignored_providers,
             self.group_mode,
             &self.collapsed_groups,
             self.section,
             self.filter.sort,
         )
+    }
+
+    pub(super) fn ignored_providers(&self) -> &BTreeSet<String> {
+        &self.ignored_providers
+    }
+
+    pub(super) fn is_provider_ignored(&self, provider: &str) -> bool {
+        self.ignored_providers
+            .contains(&provider.trim().to_ascii_lowercase())
+    }
+
+    /// All provider ids known from the latest check or saved view settings.
+    pub(super) fn all_provider_ids(&self) -> Vec<String> {
+        let mut providers: BTreeSet<String> = self.ignored_providers.clone();
+        if let Some(filter) = &self.provider_filter {
+            providers.insert(filter.trim().to_ascii_lowercase());
+        }
+        for update in self.results.updates.iter().chain(&self.results.skipped) {
+            providers.insert(update.provider.trim().to_ascii_lowercase());
+        }
+        for item in &self.results.up_to_date {
+            providers.insert(item.provider.trim().to_ascii_lowercase());
+        }
+        providers.remove("");
+        providers.into_iter().collect()
+    }
+
+    /// Toggles whether `provider` is excluded from bulk updates, persisting settings.
+    pub(super) fn toggle_ignored_provider(&mut self, provider: &str) {
+        let key = provider.trim().to_ascii_lowercase();
+        if key.is_empty() {
+            return;
+        }
+        if !self.ignored_providers.remove(&key) {
+            self.ignored_providers.insert(key.clone());
+        }
+        self.save_view_preferences();
+        self.clamp_cursor();
+    }
+
+    /// Number of offered updates in the current section hidden under ignored sources.
+    pub(super) fn ignored_update_count(&self) -> usize {
+        self.results
+            .updates
+            .iter()
+            .filter(|update| {
+                self.is_provider_ignored(&update.provider)
+                    && match self.section {
+                        Section::Updates => !update.is_system(),
+                        Section::System => update.is_system(),
+                        _ => false,
+                    }
+            })
+            .count()
+    }
+
+    /// Persists grouping, provider filter, ignored sources and collapsed provider groups.
+    pub(super) fn save_view_preferences(&self) {
+        if !self.workers_enabled() {
+            return;
+        }
+        let mut settings = chipacabra_core::gui_settings::load();
+        settings.updates_group_mode = Some(
+            match self.group_mode {
+                GroupMode::Flat => "flat",
+                GroupMode::ByProvider => "provider",
+            }
+            .to_owned(),
+        );
+        settings.provider_filter = self.provider_filter.iter().cloned().collect();
+        settings.ignored_providers = self.ignored_providers.iter().cloned().collect();
+        settings.collapsed_providers = self
+            .collapsed_groups
+            .iter()
+            .filter_map(|key| key.strip_prefix("provider:").map(str::to_owned))
+            .collect();
+        let _ = chipacabra_core::gui_settings::save(&settings);
     }
 
     pub(super) fn apps_visible(&self) -> Vec<AppRow> {

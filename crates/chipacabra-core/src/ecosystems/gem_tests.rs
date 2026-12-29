@@ -1,6 +1,6 @@
 use super::{
-    GemEnvironment, GemUpdateMode, clean_gem_output, gem_output_failed_text, parse_gem_env,
-    parse_installed, parse_outdated, update_args,
+    GemEnvironment, GemUpdateMode, clean_gem_output, filter_default_only, gem_output_failed_text,
+    parse_default_only, parse_gem_env, parse_installed, parse_outdated, update_args,
 };
 use std::path::PathBuf;
 
@@ -54,11 +54,17 @@ fn parses_gem_environment_directories() {
 fn chooses_user_install_arguments_for_protected_directory() {
     assert_eq!(
         update_args("rake", GemUpdateMode::Standard, None),
-        vec!["update", "--no-document", "rake"]
+        vec!["update", "--conservative", "--no-document", "rake"]
     );
     assert_eq!(
         update_args("rake", GemUpdateMode::UserInstall, None),
-        vec!["update", "--user-install", "--no-document", "rake"]
+        vec![
+            "update",
+            "--conservative",
+            "--user-install",
+            "--no-document",
+            "rake"
+        ]
     );
     assert_eq!(
         update_args(
@@ -68,6 +74,7 @@ fn chooses_user_install_arguments_for_protected_directory() {
         ),
         vec![
             "update",
+            "--conservative",
             "--user-install",
             "--bindir",
             "/usr/local/bin",
@@ -81,8 +88,27 @@ fn chooses_user_install_arguments_for_protected_directory() {
             GemUpdateMode::Standard,
             Some(std::path::Path::new("/usr/local/bin"))
         ),
-        vec!["update", "--no-document", "rake"]
+        vec!["update", "--conservative", "--no-document", "rake"]
     );
+}
+
+#[test]
+fn parses_default_only_gems_and_filters_their_updates() {
+    let text = "bundler (default: 4.1.4)\ndate (3.7.1, default: 3.5.1)\nrake (13.0.6, 12.3.3)\ndefault: 1.0\nbad name (default: 1.0)\n";
+    let defaults = parse_default_only(text);
+    assert!(defaults.contains("bundler"));
+    assert!(!defaults.contains("date"));
+    assert!(!defaults.contains("rake"));
+    assert_eq!(
+        parse_outdated("bundler (default: 4.1.4 < 4.2.0)\nrake (13.0.6 < 13.1.0)\n").len(),
+        2
+    );
+    let filtered = filter_default_only(
+        parse_outdated("bundler (default: 4.1.4 < 4.2.0)\nrake (13.0.6 < 13.1.0)\n"),
+        &defaults,
+    );
+    assert_eq!(filtered.len(), 1);
+    assert_eq!(filtered[0].name, "rake");
 }
 
 #[test]

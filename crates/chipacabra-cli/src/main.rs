@@ -144,6 +144,7 @@ fn main() -> Result<()> {
             }
         }
         Some(Command::Leftovers { json }) => tools::list_leftovers(json)?,
+        Some(Command::Associations { json }) => tools::list_associations(json)?,
         Some(Command::Clean {
             ids,
             all,

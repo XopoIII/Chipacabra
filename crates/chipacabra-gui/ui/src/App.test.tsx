@@ -324,9 +324,7 @@ describe("App (Obsidian Minimal)", () => {
     await flush();
     expect(host.querySelectorAll(".item-row").length).toBe(1);
 
-    // Clear provider filter
-    click(host.querySelector('button[aria-label="Filter by provider"]'));
-    await flush();
+    // Clear provider filter (the popover stays open for multi-select)
     click(byText(host, ".filter-option", "All providers"));
     await flush();
 
@@ -771,8 +769,6 @@ describe("App (Obsidian Minimal)", () => {
     await flush();
     expect(host.querySelector(".apps-accordion-body")).toBeTruthy();
     expect(host.querySelector(".stage")?.textContent).not.toContain("Ghostty");
-    click(host.querySelector('button[aria-label="Filter by provider"]'));
-    await flush();
     click(byText(host, ".filter-option", "All providers"));
     await flush();
 
@@ -2236,8 +2232,6 @@ describe("App (Obsidian Minimal)", () => {
     await flush();
     click(byText(host, ".filter-option", "brew"));
     await flush();
-    click(host.querySelector('button[aria-label="Filter by provider"]'));
-    await flush();
     click(byText(host, ".filter-option", "All providers"));
     await flush();
     click(byText(host, ".apps-accordion-toggle", "No update source"));
@@ -2357,13 +2351,15 @@ describe("App (Obsidian Minimal)", () => {
     await flush();
     click(byText(host, ".filter-option", "npm"));
     await flush();
-    // Skip the single npm update -> clears providerFilter in removeUpdates
+    // Skip the single npm update; the saved provider filter stays active.
     click(host.querySelector('button[aria-label^="Skip typescript"]'));
     await flush();
     click(byText(host, ".skip-choice-list button", "Skip this version"));
     await flush();
+    click(byText(host, "button", "Clear filter"));
+    await flush();
 
-    // Filter to winget then refresh with empty updates -> clears providerFilter in runCheck
+    // Filter to winget then refresh with only npm updates -> saved filter stays active
     invokeMap.check_updates = (): CheckView => ({
       updates: [SAMPLE_UPDATES[0]!, SAMPLE_UPDATES[1]!],
       skipped: [],
@@ -2391,6 +2387,9 @@ describe("App (Obsidian Minimal)", () => {
       wslPending: false,
     });
     click(host.querySelector('button[aria-label="Refresh updates"]'));
+    await flush();
+    expect(host.textContent).toContain("No items match the current filter");
+    click(byText(host, "button", "Clear filter"));
     await flush();
 
     // Blocker close failure branch
@@ -2807,15 +2806,13 @@ describe("App (Obsidian Minimal)", () => {
     expect(host.querySelector(".stage")?.textContent).not.toContain("Ghostty");
     expect(host.querySelector(".apps-accordion-body")?.textContent).toContain("curl");
 
-    click(host.querySelector('button[aria-label="Filter by provider"]'));
-    await flush();
     click(byText(host, ".filter-option", "No source"));
     await flush();
     expect(host.textContent).toContain("No update source (1)");
-    expect(host.querySelector(".apps-accordion-body")?.textContent).toContain("ManualApp");
-
-    click(host.querySelector('button[aria-label="Filter by provider"]'));
+    click(byText(host, ".apps-accordion-toggle", "No update source"));
     await flush();
+    expect(host.querySelector(".apps-dock")?.textContent).toContain("ManualApp");
+
     click(byText(host, ".filter-option", "All providers"));
     await flush();
     expect(host.textContent).toContain("WSL2 (1)");
@@ -3399,6 +3396,9 @@ describe("App (Obsidian Minimal)", () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "1" }));
     await flush();
     expect(host.querySelector(".toolbar-title")?.textContent).toBe("Updates");
+    // The source filter is shared across sections; clear it to see all updates.
+    click(byText(host, "button", "Clear filter"));
+    await flush();
     expect(host.textContent).toContain("Zed");
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "2" }));
     await flush();
@@ -4434,6 +4434,111 @@ describe("App (Obsidian Minimal)", () => {
     await flush();
     await flush();
     expect(host.textContent).toContain("cannot kill");
+  });
+
+  it("loads persisted view settings and keeps ignored sources out of Select all", async () => {
+    const gemUpdate: UpdateView = {
+      package: "rake",
+      provider: "gem",
+      name: "rake",
+      version: "13.0.6",
+      available: "13.2.1",
+      currentReleased: null,
+      availableReleased: null,
+      category: "ecosystem",
+    };
+    invokeMap.load_view_settings = () => ({
+      groupMode: "provider",
+      providerFilter: [],
+      collapsedProviders: [],
+      ignoredProviders: ["gem"],
+    });
+    invokeMap.save_view_settings = (args?: Record<string, unknown>) => args?.view;
+    invokeMap.check_updates = (): CheckView => ({
+      updates: [SAMPLE_UPDATES[0]!, SAMPLE_UPDATES[1]!, gemUpdate],
+      skipped: [],
+      upToDate: [],
+      errors: [],
+      leftovers: [],
+      unmanaged: [],
+      syncError: null,
+      checkId: 30,
+      wslPending: false,
+    });
+    invokeMap.install_updates = () => ({ succeeded: 2, failed: 0, logPath: null });
+
+    mountApp();
+    await flush();
+
+    // Persisted grouping mode renders provider group cards.
+    expect(host.querySelectorAll(".group-card").length).toBeGreaterThanOrEqual(2);
+    // Ignored gem update is listed under Ignored sources, not in the normal groups.
+    expect(host.textContent).toContain("Ignored sources");
+    expect(host.querySelectorAll(".group-card").length).toBe(3);
+    click(byText(host, "button", "Select all"));
+    await flush();
+    click(byText(host, "button.install-button", "Update 2"));
+    await flush();
+    const installCall = mocks.invoke.mock.calls.find(([cmd]) => cmd === "install_updates");
+    const keys = installCall?.[1]?.keys as string[];
+    expect(keys).toContain("winget:ZedIndustries.Zed");
+    expect(keys).toContain("npm:typescript@v22.0.0");
+    expect(keys).not.toContain("gem:rake");
+
+    // Unchecking the ignored source in Settings restores it and persists new view settings.
+    click(host.querySelector('button[aria-label="Settings"]'));
+    await flush();
+    const gemCheckbox = [...host.querySelectorAll<HTMLInputElement>(".ignored-source-row input")].find(
+      (input) => input.closest(".ignored-source-row")?.textContent?.includes("gem"),
+    );
+    expect(gemCheckbox?.checked).toBe(true);
+    click(gemCheckbox);
+    await flush();
+    const saveCall = mocks.invoke.mock.calls
+      .filter(([cmd]) => cmd === "save_view_settings")
+      .at(-1);
+    const savedView = saveCall?.[1]?.view as { ignoredProviders: string[] };
+    expect(savedView.ignoredProviders).toEqual([]);
+  });
+
+  it("applies a persisted provider filter across tabs and persists clearing it", async () => {
+    invokeMap.load_view_settings = () => ({
+      groupMode: "flat",
+      providerFilter: ["npm"],
+      collapsedProviders: [],
+      ignoredProviders: [],
+    });
+    invokeMap.save_view_settings = (args?: Record<string, unknown>) => args?.view;
+
+    mountApp();
+    await flush();
+
+    expect(host.textContent).toContain("typescript");
+    expect(host.querySelectorAll(".item-row").length).toBe(1);
+    expect(host.textContent).toContain("1/2 shown");
+    expect(host.querySelector('button[aria-label="Filter by provider"]')?.className).toContain(
+      "active",
+    );
+
+    // Switching tabs keeps the saved filter active.
+    click(byText(host, "button.nav-item", "System"));
+    await flush();
+    expect(host.textContent).toContain("No items match the current filter");
+    click(byText(host, "button.nav-item", "Updates"));
+    await flush();
+    expect(host.querySelectorAll(".item-row").length).toBe(1);
+
+    // Clearing persists the empty filter.
+    click(host.querySelector('button[aria-label="Filter by provider"]'));
+    await flush();
+    click(byText(host, ".filter-option", "All providers"));
+    await flush();
+    expect(host.textContent).toContain("Zed");
+    const saveCall = mocks.invoke.mock.calls
+      .filter(([cmd]) => cmd === "save_view_settings")
+      .at(-1);
+    const savedView = saveCall?.[1]?.view as { providerFilter: string[] };
+    expect(savedView.providerFilter).toEqual([]);
   });
 
 });

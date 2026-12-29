@@ -252,7 +252,9 @@ fn update_meta(app: &App, locale: Locale, visible: &[UpdateRow], system: bool) -
         .filter(|update| update.is_system() == system)
         .count()
         .to_string();
-    let filtered = !app.filter().is_empty() || app.provider_filter().is_some();
+    let filtered = !app.filter().is_empty()
+        || app.provider_filter().is_some()
+        || app.ignored_update_count() > 0;
     if !filtered {
         return t_fmt(
             locale,
@@ -350,6 +352,21 @@ fn build_update_row(app: &App, row: &UpdateRow) -> Option<Row<'static>> {
                 Row::new(vec![
                     Cell::from(arrow).style(theme.muted()),
                     Cell::from(format!("{} ({count})", t(locale, "updates.skippedGroup")))
+                        .style(theme.muted().add_modifier(Modifier::BOLD)),
+                    Cell::from(""),
+                    Cell::from(""),
+                    Cell::from(""),
+                    Cell::from(""),
+                ])
+                .style(Style::new().bg(theme.bg_elevated)),
+            )
+        }
+        UpdateRow::IgnoredHeader { count, collapsed } => {
+            let arrow = if *collapsed { COLLAPSED } else { EXPANDED };
+            Some(
+                Row::new(vec![
+                    Cell::from(arrow).style(theme.muted()),
+                    Cell::from(format!("{} ({count})", t(locale, "updates.ignoredGroup")))
                         .style(theme.muted().add_modifier(Modifier::BOLD)),
                     Cell::from(""),
                     Cell::from(""),

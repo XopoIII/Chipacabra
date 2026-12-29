@@ -20,7 +20,14 @@ fn version_and_help_succeed() {
     let help = cpc(&["--help"]);
     assert!(help.status.success());
     let text = String::from_utf8_lossy(&help.stdout);
-    for command in ["clean", "maintenance", "uninstall", "quarantine", "tui"] {
+    for command in [
+        "clean",
+        "maintenance",
+        "uninstall",
+        "quarantine",
+        "associations",
+        "tui",
+    ] {
         assert!(text.contains(command), "help mentions {command}");
     }
 }
@@ -168,7 +175,7 @@ fn import_preview_requires_yes_and_writes_main_profile() {
 
 #[test]
 fn json_commands_use_versioned_envelope() {
-    for command in ["history", "quarantine"] {
+    for command in ["history", "quarantine", "associations"] {
         let output = cpc(&[command, "--json"]);
         assert!(output.status.success(), "{command} --json succeeds");
         let value: serde_json::Value =

@@ -84,8 +84,52 @@ fn build_submode_lines(app: &App, modal: &SettingsModal, lines: &mut Vec<Line<'s
             gists,
             cursor,
         } => push_gist_link_lines(theme, input, gists, *cursor, lines),
+        SettingsSubMode::IgnoredSources { cursor, providers } => {
+            push_ignored_sources_lines(app, providers, *cursor, lines);
+        }
         SettingsSubMode::List => build_settings_list(app, modal, lines),
     }
+}
+
+fn push_ignored_sources_lines(
+    app: &App,
+    providers: &[String],
+    cursor: usize,
+    lines: &mut Vec<Line<'static>>,
+) {
+    let theme = app.theme();
+    let locale = app.locale();
+    lines.push(Line::from(Span::styled(
+        t(locale, "settings.ignoredSourcesHint"),
+        theme.strong(),
+    )));
+    lines.push(Line::from(""));
+    if providers.is_empty() {
+        lines.push(Line::from(Span::styled(
+            t(locale, "settings.ignoredNone"),
+            theme.muted(),
+        )));
+    }
+    for (idx, provider) in providers.iter().enumerate() {
+        let active = idx == cursor;
+        let checked = app.is_provider_ignored(provider);
+        let marker = if active { SELECTED_SYMBOL } else { "  " };
+        let check = if checked { "[x]" } else { "[ ]" };
+        let style = if active {
+            theme.row_highlight()
+        } else {
+            Style::new().fg(theme.text)
+        };
+        lines.push(Line::from(Span::styled(
+            format!("{marker} {check} {provider}"),
+            style,
+        )));
+    }
+    lines.push(Line::from(""));
+    lines.push(Line::from(Span::styled(
+        t(locale, "settings.ignoredSourcesKeys"),
+        theme.muted(),
+    )));
 }
 
 fn push_pat_input_lines(theme: Theme, input: &str, lines: &mut Vec<Line<'static>>) {
@@ -294,6 +338,22 @@ fn push_appearance_section(
                     },
                 )
                 .to_owned(),
+                false,
+            ),
+            SettingsItem::IgnoredSources => push_settings_row(
+                lines,
+                theme,
+                active,
+                t(locale, "settings.ignoredSources"),
+                if app.ignored_providers().is_empty() {
+                    t(locale, "settings.ignoredNone").to_owned()
+                } else {
+                    app.ignored_providers()
+                        .iter()
+                        .cloned()
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                },
                 false,
             ),
             _ => {}

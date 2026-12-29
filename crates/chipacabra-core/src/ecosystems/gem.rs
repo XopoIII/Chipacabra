@@ -1,5 +1,6 @@
 //! Ruby gems installed through `RubyGems`.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -120,7 +121,7 @@ pub(crate) fn update_mode(environment: &GemEnvironment) -> GemUpdateMode {
 
 /// Builds the arguments for updating one gem in the selected mode.
 pub(crate) fn update_args(name: &str, mode: GemUpdateMode, bindir: Option<&Path>) -> Vec<String> {
-    let mut args = vec!["update".to_owned()];
+    let mut args = vec!["update".to_owned(), "--conservative".to_owned()];
     if mode == GemUpdateMode::UserInstall {
         args.push("--user-install".to_owned());
         if let Some(bindir) = bindir {
@@ -209,6 +210,14 @@ fn gem_failed(program: &str, output: &std::process::Output) -> ProviderError {
             "{program}: a native extension could not be built with the current Ruby. Install a newer Ruby with its development headers (for example with Homebrew). {detail}"
         ));
     }
+    if detail.contains("conflicting dependencies")
+        || detail.contains("Unable to resolve dependency")
+        || detail.contains("Could not find compatible versions")
+    {
+        return ProviderError::Unavailable(format!(
+            "{program}: the offered version needs a dependency that is not compatible with installed gems; update that dependency explicitly if it is safe. {detail}"
+        ));
+    }
     ProviderError::CommandFailed {
         program: program.to_owned(),
         status: output.status.to_string(),
@@ -280,7 +289,7 @@ fn update_elevated(name: &str) -> Result<bool, ProviderError> {
         return Ok(false);
     };
     let command = format!(
-        "{} update --no-document {}",
+        "{} update --conservative --no-document {}",
         crate::privilege::shell_quote(&program.to_string_lossy()),
         crate::privilege::shell_quote(name)
     );
@@ -336,6 +345,47 @@ pub(crate) fn parse_installed(text: &str) -> Vec<(String, String)> {
 fn clean_version_token(version: &str) -> &str {
     let version = version.trim();
     version.strip_prefix("default:").map_or(version, str::trim)
+}
+
+/// Names of gems installed only as bundled Ruby default gems.
+///
+/// Updating default gems can silently diverge from the installed Ruby, so the
+/// provider does not offer them by default.
+pub(crate) fn parse_default_only(text: &str) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for line in text.lines() {
+        let line = line.trim();
+        let Some((name, rest)) = line.split_once('(') else {
+            continue;
+        };
+        let name = name.trim();
+        let Some(versions) = rest.strip_suffix(')') else {
+            continue;
+        };
+        if !valid_name(name) {
+            continue;
+        }
+        let tokens: Vec<&str> = versions
+            .split(',')
+            .map(str::trim)
+            .filter(|token| !token.is_empty())
+            .collect();
+        if !tokens.is_empty() && tokens.iter().all(|token| token.starts_with("default:")) {
+            names.insert(name.to_owned());
+        }
+    }
+    names
+}
+
+/// Removes updates for default-only gems from the offered list.
+pub(crate) fn filter_default_only(
+    items: Vec<GemOutdated>,
+    default_only: &BTreeSet<String>,
+) -> Vec<GemOutdated> {
+    items
+        .into_iter()
+        .filter(|item| !default_only.contains(&item.name))
+        .collect()
 }
 
 /// Parses `gem outdated` lines (`name (installed < available)`).
@@ -411,6 +461,16 @@ pub(crate) fn check() -> EcosystemCheck {
             errors: vec![gem_failed("gem outdated", &output)],
         };
     }
+    let items = if items.is_empty() {
+        items
+    } else {
+        let default_only = run_gem(&["list", "--local"], QUERY_TIMEOUT)
+            .ok()
+            .flatten()
+            .filter(|list| list.status.success())
+            .map_or_default(|list| parse_default_only(&stdout(&list)));
+        filter_default_only(items, &default_only)
+    };
     EcosystemCheck {
         updates: items
             .into_iter()

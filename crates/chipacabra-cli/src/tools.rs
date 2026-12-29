@@ -36,7 +36,58 @@ pub(crate) fn leftover_kind_label(kind: chipacabra_core::leftovers::LeftoverKind
         LeftoverKind::OrphanedData => "orphan-data",
         LeftoverKind::LinuxResidualConfig => "linux-config",
         LeftoverKind::LinuxOrphanedPackage => "linux-orphan",
+        LeftoverKind::OrphanedAssociation => "association",
     }
+}
+
+/// Prints read-only file association diagnostics and dead handler candidates.
+pub(crate) fn list_associations(json: bool) -> Result<()> {
+    let report = chipacabra_core::associations::report();
+    if json {
+        crate::json_output::print_json("associations", &report)?;
+        return Ok(());
+    }
+    for handler in &report.handlers {
+        let issue = match handler.issue {
+            Some(chipacabra_core::associations::AssociationIssue::MissingProgId) => {
+                "missing-progid"
+            }
+            Some(chipacabra_core::associations::AssociationIssue::MissingCommand) => {
+                "missing-command"
+            }
+            Some(chipacabra_core::associations::AssociationIssue::MissingExecutable) => {
+                "missing-executable"
+            }
+            None => "ok",
+        };
+        println!(
+            "{}\t{}\t{}\t{}\t{}",
+            handler.extension,
+            handler.prog_id,
+            issue,
+            handler
+                .executable
+                .as_ref()
+                .map_or_else(String::new, |path| path.display().to_string()),
+            handler.command.as_deref().unwrap_or("")
+        );
+    }
+    for item in &report.orphaned {
+        println!(
+            "orphaned\t{}\t{}\t{}\t{}",
+            item.prog_id,
+            item.key_path,
+            item.executable.display(),
+            item.command
+        );
+    }
+    println!(
+        "summary: {} association(s), {} issue(s), {} dead handler(s)",
+        report.handlers.len(),
+        report.issue_count(),
+        report.orphaned.len()
+    );
+    Ok(())
 }
 
 /// Prints cleanup leftovers with their reasons, sizes and risk.

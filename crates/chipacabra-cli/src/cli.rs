@@ -172,6 +172,12 @@ pub(crate) enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Lists per-user file associations and dead handler entries (Windows).
+    Associations {
+        /// Print the report as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Cleans leftovers after showing a plan and confirmation.
     #[command(alias = "cleanup")]
     Clean {

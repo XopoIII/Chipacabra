@@ -9,7 +9,8 @@ use chipacabra_core::config::Profile;
 use chipacabra_core::i18n::TextMessage;
 use chipacabra_core::leftovers::{Leftover, LeftoverKind, LeftoverRisk};
 use chipacabra_core::model::{
-    AppUpdate, InstallSource, InstalledApp, Scope, UpdateOrigin, VersionEvidence, VersionSource,
+    AppUpdate, InstallSource, InstalledApp, Scope, UpdateCategory, UpdateOrigin, VersionEvidence,
+    VersionSource, provider_category,
 };
 use chipacabra_core::ops;
 use serde::Serialize;
@@ -153,6 +154,8 @@ pub(crate) struct UpdateView {
     pub(crate) version_evidence: VersionEvidence,
     /// Whether the update targets an application or the operating system.
     pub(crate) origin: UpdateOrigin,
+    /// Broad source category: application, language ecosystem or system.
+    pub(crate) category: UpdateCategory,
     /// Whether an AUR helper reported a new revision for a VCS package.
     pub(crate) devel: bool,
     /// Install date reported by installer metadata (`YYYY-MM-DD`), when known.
@@ -206,6 +209,7 @@ impl UpdateView {
             executable_version: update.app.reported_versions.executable.clone(),
             version_evidence: update.version_evidence(),
             origin: update.origin(),
+            category: update.category(),
             devel: update.devel,
             install_date: update.app.meta.install_date.clone(),
             last_updated: update.app.meta.last_updated,
@@ -235,6 +239,8 @@ pub(crate) struct UpToDateView {
     pub(crate) version: Option<String>,
     /// Provider covering the application.
     pub(crate) provider: String,
+    /// Broad source category: application, language ecosystem or system.
+    pub(crate) category: UpdateCategory,
     /// Provider-specific package id or repository, when known.
     pub(crate) source: Option<String>,
     /// PNG application icon as a data URL, when one could be extracted.
@@ -268,6 +274,8 @@ pub(crate) struct WslAppView {
     pub(crate) distro: String,
     /// Package manager or ecosystem (`apt`, `pip`, `npm`, ...).
     pub(crate) manager: String,
+    /// Broad source category of the package manager.
+    pub(crate) category: UpdateCategory,
     /// Variant target such as an nvm Node version.
     pub(crate) target: Option<String>,
     /// Installed version.
@@ -293,6 +301,12 @@ impl WslAppView {
                 })
                 .to_owned(),
             manager: update.source.clone().unwrap_or_default(),
+            category: provider_category(
+                update
+                    .source
+                    .as_deref()
+                    .unwrap_or(update.provider.as_str()),
+            ),
             target: update.app.meta.ecosystem_target.clone(),
             version: update.app.version.as_ref().map(ToString::to_string),
             available,
@@ -457,6 +471,7 @@ mod tests {
         };
         let json = serde_json::to_value(UpdateView::from(&update)).expect("view serializes");
         assert_eq!(json["origin"], "system");
+        assert_eq!(json["category"], "system");
         assert_eq!(json["provider"], "windows-update");
         assert_eq!(json["plan"]["requiresAdmin"], true);
         assert_eq!(

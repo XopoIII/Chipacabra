@@ -171,6 +171,7 @@ impl App {
         if self.section == Section::Apps {
             self.reconcile_apps_subtab_with_filter();
         }
+        self.save_view_preferences();
         self.clamp_cursor();
     }
 
@@ -228,6 +229,7 @@ impl App {
     pub(super) fn toggle_group_mode(&mut self) {
         if matches!(self.section, Section::Updates | Section::System) {
             self.group_mode = self.group_mode.toggle();
+            self.save_view_preferences();
             self.clamp_cursor();
         }
     }
@@ -247,6 +249,7 @@ impl App {
         if !self.collapsed_groups.remove(&key) {
             self.collapsed_groups.insert(key);
         }
+        self.save_view_preferences();
         self.clamp_cursor();
         true
     }
@@ -330,7 +333,10 @@ impl App {
                             .results
                             .updates
                             .get(index)
-                            .filter(|update| !update.is_pending_reboot())
+                            .filter(|update| {
+                                !update.is_pending_reboot()
+                                    && !self.is_provider_ignored(&update.provider)
+                            })
                             .map(chipacabra_app::update_key),
                         _ => None,
                     })

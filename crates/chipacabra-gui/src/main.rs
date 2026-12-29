@@ -36,6 +36,7 @@ mod sources_cmd;
 mod sync_cmd;
 mod touch_id;
 mod tray;
+mod view_settings;
 mod views;
 
 use std::path::{Path, PathBuf};
@@ -317,7 +318,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             self_update_cmd::full_update_install,
             self_update_cmd::cli_update_check,
             self_update_cmd::cli_update_install,
-            self_update_watch::notify_self_update
+            self_update_watch::notify_self_update,
+            view_settings::load_view_settings,
+            view_settings::save_view_settings
         ])
         .run(tauri::generate_context!())?;
     Ok(())

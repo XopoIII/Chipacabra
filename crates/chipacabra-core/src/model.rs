@@ -350,6 +350,32 @@ pub fn provider_origin(provider: &str) -> UpdateOrigin {
     }
 }
 
+/// Broad category of an update source, used for filtering and grouping.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum UpdateCategory {
+    /// An application or developer tool installed on the machine.
+    #[default]
+    Application,
+    /// A language ecosystem package (`npm`, `cargo`, `gem`, ...).
+    Ecosystem,
+    /// An operating-system component, driver, firmware or system package.
+    System,
+}
+
+/// Returns the category of updates offered by `provider`.
+#[must_use]
+pub fn provider_category(provider: &str) -> UpdateCategory {
+    if provider_origin(provider) == UpdateOrigin::System {
+        return UpdateCategory::System;
+    }
+    match provider {
+        "npm" | "nvm" | "cargo" | "pip" | "pipx" | "gem" | "go" => UpdateCategory::Ecosystem,
+        "apt" | "dnf" | "pacman" | "zypper" | "apk" => UpdateCategory::System,
+        _ => UpdateCategory::Application,
+    }
+}
+
 /// Source marker set on system updates that are already installed/staged and waiting for reboot.
 pub const SOURCE_REBOOT_PENDING: &str = "reboot-pending";
 
@@ -361,6 +387,12 @@ impl AppUpdate {
     #[must_use]
     pub fn origin(&self) -> UpdateOrigin {
         provider_origin(&self.provider)
+    }
+
+    /// Broad category of the update source.
+    #[must_use]
+    pub fn category(&self) -> UpdateCategory {
+        provider_category(&self.provider)
     }
 
     /// Whether this update belongs to the operating system.
@@ -399,5 +431,50 @@ pub fn update_key(update: &AppUpdate) -> String {
             update.source.as_deref().unwrap_or(""),
             update.package
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{UpdateCategory, provider_category};
+
+    #[test]
+    fn classifies_known_providers_and_unknown_fallback() {
+        for provider in ["npm", "nvm", "cargo", "pip", "pipx", "gem", "go"] {
+            assert_eq!(
+                provider_category(provider),
+                UpdateCategory::Ecosystem,
+                "{provider}"
+            );
+        }
+        for provider in [
+            "windows-update",
+            "macos-update",
+            "linux",
+            "aur",
+            "firmware",
+            "flatpak-runtime",
+            "drivers",
+            "apt",
+            "dnf",
+            "pacman",
+            "zypper",
+            "apk",
+        ] {
+            assert_eq!(
+                provider_category(provider),
+                UpdateCategory::System,
+                "{provider}"
+            );
+        }
+        for provider in [
+            "winget", "brew", "scoop", "github", "cli", "msstore", "unknown",
+        ] {
+            assert_eq!(
+                provider_category(provider),
+                UpdateCategory::Application,
+                "{provider}"
+            );
+        }
     }
 }

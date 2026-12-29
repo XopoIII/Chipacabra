@@ -6,6 +6,7 @@ use anyhow::{Result, anyhow, bail};
 use chipacabra_app::{AppEvent, CheckMode, OperationContext};
 use chipacabra_core::automation::{self, ScheduleMode};
 use chipacabra_core::config::Profile;
+use chipacabra_core::gui_settings::{self, GuiSettings};
 use chipacabra_core::model::{AppUpdate, update_key};
 use chipacabra_core::oplog::OperationLog;
 use chipacabra_core::policy;
@@ -61,7 +62,8 @@ pub(crate) fn run(profile_path: &Path, options: AutoOptions) -> Result<()> {
         eprintln!("error: {error}");
         log_record(&mut log, &format!("provider error: {error}"));
     }
-    let decisions = evaluate_all(&profile, &lists, &results, privilege);
+    let settings = gui_settings::load();
+    let decisions = evaluate_all(&profile, &lists, &results, privilege, &settings);
     if mode == ScheduleMode::Auto {
         let eligible = eligible_updates(&results, &decisions);
         let outcome = run_auto(
@@ -84,7 +86,7 @@ pub(crate) fn run(profile_path: &Path, options: AutoOptions) -> Result<()> {
     if !results.errors.is_empty() {
         bail!("{} provider(s) failed", results.errors.len());
     }
-    if results.updates.is_empty() {
+    if active_update_count(&decisions) == 0 {
         Ok(())
     } else {
         std::process::exit(10);
@@ -97,22 +99,39 @@ fn evaluate_all(
     lists: &UnattendedLists,
     results: &chipacabra_app::CheckResults,
     privilege: Privilege,
+    settings: &GuiSettings,
 ) -> Vec<AutoDecision> {
     let today = policy::today_days();
     results
         .updates
         .iter()
         .map(|update| {
-            evaluate_update(
+            let mut decision = evaluate_update(
                 profile,
                 lists,
                 update,
                 results.hints.get(&update_key(update)),
                 today,
                 privilege,
-            )
+            );
+            if settings.provider_ignored(&update.provider) {
+                decision.eligible = false;
+                decision.source = None;
+                "ignored-provider".clone_into(&mut decision.reason);
+                decision.detail =
+                    format!("provider {} is ignored in local settings", update.provider);
+            }
+            decision
         })
         .collect()
+}
+
+/// Number of offered updates that are not excluded by an ignored provider.
+fn active_update_count(decisions: &[AutoDecision]) -> usize {
+    decisions
+        .iter()
+        .filter(|decision| decision.reason != "ignored-provider")
+        .count()
 }
 
 /// Collects eligible update clones.
@@ -143,7 +162,8 @@ fn dry_run(
     for error in &results.errors {
         eprintln!("error: {error}");
     }
-    let decisions = evaluate_all(&profile, lists, &results, privilege);
+    let settings = gui_settings::load();
+    let decisions = evaluate_all(&profile, lists, &results, privilege, &settings);
     if !silent {
         print!(
             "{}",
@@ -325,13 +345,19 @@ fn run_notify(
     silent: bool,
 ) {
     log_decisions(log, &results.updates, decisions);
-    if results.updates.is_empty() {
+    let notified: Vec<&AppUpdate> = results
+        .updates
+        .iter()
+        .zip(decisions)
+        .filter(|(_, decision)| decision.reason != "ignored-provider")
+        .map(|(update, _)| update)
+        .collect();
+    if notified.is_empty() {
         log_record(log, "no updates available");
         return;
     }
-    let count = results.updates.len();
-    let names: Vec<&str> = results
-        .updates
+    let count = notified.len();
+    let names: Vec<&str> = notified
         .iter()
         .take(3)
         .map(|update| update.app.name.as_str())
@@ -466,3 +492,7 @@ mod tests {
         assert!(text.contains("summary: 0 eligible, 1 offered, 0 provider error(s)"));
     }
 }
+
+#[cfg(test)]
+#[path = "auto_ignored_tests.rs"]
+mod ignored_tests;

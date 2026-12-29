@@ -18,6 +18,7 @@ import type {
   TextMessage,
   ThemeMode,
   UpToDateView,
+  UpdateCategory,
   UpdateSortMode,
   UpdateView,
   WslGroup,
@@ -206,6 +207,23 @@ export function upToDateKeyOf(app: UpToDateView): string {
 export function isSystemUpdate(update: UpdateView): boolean {
   if (update.origin) return update.origin === "system";
   return SYSTEM_ORIGIN_PROVIDERS.has(update.provider);
+}
+
+export const UPDATE_CATEGORY_ORDER: UpdateCategory[] = [
+  "application",
+  "ecosystem",
+  "system",
+];
+
+/** Broad source category; prefers the backend-serialized category when present. */
+export function providerCategory(
+  provider: string,
+  category?: UpdateCategory,
+): UpdateCategory {
+  if (category) return category;
+  if (ECOSYSTEM_PROVIDERS.has(provider)) return "ecosystem";
+  if (SYSTEM_ORIGIN_PROVIDERS.has(provider) || provider === "wsl") return "system";
+  return "application";
 }
 
 /** Whether an update is already installed/staged and only waiting for a system restart. */
