@@ -57,6 +57,8 @@ CI 在 Linux x86_64、macOS aarch64 和 Windows x86_64 上运行 `cargo build --
 - `cargo deny check` —— 依赖策略（core 和 GUI）。
 - `cargo machete` —— 未使用的依赖。
 - `python3 scripts/test_package_manifests.py` —— 生成的包管理器清单测试。
+- `node scripts/check-locales.mjs` —— GUI/TUI/site 目录在键、占位符和非空值上与语言清单一致。
+- `node scripts/check-rtl.mjs` —— GUI 和站点样式使用逻辑属性，GUI 应用清单中的方向。
 
 文档检查：
 
@@ -81,6 +83,7 @@ cargo build --manifest-path crates/chipacabra-gui/Cargo.toml --locked
 
 前端测试使用 Vitest + jsdom。覆盖率阈值：语句 99%，分支/函数 98%，行 100%。`styles.test.ts` 是视觉契约：系统浅色/深色 token、无 backdrop-filter 的不透明窗口、整像素可读字号、`App.tsx` 渲染的每个 class 都有样式、每个 CSS 变量都有定义。Rust GUI 测试位于 `crates/chipacabra-gui/src/tests.rs`。
 
+GUI 和 TUI 字符串目录位于 `locales/`；见[本地化](localization.md)。
 运行应用和 UI 契约见 [桌面 GUI 与卸载](gui.md)。
 
 ## 文档站点
@@ -116,6 +119,7 @@ crates/chipacabra-cli     # 基于 app 的轻前端：`cpc` CLI 与 ratatui TUI
 crates/chipacabra-gui     # Tauri v2 宿主 + `ui/` 中的 SolidJS 2 前端
 configs/apps.example.toml # 示例配置；真实的 apps.toml 保持私有
 docs/                     # 英文、俄文和中文文档
+locales/                  # 扁平 GUI/TUI 目录与共享语言清单
 site/                     # Astro Starlight 文档站点
 scripts/                  # 仓库检查和辅助脚本
 ```
@@ -132,5 +136,5 @@ scripts/                  # 仓库检查和辅助脚本
 - 禁止 `HashMap`：使用 `BTreeMap`（确定性输出）或显式 hasher。
 - 确定性输出很重要：更新列表不能依赖枚举顺序。
 - 配置文件（`apps.toml`）和其他本机状态永远不会提交。
-- 项目产物使用英文书写；只有翻译镜像（`README.<lang>.md`、`docs/<lang>/`、`site/i18n/<lang>.mjs`、`site/content/<lang>/`）以及桌面 GUI 的翻译目录 `crates/chipacabra-gui/ui/src/i18n/` 使用其他语言。
+- 项目产物使用英文书写；只有翻译镜像（`README.<lang>.md`、`docs/<lang>/`、`site/i18n/<lang>.mjs`、`site/content/<lang>/`）以及 `locales/<component>/<lang>.json` 中的 GUI/TUI 翻译目录与 `locales/manifest.json` 使用其他语言。见[本地化](localization.md)。
 - 不要提交 `PLAN.md`、`AGENTS.md` 或其他工作笔记。

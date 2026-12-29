@@ -72,6 +72,10 @@ CI запускает `cargo build --locked`, `cargo clippy --all-targets --lock
 - `cargo deny check` — политика зависимостей (core и GUI).
 - `cargo machete` — неиспользуемые зависимости.
 - `python3 scripts/test_package_manifests.py` — тесты сгенерированных манифестов пакетных менеджеров.
+- `node scripts/check-locales.mjs` — каталоги GUI/TUI/site соответствуют манифесту локалей
+  по ключам, плейсхолдерам и непустым значениям.
+- `node scripts/check-rtl.mjs` — стили GUI и сайта используют логические свойства, а GUI
+  применяет направление из манифеста.
 
 Проверки документации:
 
@@ -101,6 +105,7 @@ branches/functions и 100% lines. `styles.test.ts` — визуальный ко
 размеры читаемого шрифта, каждый класс из `App.tsx` имеет стиль, каждая CSS-переменная
 определена. Rust-тесты GUI живут в `crates/chipacabra-gui/src/tests.rs`.
 
+Каталоги строк GUI и TUI лежат в `locales/`; см. [Локализация](localization.md).
 О запуске приложения и контракте UI см. [Настольный GUI и удаление](gui.md).
 
 ## Сайт документации
@@ -150,6 +155,7 @@ crates/chipacabra-cli     # тонкий фронтенд над app: CLI `cpc` 
 crates/chipacabra-gui     # хост Tauri v2 + фронтенд SolidJS 2 в `ui/`
 configs/apps.example.toml # пример профиля; настоящий apps.toml остаётся приватным
 docs/                     # документация на английском, русском и китайском
+locales/                  # плоские каталоги GUI/TUI и общий манифест локалей
 site/                     # сайт документации Astro Starlight
 scripts/                  # проверки и помощники репозитория
 ```
@@ -180,5 +186,6 @@ scripts/                  # проверки и помощники репози�
 - Файлы профиля (`apps.toml`) и прочее машинно-локальное состояние не коммитятся.
 - Артефакты проекта пишутся на английском; на других языках — только зеркала переводов
   (`README.<lang>.md`, `docs/<lang>/`, `site/i18n/<lang>.mjs`, `site/content/<lang>/`)
-  и каталоги локализации настольного GUI в `crates/chipacabra-gui/ui/src/i18n/`.
+  и каталоги локализации GUI/TUI в `locales/<component>/<lang>.json` вместе с
+  `locales/manifest.json`. См. [Локализация](localization.md).
 - `PLAN.md`, `AGENTS.md` и прочие рабочие заметки не коммитятся.

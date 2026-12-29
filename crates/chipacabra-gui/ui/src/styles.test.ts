@@ -142,6 +142,18 @@ describe("Obsidian Minimal visual contract", () => {
     expect(css).toMatch(/\.modal-body\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0/s);
   });
 
+  it("keeps physical directional CSS out of layouts and mirrors the progress animation in RTL", () => {
+    expect(css).not.toMatch(/(?:^|[;{\s])(?:margin|padding)-(?:left|right)\s*:/m);
+    expect(css).not.toMatch(/(?:^|[;{\s])border-(?:left|right)(?:-[a-z-]+)?\s*:/m);
+    expect(css).not.toMatch(/(?:^|[;{\s])(?:left|right)\s*:/m);
+    expect(css).not.toMatch(/text-align\s*:\s*(?:left|right)\b/);
+    expect(css).not.toMatch(/float\s*:\s*(?:left|right)\b/);
+    expect(css).toContain("text-align: start");
+    expect(css).toContain("inset-inline-start");
+    expect(css).toContain(":dir(rtl)");
+    expect(css).toContain("progress-indeterminate-rtl");
+  });
+
   it("has balanced braces", () => {
     let depth = 0;
     for (const char of css) {

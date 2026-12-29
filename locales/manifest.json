@@ -1,0 +1,26 @@
+{
+  "default": "en",
+  "locales": [
+    {
+      "code": "en",
+      "nativeName": "English",
+      "direction": "ltr"
+    },
+    {
+      "code": "ru",
+      "nativeName": "Русский",
+      "direction": "ltr"
+    },
+    {
+      "code": "zh",
+      "nativeName": "简体中文",
+      "direction": "ltr",
+      "htmlLang": "zh-CN"
+    },
+    {
+      "code": "es",
+      "nativeName": "Español",
+      "direction": "ltr"
+    }
+  ]
+}

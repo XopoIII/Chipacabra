@@ -124,7 +124,7 @@ fn export_tui_screenshot_frames() {
         fixtures::demo_history(),
     );
 
-    let locales = [("en", Locale::En), ("ru", Locale::Ru), ("zh", Locale::Zh)];
+    let locales = [("en", Locale::EN), ("ru", Locale::RU), ("zh", Locale::ZH)];
     let mut frames = serde_json::Map::new();
 
     for (lang, locale) in locales {

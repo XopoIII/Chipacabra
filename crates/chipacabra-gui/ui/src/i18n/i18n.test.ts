@@ -1,13 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import en from "./en";
 import {
   LANGUAGE_STORAGE_KEY,
+  SUPPORTED_LOCALES,
   browserLocale,
+  catalogFor,
   hasTranslation,
   initI18n,
   languagePreference,
   locale,
+  localeDirection,
+  localeDocumentAttributes,
   localeNativeName,
   message,
   normalizeLocale,
@@ -20,9 +23,8 @@ import {
   systemLocaleTag,
   t,
   tMessage,
+  translate,
 } from "./index";
-import ru from "./ru";
-import zh from "./zh";
 
 describe("i18n", () => {
   afterEach(() => {
@@ -32,14 +34,16 @@ describe("i18n", () => {
   });
 
   it("keeps every locale catalog in sync with the English keys", () => {
-    const keys = Object.keys(en).sort();
-    expect(Object.keys(ru).sort()).toEqual(keys);
-    expect(Object.keys(zh).sort()).toEqual(keys);
-    for (const key of keys) {
-      expect(en[key as keyof typeof en].length).toBeGreaterThan(0);
-      expect(ru[key as keyof typeof ru].length).toBeGreaterThan(0);
-      expect(zh[key as keyof typeof zh].length).toBeGreaterThan(0);
+    const keys = Object.keys(catalogFor("en")).sort();
+    expect(SUPPORTED_LOCALES).toEqual(["en", "ru", "zh", "es"]);
+    for (const localeCode of SUPPORTED_LOCALES) {
+      const catalog = catalogFor(localeCode);
+      expect(Object.keys(catalog).sort(), localeCode).toEqual(keys);
+      for (const key of keys) {
+        expect(catalog[key]?.length ?? 0, `${localeCode} ${key}`).toBeGreaterThan(0);
+      }
     }
+    expect(catalogFor("xx")).toBe(catalogFor("en"));
   });
 
   it("falls back to English when navigator.language is missing", () => {
@@ -52,17 +56,27 @@ describe("i18n", () => {
     expect(normalizeLocale("ru_RU")).toBe("ru");
     expect(normalizeLocale("zh-Hans-CN")).toBe("zh");
     expect(normalizeLocale("en-US")).toBe("en");
+    expect(normalizeLocale("es-ES")).toBe("es");
+    expect(normalizeLocale("es_419")).toBe("es");
     expect(normalizeLocale("de-DE")).toBeNull();
     expect(normalizeLocale(null)).toBeNull();
     expect(normalizeLocale("")).toBeNull();
 
     expect(resolveLocale("system", "ru-RU")).toBe("ru");
     expect(resolveLocale("system", "zh-CN")).toBe("zh");
+    expect(resolveLocale("system", "es-MX")).toBe("es");
     expect(resolveLocale("system", "de-DE")).toBe("en");
     expect(resolveLocale("zh", "ru-RU")).toBe("zh");
     expect(localeNativeName("en")).toBe("English");
     expect(localeNativeName("ru")).toBe("Русский");
     expect(localeNativeName("zh")).toBe("简体中文");
+    expect(localeNativeName("es")).toBe("Español");
+    expect(localeNativeName("xx")).toBe("xx");
+    expect(localeDirection("es")).toBe("ltr");
+    expect(localeDirection("xx")).toBe("ltr");
+    expect(localeDocumentAttributes("zh")).toEqual({ lang: "zh-CN", dir: "ltr" });
+    expect(localeDocumentAttributes("es")).toEqual({ lang: "es", dir: "ltr" });
+    expect(localeDocumentAttributes("xx")).toEqual({ lang: "xx", dir: "ltr" });
   });
 
   it("reads and validates the stored preference", () => {
@@ -71,6 +85,8 @@ describe("i18n", () => {
     expect(readStoredLanguagePreference()).toBe("ru");
     localStorage.setItem(LANGUAGE_STORAGE_KEY, "zh");
     expect(readStoredLanguagePreference()).toBe("zh");
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, "es");
+    expect(readStoredLanguagePreference()).toBe("es");
     localStorage.setItem(LANGUAGE_STORAGE_KEY, "en");
     expect(readStoredLanguagePreference()).toBe("en");
     localStorage.setItem(LANGUAGE_STORAGE_KEY, "invalid");
@@ -88,12 +104,19 @@ describe("i18n", () => {
     expect(normalizedSystemLocale()).toBe("ru");
     expect(locale()).toBe("ru");
     expect(document.documentElement.lang).toBe("ru");
+    expect(document.documentElement.dir).toBe("ltr");
     expect(t("nav.updates")).toBe("Обновления");
 
     initI18n("zh-Hans-CN");
     expect(locale()).toBe("zh");
     expect(document.documentElement.lang).toBe("zh-CN");
     expect(t("nav.updates")).toBe("更新");
+
+    initI18n("es-ES");
+    expect(locale()).toBe("es");
+    expect(document.documentElement.lang).toBe("es");
+    expect(document.documentElement.dir).toBe("ltr");
+    expect(t("nav.updates")).toBe("Actualizaciones");
 
     initI18n("de-DE");
     expect(locale()).toBe("en");
@@ -117,6 +140,10 @@ describe("i18n", () => {
     expect(locale()).toBe("zh");
     expect(t("nav.settings")).toBe("设置");
 
+    setLanguagePreference("es");
+    expect(locale()).toBe("es");
+    expect(t("nav.settings")).toBe("Configuración");
+
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("denied");
     });
@@ -137,6 +164,12 @@ describe("i18n", () => {
     expect(hasTranslation("nav.updates")).toBe(true);
     expect(hasTranslation("missing.key")).toBe(false);
     expect(t("nav.updates")).toBe("Updates");
+    expect(translate({ "nav.updates": "Новости" }, "nav.updates")).toBe("Новости");
+    expect(translate({}, "nav.updates")).toBe("Updates");
+    expect(translate(undefined, "toolbar.providerTitle", { provider: "brew" })).toBe(
+      "Provider: brew",
+    );
+    expect(translate({}, "missing.key")).toBe("missing.key");
   });
 
   it("translates structured backend messages and falls back to English", () => {
@@ -163,7 +196,7 @@ describe("i18n", () => {
     expect(tMessage(plain)).toBe("Обновлено");
   });
 
-  it("selects plural forms for English, Russian and Chinese", () => {
+  it("selects plural forms for English, Russian, Chinese and Spanish", () => {
     initI18n("en-US");
     expect(plural(1, "status.updatesAvailable")).toBe("1 update available");
     expect(plural(3, "status.updatesAvailable")).toBe("3 updates available");
@@ -178,5 +211,9 @@ describe("i18n", () => {
     initI18n("zh-CN");
     expect(plural(1, "status.updatesAvailable")).toBe("有 1 个可用更新");
     expect(plural(5, "status.updatesAvailable")).toBe("有 5 个可用更新");
+
+    initI18n("es-ES");
+    expect(plural(1, "status.updatesAvailable")).toBe("1 actualización disponible");
+    expect(plural(3, "status.updatesAvailable")).toBe("3 actualizaciones disponibles");
   });
 });

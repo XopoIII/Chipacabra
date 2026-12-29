@@ -260,7 +260,7 @@ Settings (`s`) lets you switch between `Terminal (ANSI)` (default), `One Dark` a
 `One Light` themes, pick the pixel-art Chupacabra **Icon color** (`Auto` adaptive
 monochrome, `Mint`, `Coral`, `Blue` — rendered with Unicode half-blocks in the
 Navigation Rail and in `cpc` / `cpc doctor` banners and shared with the desktop GUI),
-pick the interface language (`System`, `English`, `Russian`, `Simplified Chinese`),
+pick the interface language (`System`, `English`, `Russian`, `Simplified Chinese`, `Spanish`),
 toggle mouse support, sign in to GitHub (OAuth Device Flow or PAT), manage
 GitHub Gist profile sync, enable or disable the daily scheduler, and check for `cpc`
 updates. The self-update modal (`U`, or **Check for updates** in Settings) verifies the

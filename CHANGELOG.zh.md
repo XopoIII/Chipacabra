@@ -9,6 +9,7 @@ git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 ## Unreleased
 
 ### 功能
+- 本地化管线：GUI 和 TUI 字符串保存在 `locales/` 下兼容 Weblate/Crowdin 的扁平 JSON 目录中，配有共享 `manifest.json`、语言回退与缺失键测试、基于逻辑属性的 RTL 安全布局审计、按文档流程添加的西班牙语（`es`）界面目录、`docs/localization.md`（en/ru/zh）贡献指南，以及通过 `scripts/check-locales.mjs` 运行的 CI 键/占位符一致性检查。
 - 集成与自动化：新增由桌面应用处理的 `chipacabra://check` 与 `chipacabra://update/<provider>/<package>` deep link（单实例，Windows/macOS/Linux 仅按当前用户注册，不新增权限），`cpc open` 辅助命令支持 `--print`/`--json` 并使用 `chipacabra.cli.v1` 版本化信封，同时在 `docs/integrations.md`（en/ru/zh）中记录 Raycast/Alfred/PowerShell jq 配方及托盘/菜单栏一致性。
 - 自定义软件源与无来源应用接入：识别 Homebrew 自定义 tap 和 Scoop bucket 并记录来源（`brew_tap`、`scoop_bucket`），由各自管理器检查和更新；无需网络即可发现本机 npm/pip/Cargo 注册表配置并在 `cpc doctor`（**Package sources**）中显示，自定义或 git 来源的 Cargo 包在检查中明确标记为不支持。`cpc learn` 成为完整的 GUI 流程，提供启发式匹配置信度、仓库/资源预览、执行与验证方案，并可在来源对话框和 Inspector 中撤销/删除规则（`cpc unlearn`、规则按钮）；不内置应用目录。
 - 并发与挂起保护：独立提供方检查通过有界且结果顺序确定的工作池运行，相关提供方通过按管理器的锁共享包管理器；工作线程继承取消与超时作用域。新增可选的本机 `[timeouts]` 配置（`check_seconds`、`install_seconds`、`http_seconds`、`retries`）；超时命令会连同进程树终止，并报告挂起的命令、预算和尝试次数，只读检查支持有限重试。未添加后台轮询循环。

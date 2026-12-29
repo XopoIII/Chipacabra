@@ -130,7 +130,7 @@ fn export_tui_video_frames() {
         fixtures::demo_quarantine(),
         fixtures::demo_history(),
     );
-    app.set_screenshot_theme_locale(ThemeMode::OneDark, Locale::En);
+    app.set_screenshot_theme_locale(ThemeMode::OneDark, Locale::EN);
     app.set_screenshot_view(
         Section::Updates,
         AppsSubTab::All,

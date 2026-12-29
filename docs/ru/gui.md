@@ -143,7 +143,7 @@ npm run test:coverage
   пиксельного маскота: Авто (монохром) / Мятный / Коралл / Синий — мгновенно обновляет
   иконку в боковой панели, Dock и менюбаре macOS, а также в трее и окне Windows/Linux,
   синхронизируясь с TUI и CLI), **Language** (System /
-  English / Russian / Simplified Chinese), **GitHub** (OAuth Device Flow, персональный
+  English / Russian / Simplified Chinese / Spanish), **GitHub** (OAuth Device Flow, персональный
   токен, логин и квота API, выход; токены хранятся в системном хранилище ключей) и
   **Sync across machines** (подключение или привязка приватного GitHub Gist,
   **Sync now**, **Disconnect** и подтверждаемый **Delete Gist**), а также обновления:

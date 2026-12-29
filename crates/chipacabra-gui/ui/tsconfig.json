@@ -10,6 +10,7 @@
     "moduleResolution": "bundler",
     "noEmit": true,
     "strict": true,
+    "resolveJsonModule": true,
     "skipLibCheck": true,
     "types": ["vite/client", "node"]
   },

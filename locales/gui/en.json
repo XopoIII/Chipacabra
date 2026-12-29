@@ -1,5 +1,4 @@
-// Canonical English catalog. Other locales must provide the same keys.
-const en = {
+{
   "common.close": "Close",
   "common.cancel": "Cancel",
   "common.copy": "Copy",
@@ -7,7 +6,6 @@ const en = {
   "common.delete": "Delete",
   "common.admin": "admin",
   "common.shared": "shared",
-
   "nav.aria": "Navigation",
   "nav.updates": "Updates",
   "nav.apps": "Apps",
@@ -22,7 +20,6 @@ const en = {
   "nav.doctor": "Doctor",
   "nav.doctorAria": "Environment diagnostics",
   "nav.settings": "Settings",
-
   "toolbar.searchAria": "Search",
   "toolbar.searchPlaceholder": "Filter {title}…",
   "toolbar.searchNameOrPackage": "Search by name or package ID…",
@@ -37,7 +34,6 @@ const en = {
   "toolbar.groupByProviderTitle": "Group by provider",
   "toolbar.refreshAria": "Refresh updates",
   "toolbar.refreshTitle": "Refresh updates (⌘R)",
-
   "tab.updates": "Updates",
   "tab.apps": "Applications",
   "tab.cleanup": "Cleanup",
@@ -54,7 +50,6 @@ const en = {
   "activity.recentCount.few": "{count} recent operations",
   "activity.recentCount.many": "{count} recent operations",
   "activity.recentCount.other": "{count} recent operations",
-
   "status.checking": "Checking for updates: {percent}%",
   "status.preparingInstall": "Preparing installation…",
   "status.installing": "Installing {done} of {total} · {name}",
@@ -81,13 +76,11 @@ const en = {
   "action.installing": "Installing…",
   "action.stop": "Stop",
   "action.stopping": "Stopping…",
-
   "progress.preparingCheck": "Preparing check",
   "progress.preparingWsl": "Preparing WSL2 check",
   "progress.initializingWsl": "Initializing WSL2",
   "progress.wslFailed": "WSL2 check failed",
   "progress.wslFinished": "WSL2 check finished",
-
   "updates.scanning": "Scanning installed packages",
   "updates.checkingProgressAria": "Checking progress",
   "updates.hostUpdates": "Host updates ({count})",
@@ -120,7 +113,6 @@ const en = {
   "skipDialog.permanent": "Skip this version",
   "skipDialog.days": "Skip for {count} days",
   "update.restoring": "Restoring…",
-
   "apps.filterAria": "Application filter",
   "apps.all": "All",
   "apps.upToDateTab": "Up to date",
@@ -129,15 +121,12 @@ const en = {
   "apps.upToDateSection": "Up to date ({count})",
   "apps.unmanagedSection": "No update source ({count})",
   "apps.wslSection": "WSL2 ({count})",
-
   "apps.systemTab": "System",
-
   "apps.systemSection": "System packages ({count})",
   "apps.searching": "Searching…",
   "apps.findSource": "Find source",
   "apps.emptyTitle": "No applications shown",
   "apps.emptyDesc": "Try clearing the search query or switching filters.",
-
   "cleanup.emptyTitle": "System is clean",
   "cleanup.emptyDesc": "No orphaned entries, broken shortcuts or leftover app data were detected.",
   "cleanup.leftovers": "Leftovers ({count})",
@@ -232,37 +221,21 @@ const en = {
   "maintenance.wsl.zypper.cache.desc": "Runs zypper clean --all to remove cached packages and metadata.",
   "maintenance.wsl.apk.cache.title": "WSL2 APK package cache",
   "maintenance.wsl.apk.cache.desc": "Runs apk cache clean inside the distribution to remove cached packages and repository indexes.",
-
   "maintenance.linux.apt.cache.title": "APT package cache",
-
   "maintenance.linux.apt.cache.desc": "Runs apt-get clean to remove cached .deb packages.",
-
   "maintenance.linux.apt.autoremove.title": "Unused APT packages",
-
   "maintenance.linux.apt.autoremove.desc": "Runs apt-get autoremove --purge to remove unneeded dependencies.",
-
   "maintenance.linux.dnf.cache.title": "DNF package cache",
-
   "maintenance.linux.dnf.cache.desc": "Runs dnf clean all to remove cached packages and metadata.",
-
   "maintenance.linux.dnf.autoremove.title": "Unused DNF packages",
-
   "maintenance.linux.dnf.autoremove.desc": "Runs dnf autoremove to remove unneeded dependencies.",
-
   "maintenance.linux.pacman.cache.title": "Pacman package cache",
-
   "maintenance.linux.pacman.cache.desc": "Runs pacman -Sc to remove cached packages.",
-
   "maintenance.linux.zypper.cache.title": "Zypper package cache",
-
   "maintenance.linux.zypper.cache.desc": "Runs zypper clean --all to remove cached packages and metadata.",
-
   "maintenance.linux.apk.cache.title": "APK package cache",
-
   "maintenance.linux.apk.cache.desc": "Runs apk cache clean to remove cached packages and repository indexes.",
-
   "maintenance.flatpak.unused.title": "Unused Flatpak runtimes",
-
   "maintenance.flatpak.unused.desc": "Runs flatpak uninstall --unused to remove runtimes no application needs.",
   "maintenance.wsl.npm.cache.title": "WSL2 npm cache",
   "maintenance.wsl.npm.cache.desc": "Runs npm cache clean --force inside the distribution.",
@@ -296,9 +269,7 @@ const en = {
   "leftover.kind.brokenShortcut": "Shortcut",
   "leftover.kind.wslResidualConfig": "WSL config",
   "leftover.kind.wslOrphanedPackage": "WSL orphan",
-
   "leftover.kind.linuxResidualConfig": "Linux config",
-
   "leftover.kind.linuxOrphanedPackage": "Linux orphan",
   "leftover.kind.orphanedAutostart": "Autostart",
   "leftover.kind.orphanedData": "Orphaned data",
@@ -306,18 +277,14 @@ const en = {
   "leftover.group.brokenShortcut": "Broken shortcuts",
   "leftover.group.wslResidualConfig": "WSL residual configs",
   "leftover.group.wslOrphanedPackage": "WSL orphaned packages",
-
   "leftover.group.linuxResidualConfig": "Linux residual configs",
-
   "leftover.group.linuxOrphanedPackage": "Linux orphaned packages",
   "leftover.group.orphanedAutostart": "Orphaned autostart",
   "leftover.group.orphanedData": "Orphaned app data",
-
   "activity.emptyTitle": "No recent activity",
   "activity.emptyDesc": "Installs, uninstalls, skipped versions and cleanups will appear here.",
   "activity.recentOperations": "Recent operations ({count})",
   "activity.revealLog": "Reveal log",
-
   "inspector.aria": "Inspector",
   "inspector.close": "Close inspector",
   "inspector.kicker.overview": "Overview",
@@ -395,7 +362,6 @@ const en = {
   "inspector.succeeded": "Succeeded",
   "inspector.failed": "Failed",
   "inspector.upToDateChip": "Up to date",
-
   "settings.aria": "Settings",
   "settings.title": "Settings",
   "settings.subtitle": "Appearance, language, GitHub account and profile sync",
@@ -472,7 +438,6 @@ const en = {
   "settings.enableTouchId": "Enable Touch ID",
   "settings.touchIdFullDiskAccess": "macOS blocks writing /etc/pam.d/sudo_local without Full Disk Access. Allow Chipacabra in System Settings → Privacy & Security → Full Disk Access, then restart the app and try again.",
   "settings.openFullDiskAccess": "Open Full Disk Access settings",
-
   "wslDialog.aria": "WSL2 check progress",
   "wslDialog.checking": "Checking WSL2 packages",
   "wslDialog.failed": "WSL2 check failed",
@@ -480,7 +445,6 @@ const en = {
   "wslDialog.subtitle": "Background progress for packages inside WSL2 distributions",
   "wslDialog.progressAria": "WSL2 check progress",
   "wslDialog.errorTitle": "WSL2 check failed",
-
   "doctor.aria": "Environment diagnostics",
   "doctor.title": "Environment diagnostics",
   "doctor.subtitle": "Checks from cpc doctor",
@@ -532,7 +496,6 @@ const en = {
   "doctor.detail.noCheck": "no check result has been recorded yet; run cpc check",
   "doctor.detail.noErrors": "no errors recorded",
   "doctor.detail.unknownError": "unknown error",
-
   "source.aria": "Choose update source for {name}",
   "source.title": "Choose update source for {name}",
   "source.subtitle": "Pick a package or GitHub repository, or paste a repository URL.",
@@ -567,7 +530,6 @@ const en = {
   "source.offeredVersion": "Source offers: {version}",
   "source.verificationPlan": "Verification plan",
   "source.requiresAdmin": "Administrator privileges required",
-
   "uninstall.aria": "Uninstall preview",
   "uninstall.title": "Uninstall {name}?",
   "uninstall.appBundle": "Application bundle",
@@ -584,7 +546,6 @@ const en = {
   "uninstall.removedCount.other": "Removed {count} leftovers",
   "uninstall.selectAll": "Select all",
   "uninstall.adminNote": "Administrator authorisation will be requested when needed.",
-
   "banner.blockedTitle": "A running app is blocking an update",
   "banner.blockerPid": "{name} (pid {pid})",
   "banner.closeRetry": "Close & retry",
@@ -599,7 +560,6 @@ const en = {
   "banner.retryFailed": "Retry failed",
   "banner.openActivity": "Open Activity",
   "banner.retryCheck": "Check again",
-
   "activity.cleanedUp": "Cleaned up",
   "activity.cleanupStopped": "Cleanup stopped",
   "activity.skippedDetail": "Skipped {version}",
@@ -642,7 +602,6 @@ const en = {
   "history.action.cleanup": "cleanup",
   "history.action.undo": "undo",
   "history.action.learn": "learn",
-
   "progress.stage.scanInstalled": "Scanning installed applications",
   "progress.stage.lookingLeftovers": "Looking for leftover files",
   "progress.stage.combining": "Combining results",
@@ -678,7 +637,6 @@ const en = {
   "progress.stage.checkingWslLeftovers": "Checking WSL2 leftovers",
   "progress.stage.sortingWsl": "Sorting WSL2 results",
   "progress.stage.listingWslPackages": "Listing installed WSL2 packages",
-
   "reason.realtek": "Realtek component: update the driver through Windows Update or your PC manufacturer's support site.",
   "reason.nvidia": "NVIDIA component: update drivers through NVIDIA App (Microsoft Store) or nvidia.com/drivers; FrameView and SDK ship with the driver.",
   "reason.intel": "Intel component: update through Intel Driver & Support Assistant, Windows Update or your PC manufacturer's support site.",
@@ -692,13 +650,11 @@ const en = {
   "reason.macosDefault": "No Homebrew, Mac App Store or Sparkle source metadata and no profile rule matches this application.",
   "reason.cliDefault": "Standalone CLI tool with no built-in source or profile rule. Use Find source to attach a GitHub repository.",
   "reason.otherDefault": "No provider covers this application and no profile rule matches it.",
-
   "doctor.detail.lastCheck": "checked at {at} ({updates} updates, {leftovers} leftover(s), {errors} errors)",
   "doctor.detail.lastCheckWithError": "checked at {at} ({updates} updates, {leftovers} leftover(s), {errors} errors); last error: {error}",
   "doctor.detail.schedulerUnsupported": "scheduler is not supported on this platform",
   "doctor.detail.schedulerHomeUnset": "HOME is not set",
   "doctor.detail.schedulerTask": "Task Scheduler: {task}",
-
   "leftover.detail.uninstallEntry": "Uninstall entry left behind; its files are gone",
   "leftover.detail.uninstallEntryPath": "Uninstall entry left behind; {path} is gone",
   "leftover.detail.shortcut": "{path} → {target} (target missing)",
@@ -709,9 +665,7 @@ const en = {
   "leftover.detail.orphanDataRisky": "No installed application owns {path}; found {documents} document/database file(s) and {executables} executable(s), for example {sample}",
   "leftover.detail.wslConfig": "WSL {distro} ({manager}) · Configuration files left behind after the package was removed",
   "leftover.detail.wslOrphan": "WSL {distro} ({manager}) · Installed dependency that no installed package requires anymore",
-
   "leftover.detail.linuxConfig": "Linux ({manager}) · Configuration files left behind after the package was removed",
-
   "leftover.detail.linuxOrphan": "Linux ({manager}) · Installed dependency that no installed package requires anymore",
   "leftover.reason.orphanedApp": "The uninstall entry remains but its recorded files no longer exist",
   "leftover.reason.shortcut": "The shortcut points to a missing target: {target}",
@@ -720,11 +674,8 @@ const en = {
   "leftover.reason.orphanDataRisky": "Folder looks like bundle id {bundle}, is not owned by an installed application, and contains {count} user-like or executable item(s)",
   "leftover.reason.wslConfig": "WSL {distro}: {manager} reports {package} as a removed package with configuration files left behind",
   "leftover.reason.wslOrphan": "WSL {distro}: {manager} reports {package} as an orphaned dependency",
-
   "leftover.reason.linuxConfig": "Linux: {manager} reports {package} as a removed package with configuration files left behind",
-
   "leftover.reason.linuxOrphan": "Linux: {manager} reports {package} as an orphaned dependency",
-
   "uninstall.kind.cache": "Caches",
   "uninstall.kind.preferences": "Preferences",
   "uninstall.kind.app_data": "Application Support",
@@ -763,15 +714,10 @@ const en = {
   "uninstall.method.windowsUninstaller": "Windows uninstaller",
   "uninstall.method.installDirCleanup": "Install directory cleanup",
   "uninstall.method.wslPackage": "WSL package ({manager})",
-
   "uninstall.method.linuxPackage": "Linux package ({manager})",
-
   "uninstall.method.flatpak": "Flatpak application",
-
   "uninstall.method.snap": "Snap package",
-
   "uninstall.method.desktopEntry": "Desktop entry cleanup",
-
   "uninstall.method.manual": "Manual removal",
   "uninstall.method.driverPackage": "Windows driver package",
   "uninstall.method.hideDriverOffer": "Hide Windows Update driver offer",
@@ -827,7 +773,6 @@ const en = {
   "uninstall.batchAdminNote": "Windows asks for administrator rights once for the whole batch.",
   "uninstall.batchWslNote": "Packages are removed inside their WSL distributions.",
   "activity.uninstallFailed": "uninstall failed",
-
   "nav.system": "System",
   "tab.system": "System",
   "provider.windows-update": "Windows Update",
@@ -906,7 +851,5 @@ const en = {
   "updateDialog.stageApp": "Updating Chipacabra…",
   "updateDialog.installingPhase": "Installing verified package…",
   "updateDialog.retry": "Try again",
-  "updateDialog.done": "Update installed.",
-} as const;
-
-export default en;
+  "updateDialog.done": "Update installed."
+}

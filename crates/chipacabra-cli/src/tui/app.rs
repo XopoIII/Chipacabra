@@ -202,8 +202,8 @@ impl App {
 
     #[cfg(test)]
     pub(super) fn set_test_locale_en(&mut self) {
-        self.prefs.language = Language::En;
-        self.prefs.locale = Locale::En;
+        self.prefs.language = Language::EN;
+        self.prefs.locale = Locale::EN;
     }
 
     pub(super) fn theme(&self) -> Theme {

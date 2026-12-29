@@ -10,6 +10,7 @@ import Star from "lucide-solid/icons/star";
 import Sun from "lucide-solid/icons/sun";
 import TriangleAlert from "lucide-solid/icons/triangle-exclamation-point";
 import {
+  SUPPORTED_LOCALES,
   locale,
   localeNativeName,
   normalizedSystemLocale,
@@ -330,7 +331,7 @@ export function SettingsDialog(props: {
                   }
                 >
                   <option value="system">{t("settings.languageSystem")}</option>
-                  <For each={["en", "ru", "zh"] as const}>
+                  <For each={SUPPORTED_LOCALES}>
                     {(code) => <option value={code}>{localeNativeName(code)}</option>}
                   </For>
                 </select>

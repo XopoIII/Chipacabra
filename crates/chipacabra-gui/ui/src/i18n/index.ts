@@ -1,12 +1,16 @@
 import { createSignal, flush } from "solid-js";
 
-import en from "./en";
-import ru from "./ru";
-import zh from "./zh";
+import manifest from "../../../../../locales/manifest.json";
+import enJson from "../../../../../locales/gui/en.json";
 
-export type Locale = "en" | "ru" | "zh";
+// The manifest provides locale metadata; English is imported directly so TypeScript
+// infers the canonical key union. Other catalogs are discovered from the same flat JSON
+// layout that Weblate and Crowdin use directly.
+
+export type Locale = string;
 export type LanguagePreference = "system" | Locale;
 export type MessageParams = Record<string, string | number>;
+export type LocaleDirection = "ltr" | "rtl";
 
 export type TextMessage = {
   key: string;
@@ -14,35 +18,63 @@ export type TextMessage = {
   fallback: string;
 };
 
-export type TranslationKey = keyof typeof en;
+export type TranslationKey = keyof typeof enJson;
 
-const catalogs: Record<Locale, Record<TranslationKey, string>> = {
-  en,
-  ru: ru as Record<TranslationKey, string>,
-  zh: zh as Record<TranslationKey, string>,
+type LocaleDefinition = {
+  code: string;
+  nativeName: string;
+  direction: LocaleDirection;
+  htmlLang?: string;
 };
 
-export const SUPPORTED_LOCALES: readonly Locale[] = ["en", "ru", "zh"];
+const definitions = manifest.locales as LocaleDefinition[];
+const catalogs: Record<Locale, Record<string, string>> = {};
+const catalogModules = import.meta.glob<Record<string, string>>(
+  "../../../../../locales/gui/*.json",
+  { eager: true, import: "default" },
+);
+for (const [path, catalog] of Object.entries(catalogModules)) {
+  const file = path.slice(path.lastIndexOf("/") + 1);
+  catalogs[file.slice(0, file.length - ".json".length)] = catalog;
+}
+
+const en: Record<string, string> = enJson;
+
+export const DEFAULT_LOCALE: Locale = manifest.default;
+export const SUPPORTED_LOCALES: readonly Locale[] = definitions.map((entry) => entry.code);
 export const LANGUAGE_STORAGE_KEY = "chipacabra.language";
 
+export function localeDefinition(locale: Locale): LocaleDefinition | undefined {
+  return definitions.find((entry) => entry.code === locale);
+}
+
 export function localeNativeName(locale: Locale): string {
-  switch (locale) {
-    case "en":
-      return "English";
-    case "ru":
-      return "Русский";
-    case "zh":
-      return "简体中文";
-  }
+  return localeDefinition(locale)?.nativeName ?? locale;
+}
+
+export function localeDirection(locale: Locale): LocaleDirection {
+  return localeDefinition(locale)?.direction ?? "ltr";
+}
+
+export function localeDocumentAttributes(locale: Locale): {
+  lang: string;
+  dir: LocaleDirection;
+} {
+  const definition = localeDefinition(locale);
+  return {
+    lang: definition?.htmlLang ?? definition?.code ?? locale,
+    dir: localeDirection(locale),
+  };
+}
+
+export function catalogFor(locale: Locale): Record<string, string> {
+  return catalogs[locale] ?? en;
 }
 
 export function normalizeLocale(tag: string | null | undefined): Locale | null {
   if (!tag) return null;
   const primary = tag.trim().toLowerCase().replace(/_/g, "-").split("-")[0];
-  if (primary === "en") return "en";
-  if (primary === "ru") return "ru";
-  if (primary === "zh") return "zh";
-  return null;
+  return SUPPORTED_LOCALES.find((code) => code.toLowerCase() === primary) ?? null;
 }
 
 export function browserLocale(): string {
@@ -59,13 +91,15 @@ export function resolveLocale(
   systemLocale: string | null | undefined,
 ): Locale {
   if (preference !== "system") return preference;
-  return normalizeLocale(systemLocale) ?? "en";
+  return normalizeLocale(systemLocale) ?? DEFAULT_LOCALE;
 }
 
 export function readStoredLanguagePreference(): LanguagePreference {
   try {
     const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (saved === "system" || saved === "en" || saved === "ru" || saved === "zh") return saved;
+    if (saved !== null && (saved === "system" || SUPPORTED_LOCALES.includes(saved))) {
+      return saved;
+    }
   } catch {
     // Storage may be unavailable in restricted environments.
   }
@@ -75,7 +109,9 @@ export function readStoredLanguagePreference(): LanguagePreference {
 function applyDocumentLanguage(locale: Locale) {
   try {
     if (typeof document !== "undefined") {
-      document.documentElement.lang = locale === "zh" ? "zh-CN" : locale;
+      const attributes = localeDocumentAttributes(locale);
+      document.documentElement.lang = attributes.lang;
+      document.documentElement.dir = attributes.dir;
     }
   } catch {
     // Ignore environments without a document element.
@@ -147,10 +183,18 @@ export function hasTranslation(key: string): boolean {
   return Object.prototype.hasOwnProperty.call(en, key);
 }
 
-export function t(key: TranslationKey, params?: MessageParams): string {
-  const current = localeSignal();
-  const template = catalogs[current][key] ?? catalogs.en[key] ?? key;
+export function translate(
+  catalog: Partial<Record<string, string>> | undefined,
+  key: string,
+  params?: MessageParams,
+): string {
+  const fallback = hasTranslation(key) ? en[key] : undefined;
+  const template = catalog?.[key] ?? fallback ?? key;
   return interpolate(template, params);
+}
+
+export function t(key: TranslationKey, params?: MessageParams): string {
+  return translate(catalogs[localeSignal()], key, params);
 }
 
 /** Selects a plural form from `<base>.one/few/many/other` keys. */
@@ -159,12 +203,9 @@ export function plural(count: number, base: string, params?: MessageParams): str
   const category = new Intl.PluralRules(current).select(count);
   const candidates = [`${base}.${category}`, `${base}.other`];
   for (const candidate of candidates) {
-    if (hasTranslation(candidate)) {
-      const key = candidate as TranslationKey;
-      const template = catalogs[current][key] ?? catalogs.en[key];
-      if (template !== undefined) {
-        return interpolate(template, { count, ...params });
-      }
+    const template = catalogs[current]?.[candidate] ?? (hasTranslation(candidate) ? en[candidate] : undefined);
+    if (template !== undefined) {
+      return interpolate(template, { count, ...params });
     }
   }
   return String(count);
@@ -187,7 +228,7 @@ export function message(key: TranslationKey, params?: MessageParams): TextMessag
   return {
     key,
     params: stringParams,
-    fallback: interpolate(en[key], params),
+    fallback: interpolate(en[key] ?? key, params),
   };
 }
 

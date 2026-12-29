@@ -9,9 +9,10 @@
 #   * a translated top-level README named `README.<lang>.md` (`README.ru.md`, `README.zh.md`);
 #   * translated documentation under `docs/<lang>/` (`docs/ru/`, `docs/zh/`);
 #   * translated interface strings under `site/i18n/<lang>.mjs` and translated landing pages;
-#   * translated desktop GUI catalogs under `crates/chipacabra-gui/ui/src/i18n/`.
+#   * translated desktop GUI and TUI catalogs under `locales/<component>/<lang>.json`
+#     and the shared `locales/manifest.json` registry.
 # In every case the English file is canonical: a translation that drifts from it is a bug,
-# and `scripts/check-docs.sh` keeps the pairs complete.
+# and `scripts/check-docs.sh` / `scripts/check-locales.mjs` keep the pairs complete.
 #
 # WHAT IT LOOKS FOR: a LETTER outside ASCII - Cyrillic, Greek, CJK, a Latin letter carrying
 # a diacritic. Not "any byte above 127": box-drawing characters and arrows are symbols and
@@ -43,13 +44,14 @@ for file in "$@"; do
         README.*.md | CHANGELOG.ru.md | CHANGELOG.zh.md | RELEASE_NOTES.ru.md | RELEASE_NOTES.zh.md) continue ;;
         # Translated documentation mirrors docs/<name>.md.
         docs/ru/*.md | docs/zh/*.md) continue ;;
+        # Translation catalogs and their shared locale manifest (flat JSON exported to
+        # Weblate/Crowdin; every value is checked by scripts/check-locales.mjs).
+        locales/*.json | locales/*/*.json) continue ;;
         # Translated interface strings mirror site/i18n/en.mjs; translated landing pages
         # mirror site/content/index.mdx.
         site/i18n/ru.mjs | site/i18n/zh.mjs | site/content/ru/* | site/content/zh/*) continue ;;
-        # Desktop GUI translation catalogs and their localization tests.
-        crates/chipacabra-gui/ui/src/i18n/*.ts) continue ;;
-        # TUI translation catalogs mirroring en.rs.
-        crates/chipacabra-cli/src/tui/i18n/ru.rs | crates/chipacabra-cli/src/tui/i18n/zh.rs) continue ;;
+        # Desktop GUI localization test fixtures (the runtime i18n module is English).
+        crates/chipacabra-gui/ui/src/i18n/i18n.test.ts) continue ;;
     esac
 
     hits=$(perl -CSD -ne 'if (/(?=\P{ASCII})\p{L}/) { print "  $ARGV:$.: $_" }' -- "$file" 2>/dev/null || true)

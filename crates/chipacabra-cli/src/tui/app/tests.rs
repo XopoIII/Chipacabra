@@ -337,8 +337,8 @@ fn settings_modal_cycles_theme_language_and_mouse() {
     let mut app = ready_app();
     app.prefs.theme_mode = ThemeMode::Terminal;
     app.prefs.icon_color = chipacabra_core::brand::IconColor::Auto;
-    app.prefs.language = Language::En;
-    app.prefs.locale = Locale::En;
+    app.prefs.language = Language::EN;
+    app.prefs.locale = Locale::EN;
     app.prefs.mouse_enabled = true;
 
     app.on_key(key(KeyCode::Char('s')));
@@ -356,8 +356,8 @@ fn settings_modal_cycles_theme_language_and_mouse() {
     // Item 3: Language
     app.on_key(key(KeyCode::Down));
     app.on_key(key(KeyCode::Enter));
-    assert_eq!(app.language(), Language::Ru);
-    assert_eq!(app.locale(), Locale::Ru);
+    assert_eq!(app.language(), Language::RU);
+    assert_eq!(app.locale(), Locale::RU);
     // Item 4: Mouse
     app.on_key(key(KeyCode::Down));
     app.on_key(key(KeyCode::Enter));

@@ -1,6 +1,4 @@
-import type en from "./en";
-
-const zh: Record<keyof typeof en, string> = {
+{
   "common.close": "关闭",
   "common.cancel": "取消",
   "common.copy": "复制",
@@ -8,7 +6,6 @@ const zh: Record<keyof typeof en, string> = {
   "common.delete": "删除",
   "common.admin": "管理员",
   "common.shared": "共享",
-
   "nav.aria": "导航",
   "nav.updates": "更新",
   "nav.apps": "应用",
@@ -23,7 +20,6 @@ const zh: Record<keyof typeof en, string> = {
   "nav.doctor": "诊断",
   "nav.doctorAria": "环境诊断",
   "nav.settings": "设置",
-
   "toolbar.searchAria": "搜索",
   "toolbar.searchPlaceholder": "筛选{title}…",
   "toolbar.searchNameOrPackage": "按名称或包 ID 搜索…",
@@ -38,7 +34,6 @@ const zh: Record<keyof typeof en, string> = {
   "toolbar.groupByProviderTitle": "按来源分组",
   "toolbar.refreshAria": "刷新更新",
   "toolbar.refreshTitle": "刷新更新（⌘R）",
-
   "tab.updates": "更新",
   "tab.apps": "应用",
   "tab.cleanup": "清理",
@@ -55,7 +50,6 @@ const zh: Record<keyof typeof en, string> = {
   "activity.recentCount.few": "{count} 项最近操作",
   "activity.recentCount.many": "{count} 项最近操作",
   "activity.recentCount.other": "{count} 项最近操作",
-
   "status.checking": "正在检查更新：{percent}%",
   "status.preparingInstall": "正在准备安装…",
   "status.installing": "正在安装第 {done}/{total} 项 · {name}",
@@ -82,13 +76,11 @@ const zh: Record<keyof typeof en, string> = {
   "action.installing": "正在安装…",
   "action.stop": "停止",
   "action.stopping": "正在停止…",
-
   "progress.preparingCheck": "正在准备检查",
   "progress.preparingWsl": "正在准备 WSL2 检查",
   "progress.initializingWsl": "正在初始化 WSL2",
   "progress.wslFailed": "WSL2 检查失败",
   "progress.wslFinished": "WSL2 检查完成",
-
   "updates.scanning": "正在扫描已安装的软件包",
   "updates.checkingProgressAria": "检查进度",
   "updates.hostUpdates": "主机更新（{count}）",
@@ -121,7 +113,6 @@ const zh: Record<keyof typeof en, string> = {
   "skipDialog.permanent": "跳过此版本",
   "skipDialog.days": "跳过 {count} 天",
   "update.restoring": "正在恢复…",
-
   "apps.filterAria": "应用筛选",
   "apps.all": "全部",
   "apps.upToDateTab": "已是最新",
@@ -130,15 +121,12 @@ const zh: Record<keyof typeof en, string> = {
   "apps.upToDateSection": "已是最新（{count}）",
   "apps.unmanagedSection": "无更新来源（{count}）",
   "apps.wslSection": "WSL2（{count}）",
-
   "apps.systemTab": "系统",
-
   "apps.systemSection": "系统软件包（{count}）",
   "apps.searching": "正在搜索…",
   "apps.findSource": "查找来源",
   "apps.emptyTitle": "未显示应用",
   "apps.emptyDesc": "请尝试清除搜索条件或切换筛选。",
-
   "cleanup.emptyTitle": "系统干净",
   "cleanup.emptyDesc": "未检测到孤立条目、损坏的快捷方式或残留的应用数据。",
   "cleanup.leftovers": "残留项（{count}）",
@@ -233,37 +221,21 @@ const zh: Record<keyof typeof en, string> = {
   "maintenance.wsl.zypper.cache.desc": "运行 zypper clean --all，删除缓存的软件包和元数据。",
   "maintenance.wsl.apk.cache.title": "WSL2 APK 软件包缓存",
   "maintenance.wsl.apk.cache.desc": "在发行版内运行 apk cache clean，删除缓存的软件包和仓库索引。",
-
   "maintenance.linux.apt.cache.title": "APT 软件包缓存",
-
   "maintenance.linux.apt.cache.desc": "运行 apt-get clean 以删除缓存的 .deb 软件包。",
-
   "maintenance.linux.apt.autoremove.title": "未使用的 APT 软件包",
-
   "maintenance.linux.apt.autoremove.desc": "运行 apt-get autoremove --purge 以删除不需要的依赖。",
-
   "maintenance.linux.dnf.cache.title": "DNF 软件包缓存",
-
   "maintenance.linux.dnf.cache.desc": "运行 dnf clean all 以删除缓存的软件包和元数据。",
-
   "maintenance.linux.dnf.autoremove.title": "未使用的 DNF 软件包",
-
   "maintenance.linux.dnf.autoremove.desc": "运行 dnf autoremove 以删除不需要的依赖。",
-
   "maintenance.linux.pacman.cache.title": "Pacman 软件包缓存",
-
   "maintenance.linux.pacman.cache.desc": "运行 pacman -Sc 以删除缓存的软件包。",
-
   "maintenance.linux.zypper.cache.title": "Zypper 软件包缓存",
-
   "maintenance.linux.zypper.cache.desc": "运行 zypper clean --all 以删除缓存的软件包和元数据。",
-
   "maintenance.linux.apk.cache.title": "APK 软件包缓存",
-
   "maintenance.linux.apk.cache.desc": "运行 apk cache clean 以删除缓存的软件包和仓库索引。",
-
   "maintenance.flatpak.unused.title": "未使用的 Flatpak 运行时",
-
   "maintenance.flatpak.unused.desc": "运行 flatpak uninstall --unused 以删除没有应用需要的运行时。",
   "maintenance.wsl.npm.cache.title": "WSL2 npm 缓存",
   "maintenance.wsl.npm.cache.desc": "在发行版内运行 npm cache clean --force。",
@@ -297,9 +269,7 @@ const zh: Record<keyof typeof en, string> = {
   "leftover.kind.brokenShortcut": "快捷方式",
   "leftover.kind.wslResidualConfig": "WSL 配置",
   "leftover.kind.wslOrphanedPackage": "WSL 孤立包",
-
   "leftover.kind.linuxResidualConfig": "Linux 配置残留",
-
   "leftover.kind.linuxOrphanedPackage": "Linux 孤立包",
   "leftover.kind.orphanedAutostart": "自启动项",
   "leftover.kind.orphanedData": "孤立数据",
@@ -307,18 +277,14 @@ const zh: Record<keyof typeof en, string> = {
   "leftover.group.brokenShortcut": "损坏的快捷方式",
   "leftover.group.wslResidualConfig": "WSL 残留配置",
   "leftover.group.wslOrphanedPackage": "WSL 孤立软件包",
-
   "leftover.group.linuxResidualConfig": "Linux 配置残留",
-
   "leftover.group.linuxOrphanedPackage": "Linux 孤立软件包",
   "leftover.group.orphanedAutostart": "孤立自启动项",
   "leftover.group.orphanedData": "孤立的应用数据",
-
   "activity.emptyTitle": "最近没有活动",
   "activity.emptyDesc": "安装、卸载、跳过版本和清理记录将显示在此处。",
   "activity.recentOperations": "最近操作（{count}）",
   "activity.revealLog": "显示日志",
-
   "inspector.aria": "检查器",
   "inspector.close": "关闭检查器",
   "inspector.kicker.overview": "概览",
@@ -396,7 +362,6 @@ const zh: Record<keyof typeof en, string> = {
   "inspector.succeeded": "成功",
   "inspector.failed": "失败",
   "inspector.upToDateChip": "已是最新",
-
   "settings.aria": "设置",
   "settings.title": "设置",
   "settings.subtitle": "外观、语言、GitHub 账户与配置同步",
@@ -473,7 +438,6 @@ const zh: Record<keyof typeof en, string> = {
   "settings.enableTouchId": "启用触控 ID",
   "settings.touchIdFullDiskAccess": "macOS 需要“完全磁盘访问权限”才能写入 /etc/pam.d/sudo_local。请在系统设置 → 隐私与安全性 → 完全磁盘访问权限中允许 Chipacabra，重启应用后重试。",
   "settings.openFullDiskAccess": "打开完全磁盘访问权限设置",
-
   "wslDialog.aria": "WSL2 检查进度",
   "wslDialog.checking": "正在检查 WSL2 软件包",
   "wslDialog.failed": "WSL2 检查失败",
@@ -481,7 +445,6 @@ const zh: Record<keyof typeof en, string> = {
   "wslDialog.subtitle": "WSL2 发行版中软件包的后台检查进度",
   "wslDialog.progressAria": "WSL2 检查进度",
   "wslDialog.errorTitle": "WSL2 检查失败",
-
   "doctor.aria": "环境诊断",
   "doctor.title": "环境诊断",
   "doctor.subtitle": "来自 cpc doctor 的检查",
@@ -533,7 +496,6 @@ const zh: Record<keyof typeof en, string> = {
   "doctor.detail.noCheck": "尚未记录检查结果；请运行 cpc check",
   "doctor.detail.noErrors": "未记录错误",
   "doctor.detail.unknownError": "未知错误",
-
   "source.aria": "为 {name} 选择更新来源",
   "source.title": "为 {name} 选择更新来源",
   "source.subtitle": "选择一个软件包或 GitHub 仓库，或粘贴仓库 URL。",
@@ -568,7 +530,6 @@ const zh: Record<keyof typeof en, string> = {
   "source.offeredVersion": "来源提供：{version}",
   "source.verificationPlan": "验证方案",
   "source.requiresAdmin": "需要管理员权限",
-
   "uninstall.aria": "卸载预览",
   "uninstall.title": "卸载 {name}？",
   "uninstall.appBundle": "应用程序包",
@@ -585,7 +546,6 @@ const zh: Record<keyof typeof en, string> = {
   "uninstall.removedCount.other": "已移除 {count} 个残留项",
   "uninstall.selectAll": "全选",
   "uninstall.adminNote": "需要时将请求管理员授权。",
-
   "banner.blockedTitle": "正在运行的应用阻止了更新",
   "banner.blockerPid": "{name}（pid {pid}）",
   "banner.closeRetry": "关闭并重试",
@@ -600,7 +560,6 @@ const zh: Record<keyof typeof en, string> = {
   "banner.retryFailed": "重试失败项",
   "banner.openActivity": "打开活动记录",
   "banner.retryCheck": "重新检查",
-
   "activity.cleanedUp": "已清理",
   "activity.cleanupStopped": "清理已停止",
   "activity.skippedDetail": "已跳过 {version}",
@@ -643,7 +602,6 @@ const zh: Record<keyof typeof en, string> = {
   "history.action.cleanup": "清理",
   "history.action.undo": "撤销",
   "history.action.learn": "学习",
-
   "progress.stage.scanInstalled": "正在扫描已安装的应用",
   "progress.stage.lookingLeftovers": "正在查找残留文件",
   "progress.stage.combining": "正在合并结果",
@@ -679,7 +637,6 @@ const zh: Record<keyof typeof en, string> = {
   "progress.stage.checkingWslLeftovers": "正在检查 WSL2 残留项",
   "progress.stage.sortingWsl": "正在排序 WSL2 结果",
   "progress.stage.listingWslPackages": "正在列出已安装的 WSL2 软件包",
-
   "reason.realtek": "Realtek 组件：请通过 Windows Update 或电脑制造商支持网站更新驱动。",
   "reason.nvidia": "NVIDIA 组件：请通过 NVIDIA App（Microsoft Store）或 nvidia.com/drivers 更新驱动；FrameView 和 SDK 随驱动提供。",
   "reason.intel": "Intel 组件：请通过 Intel Driver & Support Assistant、Windows Update 或电脑制造商支持网站更新。",
@@ -693,13 +650,11 @@ const zh: Record<keyof typeof en, string> = {
   "reason.macosDefault": "没有 Homebrew、Mac App Store 或 Sparkle 来源元数据，且没有匹配的配置规则。",
   "reason.cliDefault": "独立 CLI 工具，没有内置更新来源或配置规则。请使用“查找来源”关联 GitHub 仓库。",
   "reason.otherDefault": "没有来源覆盖此应用，且没有匹配的配置规则。",
-
   "doctor.detail.lastCheck": "检查时间 {at}（{updates} 个更新，{leftovers} 个残留项，{errors} 个错误）",
   "doctor.detail.lastCheckWithError": "检查时间 {at}（{updates} 个更新，{leftovers} 个残留项，{errors} 个错误）；最后错误：{error}",
   "doctor.detail.schedulerUnsupported": "此平台不支持计划任务",
   "doctor.detail.schedulerHomeUnset": "未设置 HOME",
   "doctor.detail.schedulerTask": "任务计划程序：{task}",
-
   "leftover.detail.uninstallEntry": "残留卸载条目；其文件已不存在",
   "leftover.detail.uninstallEntryPath": "残留卸载条目；{path} 已不存在",
   "leftover.detail.shortcut": "{path} → {target}（目标缺失）",
@@ -710,9 +665,7 @@ const zh: Record<keyof typeof en, string> = {
   "leftover.detail.orphanDataRisky": "没有已安装的应用使用 {path}；发现 {documents} 个文档/数据库文件和 {executables} 个可执行项，例如 {sample}",
   "leftover.detail.wslConfig": "WSL {distro}（{manager}）· 包移除后遗留的配置文件",
   "leftover.detail.wslOrphan": "WSL {distro}（{manager}）· 不再被任何已安装包需要的依赖",
-
   "leftover.detail.linuxConfig": "Linux（{manager}）· 包移除后遗留的配置文件",
-
   "leftover.detail.linuxOrphan": "Linux（{manager}）· 不再被任何已安装包需要的依赖",
   "leftover.reason.orphanedApp": "卸载条目仍存在，但其记录的文件已不存在",
   "leftover.reason.shortcut": "快捷方式指向不存在的目标：{target}",
@@ -721,11 +674,8 @@ const zh: Record<keyof typeof en, string> = {
   "leftover.reason.orphanDataRisky": "文件夹看起来像 bundle id {bundle}，不属于任何已安装应用，并包含 {count} 个用户文件或可执行项",
   "leftover.reason.wslConfig": "WSL {distro}：{manager} 报告 {package} 为已移除但遗留配置文件的包",
   "leftover.reason.wslOrphan": "WSL {distro}：{manager} 报告 {package} 为孤立依赖",
-
   "leftover.reason.linuxConfig": "Linux：{manager} 报告 {package} 为已移除但遗留配置文件的包",
-
   "leftover.reason.linuxOrphan": "Linux：{manager} 报告 {package} 为孤立依赖",
-
   "uninstall.kind.cache": "缓存",
   "uninstall.kind.preferences": "偏好设置",
   "uninstall.kind.app_data": "应用程序支持",
@@ -764,15 +714,10 @@ const zh: Record<keyof typeof en, string> = {
   "uninstall.method.windowsUninstaller": "Windows 卸载程序",
   "uninstall.method.installDirCleanup": "清理安装目录",
   "uninstall.method.wslPackage": "WSL 软件包（{manager}）",
-
   "uninstall.method.linuxPackage": "Linux 软件包（{manager}）",
-
   "uninstall.method.flatpak": "Flatpak 应用",
-
   "uninstall.method.snap": "Snap 软件包",
-
   "uninstall.method.desktopEntry": "清理桌面条目",
-
   "uninstall.method.manual": "手动删除",
   "uninstall.method.driverPackage": "Windows 驱动程序包",
   "uninstall.method.hideDriverOffer": "隐藏 Windows Update 驱动程序提供",
@@ -828,7 +773,6 @@ const zh: Record<keyof typeof en, string> = {
   "uninstall.batchAdminNote": "Windows 将为整批应用请求一次管理员权限。",
   "uninstall.batchWslNote": "软件包将在其 WSL 发行版内移除。",
   "activity.uninstallFailed": "卸载失败",
-
   "nav.system": "系统",
   "tab.system": "系统",
   "provider.windows-update": "Windows 更新",
@@ -907,7 +851,5 @@ const zh: Record<keyof typeof en, string> = {
   "updateDialog.stageApp": "正在更新 Chipacabra…",
   "updateDialog.installingPhase": "正在安装已验证的安装包…",
   "updateDialog.retry": "重试",
-  "updateDialog.done": "更新已安装。",
-};
-
-export default zh;
+  "updateDialog.done": "更新已安装。"
+}

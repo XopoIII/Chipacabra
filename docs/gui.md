@@ -144,7 +144,7 @@ npm run test:coverage
   Chupacabra **Icon color**: Auto monochrome / Mint / Coral / Blue, updating the
   sidebar mark, macOS Dock and menu bar template, and Windows/Linux tray and window
   icon live, shared with the TUI and CLI), **Language** (System /
-  English / Russian / Simplified Chinese), **GitHub** (OAuth Device Flow login,
+  English / Russian / Simplified Chinese / Spanish), **GitHub** (OAuth Device Flow login,
   personal access token, signed-in login and API quota, sign out; tokens stay in the
   OS keychain), **Sync across machines** (enable or link a private GitHub Gist,
   **Sync now**, **Disconnect** and confirmed **Delete Gist**) and updates: the desktop

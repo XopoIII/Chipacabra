@@ -46,9 +46,11 @@ impl App {
         self.prefs.theme_mode = theme;
         self.prefs.locale = locale;
         self.prefs.language = match locale {
-            Locale::En => Language::En,
-            Locale::Ru => Language::Ru,
-            Locale::Zh => Language::Zh,
+            Locale::EN => Language::EN,
+            Locale::RU => Language::RU,
+            Locale::ZH => Language::ZH,
+            Locale::ES => Language::ES,
+            _ => Language::System,
         };
     }
 

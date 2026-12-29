@@ -89,7 +89,7 @@ fn provider_label_key(provider: &str) -> Option<&'static str> {
     expect(dead_code, reason = "English shorthand for callers without a locale")
 )]
 pub(super) fn provider_label(update: &AppUpdate) -> String {
-    provider_label_localized(Locale::En, update)
+    provider_label_localized(Locale::EN, update)
 }
 
 /// Formats a localized provider display label including WSL distribution if present.
@@ -298,8 +298,8 @@ mod tests {
         assert_eq!(provider_label(&labeled_update("linux")), "linux");
         assert_eq!(provider_label(&labeled_update("drivers")), "drivers");
         assert_eq!(
-            provider_label_localized(Locale::Ru, &labeled_update("firmware")),
-            crate::tui::i18n::t(Locale::Ru, "provider.firmware")
+            provider_label_localized(Locale::RU, &labeled_update("firmware")),
+            crate::tui::i18n::t(Locale::RU, "provider.firmware")
         );
         assert_eq!(progress_bar(5, Some(10)).chars().count(), 32);
     }

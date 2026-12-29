@@ -70,6 +70,10 @@ Other checks from `.github/workflows/ci.yml`:
 - `cargo deny check` — dependency policy (core and GUI).
 - `cargo machete` — unused dependencies.
 - `python3 scripts/test_package_manifests.py` — generated package manager manifest tests.
+- `node scripts/check-locales.mjs` — GUI/TUI/site catalogs match the locale manifest with
+  key, placeholder and non-empty-value parity.
+- `node scripts/check-rtl.mjs` — GUI and site styles use logical properties and the GUI
+  applies the manifest direction.
 
 Documentation checks:
 
@@ -99,6 +103,7 @@ light/dark tokens, opaque window without backdrop filters, whole-pixel readable 
 sizes, every class rendered by `App.tsx` styled, every CSS variable defined. Rust GUI
 tests live in `crates/chipacabra-gui/src/tests.rs`.
 
+The GUI and TUI string catalogs live in `locales/`; see [Localization](localization.md).
 See [Desktop GUI and uninstall](gui.md) for running the app and the UI contract.
 
 ## Documentation site
@@ -147,6 +152,7 @@ crates/chipacabra-cli     # thin frontend over app: `cpc` CLI and ratatui TUI
 crates/chipacabra-gui     # Tauri v2 host + SolidJS 2 frontend in `ui/`
 configs/apps.example.toml # example profile; real apps.toml stays private
 docs/                     # documentation in English, Russian and Chinese
+locales/                  # flat GUI/TUI catalogs and shared locale manifest
 site/                     # Astro Starlight documentation site
 scripts/                  # repository checks and helpers
 ```
@@ -175,6 +181,6 @@ capabilities such as tray icons, Touch ID or elevated helpers.
 - Profile files (`apps.toml`) and other machine-local state are never committed.
 - Project artifacts are written in English; only translated mirrors
   (`README.<lang>.md`, `docs/<lang>/`, `site/i18n/<lang>.mjs`, `site/content/<lang>/`)
-  and the desktop GUI translation catalogs under
-  `crates/chipacabra-gui/ui/src/i18n/` use other languages.
+  and the GUI/TUI translation catalogs under `locales/<component>/<lang>.json` plus
+  `locales/manifest.json` use other languages. See [Localization](localization.md).
 - Do not commit `PLAN.md`, `AGENTS.md`, or other working notes.
