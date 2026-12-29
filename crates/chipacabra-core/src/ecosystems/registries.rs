@@ -135,8 +135,16 @@ fn pip_config_paths(home: &Path, env: EnvLookup<'_>) -> Vec<PathBuf> {
     if let Some(path) = env("PIP_CONFIG_FILE") {
         paths.push(PathBuf::from(path));
     }
+    if let Some(xdg) = env("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+    {
+        paths.push(xdg.join("pip/pip.conf"));
+    }
     paths.push(home.join(".config/pip/pip.conf"));
     paths.push(home.join(".pip/pip.conf"));
+    #[cfg(target_os = "macos")]
+    paths.push(home.join("Library/Application Support/pip/pip.conf"));
     #[cfg(windows)]
     paths.push(home.join("pip/pip.ini"));
     if let Some(app_data) = env("APPDATA") {

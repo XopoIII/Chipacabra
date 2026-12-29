@@ -37,17 +37,19 @@ fn doctor_fix_scoped(profile_path: &Path) -> AppResult<DoctorFixReport> {
     Ok(report)
 }
 
-/// Locates the `cpc` CLI executable for scheduled runs, falling back to current exe.
+/// Locates the `cpc` CLI executable for scheduled runs, falling back to `PATH`
+/// and then a bare command name.
 fn schedule_binary() -> PathBuf {
+    let binary = if cfg!(windows) { "cpc.exe" } else { "cpc" };
     if let Ok(current) = std::env::current_exe()
         && let Some(dir) = current.parent()
     {
-        let sibling = dir.join(if cfg!(windows) { "cpc.exe" } else { "cpc" });
+        let sibling = dir.join(binary);
         if sibling.is_file() {
             return sibling;
         }
     }
-    PathBuf::from(if cfg!(windows) { "cpc.exe" } else { "cpc" })
+    chipacabra_core::process_env::find_program(binary).unwrap_or_else(|| PathBuf::from(binary))
 }
 
 /// Applies a single safe fix for one failing check.
@@ -123,7 +125,15 @@ fn apply_fix(check: &Check, profile_path: &Path, report: &mut DoctorFixReport) {
 fn fix_mas(report: &mut DoctorFixReport) {
     use std::process::Command;
 
-    match Command::new("brew").args(["install", "mas"]).output() {
+    let mut command = Command::new("brew");
+    command
+        .args(["install", "mas"])
+        .env("HOMEBREW_NO_AUTO_UPDATE", "1")
+        .env("HOMEBREW_NO_ENV_HINTS", "1")
+        .env("HOMEBREW_NO_ANALYTICS", "1")
+        .env("NONINTERACTIVE", "1");
+    chipacabra_core::process_env::apply_host_env(&mut command);
+    match command.output() {
         Ok(output) if output.status.success() => report.push_fixed(TextMessage::new(
             "doctor.fix.installedMas",
             "Installed Mac App Store CLI (mas)",

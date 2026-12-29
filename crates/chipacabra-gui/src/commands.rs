@@ -167,8 +167,9 @@ pub(crate) fn system_locale() -> Option<String> {
 /// Runs environment diagnostics for the footer indicator.
 #[tauri::command]
 pub(crate) async fn doctor_checks() -> Result<Vec<crate::messages::DoctorCheckView>, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        chipacabra_app::diagnostics::doctor_checks(None)
+    let path = resolve_profile(None);
+    tauri::async_runtime::spawn_blocking(move || {
+        chipacabra_app::diagnostics::doctor_checks(Some(&path))
             .iter()
             .map(crate::messages::doctor_check_view)
             .collect()

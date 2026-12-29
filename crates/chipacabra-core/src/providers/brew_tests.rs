@@ -171,3 +171,56 @@ fn synthesizes_missing_formula_entries() {
     );
     assert_eq!(entry.reported_versions.installer.as_deref(), Some("3.33.1"));
 }
+
+#[test]
+fn matches_formula_and_custom_tap_entries_preserving_provenance() {
+    let mut formula_app = app("supabase", "2.0.0");
+    formula_app.entry_id = EntryId::new("brew:formula:supabase");
+    formula_app.source = InstallSource::PackageManager;
+    formula_app.meta.formula = Some("supabase".to_owned());
+    formula_app.meta.brew_tap = Some("supabase/tap".to_owned());
+    formula_app.meta.install_date = Some("2026-06-15".to_owned());
+
+    let mut cask_app = app("DockTerm", "1.0.0");
+    cask_app.source = InstallSource::HomebrewCask;
+    cask_app.meta.cask_token = Some("dockterm".to_owned());
+    cask_app.meta.brew_tap = Some("munvard/dockterm".to_owned());
+
+    let json = r#"{
+        "formulae": [
+            {
+                "name": "supabase/tap/supabase",
+                "installed_versions": ["2.0.0"],
+                "current_version": "2.1.0",
+                "pinned": false
+            }
+        ],
+        "casks": [
+            {
+                "name": "munvard/dockterm/dockterm",
+                "installed_versions": ["1.0.0"],
+                "current_version": "1.1.0",
+                "pinned": false
+            }
+        ]
+    }"#;
+    let updates = build_updates(
+        parse_outdated(json).expect("json parses"),
+        &[formula_app, cask_app],
+    );
+    assert_eq!(updates.len(), 2);
+    assert_eq!(updates[0].app.name, "DockTerm");
+    assert_eq!(
+        updates[0].app.meta.brew_tap.as_deref(),
+        Some("munvard/dockterm")
+    );
+    assert_eq!(updates[1].app.name, "supabase");
+    assert_eq!(
+        updates[1].app.meta.brew_tap.as_deref(),
+        Some("supabase/tap")
+    );
+    assert_eq!(
+        updates[1].app.meta.install_date.as_deref(),
+        Some("2026-06-15")
+    );
+}

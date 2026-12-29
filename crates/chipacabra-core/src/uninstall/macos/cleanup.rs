@@ -431,7 +431,7 @@ fn run_command(
 /// Converts a provider error into an uninstall error.
 fn to_uninstall_error(error: crate::providers::ProviderError) -> UninstallError {
     match error {
-        crate::providers::ProviderError::Timeout => UninstallError::Timeout,
+        crate::providers::ProviderError::Timeout { .. } => UninstallError::Timeout,
         crate::providers::ProviderError::CommandFailed {
             program,
             status,

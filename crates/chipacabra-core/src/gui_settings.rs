@@ -39,6 +39,10 @@ pub struct GuiSettings {
     /// Preferred AUR helper (`paru`, `yay` or `pikaur`) on Arch Linux.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aur_helper: Option<String>,
+    /// Bundled macOS GUI executable capable of `--notify <title> <body>` so CLI
+    /// notifications carry the Chipacabra application icon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub macos_notify_helper: Option<String>,
 }
 
 /// Summary of one completed Gist synchronization stored locally.

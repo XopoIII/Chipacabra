@@ -308,6 +308,15 @@ pub fn apply_host_env(command: &mut Command) {
     }
 }
 
+/// Locates an executable in the merged host `PATH` directories.
+#[must_use]
+pub fn find_program(name: &str) -> Option<PathBuf> {
+    path_dirs()
+        .into_iter()
+        .map(|dir| dir.join(name))
+        .find(|candidate| candidate.is_file())
+}
+
 #[cfg(test)]
 mod tests {
     #[cfg(unix)]

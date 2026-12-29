@@ -30,15 +30,31 @@ tauri-plugin-single-instance = { version = "2.5", features = ["deep-link"] }
 tauri-plugin-updater = "2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = [
   "std",
   "NSApplication",
   "NSImage",
+  "NSRunningApplication",
 ] }
 objc2-foundation = { version = "0.3", default-features = false, features = [
   "std",
+  "NSBundle",
   "NSData",
+  "NSError",
+  "NSString",
+  "NSUUID",
+] }
+objc2-user-notifications = { version = "0.3", default-features = false, features = [
+  "std",
+  "block2",
+  "UNNotification",
+  "UNNotificationContent",
+  "UNNotificationRequest",
+  "UNNotificationSound",
+  "UNNotificationTrigger",
+  "UNUserNotificationCenter",
 ] }
 
 [lints.rust]

@@ -131,7 +131,7 @@ pub fn execute(app: &InstalledApp, plan: &Plan) -> Result<UninstallOutcome, Unin
 /// Maps a provider error to an uninstall error.
 fn provider_error(error: ProviderError) -> UninstallError {
     match error {
-        ProviderError::Timeout => UninstallError::Timeout,
+        ProviderError::Timeout { .. } => UninstallError::Timeout,
         other => UninstallError::Unavailable(other.to_string()),
     }
 }

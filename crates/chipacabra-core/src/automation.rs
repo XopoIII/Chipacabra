@@ -110,6 +110,9 @@ pub fn scheduled_command(exe: &Path, profile: &Path, mode: ScheduleMode) -> Vec<
 pub fn notify(title: &str, body: &str) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
+        if try_macos_app_notify(title, body) {
+            return Ok(());
+        }
         let script = format!(
             "display notification \"{}\" with title \"{}\"",
             applescript_escape(body),
@@ -158,6 +161,20 @@ pub fn notify(title: &str, body: &str) -> Result<(), String> {
 #[cfg(any(target_os = "macos", test))]
 fn applescript_escape(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+/// Sends a macOS notification through a recorded bundled `Chipacabra.app`
+/// helper so Notification Center displays the Chipacabra app icon instead of
+/// Script Editor's icon.
+#[cfg(target_os = "macos")]
+fn try_macos_app_notify(title: &str, body: &str) -> bool {
+    let Some(helper) = crate::gui_settings::load().macos_notify_helper else {
+        return false;
+    };
+    if !helper.contains(".app/Contents/MacOS/") || !Path::new(&helper).is_file() {
+        return false;
+    }
+    run_helper(&helper, &["--notify", title, body]).is_ok()
 }
 
 /// Escapes a string for a PowerShell single-quoted literal.

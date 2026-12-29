@@ -156,6 +156,7 @@ class PackageManifestTests(unittest.TestCase):
         )
         self.assertNotIn("verified:", cask)
         self.assertNotIn("macOS", cask)
+        self.assertIn("depends_on :macos", cask)
         self.assertIn('app "Chipacabra.app"', cask)
 
         formula = (self.out / "homebrew/Formula/cpc.rb").read_text(encoding="utf-8")

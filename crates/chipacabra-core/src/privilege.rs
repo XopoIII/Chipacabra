@@ -176,6 +176,7 @@ fn try_sudo(command: &str, timeout: Duration) -> Result<Option<Output>, Provider
 
 /// Runs `sudo` through a PTY, stopping as soon as it falls back to a password.
 fn run_sudo_pty(mut process: Command, timeout: Duration) -> Result<(Output, bool), ProviderError> {
+    let timeout = crate::timeouts::command_timeout(timeout);
     let mut child = process
         .spawn()
         .map_err(|error| unavailable(&format!("cannot start Touch ID sudo: {error}")))?;
@@ -203,7 +204,11 @@ fn run_sudo_pty(mut process: Command, timeout: Duration) -> Result<(Output, bool
         if Instant::now() >= deadline {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(ProviderError::Timeout);
+            return Err(crate::providers::process::timeout_error(
+                "sudo (Touch ID)",
+                timeout,
+                1,
+            ));
         }
     };
     drop(child.stdin.take());

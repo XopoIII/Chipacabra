@@ -126,6 +126,8 @@ pub(super) struct BrewCask {
     pub(super) tap: Option<String>,
     /// Latest installed version string.
     pub(super) version: Option<String>,
+    /// Install date (`YYYY-MM-DD`) from Homebrew metadata, when known.
+    pub(super) install_date: Option<String>,
     /// `.app` bundle file names installed by the cask.
     pub(super) app_names: Vec<String>,
 }
@@ -139,6 +141,8 @@ pub(super) struct BrewFormula {
     pub(super) tap: Option<String>,
     /// Installed version.
     pub(super) version: Option<String>,
+    /// Install date (`YYYY-MM-DD`) from Homebrew metadata, when known.
+    pub(super) install_date: Option<String>,
 }
 
 /// Queries Homebrew for installed casks and formulae; missing brew is fine.
@@ -189,10 +193,16 @@ pub(super) fn parse_brew_casks(text: &str) -> BrewInventory {
                 .get("tap")
                 .and_then(serde_json::Value::as_str)
                 .and_then(normalize::non_empty);
+            let install_date = item
+                .get("installed_time")
+                .and_then(serde_json::Value::as_u64)
+                .filter(|secs| *secs > 0)
+                .map(crate::text::format_unix_date);
             casks.push(BrewCask {
                 token: token.to_owned(),
                 tap,
                 version,
+                install_date,
                 app_names,
             });
         }
@@ -257,10 +267,19 @@ pub(super) fn parse_brew_formulae(text: &str) -> Vec<BrewFormula> {
                 .get("tap")
                 .and_then(serde_json::Value::as_str)
                 .and_then(normalize::non_empty);
+            let install_date = item
+                .get("installed")
+                .and_then(serde_json::Value::as_array)
+                .and_then(|installed| installed.last())
+                .and_then(|entry| entry.get("time"))
+                .and_then(serde_json::Value::as_u64)
+                .filter(|secs| *secs > 0)
+                .map(crate::text::format_unix_date);
             Some(BrewFormula {
                 name: name.to_owned(),
                 tap,
                 version,
+                install_date,
             })
         })
         .collect()
@@ -289,6 +308,9 @@ pub(super) fn apply_brew_inventory(apps: &mut Vec<InstalledApp>, inventory: &Bre
             app.source = InstallSource::HomebrewCask;
             app.meta.cask_token = Some(cask.token.clone());
             app.meta.brew_tap.clone_from(&cask.tap);
+            if cask.install_date.is_some() {
+                app.meta.install_date.clone_from(&cask.install_date);
+            }
             if app.version.is_none() {
                 app.version = cask.version.as_deref().map(AppVersion::parse);
                 app.meta.version_source = app.version.as_ref().map(|_| VersionSource::ManagerJson);
@@ -316,6 +338,7 @@ pub(super) fn apply_brew_inventory(apps: &mut Vec<InstalledApp>, inventory: &Bre
                 cask_token: Some(cask.token.clone()),
                 brew_tap: cask.tap.clone(),
                 version_source: Some(VersionSource::ManagerJson),
+                install_date: cask.install_date.clone(),
                 ..AppMeta::default()
             },
         });
@@ -337,6 +360,7 @@ pub(super) fn apply_brew_inventory(apps: &mut Vec<InstalledApp>, inventory: &Bre
                 formula: Some(formula.name.clone()),
                 brew_tap: formula.tap.clone(),
                 version_source: Some(VersionSource::ManagerJson),
+                install_date: formula.install_date.clone(),
                 ..AppMeta::default()
             },
         });

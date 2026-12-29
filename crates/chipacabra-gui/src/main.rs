@@ -24,6 +24,7 @@ mod helper;
 mod install;
 mod maintenance_cmd;
 mod messages;
+mod notify;
 mod operations;
 mod removal;
 mod self_update_cmd;
@@ -194,6 +195,33 @@ fn main() {
     }
 }
 
+/// Records the running GUI version and macOS notification helper path once at startup.
+fn record_gui_startup() {
+    let mut settings = chipacabra_core::gui_settings::load();
+    let running = env!("CARGO_PKG_VERSION");
+    let mut changed = false;
+    if settings.gui_version.as_deref() != Some(running) {
+        settings.gui_version = Some(running.to_owned());
+        changed = true;
+    }
+    #[cfg(target_os = "macos")]
+    if notify::is_bundled_app() {
+        notify::install_delegate();
+        if let Ok(exe) = std::env::current_exe() {
+            let exe_text = exe.to_string_lossy().into_owned();
+            if exe_text.contains(".app/Contents/MacOS/")
+                && settings.macos_notify_helper.as_deref() != Some(exe_text.as_str())
+            {
+                settings.macos_notify_helper = Some(exe_text);
+                changed = true;
+            }
+        }
+    }
+    if changed {
+        let _ = chipacabra_core::gui_settings::save(&settings);
+    }
+}
+
 /// Builds and runs the Tauri application.
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     tauri::Builder::default()
@@ -209,12 +237,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             deep_links::setup(app);
             let _ = chipacabra_core::journal::recover_interrupted();
             chipacabra_core::quarantine::prune_defaults();
-            let mut settings = chipacabra_core::gui_settings::load();
-            let running = env!("CARGO_PKG_VERSION");
-            if settings.gui_version.as_deref() != Some(running) {
-                settings.gui_version = Some(running.to_owned());
-                let _ = chipacabra_core::gui_settings::save(&settings);
-            }
+            record_gui_startup();
             tray::setup(app.handle())?;
             self_update_watch::spawn(app.handle().clone());
             Ok(())

@@ -11,6 +11,7 @@ use super::CheckReport;
 use super::check_providers::run_provider_stages;
 #[cfg(windows)]
 pub(super) use super::check_stages::extend;
+#[cfg(windows)]
 use super::github_provider;
 use super::remove::provider_priority;
 use super::unmanaged_apps_with_updates;

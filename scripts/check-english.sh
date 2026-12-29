@@ -46,7 +46,7 @@ for file in "$@"; do
         docs/ru/*.md | docs/zh/*.md) continue ;;
         # Translation catalogs and their shared locale manifest (flat JSON exported to
         # Weblate/Crowdin; every value is checked by scripts/check-locales.mjs).
-        locales/*.json | locales/*/*.json) continue ;;
+        locales/*.json) continue ;;
         # Translated interface strings mirror site/i18n/en.mjs; translated landing pages
         # mirror site/content/index.mdx.
         site/i18n/ru.mjs | site/i18n/zh.mjs | site/content/ru/* | site/content/zh/*) continue ;;

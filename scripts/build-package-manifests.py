@@ -298,6 +298,8 @@ def build_homebrew(dist: pathlib.Path, out: pathlib.Path, version: str) -> None:
             "    strategy :github_latest",
             "  end",
             "",
+            "  depends_on :macos",
+            "",
             '  app "Chipacabra.app"',
             "end",
             "",

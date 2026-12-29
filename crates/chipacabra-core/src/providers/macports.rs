@@ -63,7 +63,7 @@ fn valid_port_name(name: &str) -> bool {
 #[cfg(any(target_os = "macos", test))]
 fn action_applescript(port: &str, action: &str, name: &str) -> String {
     let command = format!(
-        "PATH=/opt/local/bin:/usr/local/bin:/usr/bin:/bin:{} {action} {}",
+        "PATH=/opt/local/bin:/usr/local/bin:/usr/bin:/bin {} {action} {}",
         shell_quote(port),
         shell_quote(name)
     );
@@ -315,10 +315,14 @@ openssl3                       3.2.1_0 < 3.2.2_0
     #[test]
     fn builds_elevated_commands_safely() {
         let script = upgrade_applescript("/opt/local/bin/port", "curl");
-        assert!(script.contains("/opt/local/bin/port' upgrade 'curl'"));
+        assert!(script.contains(
+            "PATH=/opt/local/bin:/usr/local/bin:/usr/bin:/bin '/opt/local/bin/port' upgrade 'curl'"
+        ));
         assert!(script.contains("with administrator privileges"));
         let remove = uninstall_applescript("/opt/local/bin/port", "curl");
-        assert!(remove.contains("/opt/local/bin/port' uninstall 'curl'"));
+        assert!(remove.contains(
+            "PATH=/opt/local/bin:/usr/local/bin:/usr/bin:/bin '/opt/local/bin/port' uninstall 'curl'"
+        ));
         assert!(valid_port_name("libcxx"));
         assert!(!valid_port_name("curl; rm -rf /"));
     }

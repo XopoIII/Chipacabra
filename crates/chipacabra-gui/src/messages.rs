@@ -109,6 +109,7 @@ pub(crate) fn progress_message(label: &str) -> TextMessage {
         "Checking MacPorts packages" => Some("progress.stage.checkingMacPorts"),
         "Checking the Mac App Store" => Some("progress.stage.checkingAppStore"),
         "Checking Sparkle updates" => Some("progress.stage.checkingSparkle"),
+        "Checking macOS software updates" => Some("progress.stage.checkingMacOsUpdate"),
         "Checking npm packages" => Some("progress.stage.checkingNpm"),
         "Checking Node.js versions" => Some("progress.stage.checkingNvm"),
         "Checking Cargo packages" => Some("progress.stage.checkingCargo"),

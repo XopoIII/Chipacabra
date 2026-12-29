@@ -87,7 +87,7 @@ fn notify_once(
     }
     mark_notified(&mut settings, component, version);
     gui_settings::save(&settings)?;
-    let _ = chipacabra_core::automation::notify(title, body);
+    let _ = crate::notify::send(title, body);
     Ok(true)
 }
 

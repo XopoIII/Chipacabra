@@ -105,10 +105,26 @@ pub(crate) enum HelperEvent {
 pub(crate) fn maybe_run_helper() -> Option<i32> {
     let mut args = std::env::args().skip(1);
     let mode = args.next()?;
-    let job_path = args.next()?;
     match mode.as_str() {
-        "--elevated-install" => Some(run_install_job(Path::new(&job_path))),
-        "--elevated-uninstall" => Some(crate::removal::run_uninstall_helper(Path::new(&job_path))),
+        "--elevated-install" => {
+            let job_path = args.next()?;
+            Some(run_install_job(Path::new(&job_path)))
+        }
+        "--elevated-uninstall" => {
+            let job_path = args.next()?;
+            Some(crate::removal::run_uninstall_helper(Path::new(&job_path)))
+        }
+        "--notify" => {
+            let title = args.next()?;
+            let body = args.next()?;
+            match crate::notify::send_bundled_only(&title, &body) {
+                Ok(()) => Some(0),
+                Err(error) => {
+                    eprintln!("chipacabra-gui --notify: {error}");
+                    Some(1)
+                }
+            }
+        }
         _ => None,
     }
 }

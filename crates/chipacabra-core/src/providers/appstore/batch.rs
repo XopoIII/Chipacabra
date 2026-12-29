@@ -180,8 +180,17 @@ where
             .saturating_mul(jobs.len().try_into().unwrap_or(u64::MAX)),
     );
     let (sender, receiver) = mpsc::channel();
+    let cancel_token = crate::cancel::capture();
+    let active_timeouts = crate::timeouts::capture();
     thread::spawn(move || {
-        let _ = sender.send(run_admin_command(&command_text, timeout));
+        let result =
+            crate::timeouts::scope_captured(active_timeouts, || match cancel_token.as_ref() {
+                Some(token) => {
+                    crate::cancel::scope(token, || run_admin_command(&command_text, timeout))
+                }
+                None => run_admin_command(&command_text, timeout),
+            });
+        let _ = sender.send(result);
     });
     let outcome = wait_for_batch(jobs, &events, &receiver, &mut on_event);
     finish_unreported(jobs, &outcome.finished, &outcome.result, &mut on_event);
@@ -288,17 +297,28 @@ fn finish_unreported<F>(
             } else {
                 text
             };
-            (text, false)
+            (text, None)
         }
-        Err(ProviderError::Timeout) => (String::new(), true),
-        Err(error) => (error.to_string(), false),
+        Err(ProviderError::Timeout {
+            step,
+            timeout,
+            attempts,
+        }) => (
+            String::new(),
+            Some((step.clone(), timeout.clone(), *attempts)),
+        ),
+        Err(error) => (error.to_string(), None),
     };
     for (index, done) in finished.iter().enumerate() {
         if *done {
             continue;
         }
-        let error = if timed_out {
-            ProviderError::Timeout
+        let error = if let Some((step, timeout, attempts)) = timed_out.as_ref() {
+            ProviderError::Timeout {
+                step: step.clone(),
+                timeout: timeout.clone(),
+                attempts: *attempts,
+            }
         } else {
             ProviderError::CommandFailed {
                 program: format!("appstore update {}", jobs[index].name),

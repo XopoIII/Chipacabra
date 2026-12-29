@@ -165,7 +165,7 @@ fn format_timeout(timeout: Duration) -> String {
 }
 
 /// Builds the explicit hung-step timeout error.
-fn timeout_error(step: &str, timeout: Duration, attempts: u32) -> ProviderError {
+pub(crate) fn timeout_error(step: &str, timeout: Duration, attempts: u32) -> ProviderError {
     ProviderError::Timeout {
         step: step.to_owned(),
         timeout: format_timeout(timeout),

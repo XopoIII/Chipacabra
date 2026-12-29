@@ -235,10 +235,10 @@ fn parses_brew_inventory() {
 #[test]
 fn custom_tap_fixture_sets_brew_tap_provenance() {
     let mut inventory = parse_brew_casks(
-        r#"{"casks":[{"token":"custom-app","tap":"owner/tap","version":"1.2.0","installed":"1.1.0","artifacts":[{"app":["Custom.app"]}]}]}"#,
+        r#"{"casks":[{"token":"custom-app","tap":"owner/tap","version":"1.2.0","installed":"1.1.0","installed_time":1704067200,"artifacts":[{"app":["Custom.app"]}]}]}"#,
     );
     inventory.formulae = parse_brew_formulae(
-        r#"{"formulae":[{"name":"custom-cli","tap":"owner/tap","linked_keg":"0.5.0","installed":[{"version":"0.5.0"}]}]}"#,
+        r#"{"formulae":[{"name":"custom-cli","tap":"owner/tap","linked_keg":"0.5.0","installed":[{"version":"0.5.0","time":1706745600}]}]}"#,
     );
     let mut apps = Vec::new();
     apply_brew_inventory(&mut apps, &inventory);
@@ -247,11 +247,13 @@ fn custom_tap_fixture_sets_brew_tap_provenance() {
         .find(|app| app.meta.cask_token.as_deref() == Some("custom-app"))
         .expect("custom cask entry");
     assert_eq!(cask.meta.brew_tap.as_deref(), Some("owner/tap"));
+    assert_eq!(cask.meta.install_date.as_deref(), Some("2024-01-01"));
     let formula = apps
         .iter()
         .find(|app| app.meta.formula.as_deref() == Some("custom-cli"))
         .expect("custom formula entry");
     assert_eq!(formula.meta.brew_tap.as_deref(), Some("owner/tap"));
+    assert_eq!(formula.meta.install_date.as_deref(), Some("2024-02-01"));
 }
 
 #[test]

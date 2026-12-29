@@ -375,7 +375,7 @@ fn verify_mas(path: &str) -> Result<(), ProviderError> {
     let output =
         crate::providers::process::run_command(path, &["version"], Duration::from_secs(10))
             .map_err(|error| match error {
-                ProviderError::Timeout => ProviderError::Unavailable(format!(
+                ProviderError::Timeout { .. } => ProviderError::Unavailable(format!(
                     "{path} version timed out; reinstall it with `brew reinstall mas` and retry"
                 )),
                 other => ProviderError::Unavailable(format!(

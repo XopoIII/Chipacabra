@@ -134,3 +134,48 @@ fn cargo_replacement_without_url_keeps_a_placeholder() {
     assert!(!replacement.supported);
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn discovers_xdg_and_macos_pip_config_paths() {
+    let root = std::env::temp_dir().join(format!(
+        "chipacabra-registries-pip-paths-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&root);
+    let xdg = root.join("xdg");
+    std::fs::create_dir_all(xdg.join("pip")).expect("xdg pip dir");
+    std::fs::write(
+        xdg.join("pip/pip.conf"),
+        "[global]\nindex-url = https://xdg-pypi.example/simple\n",
+    )
+    .expect("xdg pip.conf");
+    #[cfg(target_os = "macos")]
+    {
+        let mac_pip = root.join("Library/Application Support/pip");
+        std::fs::create_dir_all(&mac_pip).expect("mac pip dir");
+        std::fs::write(
+            mac_pip.join("pip.conf"),
+            "[global]\nextra-index-url = https://mac-pypi.example/simple\n",
+        )
+        .expect("mac pip.conf");
+    }
+    let home = root.display().to_string();
+    let xdg_text = xdg.display().to_string();
+    let found = discover_registries_in(&|name| match name {
+        "HOME" => Some(home.clone()),
+        "XDG_CONFIG_HOME" => Some(xdg_text.clone()),
+        _ => None,
+    });
+    assert!(found.iter().any(|item| {
+        item.ecosystem == "pip"
+            && item.name == "index-url"
+            && item.url.as_deref() == Some("https://xdg-pypi.example/simple")
+    }));
+    #[cfg(target_os = "macos")]
+    assert!(found.iter().any(|item| {
+        item.ecosystem == "pip"
+            && item.name == "extra-index-url"
+            && item.url.as_deref() == Some("https://mac-pypi.example/simple")
+    }));
+    let _ = std::fs::remove_dir_all(root);
+}

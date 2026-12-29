@@ -298,6 +298,7 @@ fn is_known_provider(provider: &str) -> bool {
     matches!(
         provider,
         "appstore"
+            | "aur"
             | "brew"
             | "cargo"
             | "chocolatey"

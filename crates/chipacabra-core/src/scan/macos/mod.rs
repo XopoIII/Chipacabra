@@ -169,6 +169,7 @@ fn read_bundle(bundle: &Path) -> Option<InstalledApp> {
     } else {
         InstallSource::MacApplication
     };
+    let install_date = bundle_install_date(bundle);
 
     Some(InstalledApp {
         entry_id: EntryId::new(format!(
@@ -196,9 +197,21 @@ fn read_bundle(bundle: &Path) -> Option<InstalledApp> {
             bundle_version: info.bundle_version,
             bundle_path: Some(bundle.to_path_buf()),
             version_source,
+            install_date,
             ..AppMeta::default()
         },
     })
+}
+
+/// Best-effort bundle install date (`YYYY-MM-DD`) from filesystem timestamps.
+fn bundle_install_date(bundle: &Path) -> Option<String> {
+    let metadata = std::fs::metadata(bundle).ok()?;
+    let timestamp = metadata.created().or_else(|_| metadata.modified()).ok()?;
+    let secs = timestamp
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs();
+    (secs > 0).then(|| crate::text::format_unix_date(secs))
 }
 
 /// The bundle file name without the `.app` suffix.

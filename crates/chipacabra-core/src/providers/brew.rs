@@ -369,13 +369,15 @@ fn build_updates(outdated: Outdated, apps: &[InstalledApp]) -> Vec<AppUpdate> {
     casks.chain(formulae).collect()
 }
 
-/// Builds one update, attaching the scanned app when a cask matches it.
+/// Builds one update, attaching the scanned app when a cask or formula matches it.
 fn update_for(kind: Kind, item: OutdatedItem, apps: &[InstalledApp]) -> AppUpdate {
     let app = match kind {
         Kind::Cask => match_cask(&item.name, apps)
             .cloned()
             .unwrap_or_else(|| synthesized(kind, &item)),
-        Kind::Formula => synthesized(kind, &item),
+        Kind::Formula => match_formula(&item.name, apps)
+            .cloned()
+            .unwrap_or_else(|| synthesized(kind, &item)),
     };
     AppUpdate {
         app,
@@ -392,15 +394,32 @@ fn update_for(kind: Kind, item: OutdatedItem, apps: &[InstalledApp]) -> AppUpdat
     }
 }
 
+/// Short formula or cask token without any leading `owner/tap/` prefix.
+fn short_token(name: &str) -> &str {
+    name.rsplit('/').next().unwrap_or(name)
+}
+
+/// Finds the scanned formula entry matching an outdated Homebrew formula name.
+fn match_formula<'a>(name: &str, apps: &'a [InstalledApp]) -> Option<&'a InstalledApp> {
+    let short = short_token(name);
+    apps.iter().find(|app| {
+        app.meta.formula.as_deref().is_some_and(|formula| {
+            formula.eq_ignore_ascii_case(name) || formula.eq_ignore_ascii_case(short)
+        })
+    })
+}
+
 /// Finds the scanned `.app` whose name matches a cask token.
 fn match_cask<'a>(token: &str, apps: &'a [InstalledApp]) -> Option<&'a InstalledApp> {
-    if let Some(app) = apps
-        .iter()
-        .find(|app| app.meta.cask_token.as_deref() == Some(token))
-    {
+    let short = short_token(token);
+    if let Some(app) = apps.iter().find(|app| {
+        app.meta.cask_token.as_deref().is_some_and(|cask| {
+            cask.eq_ignore_ascii_case(token) || cask.eq_ignore_ascii_case(short)
+        })
+    }) {
         return Some(app);
     }
-    let wanted = compact(token);
+    let wanted = compact(short);
     if wanted.is_empty() {
         return None;
     }
