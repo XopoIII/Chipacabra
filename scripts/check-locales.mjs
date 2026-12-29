@@ -163,6 +163,28 @@ try {
   fail(`cannot read ${path.relative(ROOT, TUI_MODULE)}: ${error.message}`);
 }
 
+const CLI_LOCALES_DIR = path.join(ROOT, "crates", "chipacabra-cli", "locales");
+const mirrorPairs = [
+  [manifestFile, path.join(CLI_LOCALES_DIR, "manifest.json")],
+  ...manifestCodes.map((code) => [
+    path.join(ROOT, "locales", "tui", `${code}.json`),
+    path.join(CLI_LOCALES_DIR, "tui", `${code}.json`),
+  ]),
+];
+for (const [sourceFile, mirrorFile] of mirrorPairs) {
+  try {
+    const expectedText = readFileSync(sourceFile, "utf8");
+    const actualText = readFileSync(mirrorFile, "utf8");
+    if (actualText !== expectedText) {
+      fail(
+        `${path.relative(ROOT, mirrorFile)} is out of sync with ${path.relative(ROOT, sourceFile)}`,
+      );
+    }
+  } catch (error) {
+    fail(`${path.relative(ROOT, mirrorFile)}: ${error.message}`);
+  }
+}
+
 function flatten(value, prefix = "", output = new Map()) {
   if (!isPlainObject(value)) {
     output.set(prefix, value);

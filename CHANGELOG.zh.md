@@ -6,6 +6,11 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.26.1 - 2026-12-29
+
+### 修复
+- 将 TUI 本地化目录和 `manifest.json` 镜像打包进 `crates/chipacabra-cli/locales/`（由 `scripts/check-locales.mjs` 逐字节校验一致），使 `cargo publish` 和 `cargo install chipacabra-cli` 能够直接从 crates.io 正常构建。
+
 ## v0.26.0 - 2026-12-29
 
 ### 功能

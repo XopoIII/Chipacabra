@@ -2,6 +2,14 @@
 
 [English](RELEASE_NOTES.md) · Русский · [简体中文](RELEASE_NOTES.zh.md)
 
+## Chipacabra v0.26.1
+
+Исправляет упаковку `chipacabra-cli` для `crates.io`, чтобы `cargo install chipacabra-cli` чисто собирался со всеми встроенными каталогами локализации TUI (`en`, `ru`, `zh`, `es`), публикуя весь набор возможностей v0.26 одновременно в GitHub Releases и на crates.io.
+
+### Главное
+
+- **Корректная публикация на `crates.io` (`chipacabra-cli`):** каталоги локализации TUI и `manifest.json` зеркалируются внутрь `crates/chipacabra-cli/locales/` (с побайтовой проверкой в `scripts/check-locales.mjs`), поэтому `cargo package` / `cargo publish` и `cargo install chipacabra-cli` работают на всех платформах.
+
 ## Chipacabra v0.26.0
 
 Добавляет интерактивную поддержку Arch Linux AUR (`paru`/`yay`/`pikaur`), детерминированный экспорт/импорт и автономное развёртывание, deep-link ссылки `chipacabra://`, обнаружение пользовательских источников пакетов, временные пропуски и параллельные проверки с таймаутами, предпроверку блокеров и один UAC на Windows, нативные уведомления macOS, испанский интерфейс с конвейером локализации и манифесты пакетных менеджеров.

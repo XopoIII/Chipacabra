@@ -6,6 +6,11 @@ English · Русский · [简体中文](CHANGELOG.zh.md)
 git; последние заметки к релизу также доступны на [английском](RELEASE_NOTES.md),
 [русском](RELEASE_NOTES.ru.md) и [китайском](RELEASE_NOTES.zh.md).
 
+## v0.26.1 - 2026-12-29
+
+### Исправления
+- Каталоги локализации TUI и `manifest.json` теперь зеркалируются внутрь `crates/chipacabra-cli/locales/` (с побайтовой проверкой в `scripts/check-locales.mjs`), чтобы `cargo publish` и `cargo install chipacabra-cli` собирались из crates.io без выхода за пределы корня крейта.
+
 ## v0.26.0 - 2026-12-29
 
 ### Возможности

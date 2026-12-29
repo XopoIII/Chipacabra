@@ -41,8 +41,10 @@ site/i18n/
    { "code": "it", "nativeName": "Italiano", "direction": "ltr" }
    ```
    使用简短且可作为文件名的代码，与目录文件名一致。
-3. 对 TUI，在 `crates/chipacabra-cli/src/tui/i18n/mod.rs` 的 `CATALOG_SOURCES` 中添加
-   `("<code>", include_str!("../../../../../locales/tui/<code>.json"))`。
+3. 对 TUI，将 `locales/manifest.json` 和 `locales/tui/<code>.json` 同步复制到
+   `crates/chipacabra-cli/locales/`（以便 `cargo publish` 打包），并在
+   `crates/chipacabra-cli/src/tui/i18n/mod.rs` 的 `CATALOG_SOURCES` 中添加
+   `("<code>", include_str!("../../../locales/tui/<code>.json"))`。
 4. 运行检查和测试：
    ```sh
    node scripts/check-locales.mjs

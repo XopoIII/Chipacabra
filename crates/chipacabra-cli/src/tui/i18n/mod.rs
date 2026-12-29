@@ -16,10 +16,10 @@ use super::theme::ThemeMode;
 
 /// Catalog sources in manifest order. Keep in sync with `locales/manifest.json`.
 const CATALOG_SOURCES: &[(&str, &str)] = &[
-    ("en", include_str!("../../../../../locales/tui/en.json")),
-    ("ru", include_str!("../../../../../locales/tui/ru.json")),
-    ("zh", include_str!("../../../../../locales/tui/zh.json")),
-    ("es", include_str!("../../../../../locales/tui/es.json")),
+    ("en", include_str!("../../../locales/tui/en.json")),
+    ("ru", include_str!("../../../locales/tui/ru.json")),
+    ("zh", include_str!("../../../locales/tui/zh.json")),
+    ("es", include_str!("../../../locales/tui/es.json")),
 ];
 
 fn parsed_catalogs() -> &'static [BTreeMap<String, String>] {
@@ -343,7 +343,7 @@ mod tests {
     #[test]
     fn catalogs_are_complete_and_match_manifest() {
         let manifest: serde_json::Value =
-            serde_json::from_str(include_str!("../../../../../locales/manifest.json"))
+            serde_json::from_str(include_str!("../../../locales/manifest.json"))
                 .expect("manifest json");
         let locale_codes: Vec<&str> = manifest["locales"]
             .as_array()

@@ -48,8 +48,10 @@ site/i18n/
    { "code": "it", "nativeName": "Italiano", "direction": "ltr" }
    ```
    Используйте короткий код, пригодный для имени файла и совпадающий с именами каталогов.
-3. Для TUI добавьте `("<code>", include_str!("../../../../../locales/tui/<code>.json"))`
-   в `CATALOG_SOURCES` в `crates/chipacabra-cli/src/tui/i18n/mod.rs`.
+3. Для TUI скопируйте `locales/manifest.json` и `locales/tui/<code>.json` в
+   `crates/chipacabra-cli/locales/` (чтобы они попадали в пакет для `cargo publish`) и
+   добавьте `("<code>", include_str!("../../../locales/tui/<code>.json"))` в
+   `CATALOG_SOURCES` в `crates/chipacabra-cli/src/tui/i18n/mod.rs`.
 4. Запустите проверки и тесты:
    ```sh
    node scripts/check-locales.mjs
