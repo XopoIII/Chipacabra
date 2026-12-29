@@ -14,7 +14,7 @@ use chipacabra_core::policy;
 use crate::filters::UpdateFilter;
 use crate::json_output;
 use crate::upgrade_aur::{
-    aur_error_rows, aur_result_rows, print_aur_outcomes, run_helper_in_terminal,
+    aur_error_rows, aur_result_rows, aur_skipped_rows, print_aur_outcomes, run_helper_in_terminal,
 };
 
 /// Options controlling `cpc upgrade`.
@@ -66,13 +66,13 @@ pub(crate) fn upgrade(profile_path: &Path, options: UpgradeOptions<'_>) -> Resul
     if options.dry_run {
         return run_dry_run(&profile, &regular, &aur_updates, &options, &results);
     }
-    filter_noninteractive_aur(&mut aur_updates, &options)?;
+    let skipped_rows = filter_noninteractive_aur(&mut aur_updates, &options)?;
     let selected_count = regular.len() + aur_updates.len();
-    if selected_count == 0 {
+    if selected_count == 0 && skipped_rows.is_empty() {
         return finish_empty(&results, &options, known_total);
     }
     let session = build_session(&aur_updates, &options)?;
-    let batch = execute_upgrade(
+    let mut batch = execute_upgrade(
         &profile,
         profile_path,
         &regular,
@@ -81,6 +81,11 @@ pub(crate) fn upgrade(profile_path: &Path, options: UpgradeOptions<'_>) -> Resul
         &options,
         &context,
     )?;
+    if !skipped_rows.is_empty() {
+        let mut rows = skipped_rows;
+        rows.extend(batch.result_rows);
+        batch.result_rows = rows;
+    }
     let attempted = batch.succeeded + batch.failed;
     let summary = UpgradeSummary {
         selected: selected_count,
@@ -162,13 +167,18 @@ fn finish_empty(
 fn filter_noninteractive_aur(
     aur_updates: &mut Vec<AppUpdate>,
     options: &UpgradeOptions<'_>,
-) -> Result<()> {
+) -> Result<Vec<serde_json::Value>> {
     if aur_updates.is_empty() || interactive_terminal() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     if options.aur_all || options.id.is_some() {
         bail!("AUR updates require an interactive terminal (interactive-required)");
     }
+    let skipped = if options.json {
+        aur_skipped_rows(aur_updates)
+    } else {
+        Vec::new()
+    };
     for update in aur_updates.iter() {
         eprintln!(
             "skipping AUR update {}: interactive terminal required",
@@ -176,7 +186,7 @@ fn filter_noninteractive_aur(
         );
     }
     aur_updates.clear();
-    Ok(())
+    Ok(skipped)
 }
 
 /// Builds the AUR helper session when AUR updates are selected.

@@ -55,6 +55,26 @@ pub(crate) fn aur_result_rows(summary: &aur_app::AurSessionSummary) -> Vec<serde
         .collect()
 }
 
+/// Builds JSON result rows for updates skipped because AUR needs a terminal.
+pub(crate) fn aur_skipped_rows(updates: &[AppUpdate]) -> Vec<serde_json::Value> {
+    updates
+        .iter()
+        .map(|update| {
+            serde_json::json!({
+                "name": update.app.name,
+                "package": update.package,
+                "provider": "aur",
+                "ok": false,
+                "kind": "skipped",
+                "reason": "interactive-required",
+                "error": "AUR updates require an interactive terminal (interactive-required)",
+                "blockers": Vec::<String>::new(),
+                "elapsedMs": 0,
+            })
+        })
+        .collect()
+}
+
 /// Builds failed JSON rows when the helper could not be started or run.
 pub(crate) fn aur_error_rows(updates: &[AppUpdate], error: &str) -> Vec<serde_json::Value> {
     updates

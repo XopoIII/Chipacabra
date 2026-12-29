@@ -21,7 +21,10 @@ git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 - 通过已安装的 `paru`、`yay` 或 `pikaur` 辅助工具新增 Arch Linux AUR 支持：在 System 分区检查并显示来源、已安装/可用版本及 VCS“新提交”标记；通过缓存的 AUR RPC 查询为 pacman 清单标记来源（仓库、AUR、本地、未知外部）。
 - 选择性 AUR 更新在仓库更新之后把所有选中的包合并到一次交互式辅助工具调用；“更新全部 AUR”是 CLI（`cpc upgrade --aur-all`）、TUI 和桌面 GUI 中的单独显式操作。保存的辅助工具偏好和按操作选择器解决存在多个工具的情况。
 - 桌面 GUI 通过 PTY（`portable-pty`）在内嵌 xterm.js 终端中运行 AUR 辅助工具，保留 PKGBUILD 审查、密钥导入和 sudo 提示；TUI 临时把真实终端交给辅助工具。
-- AUR 更新只能交互进行，永远不会用于无人值守或计划运行；拒绝以 root 运行，从不传递跳过审查的标志，也不保存终端输出。
+- AUR 更新只能交互进行，永远不会在无人值守或计划运行时使用；拒绝以 root 运行，从不传递跳过审查的标志，也不保存终端输出。
+
+### 修复
+- 修复在真实 Arch Linux 上发现的 AUR 辅助工具输出处理问题：从可用版本中移除 `yay` 的更新时长后缀（`[64d6h]`），跳过带 `[ignored]` 标记的 `paru` 行以保持 pacman 的 `IgnorePkg`/`IgnoreGroup` 权威性，并正确解析带填充空格的 `pikaur` 输出。AUR 检查现在与更新会话一样拒绝以 root 运行；非交互的宽泛 `cpc upgrade --all`/`--auto --json` 会在 `results` 中附带 `reason: "interactive-required"` 的已跳过 AUR 行。
 
 ## v0.25.1 - 2026-12-28
 

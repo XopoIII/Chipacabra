@@ -80,7 +80,9 @@ the GitHub API and must have a release asset for this platform before a rule is 
   preference, and several installed helpers without a choice produce a clear error.
   Repository updates selected together with AUR rows run first; if they fail, the AUR
   session is not started. Broad `--all`/`--auto` runs without a TTY (or with `--json`) skip
-  AUR rows with a warning, while explicit AUR requests fail with `interactive-required`.
+  AUR rows with a warning and, in JSON, a `results` entry with
+  `reason: "interactive-required"`, while explicit AUR requests fail with
+  `interactive-required`.
   AUR updates are never eligible for `cpc auto` or scheduled runs. `--dry-run` shows one
   grouped session command and states that PKGBUILD review happens inside the helper's
   interactive terminal and is not verified by Chipacabra.

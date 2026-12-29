@@ -28,13 +28,18 @@ pub fn parse_query(text: &str) -> Vec<AurUpdate> {
             if line.is_empty() {
                 return None;
             }
+            // `paru -Qua` still lists packages ignored via pacman.conf and appends
+            // an `[ignored]` marker; ignore lists stay authoritative.
+            if line.split_whitespace().any(|token| token == "[ignored]") {
+                return None;
+            }
             let (package, versions) = line.split_once(char::is_whitespace)?;
             if !crate::system::valid_package_name(package) {
                 return None;
             }
             let (old, new) = versions.trim().split_once(" -> ")?;
-            let old = old.trim();
-            let new = new.trim();
+            let old = old.split_whitespace().next().unwrap_or_default();
+            let new = new.split_whitespace().next().unwrap_or_default();
             if old.is_empty() || new.is_empty() {
                 return None;
             }
@@ -101,5 +106,48 @@ mod tests {
         assert!(is_vcs_package("foo-hg"));
         assert!(!is_vcs_package("git"));
         assert!(!is_vcs_package("gitui"));
+    }
+
+    #[test]
+    fn strips_yay_update_age_suffix_and_parses_pikaur_padding() {
+        assert_eq!(
+            parse_query("hello 0.1-1 -> 2.12.3-1 [64d6h]\n plain 1-1 -> 2-1\n"),
+            vec![
+                AurUpdate {
+                    package: "hello".to_owned(),
+                    installed: Some("0.1-1".to_owned()),
+                    available: "2.12.3-1".to_owned(),
+                    devel: false,
+                },
+                AurUpdate {
+                    package: "plain".to_owned(),
+                    installed: Some("1-1".to_owned()),
+                    available: "2-1".to_owned(),
+                    devel: false,
+                },
+            ]
+        );
+        assert_eq!(
+            parse_query(" hello                            0.1-1           -> 2.12.3-1\n"),
+            vec![AurUpdate {
+                package: "hello".to_owned(),
+                installed: Some("0.1-1".to_owned()),
+                available: "2.12.3-1".to_owned(),
+                devel: false,
+            }]
+        );
+        assert_eq!(
+            parse_query("hello 0.1-1 -> 2.12.3-1 [ignored]\n"),
+            Vec::<AurUpdate>::new()
+        );
+        assert_eq!(
+            parse_query("hello 0.1-1 -> 2.12.3-1 [ignored]\nfoo 1-1 -> 2-1\n"),
+            vec![AurUpdate {
+                package: "foo".to_owned(),
+                installed: Some("1-1".to_owned()),
+                available: "2-1".to_owned(),
+                devel: false,
+            }]
+        );
     }
 }

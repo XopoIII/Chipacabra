@@ -44,6 +44,10 @@ const FOREIGN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 /// Returns no updates when no supported helper is installed.
 #[must_use]
 pub fn check(preferred: Option<&str>) -> ProviderCheck {
+    #[cfg(target_os = "linux")]
+    if let Err(error) = crate::linux_privilege::ensure_not_root() {
+        return ProviderCheck::failed(error);
+    }
     let Some(selection) = select_for_check(preferred) else {
         return ProviderCheck::default();
     };

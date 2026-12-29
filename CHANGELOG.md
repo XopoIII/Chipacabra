@@ -23,6 +23,9 @@ git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 - The desktop GUI runs AUR helpers in an embedded xterm.js terminal over a PTY (`portable-pty`), keeping the helper's PKGBUILD review, key import and sudo prompts; the TUI temporarily hands the real terminal to the helper.
 - AUR updates are interactive-only and never eligible for unattended or scheduled runs; root execution is refused, review-skipping flags are never passed, and terminal output is not persisted.
 
+### Bug fixes
+- Fixed AUR helper query handling found on real Arch Linux: `yay` update-age suffixes (`[64d6h]`) are stripped from available versions, `paru` rows marked `[ignored]` are skipped so pacman `IgnorePkg`/`IgnoreGroup` stays authoritative, and `pikaur` padded output is parsed cleanly. AUR checks now also refuse to run as root like update sessions, and non-interactive broad `cpc upgrade --all`/`--auto --json` runs include skipped AUR rows in `results` with `reason: "interactive-required"`.
+
 ## v0.25.1 - 2026-12-28
 
 ### Features
