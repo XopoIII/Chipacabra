@@ -168,13 +168,19 @@ fn applescript_escape(value: &str) -> String {
 /// Script Editor's icon.
 #[cfg(target_os = "macos")]
 fn try_macos_app_notify(title: &str, body: &str) -> bool {
-    let Some(helper) = crate::gui_settings::load().macos_notify_helper else {
-        return false;
-    };
-    if !helper.contains(".app/Contents/MacOS/") || !Path::new(&helper).is_file() {
-        return false;
-    }
-    run_helper(&helper, &["--notify", title, body]).is_ok()
+    const REL: &str = "Applications/Chipacabra.app/Contents/MacOS/chipacabra-gui";
+    let mut paths: Vec<PathBuf> = crate::gui_settings::load()
+        .macos_notify_helper
+        .filter(|path| path.contains(".app/Contents/MacOS/"))
+        .map(PathBuf::from)
+        .into_iter()
+        .chain([PathBuf::from("/").join(REL)])
+        .chain(std::env::var_os("HOME").map(|h| PathBuf::from(h).join(REL)))
+        .collect();
+    paths.dedup();
+    paths.into_iter().any(|p| {
+        p.is_file() && run_helper(&p.to_string_lossy(), &["--notify", title, body]).is_ok()
+    })
 }
 
 /// Escapes a string for a PowerShell single-quoted literal.

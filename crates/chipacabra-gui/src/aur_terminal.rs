@@ -14,9 +14,10 @@ use chipacabra_core::cancel::CancelToken;
 use chipacabra_core::model::{AppUpdate, update_key};
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, State};
 
 use crate::AppState;
+use crate::aur_terminal_gate::{self, OutputGate, TerminalCompletion};
 use crate::operations::OperationHandle;
 
 /// Active pseudoterminal handles for one running helper session.
@@ -29,6 +30,8 @@ struct ActiveTerminal {
     killer: Box<dyn ChildKiller + Send + Sync>,
     /// Cancellation token observed by the waiter thread.
     cancel: CancelToken,
+    /// Output gate buffering events until the webview attaches listeners.
+    gate: OutputGate,
 }
 
 impl std::fmt::Debug for ActiveTerminal {
@@ -43,6 +46,7 @@ impl std::fmt::Debug for ActiveTerminal {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct AurTerminalState {
     inner: Arc<Mutex<Option<ActiveTerminal>>>,
+    last_gate: Arc<Mutex<Option<OutputGate>>>,
 }
 
 /// Installed and selected AUR helpers shown in the GUI picker.
@@ -128,6 +132,7 @@ pub(crate) async fn aur_session_start(
     if cfg!(not(target_os = "linux")) {
         return Err("AUR updates are only available on Arch Linux hosts".to_owned());
     }
+    aur_app::ensure_not_root().map_err(|error| error.to_string())?;
     let updates = select_session_updates(&state, &keys, all)?;
     let selection = aur_app::select_helper(helper.as_deref()).map_err(|error| error.to_string())?;
     let session = if all {
@@ -204,6 +209,26 @@ pub(crate) fn aur_terminal_resize(
             .map_err(|error| format!("terminal resize failed: {error}"))?;
     }
     Ok(())
+}
+
+/// Flushes buffered PTY output and completion events once the webview attaches.
+#[tauri::command]
+pub(crate) fn aur_terminal_attach(app: AppHandle, terminal: State<'_, AurTerminalState>) {
+    let gate = terminal
+        .inner
+        .lock()
+        .ok()
+        .and_then(|guard| guard.as_ref().map(|active| active.gate.clone()))
+        .or_else(|| {
+            terminal
+                .last_gate
+                .lock()
+                .ok()
+                .and_then(|mut guard| guard.take())
+        });
+    if let Some(gate) = gate {
+        gate.attach(&app);
+    }
 }
 
 /// Cancels the running helper session and closes its pseudoterminal.
@@ -297,6 +322,7 @@ fn spawn_terminal(
         .map_err(|error| format!("cannot open terminal: {error}"))?;
     let mut command = CommandBuilder::new(session.program());
     command.args(&session.args);
+    aur_terminal_gate::apply_host_env(&mut command);
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
     if let Some(home) = std::env::var_os("HOME") {
@@ -316,20 +342,27 @@ fn spawn_terminal(
         .take_writer()
         .map_err(|error| format!("cannot write to terminal: {error}"))?;
     let killer = child.clone_killer();
+    let gate = OutputGate::default();
+    if let Ok(mut last) = terminal.last_gate.lock() {
+        *last = Some(gate.clone());
+    }
     *guard = Some(ActiveTerminal {
         master: pair.master,
         writer,
         killer,
         cancel: token.clone(),
+        gate: gate.clone(),
     });
     drop(guard);
 
     let reader_app = app.clone();
-    thread::spawn(move || stream_output(reader_app, reader));
+    let reader_gate = gate.clone();
+    thread::spawn(move || stream_output(reader_app, reader, reader_gate));
 
     let waiter_app = app.clone();
     let waiter_token = token;
     let waiter_inner = terminal.inner.clone();
+    let waiter_gate = gate;
     let session_owned = session.clone();
     let requested_owned = requested.to_vec();
     thread::spawn(move || {
@@ -342,10 +375,10 @@ fn spawn_terminal(
         match result {
             Ok(summary) => {
                 emit_outcome_results(&waiter_app, &summary);
-                let _ = waiter_app.emit("aur-terminal-finished", &summary);
+                waiter_gate.finish(&waiter_app, TerminalCompletion::Finished(summary));
             }
             Err(error) => {
-                let _ = waiter_app.emit("aur-terminal-failed", error.to_string());
+                waiter_gate.finish(&waiter_app, TerminalCompletion::Failed(error.to_string()));
             }
         }
         drop(operation);
@@ -354,14 +387,12 @@ fn spawn_terminal(
 }
 
 /// Streams pseudoterminal output bytes to the webview without storing them.
-fn stream_output(app: AppHandle, mut reader: Box<dyn Read + Send>) {
+fn stream_output(app: AppHandle, mut reader: Box<dyn Read + Send>, gate: OutputGate) {
     let mut buffer = [0u8; 8192];
     loop {
         match reader.read(&mut buffer) {
             Ok(0) | Err(_) => break,
-            Ok(count) => {
-                let _ = app.emit("aur-terminal-output", buffer[..count].to_vec());
-            }
+            Ok(count) => gate.push_output(&app, buffer[..count].to_vec()),
         }
     }
 }

@@ -480,7 +480,7 @@ jobs:
           else
             security list-keychains -d user -s "$keychain_path"
           fi
-          if ! security find-identity -v -p codesigning "$keychain_path" | grep -Fq "${MACOS_SIGNING_IDENTITY}"; then
+          if ! grep -Fq "${MACOS_SIGNING_IDENTITY}" < <(security find-identity -v -p codesigning "$keychain_path"); then
             echo "::error::MACOS_SIGNING_IDENTITY does not match the imported certificate"
             exit 1
           fi
@@ -577,7 +577,7 @@ jobs:
             fi
             if [ "$signing" = "true" ]; then
               codesign --verify --deep --strict --verbose=2 "${app}"
-              if ! codesign -dv --verbose=4 "${app}" 2>&1 | grep -q "Authority=Developer ID Application"; then
+              if ! grep -q "Authority=Developer ID Application" < <(codesign -dv --verbose=4 "${app}" 2>&1); then
                 echo "::error::macOS app is not signed with a Developer ID Application certificate"
                 exit 1
               fi

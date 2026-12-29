@@ -47,7 +47,7 @@ pub fn parse_query(text: &str) -> Vec<AurUpdate> {
                 package: package.to_owned(),
                 installed: Some(old.to_owned()),
                 available: new.to_owned(),
-                devel: is_vcs_package(package),
+                devel: is_vcs_package(package) || new.eq_ignore_ascii_case("latest-commit"),
             })
         })
         .collect();
@@ -147,6 +147,15 @@ mod tests {
                 installed: Some("1-1".to_owned()),
                 available: "2-1".to_owned(),
                 devel: false,
+            }]
+        );
+        assert_eq!(
+            parse_query("custom-vcs 1.0-1 -> latest-commit\n"),
+            vec![AurUpdate {
+                package: "custom-vcs".to_owned(),
+                installed: Some("1.0-1".to_owned()),
+                available: "latest-commit".to_owned(),
+                devel: true,
             }]
         );
     }

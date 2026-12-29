@@ -140,15 +140,27 @@ fn parse_query(text: &str) -> Vec<PackageUpdate> {
     let mut updates: Vec<PackageUpdate> = text
         .lines()
         .filter_map(|line| {
-            let (package, versions) = line.trim().split_once(char::is_whitespace)?;
+            let line = line.trim();
+            if line
+                .split_whitespace()
+                .any(|token| token.eq_ignore_ascii_case("[ignored]"))
+            {
+                return None;
+            }
+            let (package, versions) = line.split_once(char::is_whitespace)?;
             if !super::valid_package_name(package) {
                 return None;
             }
             let (old, new) = versions.trim().split_once(" -> ")?;
+            let old = old.split_whitespace().next().unwrap_or_default();
+            let new = new.split_whitespace().next().unwrap_or_default();
+            if old.is_empty() || new.is_empty() {
+                return None;
+            }
             Some(PackageUpdate {
                 package: package.to_owned(),
-                installed: Some(old.trim().to_owned()),
-                available: new.trim().to_owned(),
+                installed: Some(old.to_owned()),
+                available: new.to_owned(),
             })
         })
         .collect();
@@ -163,7 +175,9 @@ mod tests {
     #[test]
     fn parses_pacman_query_rows() {
         assert_eq!(
-            parse_query("zlib 1:1.3.1-1 -> 1:1.3.1-2\nbash 5.2.026-2 -> 5.2.037-1\nnoise\n"),
+            parse_query(
+                "zlib 1:1.3.1-1 -> 1:1.3.1-2\nbash 5.2.026-2 -> 5.2.037-1\nlinux 6.12.1-1 -> 6.12.2-1 [ignored]\nnoise\n"
+            ),
             vec![
                 PackageUpdate {
                     package: "bash".to_owned(),

@@ -131,6 +131,19 @@ pub fn all_session(selection: &HelperSelection) -> AurSession {
     AurSession::all(selection.helper)
 }
 
+/// Refuses to run an AUR helper when the current process has root privileges.
+///
+/// # Errors
+/// Returns [`ProviderError::Unavailable`] when running as root on Linux.
+pub fn ensure_not_root() -> Result<(), ProviderError> {
+    if is_root() {
+        return Err(ProviderError::Unavailable(
+            "refusing to run an AUR helper as root; run Chipacabra as the regular user".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
 /// Runs one interactive helper session through `runner`, then re-queries the
 /// helper to determine what actually changed.
 ///
@@ -145,11 +158,7 @@ pub fn run_session<F>(
 where
     F: FnOnce(&AurSession) -> Result<SessionExit, ProviderError>,
 {
-    if is_root() {
-        return Err(ProviderError::Unavailable(
-            "refusing to run an AUR helper as root; run Chipacabra as the regular user".to_owned(),
-        ));
-    }
+    ensure_not_root()?;
     let mut log = OperationLog::create().ok();
     if let Some(log) = log.as_mut() {
         log.record(&format!(

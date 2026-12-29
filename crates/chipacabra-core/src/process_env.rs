@@ -308,6 +308,24 @@ pub fn apply_host_env(command: &mut Command) {
     }
 }
 
+/// Returns the environment overrides (`Some`) and removals (`None`) that
+/// [`apply_host_env`] applies to host child commands, for non-`std::process`
+/// command builders such as PTY sessions.
+#[must_use]
+pub fn host_env_adjustments() -> Vec<(String, Option<OsString>)> {
+    let mut probe = Command::new("");
+    apply_host_env(&mut probe);
+    probe
+        .get_envs()
+        .map(|(key, value)| {
+            (
+                key.to_string_lossy().into_owned(),
+                value.map(ToOwned::to_owned),
+            )
+        })
+        .collect()
+}
+
 /// Locates an executable in the merged host `PATH` directories.
 #[must_use]
 pub fn find_program(name: &str) -> Option<PathBuf> {

@@ -11,6 +11,7 @@
 )]
 
 mod aur_terminal;
+mod aur_terminal_gate;
 mod cancel_cmd;
 mod checks;
 mod commands;
@@ -301,6 +302,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             aur_terminal::aur_session_start,
             aur_terminal::aur_terminal_write,
             aur_terminal::aur_terminal_resize,
+            aur_terminal::aur_terminal_attach,
             aur_terminal::aur_terminal_close,
             cancel_cmd::cancel_install,
             elevated_resume::resume_active_install,

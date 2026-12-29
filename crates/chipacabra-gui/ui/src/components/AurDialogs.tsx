@@ -107,11 +107,14 @@ export function AurTerminal(props: {
   function setupTerminal(host: HTMLDivElement) {
     let disposed = false;
     const unlisteners: Array<() => void> = [];
+    const listenerPromises: Array<Promise<void>> = [];
     const track = (promise: Promise<() => void>) => {
-      void promise.then((unlisten) => {
-        if (disposed) unlisten();
-        else unlisteners.push(unlisten);
-      });
+      listenerPromises.push(
+        promise.then((unlisten) => {
+          if (disposed) unlisten();
+          else unlisteners.push(unlisten);
+        }),
+      );
     };
 
     const terminal = new Terminal({
@@ -171,6 +174,11 @@ export function AurTerminal(props: {
         props.onFailed(String(event.payload));
       }),
     );
+    void Promise.all(listenerPromises).then(() => {
+      if (!disposed) {
+        void invoke("aur_terminal_attach").catch(() => {});
+      }
+    });
     terminal.focus();
 
     cleanupTerminal = () => {
