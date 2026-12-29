@@ -11,6 +11,8 @@ use crate::tui::format;
 use crate::tui::model::{AppsSubTab, CleanupSubTab, Phase, Section};
 use crate::tui::worker;
 
+mod preflight;
+
 impl App {
     /// Remembers a failed startup profile sync for the banner.
     pub(in crate::tui) fn set_sync_error(&mut self, error: String) {
@@ -48,6 +50,7 @@ impl App {
         self.install_stage = None;
         self.stage_started = None;
         self.blockers.clear();
+        self.preflight_blocker_map.clear();
         self.confirm = None;
         self.aur.picker = None;
         self.aur.handoff = None;
@@ -136,6 +139,7 @@ impl App {
         self.install_stage = None;
         self.stage_started = Some(Instant::now());
         self.blockers.clear();
+        self.preflight_blocker_map.clear();
         self.confirm = None;
         self.detail = None;
         self.log_lines.clear();

@@ -1,7 +1,13 @@
-//! Running a PowerShell script elevated through one UAC prompt.
+//! Elevation helpers shared by the desktop GUI and CLI.
 //!
 //! The elevated script writes its captured output to a temporary result file;
 //! cancellation of the UAC prompt is reported as an error.
+
+mod partition;
+
+#[cfg(windows)]
+pub use partition::needs_elevation;
+pub use partition::partition_updates;
 
 use std::time::Duration;
 

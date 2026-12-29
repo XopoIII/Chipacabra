@@ -100,14 +100,17 @@ the GitHub API and must have a release asset for this platform before a rule is 
   (the prompt is skipped when `--close-blockers` or `--yes` is set); declined blockers
   stay running and produce a recovery hint. Failed items in text and JSON output include
   the blocking process names and hint. Unattended `cpc auto` never closes blockers
-  automatically.
+  automatically. The GUI Inspector and TUI Inspector also run preflight blocker checks
+  before installation, show blocking process names with a recovery hint and offer
+  close-and-retry (the TUI uses `c` after a blocked attempt).
 - Permission and elevation failures carry a platform recovery hint: on macOS grant App
   Management or Full Disk Access in System Settings; on Windows accept UAC or run from an
   elevated terminal; on Linux authorise with `sudo` in a terminal or install polkit.
   Privileged Linux CLI batches (`upgrade`, `maintenance`, `uninstall`) ask for `sudo -v`
-  once before the first privileged step; on Windows run `cpc` from an elevated terminal
-  for machine-wide updates or use the desktop app, whose elevated helper uses one UAC
-  prompt per batch.
+  once before the first privileged step. Interactive `cpc upgrade` on Windows also routes
+  machine-wide updates through one elevated helper process with a single UAC prompt,
+  while user-scope updates stay direct; `cpc auto` and other commands still need an
+  elevated terminal for machine-wide work or the desktop app.
 - In the TUI Updates and System tables, `S` cycles the sort order through default, name,
   installed version, available version, provider, install date and last updated; date
   columns show `-` when unknown and the Inspector shows provenance rows below the

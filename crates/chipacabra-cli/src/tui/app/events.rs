@@ -134,6 +134,7 @@ impl App {
         self.leftover_selected.clear();
         self.action_selected.clear();
         self.blockers.clear();
+        self.preflight_blocker_map.clear();
         self.phase = Phase::Ready;
         self.operation_context = None;
         self.progress = None;
@@ -271,6 +272,7 @@ impl App {
         self.install_stage = None;
         self.stage_started = None;
         self.blockers.clear();
+        self.preflight_blocker_map.clear();
         match result {
             OperationResult::Install(summary) => self.finish_install(summary),
             OperationResult::Uninstall(summary) => self.finish_uninstall(summary),

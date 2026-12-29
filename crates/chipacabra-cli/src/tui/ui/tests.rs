@@ -110,6 +110,23 @@ fn key(code: KeyCode) -> KeyEvent {
 }
 
 #[test]
+fn inspector_shows_preflight_blockers_for_selected_update() {
+    let mut app = ready_app();
+    let update = app.results().updates[0].clone();
+    app.set_preflight_blockers_for_test(
+        &update,
+        vec![chipacabra_core::blockers::Blocker {
+            name: "krita.exe".to_owned(),
+            pid: 4242,
+        }],
+    );
+    let (text, _) = draw_text_sized(&app, 160, 48);
+    assert!(text.contains("Blocking processes"));
+    assert!(text.contains("krita.exe (pid 4242)"));
+    assert!(text.contains("Close them and retry"));
+}
+
+#[test]
 fn rail_footer_icons_use_the_canonical_ascii_style() {
     let app = ready_app();
     let (text, _) = draw_text_sized(&app, 140, 36);

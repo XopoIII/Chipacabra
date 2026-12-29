@@ -2573,6 +2573,10 @@ select:focus-visible {
   color: var(--warn);
 }
 
+.blocker-card {
+  align-items: flex-start;
+}
+
 .notes-content {
   font-size: 12px;
   line-height: 1.5;

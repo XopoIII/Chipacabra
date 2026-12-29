@@ -9,6 +9,7 @@ import X from "lucide-solid/icons/x";
 import { t, type TranslationKey } from "../i18n";
 import type {
   Activity,
+  BlockerView,
   LeftoverView,
   ProfileRule,
   UnmanagedView,
@@ -51,6 +52,8 @@ export function Inspector(props: {
   openMobile: boolean;
   onCloseMobile: () => void;
   busy: boolean;
+  blockers: BlockerView[];
+  onCloseBlockers: (update: UpdateView) => void;
   uninstallBlocked?: boolean;
   cleanBlocked?: boolean;
   learning: string | null;
@@ -247,6 +250,30 @@ export function Inspector(props: {
                   <Show when={restartRequired}>
                     <div class="notes-card">
                       <span class="notes-content">{t("inspector.restartRequiredNote")}</span>
+                    </div>
+                  </Show>
+
+                  <Show when={props.blockers.length > 0}>
+                    <div class="meta-section">
+                      <span class="meta-heading">{t("inspector.blockers")}</span>
+                      <div class="notes-card warn blocker-card">
+                        <span class="notes-content">
+                          {props.blockers
+                            .map((blocker) =>
+                              t("banner.blockerPid", { name: blocker.name, pid: blocker.pid }),
+                            )
+                            .join(", ")}
+                        </span>
+                        <span class="settings-line muted">{t("inspector.blockersHint")}</span>
+                        <button
+                          class="btn btn-sm"
+                          type="button"
+                          disabled={props.busy}
+                          onClick={() => props.onCloseBlockers(update)}
+                        >
+                          {t("banner.closeRetry")}
+                        </button>
+                      </div>
                     </div>
                   </Show>
 

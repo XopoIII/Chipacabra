@@ -1,13 +1,61 @@
 //! Visibility metadata rows (install date, last update, source, version evidence).
 
 use ratatui::style::Style;
-use ratatui::text::Line;
+use ratatui::text::{Line, Span};
 
 use crate::tui::app::App;
 use crate::tui::format;
 use crate::tui::i18n::t;
 
 use super::kv_line;
+
+/// Appends restart-pending or restart-required notes to an update Inspector.
+pub(super) fn push_update_restart_notes(
+    app: &App,
+    update: &chipacabra_core::model::AppUpdate,
+    lines: &mut Vec<Line<'static>>,
+) {
+    let theme = app.theme();
+    let locale = app.locale();
+    if update.is_pending_reboot() {
+        lines.push(Line::from(Span::styled(
+            t(locale, "inspector.restartPendingNote"),
+            Style::new().fg(theme.warn),
+        )));
+    } else if update.requires_restart() {
+        lines.push(Line::from(Span::styled(
+            t(locale, "inspector.restartRequiredNote"),
+            theme.muted(),
+        )));
+    }
+}
+
+/// Appends preflight blocking processes and recovery hint to an update Inspector.
+pub(super) fn push_update_blockers(
+    app: &App,
+    update: &chipacabra_core::model::AppUpdate,
+    lines: &mut Vec<Line<'static>>,
+) {
+    let theme = app.theme();
+    let locale = app.locale();
+    let blockers = app.blockers_for_update(update);
+    if blockers.is_empty() {
+        return;
+    }
+    lines.push(Line::from(""));
+    lines.push(Line::from(Span::styled(
+        t(locale, "inspector.blockers"),
+        theme.strong(),
+    )));
+    lines.push(Line::from(Span::styled(
+        chipacabra_core::blockers::describe(blockers),
+        Style::new().fg(theme.warn),
+    )));
+    lines.push(Line::from(Span::styled(
+        t(locale, "inspector.blockersHint"),
+        theme.muted(),
+    )));
+}
 
 /// Appends install provenance rows to an update Inspector.
 pub(super) fn push_update_meta(

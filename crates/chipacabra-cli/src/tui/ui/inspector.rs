@@ -192,17 +192,7 @@ fn update_lines(
         Line::from(Span::styled(update.app.name.clone(), theme.strong())),
         Line::from(chips),
     ];
-    if update.is_pending_reboot() {
-        lines.push(Line::from(Span::styled(
-            t(locale, "inspector.restartPendingNote"),
-            Style::new().fg(theme.warn),
-        )));
-    } else if update.requires_restart() {
-        lines.push(Line::from(Span::styled(
-            t(locale, "inspector.restartRequiredNote"),
-            theme.muted(),
-        )));
-    }
+    meta::push_update_restart_notes(app, update, &mut lines);
     lines.push(Line::from(""));
     lines.push(kv_line(
         t(locale, "inspector.installed"),
@@ -248,6 +238,7 @@ fn update_lines(
         ));
     }
     meta::push_update_meta(app, update, &mut lines);
+    meta::push_update_blockers(app, update, &mut lines);
     lines.push(kv_line(
         t(locale, "inspector.cli"),
         format::cli_command_for_update(update),

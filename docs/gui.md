@@ -135,8 +135,10 @@ npm run test:coverage
   `~/.cache/chipacabra-gui` are offered.
 - **Activity** is seeded on start from `history.json` (`cpc history`) and records
   installs, uninstalls, skipped versions and cleanups with selectable details and a
-  **Reveal log** shortcut. When an install fails because a process is running, a banner
-  names the blocker and offers **Close & retry**.
+  **Reveal log** shortcut. Opening an offered update in the Inspector runs a preflight
+  blocker check and shows blocking process names with **Close & retry**, which closes them
+  and starts the update; when an install fails because a process is running, a banner
+  names the blocker and offers the same action.
 - Clicking **Doctor** in the rail opens **Environment diagnostics** with every
   `cpc doctor` check, status and **Check again**; provider check errors appear in an
   expandable warning banner.

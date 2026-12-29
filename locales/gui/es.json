@@ -854,5 +854,7 @@
   "updateDialog.stageApp": "Actualizando Chipacabra…",
   "updateDialog.installingPhase": "Instalando el paquete verificado…",
   "updateDialog.retry": "Reintentar",
-  "updateDialog.done": "Actualización instalada."
+  "updateDialog.done": "Actualización instalada.",
+  "inspector.blockers": "Procesos bloqueantes",
+  "inspector.blockersHint": "Cierre los procesos bloqueantes antes de actualizar o reintente tras cerrarlos."
 }

@@ -260,6 +260,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::learn_app,
             commands::learn_package_app,
             commands::close_blockers,
+            commands::detect_blockers,
             github::github_status,
             github::github_login_start,
             github::github_login_poll,

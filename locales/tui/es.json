@@ -265,5 +265,7 @@
   "banner.failedUpdates": "{n} actualización(es) fallidas — pulse R para reintentar las fallidas, 4 para Actividad",
   "banner.failedOperations": "{n} operación(es) fallidas — pulse L para el registro de sesión",
   "banner.interrupted": "El lote anterior de {kind} se interrumpió ({done}/{total} completados)",
-  "banner.mouseUnavailable": "No se pudo capturar el ratón: {error} — use el teclado o active el ratón en Configuración"
+  "banner.mouseUnavailable": "No se pudo capturar el ratón: {error} — use el teclado o active el ratón en Configuración",
+  "inspector.blockers": "Procesos bloqueantes",
+  "inspector.blockersHint": "Ciérrelos y reintente; pulse c tras un intento bloqueado."
 }

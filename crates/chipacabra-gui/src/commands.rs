@@ -420,23 +420,42 @@ pub(crate) async fn learn_package_app(
     )
 }
 
+/// Finds one cached update by key.
+fn cached_update(state: &AppState, key: &str) -> Result<chipacabra_core::model::AppUpdate, String> {
+    let cached = state
+        .updates
+        .lock()
+        .map_err(|_| "update cache is poisoned".to_owned())?;
+    cached
+        .iter()
+        .find(|update| update_key(update) == key)
+        .cloned()
+        .ok_or_else(|| "update is no longer available; run a check again".to_owned())
+}
+
+/// Detects processes blocking a cached update before it is installed.
+#[tauri::command]
+pub(crate) async fn detect_blockers(
+    key: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<chipacabra_core::blockers::Blocker>, String> {
+    let update = cached_update(&state, &key)?;
+    tauri::async_runtime::spawn_blocking(move || chipacabra_app::updates::detect_blockers(&update))
+        .await
+        .map_err(|error| format!("blocker detection task failed: {error}"))
+}
+
 /// Closes processes blocking a cached update so it can be retried.
 #[tauri::command]
 pub(crate) async fn close_blockers(key: String, state: State<'_, AppState>) -> Result<(), String> {
-    let update = {
-        let cached = state
-            .updates
-            .lock()
-            .map_err(|_| "update cache is poisoned".to_owned())?;
-        cached
-            .iter()
-            .find(|update| update_key(update) == key)
-            .cloned()
-            .ok_or_else(|| "update is no longer available; run a check again".to_owned())?
-    };
-    let blockers = chipacabra_app::updates::detect_blockers(&update);
-    if blockers.is_empty() {
-        return Err("no blocking processes were found".to_owned());
-    }
-    chipacabra_app::updates::close_blockers(&blockers).map_err(|error| error.to_string())
+    let update = cached_update(&state, &key)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let blockers = chipacabra_app::updates::detect_blockers(&update);
+        if blockers.is_empty() {
+            return Err("no blocking processes were found".to_owned());
+        }
+        chipacabra_app::updates::close_blockers(&blockers).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| format!("close blockers task failed: {error}"))?
 }

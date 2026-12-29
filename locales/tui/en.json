@@ -265,5 +265,7 @@
   "banner.failedUpdates": "{n} update(s) failed — press R to retry failed, 4 for Activity",
   "banner.failedOperations": "{n} operation(s) failed — press L for the session log",
   "banner.interrupted": "Previous {kind} batch was interrupted ({done}/{total} done)",
-  "banner.mouseUnavailable": "Mouse capture unavailable: {error} — use the keyboard or toggle mouse in Settings"
+  "banner.mouseUnavailable": "Mouse capture unavailable: {error} — use the keyboard or toggle mouse in Settings",
+  "inspector.blockers": "Blocking processes",
+  "inspector.blockersHint": "Close them and retry; press c after a blocked attempt."
 }

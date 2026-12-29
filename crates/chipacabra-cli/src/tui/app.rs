@@ -1,6 +1,6 @@
 //! TUI state and key handling, independent of the terminal backend.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Instant;
@@ -19,7 +19,6 @@ use super::model::{
     GroupMode, HitMap, InspectorPane, Phase, QuarantineModal, Section, UiPrefs, WorkerEvent,
 };
 use super::theme::{Theme, ThemeMode};
-
 mod actions;
 mod aur_session;
 mod confirm;
@@ -88,6 +87,7 @@ pub(super) struct App {
     settings_modal: Option<SettingsModal>,
     self_update: SelfUpdateState,
     blockers: Vec<chipacabra_core::blockers::Blocker>,
+    preflight_blocker_map: BTreeMap<String, Vec<chipacabra_core::blockers::Blocker>>,
     maintenance_actions: Vec<MaintenanceAction>,
     maintenance_loading: bool,
     history: Vec<HistoryEntry>,
@@ -159,6 +159,7 @@ impl App {
             settings_modal: None,
             self_update: SelfUpdateState::default(),
             blockers: Vec::new(),
+            preflight_blocker_map: BTreeMap::new(),
             maintenance_actions: Vec::new(),
             maintenance_loading: false,
             history,

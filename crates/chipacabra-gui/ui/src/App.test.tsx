@@ -4388,4 +4388,52 @@ describe("App (Obsidian Minimal)", () => {
     expect(host.querySelector(".toolbar-title")?.textContent).toBe("Updates");
   });
 
+  it("shows preflight blockers in Inspector, closes and retries, and handles errors", async () => {
+    invokeMap.detect_blockers = vi
+      .fn()
+      .mockResolvedValue([{ name: "zed.exe", pid: 5150 }]);
+    invokeMap.close_blockers = vi.fn().mockResolvedValue(undefined);
+    invokeMap.install_updates = vi
+      .fn()
+      .mockResolvedValue({ succeeded: 1, failed: 0, logPath: null });
+
+    mountApp();
+    await flush();
+    await flush();
+    click(byText(host, "button.row-body", "Zed"));
+    await flush();
+    await flush();
+    expect(host.textContent).toContain("Blocking processes");
+    expect(host.textContent).toContain("zed.exe (pid 5150)");
+    click(byText(host, ".blocker-card button", "Close & retry"));
+    await flush();
+    await flush();
+    expect(invokeMap.close_blockers).toHaveBeenCalledWith({
+      key: "winget:ZedIndustries.Zed",
+    });
+    expect(invokeMap.install_updates).toHaveBeenCalled();
+    expect(host.textContent).not.toContain("Blocking processes");
+
+    // Detection failures leave the Inspector without a blocker card.
+    invokeMap.detect_blockers = vi.fn().mockRejectedValue(new Error("detect failed"));
+    click(byText(host, "button.row-body", "typescript"));
+    await flush();
+    await flush();
+    expect(host.textContent).not.toContain("Blocking processes");
+
+    // Close failures surface through the install error banner.
+    invokeMap.detect_blockers = vi
+      .fn()
+      .mockResolvedValue([{ name: "zed.exe", pid: 5150 }]);
+    invokeMap.close_blockers = vi.fn().mockRejectedValue(new Error("cannot kill"));
+    click(byText(host, "button.row-body", "Zed"));
+    await flush();
+    await flush();
+    expect(host.textContent).toContain("zed.exe (pid 5150)");
+    click(byText(host, ".blocker-card button", "Close & retry"));
+    await flush();
+    await flush();
+    expect(host.textContent).toContain("cannot kill");
+  });
+
 });

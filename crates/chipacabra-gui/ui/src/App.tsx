@@ -21,6 +21,7 @@ import type {
   AurSessionStart,
   AurSessionSummary,
   BlockedUpdate,
+  BlockerView,
   CheckProgress,
   CheckView,
   CleanupProgress,
@@ -219,6 +220,7 @@ function App() {
   const [leftoverError, setLeftoverError] = createSignal<string | null>(null);
   const [syncError, setSyncError] = createSignal<LocalizedText | null>(null);
   const [blocked, setBlocked] = createSignal<BlockedUpdate[]>([]);
+  const [inspectorBlockers, setInspectorBlockers] = createSignal<BlockerView[]>([]);
   const [installFailures, setInstallFailures] = createSignal<FailedUpdate[]>([]);
   const [uninstallFailures, setUninstallFailures] = createSignal<FailedUpdate[]>([]);
   const [uninstallSelection, setUninstallSelection] = createSignal<Set<string>>(new Set());
@@ -1064,6 +1066,42 @@ function App() {
       });
     },
   );
+
+  let blockerRequest = 0;
+  createEffect(
+    () => {
+      const current = resolvedInspector();
+      if (!current || (current.kind !== "update" && current.kind !== "skipped")) return null;
+      return keyOf(current.item);
+    },
+    (key) => {
+      blockerRequest += 1;
+      const request = blockerRequest;
+      if (!key) {
+        setInspectorBlockers([]);
+        return;
+      }
+      void invoke<BlockerView[] | null>("detect_blockers", { key })
+        .then((blockers) => {
+          if (request === blockerRequest) {
+            setInspectorBlockers(Array.isArray(blockers) ? blockers : []);
+          }
+        })
+        .catch(() => {
+          if (request === blockerRequest) setInspectorBlockers([]);
+        });
+    },
+  );
+
+  async function closeInspectorBlockers(update: UpdateView) {
+    try {
+      await invoke("close_blockers", { key: keyOf(update) });
+      setInspectorBlockers([]);
+      await installKeys([keyOf(update)]);
+    } catch (error) {
+      setInstallError(String(error));
+    }
+  }
 
   async function cleanLeftover(item: LeftoverView) {
     if (cleanupBusy() || leftoverOperationBlocked(item)) return;
@@ -3422,6 +3460,8 @@ function App() {
         openMobile={inspectorMobileOpen()}
         onCloseMobile={() => setInspectorMobileOpen(false)}
         busy={busy()}
+        blockers={inspectorBlockers()}
+        onCloseBlockers={(update) => void closeInspectorBlockers(update)}
         uninstallBlocked={inspectorUninstallBlocked()}
         cleanBlocked={inspectorCleanBlocked()}
         learning={learning()}

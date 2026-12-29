@@ -854,5 +854,7 @@
   "updateDialog.stageApp": "正在更新 Chipacabra…",
   "updateDialog.installingPhase": "正在安装已验证的安装包…",
   "updateDialog.retry": "重试",
-  "updateDialog.done": "更新已安装。"
+  "updateDialog.done": "更新已安装。",
+  "inspector.blockers": "阻塞进程",
+  "inspector.blockersHint": "请在更新前关闭阻塞进程，或在关闭后重试。"
 }

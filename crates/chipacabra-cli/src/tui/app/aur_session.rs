@@ -214,6 +214,7 @@ impl App {
         self.install_stage = None;
         self.stage_started = None;
         self.blockers.clear();
+        self.preflight_blocker_map.clear();
         self.confirm = None;
         self.status = format!("opening terminal for AUR helper: {}", session.display);
         self.aur.handoff = Some(AurHandoff { session, requested });
@@ -287,6 +288,9 @@ impl App {
 
     /// Spawns the background batch for regular (non-AUR) updates.
     pub(super) fn run_install_batch(&mut self, updates: Vec<AppUpdate>) {
+        if self.report_preflight_blockers(&updates) {
+            return;
+        }
         if let Err(error) = crate::tui::authorize_updates(&updates) {
             self.set_status(&error);
             return;

@@ -265,5 +265,7 @@
   "banner.failedUpdates": "{n} 个更新失败 — 按 R 重试失败项, 4 查看活动",
   "banner.failedOperations": "{n} 个操作失败 — 按 L 查看会话日志",
   "banner.interrupted": "上次 {kind} 批处理被中断 ({done}/{total})",
-  "banner.mouseUnavailable": "无法捕获鼠标: {error} — 请使用键盘或在设置中切换鼠标支持"
+  "banner.mouseUnavailable": "无法捕获鼠标: {error} — 请使用键盘或在设置中切换鼠标支持",
+  "inspector.blockers": "阻塞进程",
+  "inspector.blockersHint": "请关闭它们后重试；尝试受阻后按 c。"
 }

@@ -6,6 +6,7 @@ mod auto_cmd;
 mod cli;
 mod commands;
 mod completion_cmds;
+mod elevated_batch;
 mod filters;
 mod json_output;
 mod maintenance_cmd;
@@ -16,6 +17,7 @@ mod self_update_cmd;
 mod tools;
 mod tui;
 mod upgrade_aur;
+mod upgrade_batch;
 mod upgrade_cmd;
 mod upgrade_plan;
 
@@ -39,6 +41,12 @@ fn run_upgrade(
 
 #[expect(clippy::too_many_lines, reason = "top-level command dispatch")]
 fn main() -> Result<()> {
+    if let Some(code) = elevated_batch::maybe_run_helper() {
+        if code != 0 {
+            std::process::exit(code);
+        }
+        return Ok(());
+    }
     let cli = Cli::parse();
     let resolved = chipacabra_core::config::resolve_profile(cli.profile.as_deref());
     let profile = resolved.path;

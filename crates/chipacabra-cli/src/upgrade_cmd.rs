@@ -5,7 +5,7 @@ use std::path::Path;
 
 use anyhow::{Result, bail};
 use chipacabra_app::aur as aur_app;
-use chipacabra_app::{AppEvent, CheckMode, CheckResults, OperationContext};
+use chipacabra_app::{CheckMode, CheckResults, OperationContext};
 use chipacabra_core::aur::AurSession;
 use chipacabra_core::config::Profile;
 use chipacabra_core::model::{AppUpdate, update_key};
@@ -74,6 +74,7 @@ pub(crate) fn upgrade(profile_path: &Path, options: UpgradeOptions<'_>) -> Resul
     let session = build_session(&aur_updates, &options)?;
     let batch = execute_upgrade(
         &profile,
+        profile_path,
         &regular,
         &aur_updates,
         session,
@@ -207,6 +208,7 @@ struct BatchOutcome {
 /// repository step completed successfully.
 fn execute_upgrade(
     profile: &Profile,
+    profile_path: &Path,
     regular: &[AppUpdate],
     aur_updates: &[AppUpdate],
     session: Option<AurSession>,
@@ -222,7 +224,15 @@ fn execute_upgrade(
     };
     if !regular.is_empty() {
         authorize_privileged_updates(regular)?;
-        let (summary, rows) = execute_batch(profile, regular, options, context);
+        let (summary, rows) = crate::upgrade_batch::run_batch(
+            profile,
+            profile_path,
+            regular,
+            options.close_blockers || options.yes,
+            options.stop_on_error,
+            options.json,
+            context,
+        )?;
         outcome.succeeded = summary.succeeded;
         outcome.failed = summary.failed;
         outcome.cancelled = summary.cancelled;
@@ -290,80 +300,6 @@ fn all_aur_updates(results: &CheckResults) -> Vec<AppUpdate> {
 /// Whether both standard streams are attached to an interactive terminal.
 fn interactive_terminal() -> bool {
     std::io::stdin().is_terminal() && std::io::stdout().is_terminal()
-}
-
-/// Runs the selected update batch and collects machine-readable results.
-fn execute_batch(
-    profile: &Profile,
-    selected: &[AppUpdate],
-    options: &UpgradeOptions<'_>,
-    context: &OperationContext,
-) -> (chipacabra_app::InstallSummary, Vec<serde_json::Value>) {
-    let json = options.json;
-    let mut result_rows: Vec<serde_json::Value> = Vec::new();
-    let mut sink = |event: AppEvent| match event {
-        AppEvent::InstallProgress(progress) => {
-            if !json {
-                println!("upgrading {} ({})", progress.name, progress.package);
-            }
-        }
-        AppEvent::InstallResult(result) => {
-            if json {
-                result_rows.push(serde_json::json!({
-                    "name": result.name,
-                    "package": result.package,
-                    "ok": result.ok,
-                    "error": result.error,
-                    "blockers": result.blockers,
-                    "elapsedMs": result.elapsed_ms,
-                }));
-            } else if result.ok {
-                println!("done: {}", result.package);
-            } else {
-                eprintln!(
-                    "failed: {} ({}): {}",
-                    result.name,
-                    result.package,
-                    result.error.as_deref().unwrap_or("unknown error")
-                );
-                if !result.blockers.is_empty() {
-                    eprintln!("{}", chipacabra_core::blockers::message(&result.blockers));
-                }
-            }
-        }
-        _ => {}
-    };
-    let close_blockers = options.close_blockers || options.yes;
-    let mut confirm_blockers = |blockers: &[chipacabra_core::blockers::Blocker]| {
-        let message = format!(
-            "blocked by: {}",
-            chipacabra_core::blockers::describe(blockers)
-        );
-        if json {
-            eprintln!("{message}");
-        } else {
-            println!("{message}");
-        }
-        let should_close = close_blockers || crate::commands::confirm_close_blockers();
-        if !should_close {
-            eprintln!("hint: close the blocking process and retry, or pass --close-blockers");
-        }
-        should_close
-    };
-    let policy = chipacabra_app::install::InstallBatchPolicy {
-        stop_on_error: options.stop_on_error,
-        preflight_blockers: true,
-    };
-    let summary = chipacabra_app::install::install_batch_with_blockers_and_policy(
-        profile,
-        selected,
-        context,
-        &mut sink,
-        &mut confirm_blockers,
-        policy,
-    );
-    drop(sink);
-    (summary, result_rows)
 }
 
 /// Asks for one administrator authorisation before a privileged Linux batch.
