@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability (private)
+    url: https://github.com/Xopoiii/Chipacabra/security/advisories/new
+    about: Do not open a public issue for security vulnerabilities. Report them privately through GitHub Security Advisories.
+  - name: Contributing, packaging and release guide
+    url: https://github.com/Xopoiii/Chipacabra/blob/main/CONTRIBUTING.md
+    about: Development setup, gates, localization, package manager manifests and the release checklist.
+  - name: Documentation
+    url: https://xopoiii.github.io/Chipacabra/
+    about: CLI, TUI, GUI, profile, providers, WSL2, security and FAQ guides.

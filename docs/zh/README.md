@@ -13,6 +13,8 @@
 - [`deployment.md`](deployment.md) — 无人值守 `cpc auto` 运行、纯文本允许/阻止列表、执行上下文、静默模式、退出码以及 Task Scheduler/Intune 模板。
 - [`integrations.md`](integrations.md) — 稳定 JSON 信封、`chipacabra://` deep link、`cpc open`、Raycast/Alfred/Shortcuts 配方以及托盘/菜单栏一致性。
 - [`localization.md`](localization.md) — 兼容 Weblate/Crowdin 的扁平目录、添加界面语言、回退/RTL 规则以及键一致性 CI 检查。
+- [`release-checklist.md`](release-checklist.md) — 发布试运行、版本与标签步骤、打包验证、
+  发布核验以及路线图说明门槛。
 - [`faq.md`](faq.md) — 关于平台、发布、crates.io、配置文件和验证的简短回答。
 
 英文页面是权威版本：与英文不一致的翻译就是错误。

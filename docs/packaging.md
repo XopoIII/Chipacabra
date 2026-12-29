@@ -65,7 +65,9 @@ WinGet validation locally when submitting.
 `.github/workflows/release.yml` runs the generator after the release assets and update
 manifests are assembled. The resulting `chipacabra-packaging.tar.gz` is added to
 `SHA256SUMS`, covered by the build provenance attestation and uploaded with the release
-assets. Re-running a release workflow regenerates and replaces it.
+assets. Re-running a release workflow regenerates and replaces it. Run
+`sh scripts/release-checklist.sh --dry-run` before tagging; see
+[Release checklist](release-checklist.md).
 
 ## Submitting to channels
 

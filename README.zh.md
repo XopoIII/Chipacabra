@@ -161,7 +161,7 @@ cd crates/chipacabra-gui/ui && npm install && cd ..
 | [构建与开发](docs/zh/development.md) | 目录结构、构建、测试与 lint 检查 |
 | [FAQ](docs/zh/faq.md) | 支持平台、发布方式、crates.io 与常见问题 |
 
-另见：[文档目录](docs/zh/README.md) · [更新日志](CHANGELOG.zh.md) · [发布说明](RELEASE_NOTES.zh.md)
+另见：[文档目录](docs/zh/README.md) · [参与贡献](CONTRIBUTING.md) · [更新日志](CHANGELOG.zh.md) · [发布说明](RELEASE_NOTES.zh.md)
 
 ## 许可证
 

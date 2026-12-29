@@ -214,7 +214,7 @@ Full guides in English, Russian and Simplified Chinese are published at
 | [Development](docs/development.md) | Workspace layout, building, tests, lint gates |
 | [FAQ](docs/faq.md) | Platforms, releases, crates.io, common questions |
 
-Also: [Documentation index](docs/README.md) · [Changelog](CHANGELOG.md) · [Release notes](RELEASE_NOTES.md)
+Also: [Documentation index](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Release notes](RELEASE_NOTES.md)
 
 ## License
 

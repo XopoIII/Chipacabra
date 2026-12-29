@@ -25,6 +25,8 @@ English · [Russian](ru/README.md) · [Chinese](zh/README.md)
   `cpc open`, Raycast/Alfred/Shortcuts recipes and tray/menu-bar parity.
 - [`localization.md`](localization.md) - flat Weblate/Crowdin-compatible catalogs, adding a
   UI language, fallback/RTL rules and the key-parity CI checks.
+- [`release-checklist.md`](release-checklist.md) - release dry run, version/tag steps,
+  packaging validation, release verification and the roadmap note gate.
 - [`faq.md`](faq.md) - short answers about platforms, releases, crates.io, profiles and
   verification.
 

@@ -1,0 +1,99 @@
+name: Bug report
+description: Report a reproducible problem in the CLI, TUI, desktop GUI or a provider.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please fill in the fields below so the report can be
+        reproduced without guessing.
+
+        **Security vulnerabilities must not be reported in public issues.** Use the
+        private GitHub Security Advisory link on the issue chooser or read
+        [SECURITY.md](https://github.com/Xopoiii/Chipacabra/blob/main/SECURITY.md).
+
+        Remove tokens, credentials, private profile rules and machine-specific paths
+        from logs before pasting them. `cpc doctor --json` and `cpc --version` usually
+        provide the most useful diagnostics.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A short description of the problem and its impact.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact commands, clicks or profile rules that trigger the problem.
+      placeholder: |
+        1. Run `cpc ...`
+        2. Select ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should have happened instead?
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Chipacabra version
+      description: Output of `cpc --version` and, for the desktop app, the version in Settings.
+      placeholder: "cpc 0.25.1 / GUI 0.25.1"
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and version
+      placeholder: "Windows 11 24H2, macOS 15.2, Ubuntu 24.04, WSL2 distro..."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - CLI
+        - TUI
+        - Desktop GUI
+        - Providers and scanners
+        - Cleanup and uninstall
+        - Profile, sync or scheduler
+        - Localization
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output or logs
+      description: Paste `cpc doctor --json`, error messages or operation log excerpts with secrets removed.
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before submitting
+      options:
+        - label: I removed tokens, credentials and private profile data from the report.
+          required: true
+        - label: This is not a security vulnerability; I will report vulnerabilities through the private advisory link.
+          required: true

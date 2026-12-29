@@ -65,7 +65,8 @@ winget validate --manifest target/packaging/winget/manifests/x/Xopoiii/Chipacabr
 `.github/workflows/release.yml` запускает генератор после сборки ассетов и манифестов
 обновлений. Полученный `chipacabra-packaging.tar.gz` добавляется в `SHA256SUMS`,
 покрывается аттестацией происхождения сборки и загружается вместе с ассетами релиза.
-Повторный запуск workflow релиза пересоздаёт и заменяет его.
+Повторный запуск workflow релиза пересоздаёт и заменяет его. Перед тегом запустите
+`sh scripts/release-checklist.sh --dry-run`; см. [Чек-лист релиза](release-checklist.md).
 
 ## Отправка в каналы
 

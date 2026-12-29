@@ -35,8 +35,9 @@ README: `RELEASE_NOTES.md` / `RELEASE_NOTES.ru.md` / `RELEASE_NOTES.zh.md` и
    `crates/chipacabra-gui/ui/package-lock.json` и
    `crates/chipacabra-gui/ui/src/components/Sidebar.tsx`, затем
    обновите `CHANGELOG*.md` и `RELEASE_NOTES*.md` на всех трёх языках.
-2. Сделайте коммит, создайте аннотированный тег `vX.Y.Z` на релизном коммите и
-   отправьте тег.
+2. Сделайте коммит релизных изменений, запустите `sh scripts/release-checklist.sh --dry-run`
+   и исправьте ошибки, затем создайте аннотированный тег `vX.Y.Z` на релизном коммите и
+   отправьте тег. См. [Чек-лист релиза](release-checklist.md).
 3. `.github/workflows/release.yml` проверяет, что тег совпадает со всеми версиями
    проекта, собирает `cpc` для Windows x64, macOS arm64/x86_64 и Linux x64, а также настольное
    приложение Tauri (архивы `Chipacabra.app` и DMG на macOS, пользовательский установщик
@@ -72,6 +73,10 @@ CI запускает `cargo build --locked`, `cargo clippy --all-targets --lock
 - `cargo deny check` — политика зависимостей (core и GUI).
 - `cargo machete` — неиспользуемые зависимости.
 - `python3 scripts/test_package_manifests.py` — тесты сгенерированных манифестов пакетных менеджеров.
+- `python3 scripts/check-community.py` — проверка шаблонов issues, ссылки на security и
+  руководства для участников.
+- `sh scripts/release-checklist.sh --dry-run` — проверки версий, упаковки, сообщества и
+  статики перед релизным тегом.
 - `node scripts/check-locales.mjs` — каталоги GUI/TUI/site соответствуют манифесту локалей
   по ключам, плейсхолдерам и непустым значениям.
 - `node scripts/check-rtl.mjs` — стили GUI и сайта используют логические свойства, а GUI

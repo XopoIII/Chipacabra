@@ -60,7 +60,8 @@ winget validate --manifest target/packaging/winget/manifests/x/Xopoiii/Chipacabr
 
 `.github/workflows/release.yml` 会在组装好发布资源和更新清单后运行生成器。生成的
 `chipacabra-packaging.tar.gz` 会加入 `SHA256SUMS`、纳入构建来源证明，并随发布资源一起
-上传。重新运行发布工作流会重新生成并替换它。
+上传。重新运行发布工作流会重新生成并替换它。打标签前请运行
+`sh scripts/release-checklist.sh --dry-run`；见[发布检查清单](release-checklist.md)。
 
 ## 提交通道
 

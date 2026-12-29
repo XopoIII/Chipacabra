@@ -25,7 +25,8 @@
    `crates/chipacabra-gui/ui/package-lock.json` 和
    `crates/chipacabra-gui/ui/src/components/Sidebar.tsx` 中的版本，
    然后用三种语言更新 `CHANGELOG*.md` 与 `RELEASE_NOTES*.md`。
-2. 提交，在发布提交上创建带注释的 `vX.Y.Z` 标签并推送标签。
+2. 提交发布改动，运行 `sh scripts/release-checklist.sh --dry-run` 并修复失败，然后在发布
+   提交上创建带注释的 `vX.Y.Z` 标签并推送标签。见[发布检查清单](release-checklist.md)。
 3. `.github/workflows/release.yml` 会检查标签是否与所有项目版本一致，构建适用于
    Windows x64、macOS arm64/x86_64 和 Linux x64 的 `cpc`，以及 Tauri 桌面应用（macOS
    上的 `Chipacabra.app` 归档与 DMG、Windows 上的当前用户 NSIS 安装程序、Linux 上的归档、`.deb` 和附带 `.zsync` 的 `.AppImage`），
@@ -57,6 +58,8 @@ CI 在 Linux x86_64、macOS aarch64 和 Windows x86_64 上运行 `cargo build --
 - `cargo deny check` —— 依赖策略（core 和 GUI）。
 - `cargo machete` —— 未使用的依赖。
 - `python3 scripts/test_package_manifests.py` —— 生成的包管理器清单测试。
+- `python3 scripts/check-community.py` —— 检查 issue 模板、安全报告指针与贡献指南。
+- `sh scripts/release-checklist.sh --dry-run` —— 发布标签前使用的版本、打包、社区和静态检查。
 - `node scripts/check-locales.mjs` —— GUI/TUI/site 目录在键、占位符和非空值上与语言清单一致。
 - `node scripts/check-rtl.mjs` —— GUI 和站点样式使用逻辑属性，GUI 应用清单中的方向。
 

@@ -34,7 +34,9 @@ Releases are cut from `main`:
    `crates/chipacabra-gui/ui/package-lock.json` and
    `crates/chipacabra-gui/ui/src/components/Sidebar.tsx`,
    then update `CHANGELOG*.md` and `RELEASE_NOTES*.md` in all three languages.
-2. Commit, create an annotated `vX.Y.Z` tag on the release commit and push the tag.
+2. Commit the release changes, run `sh scripts/release-checklist.sh --dry-run` and fix
+   any failure, then create an annotated `vX.Y.Z` tag on the release commit and push the
+   tag. See [Release checklist](release-checklist.md).
 3. `.github/workflows/release.yml` checks that the tag matches every project version,
    builds `cpc` for Windows x64, macOS arm64/x86_64 and Linux x64 plus the Tauri
    desktop app (`Chipacabra.app` tarballs and DMGs on macOS, a per-user NSIS
@@ -70,6 +72,10 @@ Other checks from `.github/workflows/ci.yml`:
 - `cargo deny check` — dependency policy (core and GUI).
 - `cargo machete` — unused dependencies.
 - `python3 scripts/test_package_manifests.py` — generated package manager manifest tests.
+- `python3 scripts/check-community.py` - issue templates, security pointer and contributing
+  guide checks.
+- `sh scripts/release-checklist.sh --dry-run` - version, packaging, community and static
+  checks used before a release tag.
 - `node scripts/check-locales.mjs` — GUI/TUI/site catalogs match the locale manifest with
   key, placeholder and non-empty-value parity.
 - `node scripts/check-rtl.mjs` — GUI and site styles use logical properties and the GUI

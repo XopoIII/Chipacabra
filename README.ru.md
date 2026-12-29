@@ -208,7 +208,7 @@ cd crates/chipacabra-gui/ui && npm install && cd ..
 | [Сборка и разработка](docs/ru/development.md) | Структура проекта, сборка, тесты, гейты линтеров |
 | [FAQ](docs/ru/faq.md) | Платформы, релизы, crates.io, частые вопросы |
 
-Также: [Оглавление документации](docs/ru/README.md) · [История изменений](CHANGELOG.ru.md) · [Заметки к релизу](RELEASE_NOTES.ru.md)
+Также: [Оглавление документации](docs/ru/README.md) · [Участие в разработке](CONTRIBUTING.md) · [История изменений](CHANGELOG.ru.md) · [Заметки к релизу](RELEASE_NOTES.ru.md)
 
 ## Лицензия
 
