@@ -1,8 +1,8 @@
 //! Dead per-user Windows file-association handlers as cleanup leftovers.
 
-use super::LeftoverOutcome;
+use super::{Leftover, LeftoverOutcome};
 #[cfg(windows)]
-use super::{Leftover, LeftoverKind, LeftoverRisk};
+use super::{LeftoverKind, LeftoverRisk};
 
 /// Scans dead per-user `ProgID`s; empty outside Windows.
 pub(crate) fn scan() -> Vec<Leftover> {
