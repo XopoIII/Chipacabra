@@ -161,6 +161,7 @@ fn append_rule_updates(
             release_notes: notes,
             release_url: Some(format!("https://apps.microsoft.com/detail/{}", rule.id)),
             scope: Scope::Host,
+            devel: false,
         });
     }
 }

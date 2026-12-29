@@ -10,6 +10,7 @@
     reason = "Tauri's command and context macros expand to HashMap"
 )]
 
+mod aur_terminal;
 mod cancel_cmd;
 mod checks;
 mod commands;
@@ -196,6 +197,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
+        .manage(aur_terminal::AurTerminalState::default())
         .manage(github::GithubLoginState::default())
         .setup(|app| {
             let _ = chipacabra_core::journal::recover_interrupted();
@@ -261,6 +263,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             maintenance_cmd::run_maintenance,
             maintenance_cmd::cancel_cleanup,
             install::install_updates,
+            aur_terminal::aur_helpers,
+            aur_terminal::aur_set_helper,
+            aur_terminal::aur_session_start,
+            aur_terminal::aur_terminal_write,
+            aur_terminal::aur_terminal_resize,
+            aur_terminal::aur_terminal_close,
             cancel_cmd::cancel_install,
             elevated_resume::resume_active_install,
             removal::plan_uninstall,

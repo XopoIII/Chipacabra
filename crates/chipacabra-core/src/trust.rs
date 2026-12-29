@@ -341,6 +341,7 @@ mod tests {
             release_notes: None,
             release_url: None,
             scope: Scope::Host,
+            devel: false,
         }
     }
 

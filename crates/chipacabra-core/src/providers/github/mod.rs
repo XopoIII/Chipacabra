@@ -431,6 +431,7 @@ impl Github {
                     .map(str::to_owned),
                 release_url: release.html_url.clone(),
                 scope,
+                devel: false,
             });
         }
         found

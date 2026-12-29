@@ -163,6 +163,7 @@ mod tests {
             release_notes: None,
             release_url: None,
             scope,
+            devel: false,
         }
     }
 

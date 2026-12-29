@@ -169,6 +169,7 @@ impl Provider for AppStore {
                 release_notes: store.release_notes.clone(),
                 release_url: store.track_view_url.clone(),
                 scope: Scope::Host,
+                devel: false,
             });
         }
         found

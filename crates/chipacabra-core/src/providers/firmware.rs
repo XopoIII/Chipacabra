@@ -239,6 +239,7 @@ fn build_update(device: FwupdDevice) -> Option<AppUpdate> {
         release_notes: (!notes.is_empty()).then(|| notes.to_owned()),
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     })
 }
 

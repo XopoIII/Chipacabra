@@ -196,6 +196,7 @@ fn build_update(installed: &InstalledRuntime, item: RuntimeUpdate) -> AppUpdate 
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     }
 }
 

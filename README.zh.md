@@ -58,7 +58,7 @@
 
 ## 核心特性
 
-- **真实清点与多来源检查** — 扫描 Windows、macOS 和 Linux 上实际安装的应用，检查 `winget`、`roblox`、Scoop、Chocolatey、Microsoft Store、Windows Update 驱动、Homebrew、MacPorts、Mac App Store、Sparkle、GitHub Releases、WSL2 发行版、Linux 发行版软件包（`apt`、`dnf`、`pacman`、`zypper`、`apk`）、Flatpak、Snap 及全局语言生态（`npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem`、`go`）。参见 [扫描、更新来源与验证](docs/zh/providers.md) 与 [WSL2 更新](docs/zh/wsl.md)。
+- **真实清点与多来源检查** — 扫描 Windows、macOS 和 Linux 上实际安装的应用，检查 `winget`、`roblox`、Scoop、Chocolatey、Microsoft Store、Windows Update 驱动、Homebrew、MacPorts、Mac App Store、Sparkle、GitHub Releases、WSL2 发行版、Linux 发行版软件包（`apt`、`dnf`、`pacman`、`zypper`、`apk`）、通过 `paru`/`yay`/`pikaur` 在交互式终端中更新 Arch AUR、Flatpak、Snap 及全局语言生态（`npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem`、`go`）。参见 [扫描、更新来源与验证](docs/zh/providers.md) 与 [WSL2 更新](docs/zh/wsl.md)。
 - **CLI 工具与 AI 助手** — 发现 `PATH` 和用户 bin 目录中的独立可执行文件（Codex CLI、Claude Code、Gemini CLI、Antigravity CLI 及任何其他 CLI），并通过其包管理器或经过验证的 GitHub Releases 资源（强制 SHA-256 与原子替换二进制）更新。
 - **安装前严格验证与透明执行** — 对于包管理器（`winget`、`brew`、`apt` 等），Chipacabra 直接调用原生 CLI，并在运行前展示确切命令（`cpc upgrade --dry-run`、`cpc show` 与检查器）。对于直连下载（GitHub Releases、Sparkle、Roblox、独立 CLI），强制验证 SHA-256、Authenticode / codesign + Gatekeeper / Sparkle EdDSA 及**发布者连续性**（`trust.json`），支持可选冷静期（`auto_cooldown_days`）；无法验证的文件一律拒绝运行。参见 [安全与信任](docs/zh/security.md)。
 - **安全卸载与残留清理** — 卸载前预览残留项，清理文件移入隔离区支持撤销（`cpc undo`），并检测孤立卸载条目、损坏快捷方式、自启动项和 WSL 残留（`cpc leftovers`）。

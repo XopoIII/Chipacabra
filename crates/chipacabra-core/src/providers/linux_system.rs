@@ -1,8 +1,8 @@
 //! Updates for packages installed by the Linux distribution's package manager.
 
 use crate::model::{
-    AppMeta, AppUpdate, EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions, Scope,
-    VersionSource,
+    AppMeta, AppUpdate, EntryId, InstallInfo, InstallSource, InstalledApp, PackageSourceKind,
+    ReportedVersions, Scope, VersionSource,
 };
 use crate::providers::{Provider, ProviderCheck, ProviderError};
 use crate::system::{self, InstalledSystemPackage, PackageManager, PackageUpdate, Target};
@@ -83,14 +83,42 @@ pub(crate) fn installed_packages() -> Vec<AppUpdate> {
     let Ok(detected) = managers() else {
         return packages;
     };
+    let foreign = if detected.contains(&PackageManager::Pacman) && cfg!(target_os = "linux") {
+        classify_pacman_foreign()
+    } else {
+        std::collections::BTreeMap::new()
+    };
     for manager in detected {
         let Ok(items) = manager.installed(&Target::Host) else {
             continue;
         };
-        packages.extend(items.into_iter().map(|item| system_package(manager, item)));
+        packages.extend(items.into_iter().map(|item| {
+            let package_source = if manager == PackageManager::Pacman {
+                foreign
+                    .get(&item.package)
+                    .copied()
+                    .unwrap_or(PackageSourceKind::Repository)
+            } else {
+                PackageSourceKind::Repository
+            };
+            system_package(manager, item, package_source)
+        }));
     }
     sort_updates(&mut packages);
     packages
+}
+
+/// Classifies foreign pacman packages as AUR, local or unknown.
+#[cfg(target_os = "linux")]
+fn classify_pacman_foreign() -> std::collections::BTreeMap<String, PackageSourceKind> {
+    let names = crate::aur::foreign_packages();
+    crate::aur::classify_foreign(&names)
+}
+
+/// Classifies foreign pacman packages as AUR, local or unknown.
+#[cfg(not(target_os = "linux"))]
+fn classify_pacman_foreign() -> std::collections::BTreeMap<String, PackageSourceKind> {
+    std::collections::BTreeMap::new()
 }
 
 /// Sorts updates deterministically by manager, package and entry id.
@@ -112,6 +140,7 @@ fn build_update(manager: PackageManager, item: PackageUpdate) -> AppUpdate {
         &name,
         item.installed.as_deref(),
         item.installed.as_deref(),
+        PackageSourceKind::Repository,
     );
     AppUpdate {
         app,
@@ -124,11 +153,16 @@ fn build_update(manager: PackageManager, item: PackageUpdate) -> AppUpdate {
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     }
 }
 
 /// Builds one inventory entry for an installed system package.
-fn system_package(manager: PackageManager, item: InstalledSystemPackage) -> AppUpdate {
+fn system_package(
+    manager: PackageManager,
+    item: InstalledSystemPackage,
+    package_source: PackageSourceKind,
+) -> AppUpdate {
     let name = system::display_name(manager, &item.package);
     let app = app_row(
         manager,
@@ -136,6 +170,7 @@ fn system_package(manager: PackageManager, item: InstalledSystemPackage) -> AppU
         &name,
         Some(&item.version),
         Some(&item.version),
+        package_source,
     );
     AppUpdate {
         app,
@@ -148,6 +183,7 @@ fn system_package(manager: PackageManager, item: InstalledSystemPackage) -> AppU
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     }
 }
 
@@ -158,6 +194,7 @@ fn app_row(
     name: &str,
     version: Option<&str>,
     installer: Option<&str>,
+    package_source: PackageSourceKind,
 ) -> InstalledApp {
     InstalledApp {
         entry_id: EntryId::new(format!("linux:{}:{package}", manager.as_str())),
@@ -174,6 +211,7 @@ fn app_row(
         meta: AppMeta {
             linux_package: Some(package.to_owned()),
             version_source: version.map(|_| VersionSource::SystemManager),
+            package_source: Some(package_source),
             ..AppMeta::default()
         },
     }
@@ -242,6 +280,7 @@ mod tests {
                 package: "bash".to_owned(),
                 version: "5.2.037-1".to_owned(),
             },
+            crate::model::PackageSourceKind::Repository,
         );
         assert_eq!(item.available, "5.2.037-1");
         assert_eq!(item.scope, Scope::Host);

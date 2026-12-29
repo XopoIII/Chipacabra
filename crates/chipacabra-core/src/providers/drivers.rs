@@ -266,6 +266,7 @@ fn build_update(row: DriverRow) -> Option<AppUpdate> {
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     })
 }
 

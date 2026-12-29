@@ -12,6 +12,7 @@ use super::model::{HitMap, Phase, Section};
 
 mod activity;
 mod apps;
+mod aur_picker;
 mod brand_ui;
 mod cleanup;
 mod icons;
@@ -96,6 +97,9 @@ pub(super) fn draw(frame: &mut Frame, app: &App, table_state: &mut TableState, h
     }
     if let Some(modal) = app.uninstall_modal() {
         modals::draw_uninstall(frame, area, app, modal, hits);
+    }
+    if let Some(picker) = app.aur_picker() {
+        aur_picker::draw_aur_picker(frame, area, app, picker, hits);
     }
     if let Some(confirm) = app.confirm_state() {
         overlays::draw_confirm(frame, area, app, confirm, hits);

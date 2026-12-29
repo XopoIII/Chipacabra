@@ -222,6 +222,7 @@ fn passes_the_source_when_upgrading() {
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     };
     let args = upgrade_args(&update);
     assert!(args.windows(2).any(|pair| pair == ["--source", "msstore"]));

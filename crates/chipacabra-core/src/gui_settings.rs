@@ -36,6 +36,9 @@ pub struct GuiSettings {
     /// `cpc` CLI version the user has already been notified about.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notified_cli_update_version: Option<String>,
+    /// Preferred AUR helper (`paru`, `yay` or `pikaur`) on Arch Linux.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aur_helper: Option<String>,
 }
 
 /// Summary of one completed Gist synchronization stored locally.

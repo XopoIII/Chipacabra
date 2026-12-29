@@ -78,6 +78,7 @@ pub fn upgrade_plan(profile: &Profile, update: &AppUpdate) -> UpgradePlan {
         "github" => plan_github(profile, update),
         "cli" => plan_cli_direct(update),
         "linux" => plan_linux_system(update),
+        "aur" => super::plan_aur::plan_aur(update),
         "flatpak" | "flatpak-runtime" => delegated(
             format!(
                 "flatpak update --noninteractive -y {}",
@@ -392,7 +393,7 @@ fn quote_arg(value: &str) -> String {
     }
 }
 
-fn mechanism_delegated(tool: &str) -> TextMessage {
+pub(super) fn mechanism_delegated(tool: &str) -> TextMessage {
     TextMessage::new("plan.mechanism.delegated", format!("Delegated to {tool}"))
         .with_param("tool", tool)
 }

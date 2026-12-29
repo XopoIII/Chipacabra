@@ -101,6 +101,7 @@ fn update(name: &str, provider: &str, package: &str, available: &str) -> AppUpda
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     }
 }
 

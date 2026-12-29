@@ -94,6 +94,12 @@ pub(super) fn provider_label(update: &AppUpdate) -> String {
 
 /// Formats a localized provider display label including WSL distribution if present.
 pub(super) fn provider_label_localized(locale: Locale, update: &AppUpdate) -> String {
+    if update.provider == "aur" {
+        return match update.source.as_deref() {
+            Some(helper) => format!("AUR/{helper}"),
+            None => "AUR".to_owned(),
+        };
+    }
     if let Some(distro) = update.scope.wsl_distro() {
         let manager = update.source.as_deref().unwrap_or(&update.provider);
         format!("wsl:{distro}/{manager}")
@@ -270,6 +276,7 @@ mod tests {
             release_notes: None,
             release_url: None,
             scope: Scope::Host,
+            devel: false,
         }
     }
 

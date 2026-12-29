@@ -86,6 +86,7 @@ fn system_package(
         scope: Scope::Wsl {
             distro: distro.to_owned(),
         },
+        devel: false,
     }
 }
 
@@ -111,6 +112,7 @@ fn ecosystem_package(distro: &str, app: InstalledApp) -> Option<AppUpdate> {
         scope: Scope::Wsl {
             distro: distro.to_owned(),
         },
+        devel: false,
     })
 }
 

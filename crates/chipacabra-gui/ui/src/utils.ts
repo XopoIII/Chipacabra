@@ -60,6 +60,7 @@ const SYSTEM_PROVIDERS = new Set([
   "windows-update",
   "macos-update",
   "linux",
+  "aur",
   "firmware",
   "flatpak-runtime",
   "drivers",
@@ -72,6 +73,7 @@ const SYSTEM_PROVIDERS = new Set([
 /** Providers whose updates belong to the operating system. */
 const SYSTEM_ORIGIN_PROVIDERS = new Set([
   "linux",
+  "aur",
   "drivers",
   "windows-update",
   "macos-update",
@@ -84,6 +86,7 @@ const LOCALIZED_PROVIDERS = new Set([
   "windows-update",
   "macos-update",
   "linux",
+  "aur",
   "firmware",
   "flatpak-runtime",
   "drivers",
@@ -229,6 +232,9 @@ export function providerLabel(update: UpdateView): string {
     return `WSL ${update.wslDistro}${manager}${target}`;
   }
   const label = providerDisplayName(update.provider);
+  if (update.provider === "aur" && update.source) {
+    return `${label} · ${update.source}`;
+  }
   return update.target ? `${label} · ${update.target}` : label;
 }
 

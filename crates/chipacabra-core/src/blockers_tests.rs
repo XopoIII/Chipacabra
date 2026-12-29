@@ -91,6 +91,7 @@ fn scopes_cli_and_shared_bin_updates_to_single_executable() {
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     };
     assert_eq!(
         blocker_target(&update),

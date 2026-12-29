@@ -7,6 +7,8 @@ use crate::config::Profile;
 use crate::model::{AppUpdate, InstalledApp};
 #[cfg(target_os = "macos")]
 use crate::providers::appstore::AppStore;
+#[cfg(target_os = "linux")]
+use crate::providers::aur::Aur;
 #[cfg(target_os = "macos")]
 use crate::providers::brew::Brew;
 #[cfg(windows)]
@@ -243,7 +245,7 @@ fn run_provider_stages<F>(
     #[cfg(target_os = "macos")]
     let provider_count = 5 + ecosystem_count + usize::from(github) + usize::from(direct_cli);
     #[cfg(target_os = "linux")]
-    let provider_count = 5 + ecosystem_count + usize::from(github) + usize::from(direct_cli);
+    let provider_count = 6 + ecosystem_count + usize::from(github) + usize::from(direct_cli);
     #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     let provider_count = usize::from(github) + usize::from(direct_cli);
     let mut runner = StageRunner {
@@ -277,6 +279,7 @@ fn run_provider_stages<F>(
     #[cfg(target_os = "linux")]
     {
         runner.check("Checking Linux system packages", &LinuxSystem, apps, report);
+        runner.check("Checking AUR packages", &Aur, apps, report);
         runner.check("Checking Flatpak applications", &Flatpak, apps, report);
         runner.check("Checking Snap packages", &Snap, apps, report);
         runner.check("Checking firmware updates", &Firmware, apps, report);

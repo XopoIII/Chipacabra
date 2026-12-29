@@ -94,6 +94,7 @@ pub(crate) fn up_to_date_as_update(item: &ops::UpToDateApp) -> AppUpdate {
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     }
 }
 
@@ -147,6 +148,8 @@ pub(crate) struct UpdateView {
     pub(crate) version_evidence: VersionEvidence,
     /// Whether the update targets an application or the operating system.
     pub(crate) origin: UpdateOrigin,
+    /// Whether an AUR helper reported a new revision for a VCS package.
+    pub(crate) devel: bool,
     /// Exact execution and verification plan for installing this update.
     pub(crate) plan: ops::UpgradePlan,
 }
@@ -189,6 +192,7 @@ impl UpdateView {
             executable_version: update.app.reported_versions.executable.clone(),
             version_evidence: update.version_evidence(),
             origin: update.origin(),
+            devel: update.devel,
             plan: ops::upgrade_plan(profile, update),
         }
     }
@@ -460,6 +464,7 @@ mod tests {
             release_notes: None,
             release_url: None,
             scope: Scope::Host,
+            devel: false,
         };
         let json = serde_json::to_value(UpdateView::from(&update)).expect("view serializes");
         assert_eq!(json["origin"], "system");

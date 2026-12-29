@@ -2,6 +2,7 @@
 
 #[cfg(target_os = "macos")]
 pub mod appstore;
+pub mod aur;
 pub mod brew;
 pub mod chocolatey;
 pub mod cli_direct;
@@ -112,6 +113,7 @@ pub(crate) fn update_for_package(
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     }
 }
 

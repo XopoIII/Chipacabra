@@ -308,6 +308,14 @@ impl App {
             return;
         }
         match action {
+            PendingAction::Aur {
+                updates,
+                regular,
+                all,
+                helper,
+            } => {
+                self.execute_aur_confirmed(updates, regular, all, helper);
+            }
             PendingAction::Clean { items } => {
                 if let Err(error) = crate::tui::authorize_leftovers(&items) {
                     self.set_status(&error);

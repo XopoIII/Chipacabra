@@ -70,6 +70,7 @@
   macOS и Linux и проверяет `winget`, `roblox`, Scoop, Chocolatey, Microsoft Store,
   драйверы Windows Update, Homebrew, MacPorts, Mac App Store, Sparkle, GitHub Releases,
   дистрибутивы WSL2, пакеты Linux-дистрибутивов (`apt`, `dnf`, `pacman`, `zypper`, `apk`),
+  AUR-обновления в Arch через `paru`/`yay`/`pikaur` в интерактивном терминале,
   Flatpak, Snap и глобальные языковые экосистемы (`npm`, `nvm`, `cargo`, `pip`,
   `pipx`, `gem`, `go`). См. [Сканирование, провайдеры и проверка](docs/ru/providers.md) и
   [Обновления WSL2](docs/ru/wsl.md).

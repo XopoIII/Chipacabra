@@ -15,12 +15,13 @@ use chipacabra_core::state::HistoryEntry;
 
 use super::i18n::{Language, Locale};
 use super::model::{
-    AppsSubTab, CleanupSubTab, ConfirmState, DetailOverlay, DoctorModal, FilterState, GroupMode,
-    HitMap, InspectorPane, Phase, QuarantineModal, Section, UiPrefs, WorkerEvent,
+    AppsSubTab, AurUiState, CleanupSubTab, ConfirmState, DetailOverlay, DoctorModal, FilterState,
+    GroupMode, HitMap, InspectorPane, Phase, QuarantineModal, Section, UiPrefs, WorkerEvent,
 };
 use super::theme::{Theme, ThemeMode};
 
 mod actions;
+mod aur_session;
 mod confirm;
 mod details;
 pub(super) mod doctor;
@@ -79,6 +80,7 @@ pub(super) struct App {
     action_selected: BTreeSet<String>,
     detail: Option<DetailOverlay>,
     confirm: Option<ConfirmState>,
+    aur: AurUiState,
     learn: Option<LearnState>,
     uninstall_modal: Option<UninstallModal>,
     quarantine_modal: Option<QuarantineModal>,
@@ -149,6 +151,7 @@ impl App {
             action_selected: BTreeSet::new(),
             detail: None,
             confirm: None,
+            aur: AurUiState::default(),
             learn: None,
             uninstall_modal: None,
             quarantine_modal: None,

@@ -17,6 +17,9 @@ import type {
   ActiveOperation,
   Activity,
   AppsSubTab,
+  AurHelpersView,
+  AurSessionStart,
+  AurSessionSummary,
   BlockedUpdate,
   CheckProgress,
   CheckView,
@@ -115,6 +118,7 @@ import {
 } from "./utils";
 import { ActivityView } from "./components/ActivityView";
 import { AppsDock, AppsView } from "./components/AppsView";
+import { AurConfirmDialog, AurTerminal, type AurConfirmState } from "./components/AurDialogs";
 import { CleanupView } from "./components/CleanupView";
 import {
   BatchUninstallDialog,
@@ -220,6 +224,10 @@ function App() {
   const [skippingKey, setSkippingKey] = createSignal<string | null>(null);
   const [restoringKey, setRestoringKey] = createSignal<string | null>(null);
   const [confirmLeftover, setConfirmLeftover] = createSignal<string | null>(null);
+  const [aurConfirm, setAurConfirm] = createSignal<
+    (AurConfirmState & { keys: string[]; regularKeys: string[] }) | null
+  >(null);
+  const [aurSession, setAurSession] = createSignal<AurSessionStart | null>(null);
   const [cleaningLeftover, setCleaningLeftover] = createSignal<string | null>(null);
   const [cleanupProgress, setCleanupProgress] = createSignal<CleanupProgress | null>(null);
   const [stoppingCleanup, setStoppingCleanup] = createSignal(false);
@@ -1820,7 +1828,182 @@ function App() {
     await installKeys(keys);
   }
 
+  async function openAurConfirm(
+    keys: string[],
+    regularKeys: string[],
+    all: boolean,
+    count: number,
+  ) {
+    try {
+      const helpers = await invoke<AurHelpersView>("aur_helpers");
+      if (helpers.installed.length === 0) {
+        setInstallError(t("aur.noHelper"));
+        return;
+      }
+      const saved =
+        helpers.saved && helpers.installed.includes(helpers.saved) ? helpers.saved : null;
+      const selected =
+        helpers.selected && helpers.installed.includes(helpers.selected)
+          ? helpers.selected
+          : null;
+      setAurConfirm({
+        keys,
+        regularKeys,
+        all,
+        count,
+        helpers: helpers.installed,
+        helper: saved ?? selected ?? helpers.installed[0] ?? null,
+      });
+    } catch (error) {
+      setInstallError(String(error));
+    }
+  }
+
+  function selectAurHelper(helper: string) {
+    setAurConfirm((previous) => (previous ? { ...previous, helper } : previous));
+  }
+
+  function closeAurConfirm() {
+    setAurConfirm(null);
+  }
+
+  async function confirmAurUpdate() {
+    const pending = aurConfirm();
+    if (!pending || !pending.helper) return;
+    setAurConfirm(null);
+    if (pending.helpers.length > 1) {
+      try {
+        await invoke("aur_set_helper", { helper: pending.helper });
+      } catch (error) {
+        setInstallError(String(error));
+        return;
+      }
+    }
+    await runAurUpdate(pending.keys, pending.regularKeys, pending.all, pending.helper);
+  }
+
+  async function startAurAll() {
+    if (installInFlight || activeOperations().length > 0 || phase() !== "ready") return;
+    const count = updates().filter((update) => update.provider === "aur").length;
+    if (count === 0) return;
+    await openAurConfirm([], [], true, count);
+  }
+
+  async function runAurUpdate(
+    keys: string[],
+    regularKeys: string[],
+    all: boolean,
+    helper: string,
+  ) {
+    if (installInFlight || activeOperations().length > 0 || phase() !== "ready") return;
+    installInFlight = true;
+    setStoppingInstall(false);
+    let terminalStarted = false;
+    try {
+      setPhase("installing");
+      setInstallError(null);
+      setElevationCancelled(null);
+      setUninstallError(null);
+      setInstallFailures([]);
+      setProgress(null);
+      setInstallStage(null);
+      setStageStartedAt(null);
+      lastStageMarker = null;
+      closeUninstallPlan();
+      closeBatchUninstall();
+      if (regularKeys.length > 0) {
+        const summary = await invoke<InstallSummary>("install_updates", {
+          profilePath: null,
+          keys: regularKeys,
+          elevateMode: "auto",
+        });
+        if (summary.logPath) setLogPath(summary.logPath);
+        if (summary.failed > 0 || summary.cancelled) {
+          pushActivity({
+            name: t("aur.updateAll"),
+            ok: false,
+            detail: t("aur.skippedAfterRepository"),
+            tooltip: t("aur.skippedAfterRepository"),
+          });
+          return;
+        }
+      }
+      const session = await invoke<AurSessionStart>("aur_session_start", {
+        profilePath: null,
+        keys: all ? [] : keys,
+        all,
+        helper,
+        cols: 100,
+        rows: 28,
+      });
+      terminalStarted = true;
+      setAurSession(session);
+    } catch (error) {
+      const message = String(error);
+      setInstallError(message);
+      pushActivity({
+        name: t("aur.sessionFailed"),
+        ok: false,
+        detail: message,
+        tooltip: message,
+      });
+    } finally {
+      if (!terminalStarted) {
+        installInFlight = false;
+        setPhase("ready");
+      }
+    }
+  }
+
+  function finishAurSession(summary: AurSessionSummary | null, error?: string) {
+    setAurSession(null);
+    installInFlight = false;
+    setStoppingInstall(false);
+    setPhase("ready");
+    if (summary) {
+      if (summary.logPath) setLogPath(summary.logPath);
+      const updated = summary.outcomes.filter((item) => item.kind === "updated").length;
+      const pending = summary.outcomes.filter((item) => item.kind === "pending").length;
+      const failed = summary.outcomes.filter((item) => item.kind === "failed").length;
+      const cancelled = summary.outcomes.some((item) => item.kind === "cancelled");
+      pushActivity({
+        name: t("aur.sessionFinished"),
+        ok: failed === 0 && !cancelled,
+        detail: t("aur.sessionSummary", {
+          updated: String(updated),
+          pending: String(pending),
+          failed: String(failed),
+        }),
+        tooltip: summary.outcomes
+          .map((item) => `${item.name}: ${item.kind}`)
+          .join("\n"),
+      });
+    } else if (error) {
+      setInstallError(error);
+      pushActivity({
+        name: t("aur.sessionFailed"),
+        ok: false,
+        detail: error,
+        tooltip: error,
+      });
+    }
+  }
+
   async function installKeys(keys: string[], elevateMode: "auto" | "never" = "auto") {
+    if (installInFlight || activeOperations().length > 0 || phase() !== "ready") return;
+    const aurKeys = keys.filter((key) =>
+      updates().some((update) => keyOf(update) === key && update.provider === "aur"),
+    );
+    if (aurKeys.length === 0) {
+      await installRegularKeys(keys, elevateMode);
+      return;
+    }
+    const aurSet = new Set(aurKeys);
+    const regularKeys = keys.filter((key) => !aurSet.has(key));
+    await openAurConfirm(aurKeys, regularKeys, false, aurKeys.length);
+  }
+
+  async function installRegularKeys(keys: string[], elevateMode: "auto" | "never" = "auto") {
     if (installInFlight || activeOperations().length > 0 || phase() !== "ready") return;
     installInFlight = true;
     setStoppingInstall(false);
@@ -2188,9 +2371,14 @@ function App() {
   }
 
   function handleKeyDown(event: KeyboardEvent) {
+    if (aurSession()) return;
     const target = event.target as HTMLElement | null;
     const inField =
       target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.tagName === "SELECT";
+    if (aurConfirm()) {
+      if (event.key === "Escape") closeAurConfirm();
+      return;
+    }
 
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
@@ -2787,6 +2975,7 @@ function App() {
               wslChecking={wslChecking()}
               updates={tabUpdates()}
               systemMode={activeTab() === "system"}
+              onInstallAllAur={() => void startAurAll()}
               hostFiltered={hostFiltered()}
               providerGroups={providerGroups()}
               groupMode={groupMode()}
@@ -3224,6 +3413,24 @@ function App() {
         onConfirm={() => void confirmBatchUninstall()}
         onClose={closeBatchUninstall}
       />
+
+      <AurConfirmDialog
+        pending={aurConfirm()}
+        busy={busy()}
+        onSelectHelper={selectAurHelper}
+        onConfirm={() => void confirmAurUpdate()}
+        onClose={closeAurConfirm}
+      />
+
+      <Show when={aurSession()}>
+        {(session) => (
+          <AurTerminal
+            session={session()}
+            onFinished={(summary) => finishAurSession(summary)}
+            onFailed={(message) => finishAurSession(null, message)}
+          />
+        )}
+      </Show>
     </div>
   );
 }

@@ -32,6 +32,7 @@ pub fn unmanaged_as_update(app: &InstalledApp) -> AppUpdate {
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     }
 }
 
@@ -63,6 +64,7 @@ pub fn up_to_date_as_update(item: &ops::UpToDateApp) -> AppUpdate {
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     }
 }
 
@@ -129,6 +131,7 @@ mod tests {
             release_notes: None,
             release_url: None,
             scope,
+            devel: false,
         }
     }
 

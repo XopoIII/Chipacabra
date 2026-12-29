@@ -24,6 +24,11 @@ installer it downloads must be verified before execution:
 - refuse to run anything that cannot be verified, and explain why.
 - Chipacabra never runs as root on Linux: privileged package-manager commands are
   elevated one at a time with `sudo` or `pkexec`.
+- AUR packages (Arch Linux) are unverified user-submitted build scripts. Chipacabra
+  delegates them to the chosen `paru`/`yay`/`pikaur` helper only inside an interactive
+  terminal, as the regular user, without bypassing the helper's review prompts. AUR
+  updates are never eligible for unattended runs, terminal output is not persisted by
+  Chipacabra, and root refuses AUR helper execution.
 
 Profiles (`apps.toml`) are machine-local state and are never committed to this repository.
 A profile pulled from someone else's repository is executable input: treat it like code.

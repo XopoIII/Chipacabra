@@ -5,6 +5,7 @@
 //! confirmation and forward progress or cancellation events.
 
 pub mod activity;
+pub mod aur;
 pub mod cleanup;
 pub mod context;
 pub mod diagnostics;

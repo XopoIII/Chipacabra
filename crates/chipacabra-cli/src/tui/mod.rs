@@ -12,7 +12,9 @@ use std::io::stdout;
 use std::time::Duration;
 
 use anyhow::Result;
+use chipacabra_core::aur::{AurOutcomeKind, AurSession, SessionExit};
 use chipacabra_core::config::Profile;
+use chipacabra_core::providers::ProviderError;
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{
     self, DisableMouseCapture, EnableMouseCapture, Event, KeyEventKind,
@@ -21,7 +23,7 @@ use ratatui::crossterm::execute;
 use ratatui::widgets::TableState;
 
 use app::App;
-use model::HitMap;
+use model::{AurHandoff, HitMap};
 
 /// How often the event loop wakes up to poll worker events and redraw.
 const FRAME_INTERVAL: Duration = Duration::from_millis(100);
@@ -113,11 +115,77 @@ fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> Result<()> {
             }
         }
         app.drain_events();
+        if let Some(handoff) = app.take_aur_handoff() {
+            run_aur_handoff(app, handoff)?;
+        }
         if app.should_quit() {
             break;
         }
     }
     Ok(())
+}
+
+/// Suspends the TUI, runs one interactive AUR helper session in the real
+/// terminal, then restores the TUI and applies the post-session summary.
+fn run_aur_handoff(app: &mut App, handoff: AurHandoff) -> Result<()> {
+    use std::io::Write as _;
+    let mouse = app.mouse_enabled();
+    if mouse {
+        let _ = execute!(stdout(), DisableMouseCapture);
+    }
+    ratatui::restore();
+    println!("\nChipacabra: running {}", handoff.session.display);
+    println!(
+        "AUR packages are user-submitted build scripts run as your user. Review PKGBUILD changes in the helper; Chipacabra does not verify them.\n"
+    );
+    let _ = stdout().flush();
+    let result = chipacabra_app::aur::run_session(
+        &handoff.session,
+        &handoff.requested,
+        run_helper_in_terminal,
+    );
+    match &result {
+        Ok(summary) => {
+            for outcome in &summary.outcomes {
+                let from = outcome.from.as_deref().unwrap_or("unknown");
+                match outcome.kind {
+                    AurOutcomeKind::Updated => {
+                        println!("updated: {} ({from} -> {})", outcome.package, outcome.to);
+                    }
+                    AurOutcomeKind::Pending => println!("still pending: {}", outcome.package),
+                    AurOutcomeKind::Failed => println!("failed: {}", outcome.package),
+                    AurOutcomeKind::Cancelled => println!("cancelled: {}", outcome.package),
+                }
+            }
+        }
+        Err(error) => eprintln!("AUR session failed: {error}"),
+    }
+    println!("\nPress Enter to return to Chipacabra...");
+    let _ = stdout().flush();
+    let mut line = String::new();
+    let _ = std::io::stdin().read_line(&mut line);
+    let _ = ratatui::try_init();
+    if mouse {
+        let _ = execute!(stdout(), EnableMouseCapture);
+    }
+    match result {
+        Ok(summary) => app.finish_aur_summary(summary),
+        Err(error) => app.finish_aur_error(&error.to_string()),
+    }
+    Ok(())
+}
+
+/// Runs the chosen helper attached to the real terminal.
+fn run_helper_in_terminal(session: &AurSession) -> Result<SessionExit, ProviderError> {
+    let status = std::process::Command::new(session.program())
+        .args(&session.args)
+        .status()
+        .map_err(|error| ProviderError::Unavailable(format!("{}: {error}", session.program())))?;
+    if status.success() {
+        Ok(SessionExit::success())
+    } else {
+        Ok(SessionExit::failed())
+    }
 }
 
 /// Leaves the alternate screen to ask for administrator authorisation, then restores the UI.

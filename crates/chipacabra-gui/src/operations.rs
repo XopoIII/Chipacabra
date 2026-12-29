@@ -218,6 +218,11 @@ impl OperationHandle {
     pub(crate) fn token(&self) -> CancelToken {
         self.cancel.clone()
     }
+
+    /// Operation identifier used by the webview to cancel this operation.
+    pub(crate) fn id(&self) -> &str {
+        &self.id
+    }
 }
 
 impl Drop for OperationHandle {

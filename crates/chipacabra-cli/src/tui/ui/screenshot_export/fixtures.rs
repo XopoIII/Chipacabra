@@ -59,6 +59,7 @@ fn demo_update(
         release_notes: Some(release_notes.to_owned()),
         release_url: Some(release_url.to_owned()),
         scope,
+        devel: false,
     }
 }
 

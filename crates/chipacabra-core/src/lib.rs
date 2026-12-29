@@ -4,6 +4,7 @@
 //! update providers and produces an update plan. Frontends (CLI, TUI, GUI) only
 //! render the results and send commands back.
 
+pub mod aur;
 pub mod automation;
 pub mod blockers;
 pub mod brand;

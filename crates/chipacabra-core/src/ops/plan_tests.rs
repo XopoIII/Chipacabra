@@ -27,6 +27,7 @@ fn sample_update(provider: &str, package: &str, source: Option<&str>) -> AppUpda
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     }
 }
 

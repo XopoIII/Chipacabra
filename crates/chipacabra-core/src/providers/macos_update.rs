@@ -355,6 +355,7 @@ fn build_update(raw: RawUpdate, current: Option<&str>, pending_reboot: bool) -> 
         release_notes: (!notes.is_empty()).then(|| notes.join(" · ")),
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     })
 }
 

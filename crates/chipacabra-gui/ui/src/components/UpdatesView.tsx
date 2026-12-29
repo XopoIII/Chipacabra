@@ -93,6 +93,9 @@ function UpdateRow(props: {
             <Show when={bump() === "major"}>
               <span class="chip warn">{t("update.major")}</span>
             </Show>
+            <Show when={props.update.devel}>
+              <span class="chip warn">{t("update.newCommit")}</span>
+            </Show>
             <Show when={pendingReboot()}>
               <span class="chip warn">{t("update.restartPending")}</span>
             </Show>
@@ -186,6 +189,7 @@ export function UpdatesView(props: {
   onQuickUpdate: (update: UpdateView) => void;
   onSkip: (update: UpdateView) => void;
   onRestoreSkipped: (update: UpdateView) => void;
+  onInstallAllAur?: () => void;
 }) {
   function renderRow(update: UpdateView, disableCheck = false) {
     const key = keyOf(update);
@@ -265,6 +269,22 @@ export function UpdatesView(props: {
                 onClick={props.onToggleAllVisible}
               >
                 {props.allVisibleSelected ? t("updates.clearSelection") : t("updates.selectAll")}
+              </button>
+            </Show>
+            <Show
+              when={
+                props.systemMode &&
+                props.onInstallAllAur &&
+                props.hostFiltered.some((update) => update.provider === "aur" && !isPendingReboot(update))
+              }
+            >
+              <button
+                class="btn btn-sm btn-ghost"
+                type="button"
+                disabled={props.busy}
+                onClick={() => props.onInstallAllAur?.()}
+              >
+                {t("aur.updateAll")}
               </button>
             </Show>
           </div>

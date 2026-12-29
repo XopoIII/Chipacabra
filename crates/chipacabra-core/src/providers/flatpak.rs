@@ -78,6 +78,7 @@ impl Provider for Flatpak {
                 release_notes: None,
                 release_url: None,
                 scope: Scope::Host,
+                devel: false,
             });
         }
         found

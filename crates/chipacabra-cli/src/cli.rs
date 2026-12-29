@@ -66,6 +66,12 @@ pub(crate) enum Command {
         /// Upgrade only updates whose profile rule has `auto = true`.
         #[arg(long)]
         auto: bool,
+        /// Update every outdated AUR package through the chosen helper (interactive).
+        #[arg(long = "aur-all")]
+        aur_all: bool,
+        /// AUR helper to use for this operation: paru, yay or pikaur.
+        #[arg(long = "aur-helper", value_name = "HELPER")]
+        aur_helper: Option<String>,
         #[command(flatten)]
         filter: crate::filters::UpdateFilter,
         /// Show the exact execution and verification plan without installing.

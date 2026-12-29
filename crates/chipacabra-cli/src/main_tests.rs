@@ -403,3 +403,29 @@ fn parses_upgrade_dry_run_command() {
         other => panic!("unexpected command {other:?}"),
     }
 }
+
+#[test]
+fn parses_upgrade_aur_flags() {
+    let cli = Cli::try_parse_from([
+        "cpc",
+        "upgrade",
+        "--aur-all",
+        "--aur-helper",
+        "paru",
+        "--dry-run",
+    ])
+    .expect("aur flags parse");
+    match cli.command {
+        Some(Command::Upgrade {
+            aur_all,
+            aur_helper,
+            dry_run,
+            ..
+        }) => {
+            assert!(aur_all);
+            assert_eq!(aur_helper.as_deref(), Some("paru"));
+            assert!(dry_run);
+        }
+        other => panic!("unexpected command {other:?}"),
+    }
+}

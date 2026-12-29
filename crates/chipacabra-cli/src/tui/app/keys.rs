@@ -53,6 +53,8 @@ impl App {
     fn handle_modal_key(&mut self, key: KeyEvent) -> bool {
         if self.confirm.is_some() {
             self.on_confirm_key(key);
+        } else if self.aur.picker.is_some() {
+            self.on_aur_picker_key(key);
         } else if self.uninstall_modal.is_some() {
             self.on_uninstall_modal_key(key);
         } else if self.learn.is_some() {

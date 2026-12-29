@@ -56,6 +56,50 @@ pub(crate) fn build_items(profile: &Profile, updates: &[AppUpdate]) -> Vec<Upgra
         .collect()
 }
 
+/// Builds one dry-run entry for a batched interactive AUR helper session.
+pub(crate) fn build_aur_session_item(
+    session: &chipacabra_core::aur::AurSession,
+    updates: &[AppUpdate],
+) -> UpgradePlanItem {
+    use chipacabra_core::aur::AurMode;
+    let names: Vec<&str> = updates
+        .iter()
+        .map(|update| update.package.as_str())
+        .collect();
+    let (name, available) = match session.mode {
+        AurMode::All => (
+            format!("Update all AUR ({} package(s))", updates.len()),
+            "all outdated AUR packages".to_owned(),
+        ),
+        AurMode::Selected(_) => (
+            format!("AUR session ({} package(s))", updates.len()),
+            format!("{} package(s)", updates.len()),
+        ),
+    };
+    let helper = session.program();
+    UpgradePlanItem {
+        name,
+        package: names.join(" "),
+        provider: "aur".to_owned(),
+        installed: None,
+        available,
+        scope: Scope::Host,
+        plan: UpgradePlan {
+            command: Some(session.display.clone()),
+            mechanism: chipacabra_core::i18n::TextMessage::new(
+                "plan.mechanism.delegated",
+                format!("Delegated to {helper}"),
+            )
+            .with_param("tool", helper),
+            verification: vec![chipacabra_core::i18n::TextMessage::new(
+                "plan.verify.aurHelperReview",
+                "AUR PKGBUILD is reviewed inside the helper's interactive session (not verified by Chipacabra)",
+            )],
+            requires_admin: false,
+        },
+    }
+}
+
 /// Serializes dry-run plan items as JSON values.
 pub(crate) fn items_json(items: &[UpgradePlanItem]) -> Result<Vec<Value>> {
     items.iter().map(UpgradePlanItem::to_json).collect()
@@ -159,6 +203,7 @@ mod tests {
             release_notes: None,
             release_url: None,
             scope: Scope::Host,
+            devel: false,
         };
         let items = build_items(&Profile::default(), &[update]);
         let text = format_plan_text(&items);
@@ -168,5 +213,46 @@ mod tests {
         let json = items[0].to_json().expect("json serializes");
         assert_eq!(json["plan"]["requiresAdmin"], false);
         assert!(json["plan"]["command"].as_str().is_some());
+    }
+
+    #[test]
+    fn formats_one_batched_aur_session_plan_item() {
+        use super::build_aur_session_item;
+        use chipacabra_core::aur::{AurHelper, AurSession};
+        let updates: Vec<AppUpdate> = ["foo-git", "yay"]
+            .into_iter()
+            .map(|package| AppUpdate {
+                app: InstalledApp {
+                    entry_id: EntryId::new(format!("linux:aur:{package}")),
+                    name: package.to_owned(),
+                    publisher: None,
+                    version: None,
+                    reported_versions: ReportedVersions::default(),
+                    source: InstallSource::SystemPackage,
+                    install: InstallInfo::default(),
+                    uninstall: None,
+                    meta: AppMeta::default(),
+                },
+                package: package.to_owned(),
+                available: "1.0-1".to_owned(),
+                provider: "aur".to_owned(),
+                source: Some("paru".to_owned()),
+                current_released: None,
+                available_released: None,
+                release_notes: None,
+                release_url: None,
+                scope: Scope::Host,
+                devel: package == "foo-git",
+            })
+            .collect();
+        let session =
+            AurSession::selected(AurHelper::Paru, &["yay".to_owned(), "foo-git".to_owned()])
+                .expect("session builds");
+        let item = build_aur_session_item(&session, &updates);
+        let text = format_plan_text(&[item]);
+        assert!(text.contains("AUR session (2 package(s))"));
+        assert!(text.contains("command: paru -S foo-git yay"));
+        assert!(text.contains("not verified by Chipacabra"));
+        assert!(!text.contains("elevation:"));
     }
 }

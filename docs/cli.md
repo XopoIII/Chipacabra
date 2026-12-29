@@ -31,6 +31,7 @@ diagnostics; see [Profile](profile.md#discovery-drop-ins-and-variables).
 | `cpc upgrade --id <package> [filters] [--dry-run] [--json]` | Runs `check`, then installs the update whose package id matches (or prints its exact execution and verification plan with `--dry-run`). |
 | `cpc upgrade --all [filters] [--yes] [--keep-going\|--stop-on-error] [--dry-run] [--json]` | Runs `check`, then installs every matching offered update one by one (or previews the plan with `--dry-run`). Prints a batch summary; see the options below. |
 | `cpc upgrade --auto [filters] [--yes] [--keep-going\|--stop-on-error] [--dry-run] [--json]` | Installs only matching updates allowed by a rule with `auto = true` (or previews the plan with `--dry-run`). |
+| `cpc upgrade --aur-all [--aur-helper <helper>] [--dry-run] [--json]` | Explicit Arch Linux AUR action: runs one interactive helper session (`helper -Sua`) for every outdated AUR package. Requires an interactive terminal; non-TTY runs refuse it with `interactive-required`. `--dry-run` previews the single batched helper command. |
 | `cpc self-update [--check] [--yes] [--json]` | Checks the signed release manifest for a newer `cpc` (Windows, macOS and Linux), downloads the CLI archive, verifies its SHA-256 and Minisign signature and atomically replaces the running binary. `--check` only reports availability and exits 10 when an update exists; non-interactive installs require `--yes`; development builds are refused. |
 | `cpc auto [--mode notify\|auto] [--dry-run] [--silent] [--log <path>] [--include-list <path>] [--exclude-list <path>]` | Unattended scheduled entry point: saves the snapshot, then notifies about available updates (`notify`, default) or installs allowlisted ones and notifies the result (`auto`). Supports plain-text wildcard allow/block lists next to the profile, per-rule execution contexts, `--dry-run` preview of effective rules and context, and silent deployment mode with a stable audit log path. Exits `10` in `notify` mode when updates exist and `1` on errors; see [Deployment and unattended runs](deployment.md). |
 | `cpc auth login [--token-stdin]` / `status` / `logout` | Signs in with GitHub Device Flow or a personal access token from stdin, shows the account and API quota, or removes the stored token. |
@@ -69,8 +70,18 @@ the GitHub API and must have a release asset for this platform before a rule is 
   whose package id, action id or provider id matches, `--exclude` removes matches.
   Include filters intersect and `--exclude` always wins. On `cpc check`, filters apply
   to reported updates and the exit status; provider errors are still reported.
-- `cpc upgrade` requires one of `--id`, `--all` or `--auto`; flags can be combined and
-  shared filters narrow the selection.
+- `cpc upgrade` requires one of `--id`, `--all`, `--auto` or `--aur-all`; flags can be
+  combined and shared filters narrow the selection.
+- AUR updates on Arch Linux are interactive-only. Selected AUR rows from `--all` or `--id`
+  are batched into one helper invocation (`paru -S ...`, `yay -S ...` or `pikaur -S ...`)
+  using one helper for the whole operation: `--aur-helper <helper>` overrides the saved
+  preference, and several installed helpers without a choice produce a clear error.
+  Repository updates selected together with AUR rows run first; if they fail, the AUR
+  session is not started. Broad `--all`/`--auto` runs without a TTY (or with `--json`) skip
+  AUR rows with a warning, while explicit AUR requests fail with `interactive-required`.
+  AUR updates are never eligible for `cpc auto` or scheduled runs. `--dry-run` shows one
+  grouped session command and states that PKGBUILD review happens inside the helper's
+  interactive terminal and is not verified by Chipacabra.
   `--dry-run` prints the exact delegated command (or direct-download mechanism),
   elevation requirement and verification chain for every selected update without
   installing anything; add `--json` for machine-readable output.

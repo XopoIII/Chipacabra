@@ -37,6 +37,7 @@ mod check_stages;
 mod coverage;
 mod learn;
 mod plan;
+mod plan_aur;
 mod remove;
 mod up_to_date;
 
@@ -132,6 +133,9 @@ pub fn install_with_progress(
         "github" => github_provider(profile)?.update_with_progress(update, progress),
         "cli" => crate::providers::cli_direct::CliDirect::new(cache::cache_dir())
             .update_with_progress(update, progress),
+        "aur" => Err(ProviderError::Unavailable(
+            crate::aur::INTERACTIVE_REQUIRED.to_owned(),
+        )),
         #[cfg(target_os = "linux")]
         "linux" => {
             crate::providers::linux_system::LinuxSystem.update_with_progress(update, progress)

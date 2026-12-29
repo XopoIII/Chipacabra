@@ -6,6 +6,14 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## Unreleased
+
+### 功能
+- 通过已安装的 `paru`、`yay` 或 `pikaur` 辅助工具新增 Arch Linux AUR 支持：在 System 分区检查并显示来源、已安装/可用版本及 VCS“新提交”标记；通过缓存的 AUR RPC 查询为 pacman 清单标记来源（仓库、AUR、本地、未知外部）。
+- 选择性 AUR 更新在仓库更新之后把所有选中的包合并到一次交互式辅助工具调用；“更新全部 AUR”是 CLI（`cpc upgrade --aur-all`）、TUI 和桌面 GUI 中的单独显式操作。保存的辅助工具偏好和按操作选择器解决存在多个工具的情况。
+- 桌面 GUI 通过 PTY（`portable-pty`）在内嵌 xterm.js 终端中运行 AUR 辅助工具，保留 PKGBUILD 审查、密钥导入和 sudo 提示；TUI 临时把真实终端交给辅助工具。
+- AUR 更新只能交互进行，永远不会用于无人值守或计划运行；拒绝以 root 运行，从不传递跳过审查的标志，也不保存终端输出。
+
 ## v0.25.1 - 2026-12-28
 
 ### 新功能

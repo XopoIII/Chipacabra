@@ -392,7 +392,9 @@ fn build_update_item_row(
     let installed = format::display_version(installed_raw.as_deref());
     let available_base = format::display_version(Some(&update.available));
     let bump = format::version_bump(installed_raw.as_deref(), &update.available);
-    let available = if bump == Some(VersionBump::Major) {
+    let available = if update.devel {
+        format!("{available_base} ({})", t(locale, "update.newCommit"))
+    } else if bump == Some(VersionBump::Major) {
         format!("{available_base} !")
     } else {
         available_base
@@ -482,6 +484,13 @@ fn draw_action_bar(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) 
         spans.push(Span::styled(secondary_label, theme.pill_muted()));
         spans.push(Span::raw(" "));
         spans.push(Span::styled(tertiary_label, theme.pill_danger()));
+    } else if app.has_aur_updates() {
+        let secondary_label = format!(" [A] {} ", t(locale, "updates.updateAllAur"));
+        x = x.saturating_add(p_w + 1);
+        let s_w = format::display_width(&secondary_label);
+        hits.push(Rect::new(x, area.y, s_w, 1), HitTarget::SecondaryAction);
+        spans.push(Span::raw(" "));
+        spans.push(Span::styled(secondary_label, theme.pill_muted()));
     }
     let line = Line::from(spans);
     frame.render_widget(Paragraph::new(line).style(theme.surface_style()), area);

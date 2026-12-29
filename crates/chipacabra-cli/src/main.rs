@@ -14,6 +14,7 @@ mod profile_cmds;
 mod self_update_cmd;
 mod tools;
 mod tui;
+mod upgrade_aur;
 mod upgrade_cmd;
 mod upgrade_plan;
 
@@ -53,6 +54,8 @@ fn main() -> Result<()> {
             id,
             all,
             auto,
+            aur_all,
+            aur_helper,
             filter,
             dry_run,
             json,
@@ -68,6 +71,8 @@ fn main() -> Result<()> {
                 id: id.as_deref(),
                 all,
                 auto,
+                aur_all,
+                aur_helper: aur_helper.as_deref(),
                 dry_run,
                 json,
                 close_blockers,

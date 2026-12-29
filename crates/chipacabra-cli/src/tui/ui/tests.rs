@@ -42,6 +42,7 @@ fn update() -> AppUpdate {
         release_notes: Some("New brushes".to_owned()),
         release_url: Some("https://example.org/krita".to_owned()),
         scope: Scope::Host,
+        devel: false,
     }
 }
 

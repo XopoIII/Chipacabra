@@ -171,6 +171,7 @@ fn build_update(distro: &str, manager: PackageManager, item: PackageUpdate) -> A
         scope: Scope::Wsl {
             distro: distro.to_owned(),
         },
+        devel: false,
     }
 }
 

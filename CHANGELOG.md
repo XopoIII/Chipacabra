@@ -6,6 +6,14 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## Unreleased
+
+### Features
+- Added Arch Linux AUR support through installed `paru`, `yay` or `pikaur` helpers: read-only checks in the System section with source, installed/available versions and a VCS "new commit" marker; source classification for pacman inventory (repository, AUR, local, unknown foreign) via a cached AUR RPC lookup.
+- Selective AUR updates batch all chosen packages into one interactive helper invocation after repository updates; "Update all AUR" is a separate explicit action available in the CLI (`cpc upgrade --aur-all`), TUI and desktop GUI. A saved helper preference and per-operation picker resolve systems with several helpers.
+- The desktop GUI runs AUR helpers in an embedded xterm.js terminal over a PTY (`portable-pty`), keeping the helper's PKGBUILD review, key import and sudo prompts; the TUI temporarily hands the real terminal to the helper.
+- AUR updates are interactive-only and never eligible for unattended or scheduled runs; root execution is refused, review-skipping flags are never passed, and terminal output is not persisted.
+
 ## v0.25.1 - 2026-12-28
 
 ### Features

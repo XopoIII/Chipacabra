@@ -105,6 +105,7 @@ impl App {
                 self.operation_context = None;
                 self.progress = None;
                 self.install_stage = None;
+                self.resume_pending_aur(1, false);
                 self.push_log(format!("failed: {message}"));
                 self.errors.push(message.clone());
                 self.set_status(message);
@@ -300,6 +301,7 @@ impl App {
             summary.succeeded, summary.failed
         ));
         self.clamp_cursor();
+        self.resume_pending_aur(summary.failed, summary.cancelled);
     }
 
     fn finish_uninstall(&mut self, summary: chipacabra_app::UninstallBatchSummary) {

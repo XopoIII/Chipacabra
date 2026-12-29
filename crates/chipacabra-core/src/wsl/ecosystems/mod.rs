@@ -218,6 +218,7 @@ fn build_update(distro: &str, manager: &str, item: OutdatedPackage) -> AppUpdate
         scope: Scope::Wsl {
             distro: distro.to_owned(),
         },
+        devel: false,
     }
 }
 

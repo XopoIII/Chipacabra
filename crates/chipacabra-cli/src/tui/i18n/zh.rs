@@ -63,6 +63,8 @@ pub(super) fn lookup(key: &str) -> Option<&'static str> {
         "updates.updateNow" => "更新",
         "updates.skip" => "跳过",
         "updates.restore" => "恢复",
+        "updates.updateAllAur" => "更新全部 AUR",
+        "update.newCommit" => "新提交",
         "update.bump.major" => "大版本",
         "update.bump.minor" => "次版本",
         "update.bump.patch" => "补丁",

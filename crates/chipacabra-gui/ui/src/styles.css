@@ -3271,3 +3271,29 @@ select:focus-visible {
     animation: spin 750ms linear infinite !important;
   }
 }
+
+.aur-helper-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.aur-terminal-card {
+  width: min(1100px, 94vw);
+  max-width: none;
+}
+
+.aur-terminal-host {
+  width: 100%;
+  height: min(60vh, 520px);
+  padding: 4px;
+  overflow: hidden;
+  background: #1e2127;
+  border: 1px solid #3e4451;
+  border-radius: 6px;
+}
+
+.aur-terminal-host .xterm {
+  height: 100%;
+}

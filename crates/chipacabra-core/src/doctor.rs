@@ -9,6 +9,10 @@ use crate::automation;
 use crate::cache;
 use crate::state;
 
+#[cfg(target_os = "linux")]
+#[path = "doctor_aur.rs"]
+mod aur_checks;
+
 /// Timeout for one diagnostic tool call.
 #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 const TOOL_TIMEOUT: Duration = Duration::from_secs(8);
@@ -299,6 +303,7 @@ fn platform_tools() -> Vec<Check> {
         check_tool("apk", "APK", "apk", &["--version"], true),
         check_tool("flatpak", "Flatpak", "flatpak", &["--version"], true),
         check_tool("snap", "Snap", "snap", &["version"], true),
+        aur_checks::check_aur_helpers(),
         check_privileges(),
     ]
 }

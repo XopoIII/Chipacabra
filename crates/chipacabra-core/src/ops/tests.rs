@@ -43,6 +43,7 @@ impl Provider for Partial {
                 release_notes: None,
                 release_url: None,
                 scope: crate::model::Scope::Host,
+                devel: false,
             }],
             errors: vec![ProviderError::Unavailable("one rule failed".to_owned())],
             leftovers: Vec::new(),

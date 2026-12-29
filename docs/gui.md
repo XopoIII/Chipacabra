@@ -167,6 +167,29 @@ npm run test:coverage
   first run after upgrading on macOS or Windows, an existing legacy GUI `apps.toml` is
   copied into the XDG path automatically when no XDG profile exists yet.
 
+## AUR updates (Arch Linux)
+
+On Arch Linux the **System** section also lists outdated AUR packages next to repository
+packages. Each row shows its source (`AUR · paru`, `AUR · yay` or `AUR · pikaur`) with
+installed and available versions; VCS packages receive a **new commit** chip when the helper
+reports a new revision even if the version string is unchanged. Local `makepkg` builds are
+not listed as AUR rows; installed foreign packages are labelled AUR, local or unknown using
+a cached AUR lookup.
+
+Updating selected AUR packages opens a confirmation dialog that names the helper and warns
+that AUR PKGBUILDs are unverified user build scripts. When several helpers are installed the
+dialog lets you pick one for the whole operation and remembers the choice. Repository
+updates selected together with AUR rows run first; if they fail, the AUR session is skipped.
+The **Update all AUR** button in the System header is a separate explicit action that runs
+the helper's all-AUR mode.
+
+The update itself runs in an embedded terminal (PTY backed by `portable-pty` plus xterm.js)
+as the regular user, so the helper's PKGBUILD review, `.install` script review, key import
+and sudo prompts work normally. Chipacabra never disables review flags, never persists
+terminal output, and only records the exit status and the post-session summary. The Cancel
+button (or the normal Stop action) interrupts the helper and ends the session. AUR updates
+are never eligible for unattended or scheduled runs.
+
 ## WSL section
 
 WSL2 updates are not mixed into the host list. They appear below it as a separate,

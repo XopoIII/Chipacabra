@@ -68,7 +68,8 @@ runs from CLI (`cpc`), interactive TUI, or desktop GUI — with zero telemetry.
 - **Real inventory & providers** — scans installed apps on Windows, macOS and Linux and
   checks `winget`, `roblox`, Scoop, Chocolatey, Microsoft Store, Windows Update drivers,
   Homebrew, MacPorts, Mac App Store, Sparkle, GitHub Releases, WSL2 distros, Linux
-  distribution packages (`apt`, `dnf`, `pacman`, `zypper`, `apk`), Flatpak, Snap, and global
+  distribution packages (`apt`, `dnf`, `pacman`, `zypper`, `apk`), Arch AUR updates via
+  `paru`/`yay`/`pikaur` in an interactive terminal, Flatpak, Snap, and global
   language ecosystems (`npm`, `nvm`, `cargo`, `pip`, `pipx`, `gem`, `go`).
   See [Scanning, providers and verification](docs/providers.md) and [WSL2 updates](docs/wsl.md).
 - **CLI tools and AI harnesses** — discovers standalone executables on `PATH` and in

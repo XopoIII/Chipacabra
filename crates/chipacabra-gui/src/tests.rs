@@ -32,6 +32,7 @@ fn update(name: &str, package: &str, version: Option<&str>, available: &str) -> 
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     }
 }
 fn wsl_update(name: &str, distro: &str, package: &str) -> AppUpdate {
@@ -95,6 +96,7 @@ fn maps_updates_to_camel_case_views() {
             "executableVersion": null,
             "versionEvidence": serde_json::to_value(zip.version_evidence()).expect("evidence"),
             "origin": "application",
+            "devel": false,
             "plan": serde_json::to_value(chipacabra_core::ops::upgrade_plan(&Profile::default(), &zip)).expect("plan"),
         })
     );

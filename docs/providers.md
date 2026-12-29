@@ -47,7 +47,12 @@ several providers are merged into one deterministic list.
 - Flatpak applications are enriched from `flatpak list` and Snap packages from
   `snap list`; their entries use `flatpak:<id>` and `snap:<name>` identities.
 - System packages (`apt`, `dnf`, `pacman`, `zypper`, `apk`) are listed separately in the
-  **System packages** category with installed and upgradable versions.
+  **System packages** category with installed and upgradable versions. On Arch Linux,
+  pacman rows also carry a package origin: distribution repository, AUR, local build or
+  unknown foreign package. Foreign names are looked up in a cached, best-effort batched AUR
+  RPC request; lookup failures leave rows as foreign rather than guessing AUR. A local build
+  whose name happens to exist in the AUR is indistinguishable from an AUR install because
+  pacman does not record the origin.
 - Distribution packages are removed through the package manager that owns the desktop
   entry or executable. `cpc` never runs as root: privileged commands run one at a time
   with `sudo` (after a terminal `sudo -v` authorisation) or `pkexec`.
@@ -103,6 +108,12 @@ Update Agent, `softwareupdate`, distribution repositories); Chipacabra never run
 root and asks for elevation through the existing UAC, `osascript`, `sudo` or `pkexec`
 helpers. Some updates need a restart, which the user performs manually.
 
+AUR packages follow the same System placement on Arch Linux but are interactive-only:
+they are unverified user-submitted build scripts, so Chipacabra delegates one selected batch
+or the explicit "Update all AUR" action to the chosen helper in a terminal, where the user
+reviews PKGBUILD changes, imports keys and answers sudo prompts. They are never skipped by
+profile rules (use pacman/helper ignore configuration) and never run unattended.
+
 ## Providers
 
 | Provider | Platform | How it checks | How it updates |
@@ -129,7 +140,8 @@ helpers. Some updates need a restart, which the user performs manually.
 | `appstore` | macOS | Public iTunes Lookup API by bundle id, with ETag caching and the minimum macOS version respected. | `mas update <adam-id>` with an administrator prompt; when `mas` hangs after downloading, the downloaded package is kept, installed as root and the bundle version verified. |
 | `macports` | macOS | Discovers installed ports with `port -q installed` and checks `port -q outdated` (`name installed < available`). Missing MacPorts yields no packages. | `port upgrade <name>` and `port uninstall <name>` as administrator through `osascript` (`with administrator privileges`), after validating the port name. |
 | `sparkle` | macOS | Reads `SUFeedURL` and `SUPublicEDKey` from `Info.plist` (plus known delegate-supplied feeds such as Ghostty's), fetches the appcast (ETag cache, retries and stale-cache fallback) and picks the latest item compatible with this Mac's OS version, channel and hardware. | Downloads the enclosure, verifies its EdDSA signature and installs the archive. |
-| `linux` | Linux | Detects `apt`, `dnf`, `pacman`, `zypper` and `apk`; checks `apt-get --just-print upgrade`, `dnf check-update`, `pacman -Qu`, `zypper list-updates` or `apk version -l '<'`. Installed packages are listed in the **System packages** category and upgrades appear in the **System** section. | Non-interactive upgrade through the distribution manager, one privileged command at a time. |
+| `linux` | Linux | Detects `apt`, `dnf`, `pacman`, `zypper` and `apk`; checks `apt-get --just-print upgrade`, `dnf check-update`, `pacman -Qu`, `zypper list-updates` or `apk version -l '<'`. Installed packages are listed in the **System packages** category and upgrades appear in the **System** section. On Arch, inventory rows carry their origin (repository, AUR, local or unknown foreign). | Non-interactive upgrade through the distribution manager, one privileged command at a time. |
+| `aur` | Linux (Arch) | Detects installed `paru`, `yay` and `pikaur` helpers and queries outdated AUR packages through the selected helper (saved preference, or the only installed helper; a chooser appears when several are installed). Rows show source `AUR/<helper>`, installed and available versions; VCS packages (`*-git`, `*-svn`, `*-hg`, `*-bzr`, `*-cvs`) are marked as devel ("new commit") when reported, even if the version string is unchanged. Local builds are never listed because updates come only from helper output; pacman/helper ignore configuration is respected. | Never runs non-interactively: one interactive helper session updates all selected AUR packages in one invocation (`helper -S <names...>`), and the separate "Update all AUR" action runs `helper -Sua`. Builds run as the regular user, the helper keeps its own PKGBUILD review, key import and sudo prompts, and Chipacabra never passes review-skipping flags. After the session the helper is re-queried to report updated, still pending, failed or cancelled packages. AUR is never eligible for unattended or scheduled runs. |
 | `flatpak` | Linux | `flatpak list --app` and `flatpak remote-ls --app --updates`. | `flatpak update --noninteractive -y <id>`; uninstalls with `flatpak uninstall`. |
 | `snap` | Linux | `snap list` and `snap refresh --list`. | `snap refresh <name>` as root; uninstalls with `snap remove`. |
 | `github` | All | Profile rules map apps to repositories; asks the GitHub API for the latest release and compares versions. Rules with `distro` target ecosystem packages inside that WSL distribution. | Downloads the chosen asset, checks SHA-256, verifies the installer and runs it silently. For WSL rules a Linux asset is installed inside the distribution after the required checksum check. On Linux hosts the checksum-gated Linux asset installer runs instead: packages through the distribution manager and other formats per-user under `~/.local`. |
@@ -185,7 +197,7 @@ helpers. Some updates need a restart, which the user performs manually.
   from an installer; macOS App Store updates verify the installed bundle version after
   installation and probe `mas version` before updating.
 - Sorting is deterministic: provider priority (`roblox`/`brew`/`winget`, then
-  `scoop`/`chocolatey`/`macports`/`msstore`/`appstore`/`linux`/`flatpak`/`snap`, then
+  `scoop`/`chocolatey`/`macports`/`msstore`/`appstore`/`linux`/`aur`/`flatpak`/`snap`, then
   `sparkle`, `github`/`cli`, `wsl`,
   `drivers`/`windows-update`/`macos-update`/`firmware`/`flatpak-runtime`, then the
   language ecosystems `npm`, `nvm`, `cargo`, `pip`, `pipx`, `gem` and `go`), then
@@ -219,4 +231,9 @@ Every downloaded installer is checked before execution; see
   mandatory on Linux hosts and inside WSL; generic Linux distributions have no platform
   signature check, so the checksum is the trust anchor. Distribution packages rely on
   repository signatures.
+- **AUR packages** — not verified by Chipacabra. They are user-submitted PKGBUILD scripts
+  built as the regular user by the chosen helper; the helper shows the review and asks for
+  confirmation in an interactive terminal. No review-skipping flags are ever passed, the
+  helper is never run as root, terminal output is not persisted by Chipacabra, and AUR
+  updates are never started unattended or without a terminal.
 - Direct installer execution is refused on platforms without signature verification.

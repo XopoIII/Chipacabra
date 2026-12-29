@@ -76,6 +76,23 @@ downloaded by Chipacabra: Windows Update Agent for Windows updates and drivers,
 and `fwupd` for firmware. Trust in those packages comes from the operating system's
 signature policy. Chipacabra only orchestrates elevation and never runs as root.
 
+### AUR packages (Arch Linux)
+
+AUR packages are **not verified by Chipacabra**. They are user-submitted `PKGBUILD` build
+scripts that compile and run arbitrary code as the regular user. Chipacabra therefore:
+
+- checks outdated packages only through the selected `paru`, `yay` or `pikaur` helper and
+  never classifies local builds as AUR updates (only helper output creates AUR rows; inventory
+  labels use a cached AUR RPC lookup and stay `foreign` when the lookup fails);
+- runs helper sessions only in an interactive terminal (TUI/CLI hand-off or the GUI embedded
+  PTY), attaches the helper as the regular user, refuses to run as root, and never passes
+  `--noconfirm`, review-skipping or other non-interactive flags;
+- leaves PKGBUILD review, `.install` script review, key import and sudo prompts to the
+  helper's own interactive session; Chipacabra does not capture or persist terminal output
+  (only the exit status and post-session summary are recorded);
+- never selects AUR updates for unattended or scheduled runs (`auto = true` rules and
+  include lists cannot enable them), and rejects non-interactive update attempts in core.
+
 Downloaded installers live in a unique temporary directory that is removed on drop,
 whether verification or installation succeeds or fails. macOS `.zip`/`.dmg` installs keep
 the old bundle until the replacement copy succeeds and restore it on failure.

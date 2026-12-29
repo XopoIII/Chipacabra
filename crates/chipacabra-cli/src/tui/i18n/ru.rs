@@ -63,6 +63,8 @@ pub(super) fn lookup(key: &str) -> Option<&'static str> {
         "updates.updateNow" => "Обновить",
         "updates.skip" => "Пропустить",
         "updates.restore" => "Вернуть",
+        "updates.updateAllAur" => "Обновить весь AUR",
+        "update.newCommit" => "новый коммит",
         "update.bump.major" => "MAJOR",
         "update.bump.minor" => "minor",
         "update.bump.patch" => "patch",

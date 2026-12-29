@@ -96,6 +96,7 @@ impl CliDirect {
                 release_notes: None,
                 release_url: Some(AGY_CHANGELOG_URL.to_owned()),
                 scope: Scope::Host,
+                devel: false,
             });
         }
         found

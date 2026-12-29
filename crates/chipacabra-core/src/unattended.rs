@@ -295,6 +295,9 @@ pub fn ensure_execution_context(
 
 /// Whether `provider` can honor the requested execution context.
 pub fn provider_supports_context(provider: &str, context: ExecutionContext) -> bool {
+    if provider == "aur" {
+        return false;
+    }
     match context {
         ExecutionContext::User => true,
         ExecutionContext::Elevated => matches!(
@@ -369,6 +372,12 @@ pub fn evaluate_update(
         reason: String::new(),
         detail: String::new(),
     };
+    if update.provider == "aur" {
+        "interactive-only".clone_into(&mut decision.reason);
+        "AUR packages are built and reviewed in an interactive terminal session"
+            .clone_into(&mut decision.detail);
+        return decision;
+    }
     if let Some(pattern) = lists.excluded_match(update) {
         "excluded".clone_into(&mut decision.reason);
         decision.detail = format!("excluded by pattern {pattern:?}");

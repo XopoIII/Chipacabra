@@ -26,7 +26,7 @@ Chipacabra 把工作分成两部分：扫描器构建已安装应用的清单，
 
 - 来自 `$XDG_DATA_HOME/applications`（默认 `~/.local/share/applications`）、`$XDG_DATA_DIRS/applications` 以及 Flatpak 和 Snap 导出目录的 **XDG 桌面条目**。相同 id 的条目按优先级保留第一个；跳过 `NoDisplay`、`Hidden`、非应用和过时条目。
 - Flatpak 应用从 `flatpak list` 补充信息，Snap 包从 `snap list` 补充；它们的标识分别为 `flatpak:<id>` 和 `snap:<名称>`。
-- 系统软件包（`apt`、`dnf`、`pacman`、`zypper`、`apk`）单独列在 **系统软件包** 分类中，包含已安装和可升级版本。
+- 系统软件包（`apt`、`dnf`、`pacman`、`zypper`、`apk`）单独列在 **系统软件包** 分类中，包含已安装和可升级版本。在 Arch Linux 上，pacman 行还带有包来源：发行版仓库、AUR、本地构建或未知外部包。外部名称通过带缓存的批量 AUR RPC 查询核实；查询失败时保持为外部包，而不会猜测为 AUR。与 AUR 包同名的本地构建无法与 AUR 安装区分，因为 pacman 不记录来源。
 - 发行版软件包通过拥有桌面条目或可执行文件的包管理器卸载。`cpc` 从不以 root 运行：特权命令逐条通过 `sudo`（在终端完成 `sudo -v` 授权后）或 `pkexec` 执行。
 
 在 Windows、macOS 和 Linux 上，扫描器也会列出语言生态包；在 WSL2 内会对每个发行版检查相同的生态（见 [WSL2 更新](wsl.md)）。
@@ -64,7 +64,8 @@ Chipacabra 把工作分成两部分：扫描器构建已安装应用的清单，
 | `macports` | macOS | 通过 `port -q installed` 发现已安装端口，并用 `port -q outdated` 检查（`名称 已安装 < 可用`）；未安装 MacPorts 时返回空结果。 | 验证端口名后通过 `osascript`（`with administrator privileges`）以管理员身份运行 `port upgrade <名称>` 和 `port uninstall <名称>`。 |
 | `sparkle` | macOS | 从 `Info.plist` 读取 `SUFeedURL` 和 `SUPublicEDKey`（以及 Ghostty 等由 delegate 提供的已知 feed），获取 appcast（ETag 缓存、重试和过期缓存回退），选择与本机 OS 版本、通道和硬件兼容的最新条目。 | 下载归档、验证 EdDSA 签名并安装归档。 |
 | `macos-update` | macOS | 在 C 区域设置下运行 `/usr/sbin/softwareupdate --list`；解析标题、版本、推荐和需要重启标志。 | 通过一次 `osascript` 管理员提示运行 `softwareupdate --install <label>`。不会自动重启 Mac。 |
-| `linux` | Linux | 检测 `apt`、`dnf`、`pacman`、`zypper` 和 `apk`；检查 `apt-get --just-print upgrade`、`dnf check-update`、`pacman -Qu`、`zypper list-updates` 或 `apk version -l '<'`。已安装的包列在 **系统软件包** 分类中，升级显示在 **System** 分区。 | 通过发行版管理器非交互升级，一次运行一条特权命令。 |
+| `linux` | Linux | 检测 `apt`、`dnf`、`pacman`、`zypper` 和 `apk`；检查 `apt-get --just-print upgrade`、`dnf check-update`、`pacman -Qu`、`zypper list-updates` 或 `apk version -l '<'`。已安装的包列在 **系统软件包** 分类中，升级显示在 **System** 分区。在 Arch 上，清单行带有来源（发行版仓库、AUR、本地构建或未知外部包）。 | 通过发行版管理器非交互升级，一次运行一条特权命令。 |
+| `aur` | Linux (Arch) | 检测已安装的 `paru`、`yay` 和 `pikaur` 辅助工具，并通过所选辅助工具查询过期的 AUR 包（使用保存的选择或唯一已安装的工具；存在多个时显示选择器）。行显示来源 `AUR/<工具>`、已安装与可用版本；VCS 包（`*-git`、`*-svn`、`*-hg`、`*-bzr`、`*-cvs`）在报告更新时标记为 devel（“新提交”），即使版本字符串未变。更新只来自辅助工具输出，因此不会列出本地构建；遵守 pacman/辅助工具的忽略配置。 | 从不以非交互方式运行：一次交互式辅助工具会话通过单个调用更新所有选中的 AUR 包（`helper -S <名称...>`），单独的“更新全部 AUR”操作运行 `helper -Sua`。构建以普通用户身份运行，辅助工具保留自己的 PKGBUILD 审查、密钥导入和 sudo 提示，Chipacabra 从不传递跳过审查的标志。会话结束后重新查询辅助工具，报告已更新、仍待处理、失败或已取消的包。AUR 永远不会被纳入无人值守或计划运行。 |
 | `flatpak` | Linux | `flatpak list --app` 和 `flatpak remote-ls --app --updates`。 | `flatpak update --noninteractive -y <id>`；使用 `flatpak uninstall` 卸载。 |
 | `firmware` | Linux | `fwupdmgr get-updates --json`；将提供固件发布的设备与已安装版本匹配。 | 刷新元数据并以 root 身份通过 `sudo` 或 `pkexec` 运行 `fwupdmgr update -y --no-reboot-check <device>`。 |
 | `flatpak-runtime` | Linux | `flatpak list --runtime` 和 `flatpak remote-ls --runtime --updates`；按完整引用匹配运行时并显示在 System 分区。 | `flatpak update --noninteractive -y <ref>`。 |
@@ -93,6 +94,12 @@ Homebrew Cellar/Caskroom、pipx/uv 环境、Cargo 和 Go 的 bin 目录）仍由
 （Windows Update Agent、`softwareupdate`、发行版仓库）；Chipacabra 从不以 root 运行，只通过现有的
 UAC、`osascript`、`sudo` 或 `pkexec` 辅助程序请求提权。部分更新需要重启，由用户手动执行。
 
+Arch Linux 的 AUR 包也显示在 System 分区，但只能交互更新：它们是由用户提交、未经
+Chipacabra 验证的构建脚本，因此 Chipacabra 会把选中的一批或单独的“更新全部 AUR”操作
+交给所选辅助工具在终端中执行，由用户检查 PKGBUILD 更改、导入密钥并回应 sudo 提示。
+它们不受配置文件跳过规则影响（请使用 pacman/辅助工具的忽略配置），并且永远不会在无人
+值守时运行。
+
 ### GitHub Releases 细节
 
 - 仓库元数据、发布和仓库搜索都缓存在 `<cache>/chipacabra/github`，通过 `ETag` 重新验证。使用 `cpc auth login` 登录或设置 `GITHUB_TOKEN`/`GH_TOKEN` 可提高请求限额。
@@ -109,7 +116,7 @@ UAC、`osascript`、`sudo` 或 `pkexec` 辅助程序请求提权。部分更新�
 - 自更新或由系统/厂商管理的 Windows 组件（Steam 内容、Office Click-to-Run、Visual Studio Installer/SDK 组件、Windows Update 组件、NVIDIA/Intel/Realtek 驱动和 HP 打印机软件）被视为已管理（`steam`、`office`、`visual-studio`、`windows-update`、`nvidia`、`intel`、`realtek`、`hp`），显示在 **已是最新** 而不是 **无来源**。
 - 没有自动来源的厂商应用（CryptoPro、Rostelecom）仍留在 **无来源**，并给出具体说明。
 - 已安装版本携带证据来源（`version_source`：`bundle`、`bundle-build`、`registry`、`executable-metadata`、`manager-json`、`winget-list`、`package-manifest`、`system-manager`）。`cpc show` 和桌面 Inspector 显示已安装与可用版本的依据（例如已安装 `bundle`、可用 `appcast`）。已安装版本来自应用包元数据、管理器 JSON 或注册表记录，绝不来自安装程序；macOS App Store 更新在安装后验证已安装包版本，并在更新前探测 `mas version`。
-- 排序是确定性的：来源优先级（`roblox`/`brew`/`winget`，然后 `scoop`/`chocolatey`/`macports`/`msstore`/`appstore`/`linux`/`flatpak`/`snap`，然后 `sparkle`、`github`/`cli`、`wsl`、`drivers`/`windows-update`/`macos-update`/`firmware`/`flatpak-runtime`，然后是语言生态 `npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem` 和 `go`），然后按规范化应用名称、包 id、来源和条目标识排序。
+- 排序是确定性的：来源优先级（`roblox`/`brew`/`winget`，然后 `scoop`/`chocolatey`/`macports`/`msstore`/`appstore`/`linux`/`aur`/`flatpak`/`snap`，然后 `sparkle`、`github`/`cli`、`wsl`、`drivers`/`windows-update`/`macos-update`/`firmware`/`flatpak-runtime`，然后是语言生态 `npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem` 和 `go`），然后按规范化应用名称、包 id、来源和条目标识排序。
 - 每个已安装应用（`entry_id`）只保留一个更新；优先级更高的来源获胜。相同优先级按规范化名称、包 id、来源和条目标识排序；不同 `entry_id` 的独立安装绝不会合并。
 - 来源检查会同时返回更新和部分错误。失败的 GitHub 规则或失败的 WSL 发行版会被记录，其余检查继续。
 - 为孤立清单条目报告的更新会被丢弃。
@@ -124,4 +131,5 @@ UAC、`osascript`、`sudo` 或 `pkexec` 辅助程序请求提权。部分更新�
 - **macOS 包和可执行文件** —— `codesign --verify --deep --strict` 和 `spctl --assess --type execute`；两者都需要，因为单独 `codesign` 会接受 ad-hoc 和自签名。
 - **Sparkle** —— 归档的 EdDSA 签名对照应用的 `SUPublicEDKey` 验证。
 - **Linux GitHub 资源** —— Linux 主机和 WSL 中都要求与规则 `sha256` 或 GitHub 资源摘要匹配的值；普通 Linux 发行版没有平台签名校验，因此校验和是信任基础。发行版软件包依赖其仓库签名。
+- **AUR 包** —— 不由 Chipacabra 验证。它们是由用户提交的 PKGBUILD 脚本，由所选辅助工具以普通用户身份构建；审查与确认在辅助工具的交互式终端中进行。从不传递跳过审查的标志，辅助工具从不以 root 运行，终端输出不会被 Chipacabra 保存，AUR 更新永远不会在没有终端或无人值守时启动。
 - 在没有签名校验的平台上，会拒绝直接运行安装程序。

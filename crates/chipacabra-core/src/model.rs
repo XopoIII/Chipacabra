@@ -139,6 +139,23 @@ pub struct AppMeta {
     /// Where the installed version came from, when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version_source: Option<VersionSource>,
+    /// Where a Linux distribution package (or package update) came from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub package_source: Option<PackageSourceKind>,
+}
+
+/// Where a Linux package came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PackageSourceKind {
+    /// A package from the distribution's configured repositories.
+    Repository,
+    /// A package that exists in the AUR.
+    Aur,
+    /// A locally built package that is not in the AUR.
+    Local,
+    /// A foreign package whose origin could not be determined.
+    Foreign,
 }
 
 /// Evidence source for an installed or offered version string.
@@ -353,6 +370,12 @@ pub struct AppUpdate {
     /// Whether the update is on the host or inside a WSL distribution.
     #[serde(default)]
     pub scope: Scope,
+    /// Whether an AUR helper reported a new revision for a VCS package.
+    ///
+    /// When true, `available` may equal the installed version: the change is a
+    /// new commit rather than a version number bump.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub devel: bool,
 }
 
 impl AppUpdate {
@@ -378,6 +401,7 @@ fn offered_version_source(provider: &str) -> &'static str {
         "macports" => "macports-ports",
         "github" | "cli" => "github-release",
         "linux" | "flatpak" | "snap" | "firmware" | "flatpak-runtime" => "system-manager",
+        "aur" => "aur-helper",
         "windows-update" | "macos-update" | "drivers" | "roblox" => "system-update",
         "wsl" => "wsl-manager",
         _ => "provider",
@@ -403,7 +427,7 @@ pub enum UpdateOrigin {
 #[must_use]
 pub fn provider_origin(provider: &str) -> UpdateOrigin {
     match provider {
-        "windows-update" | "macos-update" | "linux" | "firmware" | "flatpak-runtime"
+        "windows-update" | "macos-update" | "linux" | "aur" | "firmware" | "flatpak-runtime"
         | "drivers" => UpdateOrigin::System,
         _ => UpdateOrigin::Application,
     }

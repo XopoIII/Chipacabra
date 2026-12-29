@@ -365,6 +365,7 @@ fn match_inventory(rows: Vec<WingetRow>, apps: &[InstalledApp]) -> Vec<AppUpdate
                 release_notes: None,
                 release_url: None,
                 scope: Scope::Host,
+                devel: false,
             }
         })
         .collect()

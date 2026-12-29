@@ -289,6 +289,7 @@ mod tests {
             scope: Scope::Wsl {
                 distro: "Ubuntu".to_owned(),
             },
+            devel: false,
         }
     }
 

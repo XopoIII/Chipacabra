@@ -209,6 +209,7 @@ fn check_app(
         release_notes: item.notes.clone(),
         release_url: item.link.clone(),
         scope: crate::model::Scope::Host,
+        devel: false,
     };
     let hints = crate::policy::UpdateHints {
         critical: item.critical_update,

@@ -58,6 +58,23 @@ npm run test:coverage
 - 应用驻留在系统托盘/菜单栏中并显示实时更新计数：macOS/Linux 面板在图标标题中显示数字，Windows 在工具提示中显示，所有平台的菜单项为 **Check for updates (N)**。左键单击图标会打开并聚焦窗口；菜单包含 **Open Chipacabra**、**Check for updates** 和 **Quit Chipacabra**。关闭窗口会将其隐藏到托盘而不是退出；请使用托盘菜单中的 **Quit Chipacabra** 退出。
 - 配置文件采用与 CLI 相同的查找顺序：显式路径、已存在的本地 `apps.toml`，然后是 `$XDG_CONFIG_HOME/chipacabra/apps.toml` 或 `~/.config/chipacabra/apps.toml`；旁边的 `apps.d/*.toml` 片段会被合并。在 macOS 和 Windows 上升级后首次启动时，若 XDG 路径尚无配置文件，会自动复制旧版 GUI 的 `apps.toml`。
 
+## AUR 更新（Arch Linux）
+
+在 Arch Linux 上，**System** 分区还会在仓库软件包旁列出过期的 AUR 包。每行显示来源
+（`AUR · paru`、`AUR · yay` 或 `AUR · pikaur`）、已安装和可用版本；当辅助工具报告新的
+修订时，VCS 包会显示**新提交**标签，即使版本字符串未变。本地 `makepkg` 构建不会作为
+AUR 行列出；已安装的外部包通过缓存的 AUR 查询标记为 AUR、本地或未知。
+
+更新选中的 AUR 包会打开确认对话框，其中写明辅助工具并警告 AUR PKGBUILD 是未经
+Chipacabra 验证的用户构建脚本。安装了多个辅助工具时，对话框允许为整个操作选择一个并
+记住该选择。与 AUR 行一起选中的仓库更新先运行；如果失败则跳过 AUR 会话。System 标题中的
+**更新全部 AUR** 按钮是单独的显式操作，运行辅助工具的“全部 AUR”模式。
+
+更新本身在内嵌终端（基于 `portable-pty` 和 xterm.js 的 PTY）中以普通用户身份运行，因此
+辅助工具的 PKGBUILD 与 `.install` 审查、密钥导入和 sudo 提示均可正常工作。Chipacabra
+从不禁用审查标志，从不保存终端输出，只记录退出状态和会话后摘要。取消按钮（或普通的
+Stop 操作）会中断辅助工具并结束会话。AUR 更新永远不会用于无人值守或计划运行。
+
 ## WSL 区域
 
 WSL2 更新不会混入主机列表。它们显示在下方，按发行版分成默认折叠的单独区域，包含管理器名称、计数器和自己的 **Update N in <distro>** 操作。在 **Apps** 中，已安装的 WSL2 软件包收纳在停靠于操作栏上方的 WSL2 手风琴中并按发行版分组；每行显示 `WSL · <管理器>`，存在变体目标时也会显示（例如 nvm Node 版本）。主 **Update** 按钮和 **Select all** 只作用于主机应用。WSL 软件包可以从展开列表中通过包管理器或生态命令预览来卸载；通过 GitHub 安装的 WSL 包需手动管理。见 [WSL2 更新](wsl.md)。WSL2 仅限 Windows；在 Linux 上同一手风琴标为 **System**，列出发行版软件包。

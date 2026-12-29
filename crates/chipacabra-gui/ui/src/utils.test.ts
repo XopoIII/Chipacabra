@@ -163,6 +163,7 @@ describe("utils", () => {
     );
 
     expect(providerLabel(sampleUpdate())).toBe("winget");
+    expect(providerLabel(sampleUpdate({ provider: "aur", source: "paru" }))).toBe("AUR · paru");
     expect(providerLabel(sampleUpdate({ target: "node22" }))).toBe("winget · node22");
     expect(
       providerLabel(sampleUpdate({ provider: "wsl", wslDistro: "Ubuntu", manager: "apt" })),

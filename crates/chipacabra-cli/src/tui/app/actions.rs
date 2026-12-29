@@ -49,6 +49,9 @@ impl App {
         self.stage_started = None;
         self.blockers.clear();
         self.confirm = None;
+        self.aur.picker = None;
+        self.aur.handoff = None;
+        self.aur.pending = None;
         self.detail = None;
         self.learn = None;
         self.uninstall_modal = None;
@@ -94,7 +97,7 @@ impl App {
             self.set_status("nothing selected: press space to toggle an update");
             return;
         }
-        self.run_install_batch(selected);
+        self.dispatch_install(selected);
     }
 
     /// Retries updates that failed in the previous install batch.
@@ -115,28 +118,7 @@ impl App {
             self.failed_updates.clear();
             return;
         }
-        self.run_install_batch(updates);
-    }
-
-    /// Starts an install batch for the given list of updates.
-    fn run_install_batch(&mut self, updates: Vec<chipacabra_core::model::AppUpdate>) {
-        if let Err(error) = crate::tui::authorize_updates(&updates) {
-            self.set_status(&error);
-            return;
-        }
-        let total = updates.len();
-        let context = OperationContext::new();
-        self.failed_updates.clear();
-        self.begin_operation(
-            context.clone(),
-            Phase::Installing,
-            format!("installing {total} update(s)..."),
-        );
-        self.progress = Some((0, total, "preparing...".to_owned()));
-        self.stage_started = Some(Instant::now());
-        if self.workers_enabled() {
-            worker::spawn_install(self.profile.clone(), updates, context, self.tx.clone());
-        }
+        self.dispatch_install(updates);
     }
 
     /// Starts a mutating background operation with a common phase/status setup.
@@ -250,7 +232,7 @@ impl App {
     pub(super) fn trigger_secondary_action(&mut self) {
         match self.section {
             Section::Updates => self.toggle_skip_current(),
-            Section::System => {}
+            Section::System => self.start_aur_all(),
             Section::Apps => {
                 let unmanaged = self
                     .apps_visible()
@@ -301,6 +283,7 @@ impl App {
                 }
             }
             KeyCode::Char('c') if !self.blockers.is_empty() => self.close_blockers_and_retry(),
+            KeyCode::Char('A') if self.section == Section::System => self.start_aur_all(),
             KeyCode::Char('u') => self.start_install(),
             KeyCode::Enter if !self.toggle_current_group() => self.open_update_details(),
             _ => {}

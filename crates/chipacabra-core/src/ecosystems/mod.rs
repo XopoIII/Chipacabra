@@ -181,6 +181,7 @@ fn ecosystem_update(ecosystem: &str, item: OutdatedPackage) -> AppUpdate {
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     }
 }
 

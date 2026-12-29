@@ -13,6 +13,10 @@ use chipacabra_core::doctor::Check;
 use chipacabra_core::gist_sync::{GistSummary, GistSyncReport};
 use chipacabra_core::github_device::{DeviceLogin, GithubStatus};
 use chipacabra_core::maintenance::MaintenanceAction;
+
+#[path = "model_aur.rs"]
+mod aur;
+pub(crate) use aur::{AurHandoff, AurHelperPicker, AurUiState};
 use chipacabra_core::matching::RepoMatch;
 use chipacabra_core::ops::PackageCandidate;
 use chipacabra_core::providers::github::RepoPreview;
@@ -268,6 +272,13 @@ pub(super) enum PendingAction {
     Clean { items: Vec<LeftoverChoice> },
     /// Run selected maintenance actions.
     Maintenance { actions: Vec<(String, String)> },
+    /// Run an interactive AUR helper session after optional repository updates.
+    Aur {
+        updates: Vec<chipacabra_core::model::AppUpdate>,
+        regular: Vec<chipacabra_core::model::AppUpdate>,
+        all: bool,
+        helper: chipacabra_core::aur::AurHelper,
+    },
     /// Run safe doctor fixes.
     DoctorFix,
     /// Delete the linked GitHub Gist remotely and locally.

@@ -42,6 +42,7 @@ fn update(name: &str, package: &str) -> AppUpdate {
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     }
 }
 

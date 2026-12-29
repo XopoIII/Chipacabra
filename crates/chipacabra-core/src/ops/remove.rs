@@ -30,8 +30,8 @@ pub fn uninstall_update(update: &AppUpdate) -> Result<(), ProviderError> {
 pub(super) fn provider_priority(provider: &str) -> u8 {
     match provider {
         "roblox" | "brew" | "winget" => 0,
-        "scoop" | "chocolatey" | "macports" | "msstore" | "appstore" | "linux" | "flatpak"
-        | "snap" => 1,
+        "scoop" | "chocolatey" | "macports" | "msstore" | "appstore" | "linux" | "aur"
+        | "flatpak" | "snap" => 1,
         "sparkle" => 2,
         "github" | "cli" => 3,
         "wsl" => 4,

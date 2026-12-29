@@ -29,6 +29,7 @@ fn update(provider: &str, package: &str, name: &str) -> AppUpdate {
         release_notes: None,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     }
 }
 
@@ -397,4 +398,24 @@ fn provider_support_and_windows_privilege_parsing_are_conservative() {
         super::parse_windows_privilege("Group  S-1-5-18", Some("Admin")),
         Privilege::System
     );
+}
+
+#[test]
+fn aur_updates_are_never_eligible_unattended_even_when_allowlisted() {
+    let profile = Profile {
+        apps: vec![rule("yay", "aur", "yay", true, None)],
+        ..Profile::default()
+    };
+    let lists = lists(&["*"], &[]);
+    let aur = update("aur", "yay", "yay");
+    let decision = evaluate_update(&profile, &lists, &aur, None, 0, Privilege::System);
+    assert!(!decision.eligible);
+    assert_eq!(decision.reason, "interactive-only");
+    assert!(!decision.context_supported);
+    assert!(!provider_supports_context("aur", ExecutionContext::User));
+    assert!(!provider_supports_context(
+        "aur",
+        ExecutionContext::Elevated
+    ));
+    assert!(!provider_supports_context("aur", ExecutionContext::System));
 }

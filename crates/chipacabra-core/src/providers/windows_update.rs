@@ -271,6 +271,7 @@ fn build_update(row: UpdateRow) -> Option<AppUpdate> {
         release_notes,
         release_url: None,
         scope: Scope::Host,
+        devel: false,
     })
 }
 

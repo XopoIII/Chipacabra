@@ -148,6 +148,7 @@ impl Roblox {
             release_notes: None,
             release_url,
             scope: Scope::Host,
+            devel: false,
         });
     }
 }

@@ -33,6 +33,15 @@ CLI 更新清单（`chipacabra-release.json`）使用内置 Minisign 公钥对�
 
 操作系统更新由平台自身的更新机制执行，而不是由 Chipacabra 下载：Windows 更新和驱动使用 Windows Update Agent，macOS 使用 `softwareupdate`，Linux 发行版软件包使用 `apt`/`dnf`/`pacman`/`zypper`/`apk` 仓库，固件使用 `fwupd`。对这些包的信任来自操作系统的签名策略。Chipacabra 只协调提权，从不以 root 运行。
 
+### AUR 包（Arch Linux）
+
+AUR 包**不由 Chipacabra 验证**。它们是由用户提交的 `PKGBUILD` 构建脚本，以普通用户身份编译并运行任意代码。因此 Chipacabra：
+
+- 只通过所选 `paru`、`yay` 或 `pikaur` 辅助工具检查过期包，从不把本地构建视为 AUR 更新（AUR 行只来自辅助工具输出；清单标签使用带缓存的 AUR RPC 查询，失败时保持 `foreign`）；
+- 只在交互式终端中运行辅助工具会话（TUI/CLI 交给真实终端，GUI 使用内嵌 PTY），以普通用户身份附加，拒绝以 root 运行，并且从不传递 `--noconfirm`、跳过审查或其他非交互标志；
+- 把 PKGBUILD 与 `.install` 审查、密钥导入和 sudo 提示留给辅助工具自身的交互会话；Chipacabra 不捕获也不保存终端输出（只记录退出状态和会话后摘要）；
+- 从不把 AUR 更新纳入无人值守或计划运行（`auto = true` 规则和包含列表无法启用），核心层也会拒绝非交互更新尝试。
+
 下载的安装程序位于唯一的临时目录中，无论验证或安装成功还是失败都会在结束后删除。macOS `.zip`/`.dmg` 安装会保留旧包直到新副本成功替换，失败时恢复旧包。
 
 ## 卸载安全
