@@ -167,13 +167,16 @@ Prebuilt archives can also be downloaded manually from
 
 Compare each archive hash with the matching line in `SHA256SUMS` before extracting. The
 archives, installers, checksums and install scripts carry GitHub build provenance
-attestations (`gh attestation verify <archive> --repo Xopoiii/Chipacabra`). They are not
-code-signed or notarized yet, so SmartScreen and Gatekeeper may warn; the macOS app is
-ad-hoc signed only, and the Linux archives, `.AppImage` and `.deb` packages are unsigned. Without an
-Apple Developer ID, an app copied from a browser-downloaded DMG needs one manual
-confirmation on first launch (right-click **Open**, or **System Settings → Privacy &
-Security → Open Anyway**); the install script removes the quarantine flag after
-verifying the SHA-256 checksum itself.
+attestations (`gh attestation verify <archive> --repo Xopoiii/Chipacabra`). Each release
+also includes `SIGNING.txt`, which records whether the artifacts are code-signed or
+unsigned. Releases are not code-signed or notarized until the repository signing secrets
+are configured (see [Package manager manifests](docs/packaging.md#signing)), so
+SmartScreen and Gatekeeper may warn; currently the macOS app is ad-hoc signed only, and
+the Windows installer, Linux archives, `.AppImage` and `.deb` packages are unsigned.
+Without an Apple Developer ID, an app copied from a browser-downloaded DMG needs one
+manual confirmation on first launch (right-click **Open**, or **System Settings →
+Privacy & Security → Open Anyway**); the install script removes the quarantine flag
+after verifying the SHA-256 checksum itself.
 
 Building from source requires **Rust 1.101+** (and **Node.js 22.12+** for the desktop GUI).
 

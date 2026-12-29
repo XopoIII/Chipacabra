@@ -33,6 +33,7 @@ CHECKLIST_POINTERS = (
     "scripts/test_package_manifests.py",
     "scripts/test_deployment_templates.py",
     "scripts/check-community.py",
+    "scripts/check-release-signing.py",
     "scripts/check-locales.mjs",
     "scripts/check-rtl.mjs",
     "--dry-run",

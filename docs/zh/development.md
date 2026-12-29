@@ -110,6 +110,11 @@ settings → OAuth Apps → **New OAuth App**，启用 **Device Flow**，并请�
 scope。同一个令牌用于仓库搜索、发布、账号状态和私有 Gist 同步。
 
 - 自更新签名使用 Tauri/Minisign 密钥对：`TAURI_SIGNING_PRIVATE_KEY` 保存在 GitHub Actions secret 中（本仓库无密码）；公钥内嵌在 `tauri.conf.json` 和 `crates/chipacabra-core/src/self_update/manifest.rs`。CLI 清单使用 `tauri signer sign --app-version` 签名。轮换密钥需要发布包含新公钥的版本并在过渡期间继续接受旧密钥；丢失私钥将无法更新已安装的副本。
+- 发布代码签名仅在配置仓库 secret 时启用：Windows Authenticode 使用
+  `WINDOWS_CERTIFICATE` 和 `WINDOWS_CERTIFICATE_PASSWORD`；macOS Developer ID 签名与公证
+  使用 `MACOS_CERTIFICATE`、`MACOS_CERTIFICATE_PASSWORD`、`MACOS_SIGNING_IDENTITY` 和
+  `MACOS_NOTARY_*`（见[包管理器清单](packaging.md#签名)）。缺少 secret 时保持未签名构建
+  路径，并由 `SIGNING.txt` 记录状态。
 
 ## 目录结构
 

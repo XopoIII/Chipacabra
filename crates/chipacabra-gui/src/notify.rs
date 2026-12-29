@@ -12,12 +12,6 @@ pub(crate) fn is_bundled_app() -> bool {
         .is_some()
 }
 
-/// Non-macOS builds do not distinguish bundled apps for notifications.
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn is_bundled_app() -> bool {
-    false
-}
-
 /// Registers a foreground presentation delegate and pre-authorizes notifications
 /// on macOS so banners show with Chipacabra's own icon even while active.
 #[cfg(target_os = "macos")]
@@ -28,10 +22,6 @@ pub(crate) fn install_delegate() {
     macos::install_delegate();
     macos::request_authorization_async();
 }
-
-/// No-op on non-macOS platforms.
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn install_delegate() {}
 
 /// Sends a native notification, preferring `UNUserNotificationCenter` when
 /// running inside a macOS `.app` bundle and falling back to core automation.

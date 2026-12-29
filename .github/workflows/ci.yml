@@ -48,6 +48,8 @@ jobs:
         run: node scripts/check-rtl.mjs
       - name: Community files
         run: python3 scripts/check-community.py
+      - name: Release signing hooks
+        run: python3 scripts/check-release-signing.py
       - name: File size
         run: sh scripts/check-file-size.sh
       - name: English only

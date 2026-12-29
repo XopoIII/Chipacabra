@@ -31,6 +31,10 @@ for the underlying commands.
 - **Community files:** `python3 scripts/check-community.py` checks the issue templates,
   the private security advisory pointer, `CONTRIBUTING.md` and this checklist's script
   hooks.
+- **Signing hooks:** `python3 scripts/check-release-signing.py` verifies that the release
+  workflow keeps Windows Authenticode and macOS Developer ID/notarization hooks conditional
+  on repository secrets, verifies signed artifacts and labels the unsigned path in
+  `SIGNING.txt`; it requires no certificates or secrets.
 - **Repository static gates:** file size, English-only artifacts, documentation mirrors
   and links, workflow action pins, localization key parity and the RTL-safe layout audit.
 
@@ -62,8 +66,11 @@ green run on `main` before tagging.
 7. Watch `.github/workflows/release.yml`: its preflight checks the tag against every
    project version; it builds and smoke-tests the CLI and GUI for every platform,
    generates and validates the release and package-manager manifests, uploads
-   `chipacabra-packaging.tar.gz`, `SHA256SUMS`, installers/archives and provenance
-   attestations to the GitHub Release, and publishes the crates for stable tags.
+   `chipacabra-packaging.tar.gz`, `SHA256SUMS`, `SIGNING.txt`, installers/archives and
+   provenance attestations to the GitHub Release, and publishes the crates for stable
+   tags. When signing secrets are configured the workflow verifies Authenticode on
+   Windows and Developer ID/notarization/stapling on macOS and fails if verification
+   fails; without secrets `SIGNING.txt` clearly labels artifacts unsigned.
 8. Verify the GitHub Release assets and attestations, then validate the generated WinGet
    manifests locally on Windows before submitting them:
 

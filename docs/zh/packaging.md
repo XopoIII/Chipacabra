@@ -81,6 +81,66 @@ winget validate --manifest target/packaging/winget/manifests/x/Xopoiii/Chipacabr
 
 ## 签名
 
-清单可用于当前的未签名产物，但要在首次运行时获得干净的信任体验，仍需要 Windows
-Authenticode 签名以及 macOS Developer ID 签名和公证。该工作记录在本地工作计划中；
-密钥和证书绝不会保存到仓库或生成的清单里。
+仅当配置了下方的签名 secret 时，发布产物才会进行代码签名和公证。未配置时 workflow
+保持未签名路径：Windows 和 Linux 产物未签名，macOS GUI 应用仅做 ad-hoc 签名，且每个
+版本都会附带 `SIGNING.txt` 资源说明各平台的签名状态。密钥和证书绝不会保存到仓库、
+生成的清单或发布归档中；代码签名 secret 与用于签名更新产物的
+`TAURI_SIGNING_PRIVATE_KEY` 相互独立。
+
+### Windows Authenticode
+
+配置以下 GitHub Actions secret：
+
+- `WINDOWS_CERTIFICATE`：base64 编码的 PFX 代码签名证书（例如在 PowerShell 中运行
+  `[Convert]::ToBase64String([IO.File]::ReadAllBytes('certificate.pfx'))`）；
+- `WINDOWS_CERTIFICATE_PASSWORD`：PFX 文件密码。
+
+workflow 会把证书导入 runner 的 `CurrentUser\My` 存储，使用 `signtool` 为 `cpc.exe`
+签名（SHA-256 摘要与 DigiCert 时间戳），并把 `certificateThumbprint`、
+`digestAlgorithm: sha256` 和 `timestampUrl` 传给 Tauri 构建，使 GUI 可执行文件和 NSIS
+安装程序在 Tauri 生成 Minisign 更新签名之前完成 Authenticode 签名。随后 workflow 用
+`Get-AuthenticodeSignature` 验证每个已签名产物。若未配置 secret，同一构建保持未签名，
+`SIGNING.txt` 也会如实标注。
+
+### macOS Developer ID 与公证
+
+配置以下 GitHub Actions secret：
+
+- `MACOS_CERTIFICATE`：base64 编码的 Developer ID Application `.p12` 证书（例如
+  `openssl base64 -A -in certificate.p12 -out certificate-base64.txt`）；
+- `MACOS_CERTIFICATE_PASSWORD`：`.p12` 文件密码；
+- `MACOS_SIGNING_IDENTITY`：身份名称，例如
+  `Developer ID Application: Your Name (TEAMID)`；
+- 公证凭据：要么使用 App Store Connect API 密钥（`MACOS_NOTARY_KEY` 为 base64 编码
+  的 `.p8` 密钥，另需 `MACOS_NOTARY_KEY_ID` 和 `MACOS_NOTARY_ISSUER`），要么使用
+  Apple ID（`MACOS_NOTARY_APPLE_ID`、`MACOS_NOTARY_PASSWORD`（app-specific password）
+  和 `MACOS_NOTARY_TEAM_ID`）。
+
+workflow 会把证书导入临时钥匙串，为 `cpc` CLI 可执行文件启用 hardened runtime 并加
+时间戳签名，并让 Tauri 为 GUI 应用包签名和公证。随后 workflow 对 DMG 进行公证与装订，
+执行 `codesign --verify --deep --strict`、`codesign -dv`、`spctl --assess` 和
+`xcrun stapler validate` 验证（任何检查失败都会使构建失败），最后删除钥匙串和 API
+密钥。未配置签名 secret 时，macOS 应用保持 ad-hoc 签名，CLI 可执行文件保持未签名。
+
+### 用户会看到什么以及如何验证
+
+未签名的 Windows 安装程序会触发 Microsoft Defender SmartScreen 的“unknown publisher”
+警告；已签名构建会显示发布者名称，但新证书仍可能需要时间积累 SmartScreen 信誉。未签名
+或 ad-hoc 的 macOS 构建会触发 Gatekeeper 警告（“unidentified developer” /
+“cannot be verified”）；Developer ID + 公证 + 装订可让下载的应用正常打开。Linux 软件包
+不签名，依赖 `SHA256SUMS` 和仓库签名。
+
+每个版本都包含 `SHA256SUMS` 和 `SIGNING.txt` 状态文件，所有资源都带有 GitHub 构建来源
+证明。验证下载的资源：
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing
+gh attestation verify <asset> --repo Xopoiii/Chipacabra
+```
+
+在 Windows 上可用 `Get-AuthenticodeSignature <file>`（状态为 `Valid`）或
+`signtool verify /pa /v <file>` 验证 Authenticode。在 macOS 上可用
+`codesign --verify --deep --strict Chipacabra.app`、
+`spctl --assess --type execute Chipacabra.app` 和
+`xcrun stapler validate Chipacabra.app` 验证应用或 DMG；CLI 可执行文件可用
+`codesign --verify --strict cpc` 验证。

@@ -25,6 +25,9 @@ CI 在每次推送的静态检查任务中运行相同的试运行。带 `--dry-
   资源时失败；`python3 scripts/test_deployment_templates.py` 验证无人值守部署模板。
 - **社区文件：** `python3 scripts/check-community.py` 检查 issue 模板、私有安全公告链接、
   `CONTRIBUTING.md` 以及本清单脚本的关联检查。
+- **签名钩子：** `python3 scripts/check-release-signing.py` 检查发布 workflow 的 Windows
+  Authenticode 与 macOS Developer ID/公证钩子是否仅在配置仓库 secret 时启用、验证已签名
+  产物并在 `SIGNING.txt` 中标注未签名路径；无需证书或 secret。
 - **仓库静态检查：** 文件大小、产物仅英文、文档镜像与链接、workflow action 固定版本、
   本地化键一致性和 RTL 安全布局审计。
 
@@ -53,8 +56,10 @@ CI 在每次推送的静态检查任务中运行相同的试运行。带 `--dry-
 
 7. 关注 `.github/workflows/release.yml`：preflight 检查标签与所有项目版本一致；workflow
    为所有平台构建并 smoke 测试 CLI 和 GUI，生成并验证发布清单和包管理器清单，将
-   `chipacabra-packaging.tar.gz`、`SHA256SUMS`、安装包/归档和来源 attestation 上传到
-   GitHub Release，并为稳定标签发布 crates。
+   `chipacabra-packaging.tar.gz`、`SHA256SUMS`、`SIGNING.txt`、安装包/归档和来源
+   attestation 上传到 GitHub Release，并为稳定标签发布 crates。配置签名 secret 时，
+   workflow 会验证 Windows Authenticode 与 macOS Developer ID/公证/装订，验证失败则构建
+   失败；未配置 secret 时 `SIGNING.txt` 会明确标注产物未签名。
 8. 验证 GitHub Release 资源和 attestation，然后在提交前于 Windows 本地验证生成的 WinGet
    清单：
 

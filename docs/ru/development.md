@@ -148,6 +148,12 @@ Device Flow использует публичный client id OAuth-прилож
   Манифест CLI подписывается `tauri signer sign --app-version`. Ротация ключа требует
   выпуска с новым публичным ключом и приёма старого ключа на переходный период; потеря
   приватного ключа делает невозможным обновление уже установленных копий.
+- Подпись кода при релизе условна и зависит от секретов репозитория: Windows Authenticode
+  использует `WINDOWS_CERTIFICATE` и `WINDOWS_CERTIFICATE_PASSWORD`; подпись и нотаризация
+  macOS Developer ID используют `MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD`,
+  `MACOS_SIGNING_IDENTITY` и `MACOS_NOTARY_*` (см.
+  [Манифесты пакетных менеджеров](packaging.md#подпись)). Без секретов сохраняется
+  неподписанный путь сборки, а статус записывается в `SIGNING.txt`.
 
 ## Структура
 

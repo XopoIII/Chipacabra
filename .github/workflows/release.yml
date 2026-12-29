@@ -127,20 +127,74 @@ jobs:
         env:
           RUSTFLAGS: ${{ matrix.rustflags }}
         run: cargo build --release --locked --target ${{ matrix.target }} -p chipacabra-cli
+
+      - name: Prepare Windows signing (optional)
+        if: runner.os == 'Windows'
+        id: windows_signing
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $configured = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE)
+          "configured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "thumbprint=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          if (-not $configured) {
+            if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
+              throw "WINDOWS_CERTIFICATE is not set but WINDOWS_CERTIFICATE_PASSWORD is"
+            }
+            Write-Host "::notice::Windows signing secrets are not configured; Windows artifacts will be unsigned."
+            exit 0
+          }
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
+            throw "WINDOWS_CERTIFICATE is set but WINDOWS_CERTIFICATE_PASSWORD is missing"
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP "chipacabra-codesign.pfx"
+          try {
+            $encoded = $env:WINDOWS_CERTIFICATE -replace '\s', ''
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($encoded))
+            $secure = ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -Force -AsPlainText
+            $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $secure |
+              Where-Object { $_.HasPrivateKey } | Select-Object -First 1
+            if (-not $cert -or -not $cert.Thumbprint) { throw "failed to import Windows signing certificate" }
+            "configured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "thumbprint=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            Write-Host "::notice::Windows Authenticode signing enabled."
+          } finally {
+            Remove-Item -LiteralPath $pfx -Force -ErrorAction SilentlyContinue
+          }
+      - name: Sign CLI (Windows, optional)
+        if: runner.os == 'Windows' && steps.windows_signing.outputs.configured == 'true'
+        shell: pwsh
+        env:
+          TARGET: ${{ matrix.target }}
+          THUMBPRINT: ${{ steps.windows_signing.outputs.thumbprint }}
+        run: |
+          $binary = "target/$env:TARGET/release/cpc.exe"
+          if (-not (Test-Path $binary)) { throw "CLI binary not found: $binary" }
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw "signtool.exe not found in the Windows SDK" }
+          & $signtool.FullName sign /sha1 $env:THUMBPRINT /fd sha256 /tr http://timestamp.digicert.com /td sha256 $binary
+          if ($LASTEXITCODE -ne 0) { throw "signtool failed for $binary" }
       - name: Build GUI (Windows)
         if: runner.os == 'Windows'
         working-directory: crates/chipacabra-gui
         env:
           TARGET: ${{ matrix.target }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: ./ui/node_modules/.bin/tauri build --target "$TARGET" --bundles nsis --ci
-      - name: Build GUI (macOS)
-        if: runner.os == 'macOS'
-        working-directory: crates/chipacabra-gui
-        env:
-          TARGET: ${{ matrix.target }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: ./ui/node_modules/.bin/tauri build --target "$TARGET" --bundles app,dmg --ci
+          WINDOWS_SIGNING: ${{ steps.windows_signing.outputs.configured }}
+          WINDOWS_CERT_THUMBPRINT: ${{ steps.windows_signing.outputs.thumbprint }}
+        run: |
+          args=(--target "$TARGET" --bundles nsis --ci)
+          if [ "${WINDOWS_SIGNING:-false}" = "true" ]; then
+            if [ -z "${WINDOWS_CERT_THUMBPRINT:-}" ]; then
+              echo "::error::WINDOWS_CERT_THUMBPRINT is empty while Windows signing is configured"
+              exit 1
+            fi
+            args+=(--config "{\"bundle\":{\"windows\":{\"certificateThumbprint\":\"${WINDOWS_CERT_THUMBPRINT}\",\"digestAlgorithm\":\"sha256\",\"timestampUrl\":\"http://timestamp.digicert.com\"}}}")
+          fi
+          ./ui/node_modules/.bin/tauri build "${args[@]}"
       - name: Build GUI (Linux)
         if: runner.os == 'Linux'
         working-directory: crates/chipacabra-gui
@@ -166,34 +220,6 @@ jobs:
           }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Compress-Archive -Path $binary -DestinationPath "dist/cpc-$env:TARGET.zip"
-      - name: Package and smoke test (macOS)
-        if: runner.os == 'macOS'
-        shell: bash
-        env:
-          TARGET: ${{ matrix.target }}
-          VERSION: ${{ needs.preflight.outputs.version }}
-        run: |
-          binary="target/${TARGET}/release/cpc"
-          case "${TARGET}" in
-            aarch64-*) expected_arch="arm64" ;;
-            x86_64-*) expected_arch="x86_64" ;;
-            *)
-              echo "::error::Unsupported target ${TARGET}"
-              exit 1
-              ;;
-          esac
-          if [ "$(uname -m)" = "${expected_arch}" ]; then
-            reported=$("${binary}" --version)
-            if [ "${reported}" != "cpc ${VERSION}" ]; then
-              echo "::error::Unexpected --version output: ${reported}"
-              exit 1
-            fi
-          else
-            file "${binary}"
-          fi
-          mkdir -p dist
-          COPYFILE_DISABLE=1 tar -czf "dist/cpc-${TARGET}.tar.gz" \
-            -C "target/${TARGET}/release" cpc
       - name: Package and smoke test (Linux)
         if: runner.os == 'Linux'
         shell: bash
@@ -237,43 +263,39 @@ jobs:
           mkdir -p dist
           cp "${installer}" "dist/chipacabra-gui-${TARGET}-setup.exe"
           cp "${installer_sig}" "dist/chipacabra-gui-${TARGET}-setup.exe.sig"
-      - name: Package GUI (macOS)
-        if: runner.os == 'macOS'
-        shell: bash
+      - name: Verify Windows signatures (optional)
+        if: runner.os == 'Windows' && steps.windows_signing.outputs.configured == 'true'
+        shell: pwsh
         env:
           TARGET: ${{ matrix.target }}
-          VERSION: ${{ needs.preflight.outputs.version }}
         run: |
-          app="crates/chipacabra-gui/target/${TARGET}/release/bundle/macos/Chipacabra.app"
-          if [ ! -x "${app}/Contents/MacOS/chipacabra-gui" ]; then
-            echo "::error::macOS app bundle was not produced"
-            exit 1
-          fi
-          plist_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
-            "${app}/Contents/Info.plist")
-          if [ "${plist_version}" != "${VERSION}" ]; then
-            echo "::error::Unexpected bundle version: ${plist_version}"
-            exit 1
-          fi
-          codesign --force --deep --sign - "${app}"
-          codesign --verify --deep --strict "${app}"
-          mkdir -p dist
-          COPYFILE_DISABLE=1 tar -czf "dist/chipacabra-gui-${TARGET}.tar.gz" \
-            -C "$(dirname "${app}")" Chipacabra.app
-          updater_archive=$(find "crates/chipacabra-gui/target/${TARGET}/release/bundle" \
-            -type f -name '*.app.tar.gz' | head -n 1)
-          if [ -z "${updater_archive}" ] || [ ! -s "${updater_archive}.sig" ]; then
-            echo "::error::Tauri updater archive or signature was not produced"
-            exit 1
-          fi
-          cp "${updater_archive}" "dist/chipacabra-gui-${TARGET}.app.tar.gz"
-          cp "${updater_archive}.sig" "dist/chipacabra-gui-${TARGET}.app.tar.gz.sig"
-          dmg=$(find "crates/chipacabra-gui/target/${TARGET}/release/bundle" -type f -name '*.dmg' | head -n 1)
-          if [ -z "${dmg}" ] || [ ! -s "${dmg}" ]; then
-            echo "::error::macOS DMG was not produced for ${TARGET}"
-            exit 1
-          fi
-          cp "${dmg}" "dist/chipacabra-gui-${TARGET}.dmg"
+          $paths = @(
+            "target/$env:TARGET/release/cpc.exe",
+            "crates/chipacabra-gui/target/$env:TARGET/release/chipacabra-gui.exe",
+            "dist/chipacabra-gui-$env:TARGET-setup.exe"
+          )
+          foreach ($path in $paths) {
+            if (-not (Test-Path $path)) { throw "Signed artifact not found: $path" }
+            $signature = Get-AuthenticodeSignature $path
+            if ($signature.Status -ne "Valid") {
+              throw "Invalid Authenticode signature for ${path}: $($signature.Status)"
+            }
+            Write-Host "Verified Authenticode signature: $path"
+          }
+      - name: Record Windows signing status
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          CONFIGURED: ${{ steps.windows_signing.outputs.configured }}
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          if ($env:CONFIGURED -eq "true") {
+            "windows: Authenticode-signed (cpc.exe, GUI executable and NSIS installer)" |
+              Set-Content -Encoding utf8 dist/signing-windows.txt
+          } else {
+            "windows: unsigned (WINDOWS_CERTIFICATE secret not configured)" |
+              Set-Content -Encoding utf8 dist/signing-windows.txt
+          }
       - name: Package GUI (Linux)
         if: runner.os == 'Linux'
         shell: bash
@@ -341,6 +363,13 @@ jobs:
             printf '%s\n' "${zsync_header}"
             exit 1
           fi
+      - name: Record Linux signing status
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p dist
+          printf 'linux: unsigned (no Linux code-signing hook; verify SHA256SUMS and provenance attestations)\n' \
+            > dist/signing-linux.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dist-${{ matrix.target }}
@@ -369,21 +398,153 @@ jobs:
           key: macos-dual
       - name: Install frontend dependencies
         run: npm ci --prefix crates/chipacabra-gui/ui
+      - name: Prepare macOS signing (optional)
+        id: macos_signing
+        shell: bash
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          MACOS_NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER: ${{ secrets.MACOS_NOTARY_ISSUER }}
+          MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+          MACOS_NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
+          MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          signing=false
+          if [ -n "${MACOS_CERTIFICATE}" ] || [ -n "${MACOS_SIGNING_IDENTITY}" ]; then
+            if [ -z "${MACOS_CERTIFICATE}" ] || [ -z "${MACOS_CERTIFICATE_PASSWORD}" ] || [ -z "${MACOS_SIGNING_IDENTITY}" ]; then
+              echo "::error::macOS signing requires MACOS_CERTIFICATE, MACOS_CERTIFICATE_PASSWORD and MACOS_SIGNING_IDENTITY secrets"
+              exit 1
+            fi
+            signing=true
+          elif [ -n "${MACOS_CERTIFICATE_PASSWORD}" ]; then
+            echo "::error::MACOS_CERTIFICATE_PASSWORD is set but MACOS_CERTIFICATE is missing"
+            exit 1
+          fi
+          if [ "${signing}" != "true" ]; then
+            if [ -n "${MACOS_NOTARY_KEY}" ] || [ -n "${MACOS_NOTARY_APPLE_ID}" ]; then
+              echo "::error::macOS notarization secrets are set but macOS signing secrets are missing"
+              exit 1
+            fi
+            {
+              echo "signing=false"
+              echo "keychain_path="
+              echo "api_key_path="
+              echo "notary_mode="
+            } >> "$GITHUB_OUTPUT"
+            echo "::notice::macOS signing secrets are not configured; building ad-hoc signed, unnotarized GUI artifacts and unsigned CLI binaries."
+            exit 0
+          fi
+          notary_mode=""
+          api_key_path=""
+          if [ -n "${MACOS_NOTARY_KEY}" ]; then
+            if [ -z "${MACOS_NOTARY_KEY_ID}" ] || [ -z "${MACOS_NOTARY_ISSUER}" ]; then
+              echo "::error::MACOS_NOTARY_KEY requires MACOS_NOTARY_KEY_ID and MACOS_NOTARY_ISSUER"
+              exit 1
+            fi
+            api_key_path="${RUNNER_TEMP}/AuthKey_${MACOS_NOTARY_KEY_ID}.p8"
+            printf '%s' "${MACOS_NOTARY_KEY}" | tr -d '\r\n ' | openssl base64 -d -A > "$api_key_path"
+            chmod 600 "$api_key_path"
+            notary_mode="api_key"
+          elif [ -n "${MACOS_NOTARY_APPLE_ID}" ]; then
+            if [ -z "${MACOS_NOTARY_PASSWORD}" ] || [ -z "${MACOS_NOTARY_TEAM_ID}" ]; then
+              echo "::error::MACOS_NOTARY_APPLE_ID requires MACOS_NOTARY_PASSWORD and MACOS_NOTARY_TEAM_ID"
+              exit 1
+            fi
+            notary_mode="apple_id"
+          else
+            echo "::error::macOS signing requires notarization credentials (MACOS_NOTARY_KEY/KEY_ID/ISSUER or MACOS_NOTARY_APPLE_ID/PASSWORD/TEAM_ID)"
+            exit 1
+          fi
+          keychain_path="${RUNNER_TEMP}/chipacabra-signing.keychain-db"
+          keychain_password="$(openssl rand -base64 32)"
+          security create-keychain -p "$keychain_password" "$keychain_path"
+          security set-keychain-settings -lut 21600 "$keychain_path"
+          security unlock-keychain -p "$keychain_password" "$keychain_path"
+          p12_path="${RUNNER_TEMP}/chipacabra-signing.p12"
+          printf '%s' "${MACOS_CERTIFICATE}" | tr -d '\r\n ' | openssl base64 -d -A > "$p12_path"
+          security import "$p12_path" -k "$keychain_path" -P "${MACOS_CERTIFICATE_PASSWORD}" -T /usr/bin/codesign -T /usr/bin/security
+          rm -f "$p12_path"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain_path" >/dev/null
+          existing_keychains=()
+          while IFS= read -r keychain; do
+            if [ -n "$keychain" ]; then
+              existing_keychains+=("$keychain")
+            fi
+          done < <(security list-keychains -d user | tr -d '"')
+          if [ "${#existing_keychains[@]}" -gt 0 ]; then
+            security list-keychains -d user -s "$keychain_path" "${existing_keychains[@]}"
+          else
+            security list-keychains -d user -s "$keychain_path"
+          fi
+          if ! security find-identity -v -p codesigning "$keychain_path" | grep -Fq "${MACOS_SIGNING_IDENTITY}"; then
+            echo "::error::MACOS_SIGNING_IDENTITY does not match the imported certificate"
+            exit 1
+          fi
+          {
+            echo "signing=true"
+            echo "keychain_path=${keychain_path}"
+            echo "api_key_path=${api_key_path}"
+            echo "notary_mode=${notary_mode}"
+          } >> "$GITHUB_OUTPUT"
+          echo "::notice::macOS Developer ID signing and notarization enabled."
       - name: Build and package macOS targets
         shell: bash
         env:
           VERSION: ${{ needs.preflight.outputs.version }}
+          MACOS_SIGNING: ${{ steps.macos_signing.outputs.signing }}
+          MACOS_NOTARY_MODE: ${{ steps.macos_signing.outputs.notary_mode }}
+          MACOS_API_KEY_PATH: ${{ steps.macos_signing.outputs.api_key_path }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER: ${{ secrets.MACOS_NOTARY_ISSUER }}
+          MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+          MACOS_NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
+          MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           set -euo pipefail
+          signing="${MACOS_SIGNING:-false}"
+          if [ "$signing" = "true" ]; then
+            export APPLE_SIGNING_IDENTITY="${MACOS_SIGNING_IDENTITY}"
+            if [ "${MACOS_NOTARY_MODE}" = "api_key" ]; then
+              export APPLE_API_KEY="${MACOS_NOTARY_KEY_ID}"
+              export APPLE_API_ISSUER="${MACOS_NOTARY_ISSUER}"
+              export APPLE_API_KEY_PATH="${MACOS_API_KEY_PATH}"
+            elif [ "${MACOS_NOTARY_MODE}" = "apple_id" ]; then
+              export APPLE_ID="${MACOS_NOTARY_APPLE_ID}"
+              export APPLE_PASSWORD="${MACOS_NOTARY_PASSWORD}"
+              export APPLE_TEAM_ID="${MACOS_NOTARY_TEAM_ID}"
+            else
+              echo "::error::macOS notarization mode is missing"
+              exit 1
+            fi
+          fi
+          notarize() {
+            local artifact="$1"
+            if [ "${MACOS_NOTARY_MODE}" = "api_key" ]; then
+              xcrun notarytool submit "$artifact" --wait \
+                --key "${MACOS_API_KEY_PATH}" --key-id "${MACOS_NOTARY_KEY_ID}" --issuer "${MACOS_NOTARY_ISSUER}"
+            else
+              xcrun notarytool submit "$artifact" --wait \
+                --apple-id "${MACOS_NOTARY_APPLE_ID}" --password "${MACOS_NOTARY_PASSWORD}" --team-id "${MACOS_NOTARY_TEAM_ID}"
+            fi
+          }
           mkdir -p dist
           for TARGET in aarch64-apple-darwin x86_64-apple-darwin; do
             RUSTFLAGS="-D warnings" cargo build --release --locked --target "$TARGET" -p chipacabra-cli
+            binary="target/${TARGET}/release/cpc"
+            if [ "$signing" = "true" ]; then
+              codesign --force --options runtime --timestamp --sign "${MACOS_SIGNING_IDENTITY}" "${binary}"
+              codesign --verify --strict --verbose=2 "${binary}"
+            fi
             (
               cd crates/chipacabra-gui
-              TAURI_SIGNING_PRIVATE_KEY="${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}" \
-                ./ui/node_modules/.bin/tauri build --target "$TARGET" --bundles app,dmg --ci
+              ./ui/node_modules/.bin/tauri build --target "$TARGET" --bundles app,dmg --ci
             )
-            binary="target/${TARGET}/release/cpc"
             case "${TARGET}" in
               aarch64-*) expected_arch="arm64" ;;
               x86_64-*) expected_arch="x86_64" ;;
@@ -414,8 +575,18 @@ jobs:
               echo "::error::Unexpected bundle version: ${plist_version}"
               exit 1
             fi
-            codesign --force --deep --sign - "${app}"
-            codesign --verify --deep --strict "${app}"
+            if [ "$signing" = "true" ]; then
+              codesign --verify --deep --strict --verbose=2 "${app}"
+              if ! codesign -dv --verbose=4 "${app}" 2>&1 | grep -q "Authority=Developer ID Application"; then
+                echo "::error::macOS app is not signed with a Developer ID Application certificate"
+                exit 1
+              fi
+              xcrun stapler validate "${app}"
+              spctl --assess --type execute --verbose=2 "${app}"
+            else
+              codesign --force --deep --sign - "${app}"
+              codesign --verify --deep --strict "${app}"
+            fi
             COPYFILE_DISABLE=1 tar -czf "dist/chipacabra-gui-${TARGET}.tar.gz" \
               -C "$(dirname "${app}")" Chipacabra.app
             updater_archive=$(find "crates/chipacabra-gui/target/${TARGET}/release/bundle" \
@@ -431,14 +602,41 @@ jobs:
               echo "::error::macOS DMG was not produced for ${TARGET}"
               exit 1
             fi
+            if [ "$signing" = "true" ]; then
+              codesign --verify --strict --verbose=2 "${dmg}"
+              if ! xcrun stapler validate "${dmg}" >/dev/null 2>&1; then
+                notarize "${dmg}"
+                xcrun stapler staple "${dmg}"
+              fi
+              xcrun stapler validate "${dmg}"
+              spctl --assess --type open --context context:primary-signature --verbose=2 "${dmg}"
+            fi
             cp "${dmg}" "dist/chipacabra-gui-${TARGET}.dmg"
           done
+          if [ "$signing" = "true" ]; then
+            echo "macos: GUI app and DMG Developer ID-signed, notarized and stapled; CLI binaries Developer ID-signed; verify CLI archives with SHA256SUMS" > dist/signing-macos.txt
+          else
+            echo "macos: ad-hoc signed GUI app (not notarized), unsigned CLI binaries (MACOS_CERTIFICATE secrets not configured)" > dist/signing-macos.txt
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dist-macos
           path: dist/*
           if-no-files-found: error
           retention-days: 1
+      - name: Clean up macOS signing materials
+        if: always()
+        shell: bash
+        env:
+          KEYCHAIN_PATH: ${{ steps.macos_signing.outputs.keychain_path }}
+          API_KEY_PATH: ${{ steps.macos_signing.outputs.api_key_path }}
+        run: |
+          if [ -n "${KEYCHAIN_PATH}" ]; then
+            security delete-keychain "${KEYCHAIN_PATH}" >/dev/null 2>&1 || true
+          fi
+          if [ -n "${API_KEY_PATH}" ]; then
+            rm -f "${API_KEY_PATH}"
+          fi
 
   publish:
     name: Publish GitHub Release
@@ -463,6 +661,26 @@ jobs:
         shell: bash
         run: |
           cp scripts/install.sh scripts/install.ps1 dist/
+      - name: Label signing status
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          for part in dist/signing-windows.txt dist/signing-macos.txt dist/signing-linux.txt; do
+            if [ ! -s "$part" ]; then
+              echo "::error::Missing signing status marker: $part"
+              exit 1
+            fi
+          done
+          {
+            echo "Chipacabra ${TAG} artifact signing status"
+            cat dist/signing-windows.txt
+            cat dist/signing-macos.txt
+            cat dist/signing-linux.txt
+            echo "verification: see docs/packaging.md#signing and SHA256SUMS"
+          } > dist/SIGNING.txt
+          rm -f dist/signing-windows.txt dist/signing-macos.txt dist/signing-linux.txt
+          cat dist/SIGNING.txt
       - name: Build release manifests
         shell: bash
         env:
@@ -509,7 +727,7 @@ jobs:
         working-directory: dist
         shell: bash
         run: |
-          LC_ALL=C sha256sum cpc-* chipacabra-gui-* Chipacabra-*.AppImage* chipacabra-packaging.tar.gz chipacabra-release.json chipacabra-release.json.sig latest.json install.sh install.ps1 \
+          LC_ALL=C sha256sum cpc-* chipacabra-gui-* Chipacabra-*.AppImage* chipacabra-packaging.tar.gz chipacabra-release.json chipacabra-release.json.sig latest.json install.sh install.ps1 SIGNING.txt \
             | LC_ALL=C sort -k 2 > SHA256SUMS
           cat SHA256SUMS
       - name: Attest build provenance

@@ -119,10 +119,12 @@ irm https://github.com/Xopoiii/Chipacabra/releases/latest/download/install.ps1 |
 
 解压前请将每个归档哈希与 `SHA256SUMS` 中对应行比对。归档、安装程序、校验和及安装脚本
 带有 GitHub 构建来源证明（`gh attestation verify <archive> --repo Xopoiii/Chipacabra`）。
-它们尚未代码签名或公证，因此 SmartScreen 和 Gatekeeper 可能会提示警告；macOS 应用仅有
-ad-hoc 签名，Linux 归档、`.AppImage` 和 `.deb` 包也未签名。没有 Apple Developer ID 时，从浏览器下载的 DMG
-中的应用首次启动需手动确认一次（右键 **打开**，或 **系统设置 → 隐私与安全性 → 仍要打开**）；
-安装脚本在自行校验 SHA-256 后会移除隔离标记。
+每个版本还包含 `SIGNING.txt`，说明产物是否已代码签名。在配置仓库签名 secret 之前，
+版本不会进行代码签名或公证（见[包管理器清单](docs/zh/packaging.md#签名)），因此
+SmartScreen 和 Gatekeeper 可能会提示警告；目前 macOS 应用仅有 ad-hoc 签名，Windows
+安装程序、Linux 归档、`.AppImage` 和 `.deb` 包也未签名。没有 Apple Developer ID 时，
+从浏览器下载的 DMG 中的应用首次启动需手动确认一次（右键 **打开**，或
+**系统设置 → 隐私与安全性 → 仍要打开**）；安装脚本在自行校验 SHA-256 后会移除隔离标记。
 
 从源码构建需要 **Rust 1.101+**（桌面 GUI 另需 **Node.js 22.12+**）。
 

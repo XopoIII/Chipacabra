@@ -89,7 +89,72 @@ README installation instructions after a channel is live.
 
 ## Signing
 
-The manifests work with the current unsigned artifacts, but Windows Authenticode signing
-and macOS Developer ID signing plus notarization are still required for clean first-run
-trust. That work is tracked in the local work plan; secrets and certificates are never
-stored in the repository or in generated manifests.
+Release artifacts are code-signed and notarized only when the signing secrets below are
+configured. Without them the workflow keeps the unsigned path: Windows and Linux
+artifacts are unsigned, the macOS GUI app is ad-hoc signed only, and every release
+includes a `SIGNING.txt` asset that states the signing status of each platform. Secrets
+and certificates are never stored in the repository, generated manifests or release
+archives; code-signing secrets are separate from `TAURI_SIGNING_PRIVATE_KEY`, which
+signs the updater artifacts.
+
+### Windows Authenticode
+
+Configure these GitHub Actions secrets:
+
+- `WINDOWS_CERTIFICATE`: base64-encoded PFX code-signing certificate (for example
+  `[Convert]::ToBase64String([IO.File]::ReadAllBytes('certificate.pfx'))` in PowerShell);
+- `WINDOWS_CERTIFICATE_PASSWORD`: password for the PFX file.
+
+The workflow imports the certificate into the runner's `CurrentUser\My` store, signs
+`cpc.exe` with `signtool` (SHA-256 digest, DigiCert timestamp), and passes
+`certificateThumbprint`, `digestAlgorithm: sha256` and `timestampUrl` to the Tauri build
+so the GUI executable and NSIS installer are Authenticode-signed before Tauri creates
+the Minisign updater signature. It then verifies every signed artifact with
+`Get-AuthenticodeSignature`. If the secrets are missing, the same build runs unsigned
+and `SIGNING.txt` says so.
+
+### macOS Developer ID and notarization
+
+Configure these GitHub Actions secrets:
+
+- `MACOS_CERTIFICATE`: base64-encoded Developer ID Application `.p12` certificate (for
+  example `openssl base64 -A -in certificate.p12 -out certificate-base64.txt`);
+- `MACOS_CERTIFICATE_PASSWORD`: password for the `.p12` file;
+- `MACOS_SIGNING_IDENTITY`: the identity name, for example
+  `Developer ID Application: Your Name (TEAMID)`;
+- notarization credentials, either App Store Connect API key: `MACOS_NOTARY_KEY`
+  (base64-encoded `.p8` key), `MACOS_NOTARY_KEY_ID` and `MACOS_NOTARY_ISSUER`, or Apple
+  ID: `MACOS_NOTARY_APPLE_ID`, `MACOS_NOTARY_PASSWORD` (app-specific password) and
+  `MACOS_NOTARY_TEAM_ID`.
+
+The workflow imports the certificate into an ephemeral keychain, signs the `cpc` CLI
+binaries with the hardened runtime and a timestamp, and lets Tauri sign and notarize the
+GUI app bundle. It then notarizes and staples the DMG, verifies
+`codesign --verify --deep --strict`, `codesign -dv`, `spctl --assess` and
+`xcrun stapler validate` (failing the build if any check fails), and deletes the
+keychain and API key afterwards. Without signing secrets the macOS app stays ad-hoc
+signed and the CLI binaries stay unsigned.
+
+### What users see and how to verify
+
+Unsigned Windows installers trigger a Microsoft Defender SmartScreen "unknown publisher"
+warning; signed builds show the publisher name, although a new certificate can still
+need time to accumulate SmartScreen reputation. Unsigned or ad-hoc macOS builds trigger
+Gatekeeper warnings ("unidentified developer" / "cannot be verified"); Developer ID +
+notarization + stapling lets a downloaded app open normally. Linux packages are unsigned
+and rely on `SHA256SUMS` and repository signatures.
+
+Every release includes `SHA256SUMS` and a `SIGNING.txt` status file, and all assets carry
+GitHub build provenance attestations. Verify a downloaded asset with:
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing
+gh attestation verify <asset> --repo Xopoiii/Chipacabra
+```
+
+On Windows verify Authenticode with `Get-AuthenticodeSignature <file>` (status `Valid`)
+or `signtool verify /pa /v <file>`. On macOS verify the app or DMG with
+`codesign --verify --deep --strict Chipacabra.app`,
+`spctl --assess --type execute Chipacabra.app` and
+`xcrun stapler validate Chipacabra.app`; the CLI binary can be checked with
+`codesign --verify --strict cpc`.

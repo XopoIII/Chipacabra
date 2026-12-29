@@ -102,6 +102,8 @@ echo "release-checklist: packaging validation"
 "$PYTHON" scripts/test_deployment_templates.py
 echo "release-checklist: community files"
 "$PYTHON" scripts/check-community.py
+echo "release-checklist: release signing hooks"
+"$PYTHON" scripts/check-release-signing.py
 echo "release-checklist: static checks"
 sh scripts/check-file-size.sh
 sh scripts/check-english.sh

@@ -9,6 +9,7 @@ git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 ## Unreleased
 
 ### 功能
+- 条件化发布代码签名：配置仓库 secret 时，发布 workflow 支持 Windows Authenticode（`WINDOWS_CERTIFICATE` / `WINDOWS_CERTIFICATE_PASSWORD`、`signtool`、Tauri 安装程序签名及 `Get-AuthenticodeSignature` 验证）以及 macOS Developer ID 签名与公证/装订（`MACOS_CERTIFICATE` / `MACOS_CERTIFICATE_PASSWORD` / `MACOS_SIGNING_IDENTITY`、`MACOS_NOTARY_KEY` 或 `MACOS_NOTARY_APPLE_ID` 凭据、`codesign` hardened runtime、`notarytool`、`stapler`、`spctl` 验证）；未签名路径仍然可用，每个版本附带 `SIGNING.txt` 状态文件，打包文档说明了 secret、验证方法及 SmartScreen/Gatekeeper 行为。
 - 阻塞进程与提权体验：GUI 和 TUI 检查器现在会在安装前检测阻塞进程，显示进程名与恢复提示并提供关闭后重试；Windows 上的交互式 `cpc upgrade` 通过单个 elevated helper 进程（一次 UAC 提示）运行机器范围更新，流式输出进度/结果、记录阻塞进程与恢复提示，而用户级更新保持直接执行。
 - 发布响应：新增 GitHub issue 表单（bug、feature request、私有安全公告指针以及 contributing/docs 链接）、简短指向开发/本地化/打包指南的 CONTRIBUTING.md、可执行的发布检查清单（`docs/release-checklist.md` en/ru/zh 与 `scripts/release-checklist.sh --dry-run`，验证版本、打包清单、部署模板、社区文件和静态检查）、CI 试运行/社区检查，以及记录在案的对比/路线图说明门槛（渠道和 P0 项上线前不发布）。
 - 本地化管线：GUI 和 TUI 字符串保存在 `locales/` 下兼容 Weblate/Crowdin 的扁平 JSON 目录中，配有共享 `manifest.json`、语言回退与缺失键测试、基于逻辑属性的 RTL 安全布局审计、按文档流程添加的西班牙语（`es`）界面目录、`docs/localization.md`（en/ru/zh）贡献指南，以及通过 `scripts/check-locales.mjs` 运行的 CI 键/占位符一致性检查。

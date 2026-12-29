@@ -146,6 +146,12 @@ repository search, releases, account status and private Gist sync.
   manifest is signed with `tauri signer sign --app-version`. Rotating the key requires
   shipping the new public key in a release and keeping the old key accepted for one
   transition; losing the private key prevents updates of existing installations.
+- Release code signing is conditional on repository secrets: Windows Authenticode uses
+  `WINDOWS_CERTIFICATE` and `WINDOWS_CERTIFICATE_PASSWORD`; macOS Developer ID signing and
+  notarization use `MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD`,
+  `MACOS_SIGNING_IDENTITY` and `MACOS_NOTARY_*` (see
+  [Package manager manifests](packaging.md#signing)). Missing secrets keep the unsigned
+  build path and `SIGNING.txt` records the status.
 
 ## Layout
 
