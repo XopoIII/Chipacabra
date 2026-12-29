@@ -48,6 +48,7 @@ cpc [--profile <路径>] <命令>
 | `cpc sync [--remote <path>] [--gist] [--id <gist-id-or-url>] | 与同步文件夹或私有 GitHub Gist 进行三方合并（不带参数时使用设置中配置的 Gist）。 |
 | `cpc learn <名称> [owner/repo]` | 在配置文件中添加或更新 GitHub 规则。不指定仓库时搜索 GitHub 并选择有把握的匹配。 |
 | `cpc unlearn <名称> [--provider github\|winget\|msstore]` | 从主配置文件删除已学习的 host 规则（默认提供方为 `github`）。 |
+| `cpc open --check \| --package <id> --provider <p> [--print] [--json]` | 在桌面应用中打开 `chipacabra://` deep link：`--check` 打开 Updates 视图并运行检查，`--package` 聚焦一个可用更新。`--print` 仅打印规范 URL 而不启动 GUI；`--json` 打印包含 `url`、`action`（更新还含 `provider`/`package`）的版本化信封。 |
 
 ### 选项
 
@@ -61,6 +62,7 @@ cpc [--profile <路径>] <命令>
   提供方、安装日期和最后更新之间循环排序；日期列未知时显示 `-`，检查器会在版本下方
   显示来源信息行。
 - 每个 `--json` 命令输出一个版本化信封：`{"schema": "chipacabra.cli.v1", "command": "<命令>", "data": ...}`。`data` 保留各命令自己的结构：例如检查快照、`--dry-run` 计划数组、含 `plan`、`blockers` 和 `versionEvidence` 的 `show` 输出，或含 `selected`、`total`、`succeeded`、`failed`、`skipped`、`cancelled`、`logPath` 以及逐项 `results`（含 `blockers`）的升级批处理摘要。
+- `cpc open` 增加 `open` 载荷（`url`、`action`，更新时还有 `provider` 和 `package`）。Deep link 格式、各系统注册方式以及 Raycast/Alfred/Shortcuts 配方见[集成与自动化](integrations.md)。
 - 版本依据在快照中记录为 `app.version_source`（`bundle`、`bundle-build`、`registry`、`executable-metadata`、`manager-json`、`winget-list`、`package-manifest`、`system-manager`），`cpc show` 分别报告已安装和可用版本的依据（例如已安装 `bundle`、可用 `appcast`）。macOS App Store 更新在安装后验证已安装应用包的版本；从不会从安装程序读取已安装版本。同一个物理应用会按确定性的来源优先级去重，详见[来源与验证](providers.md#结果合并)。
 - 退出码：`cpc check` 使用 `0`（无匹配更新）、`10`（有匹配更新）和 `1`（至少一个来源失败，详情在标准错误）。`cpc self-update --check` 有更新时退出码为 10。`cpc auto` 在 `notify` 模式发现更新时退出 `10`，所有选中的自动更新成功时为 `0`，配置、来源或安装失败时为 `1`。`cpc doctor` 和修改类命令在检查或操作失败时退出码为 1。
 - `cpc completions bash|zsh|fish|powershell` 和 `cpc man` 写入标准输出，并将关闭的管道视为成功。

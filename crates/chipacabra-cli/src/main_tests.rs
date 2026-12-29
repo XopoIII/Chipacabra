@@ -2,6 +2,9 @@ use super::{AuthAction, Cli, Command, ScheduleAction};
 use crate::cli::InterchangeFormat;
 use clap::Parser;
 
+#[path = "main_tests_open.rs"]
+mod open;
+
 #[test]
 fn parses_planned_cli_commands() {
     let cli = Cli::try_parse_from([

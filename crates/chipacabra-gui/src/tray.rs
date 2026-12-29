@@ -162,7 +162,7 @@ pub(crate) fn set_icon_color(
 }
 
 /// Shows, restores and focuses the main window.
-fn show_main(app: &AppHandle) {
+pub(crate) fn show_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();

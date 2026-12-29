@@ -20,6 +20,7 @@
 - [`packaging.md`](packaging.md) — сгенерированные манифесты WinGet, Homebrew, Scoop и
   AUR: локальная генерация, проверка, релизный workflow и шаги отправки.
 - [`deployment.md`](deployment.md) — фоновые запуски `cpc auto`, текстовые списки
+- [`integrations.md`](integrations.md) — стабильные JSON-конверты, deep-link `chipacabra://`, `cpc open`, рецепты Raycast/Alfred/Shortcuts и единообразие трея/меню-бара.
   разрешений/блокировок, контексты выполнения, тихий режим, коды выхода и шаблоны
   Task Scheduler/Intune.
 - [`faq.md`](faq.md) — короткие ответы про платформы, релизы, crates.io, профиль и

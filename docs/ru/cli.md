@@ -55,6 +55,7 @@ cpc [--profile <путь>] <команда>
 | `cpc sync [--remote <path>] [--gist] [--id <id-или-URL>] | Трёхсторонний merge с папкой или приватным GitHub Gist (без флагов используется настроенный Gist). |
 | `cpc learn <имя> [owner/repo]` | Добавляет или обновляет правило GitHub в профиле. Без репозитория ищет на GitHub и выбирает уверенное совпадение. |
 | `cpc unlearn <имя> [--provider github\|winget\|msstore]` | Удаляет выученное host-правило из основного профиля (провайдер по умолчанию `github`). |
+| `cpc open --check \| --package <id> --provider <p> [--print] [--json]` | Открывает deep-link `chipacabra://` в настольном приложении: `--check` открывает раздел Updates и запускает проверку, `--package` выбирает одно предложенное обновление. `--print` печатает канонический URL без запуска GUI; `--json` печатает версионированный конверт с `url`, `action` и (для обновлений) `provider`/`package`. |
 
 ### Флаги
 
@@ -116,6 +117,7 @@ cpc [--profile <путь>] <команда>
   `show` с `plan`, `blockers` и `versionEvidence` или сводку пакета `upgrade` с
   `selected`, `total`, `succeeded`, `failed`, `skipped`, `cancelled`, `logPath` и
   элементами `results` (включая `blockers`).
+- `cpc open` добавляет payload `open` (`url`, `action`, а для обновлений `provider` и `package`). Форматы deep-link, регистрация в ОС и готовые рецепты Raycast/Alfred/Shortcuts описаны в [Интеграции и автоматизация](integrations.md).
 - Основание версий записывается в снимки как `app.version_source` (`bundle`,
   `bundle-build`, `registry`, `executable-metadata`, `manager-json`, `winget-list`,
   `package-manifest`, `system-manager`), а `cpc show` отдельно показывает доказательства для установленной и

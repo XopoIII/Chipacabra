@@ -11,6 +11,7 @@
 - [`development.md`](development.md) — 构建、测试、lint 检查、项目结构和代码库的硬性规则。
 - [`packaging.md`](packaging.md) — 生成的 WinGet、Homebrew、Scoop 和 AUR 清单：本地生成、验证、发布工作流和提交步骤。
 - [`deployment.md`](deployment.md) — 无人值守 `cpc auto` 运行、纯文本允许/阻止列表、执行上下文、静默模式、退出码以及 Task Scheduler/Intune 模板。
+- [`integrations.md`](integrations.md) — 稳定 JSON 信封、`chipacabra://` deep link、`cpc open`、Raycast/Alfred/Shortcuts 配方以及托盘/菜单栏一致性。
 - [`faq.md`](faq.md) — 关于平台、发布、crates.io、配置文件和验证的简短回答。
 
 英文页面是权威版本：与英文不一致的翻译就是错误。

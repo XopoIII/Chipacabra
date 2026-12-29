@@ -179,6 +179,9 @@ else
     if command -v update-desktop-database >/dev/null 2>&1; then
         update-desktop-database "${data_home}/applications" >/dev/null 2>&1 || :
     fi
+    if command -v xdg-mime >/dev/null 2>&1; then
+        xdg-mime default chipacabra.desktop x-scheme-handler/chipacabra >/dev/null 2>&1 || :
+    fi
     app_dest="${install_dir}/chipacabra-gui"
     printf 'Installed Chipacabra to %s\n' "${app_dest}"
 fi

@@ -34,6 +34,7 @@ mod tests {
             "check",
             "show",
             "upgrade",
+            "open",
             "self-update",
             "doctor",
             "leftovers",

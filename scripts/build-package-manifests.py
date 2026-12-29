@@ -391,6 +391,7 @@ def build_aur(
             "Icon=chipacabra",
             "Terminal=false",
             "Categories=Utility;",
+            "MimeType=x-scheme-handler/chipacabra;",
             "",
         ]
     )

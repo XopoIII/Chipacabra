@@ -12,6 +12,7 @@ pub mod cache;
 pub mod cancel;
 pub(crate) mod cli;
 pub mod config;
+pub mod deep_link;
 pub mod doctor;
 pub mod download;
 pub(crate) mod ecosystems;

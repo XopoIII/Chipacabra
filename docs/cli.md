@@ -55,6 +55,7 @@ diagnostics; see [Profile](profile.md#discovery-drop-ins-and-variables).
 | `cpc sync [--remote <path>] [--gist] [--id <gist-id-or-url>] | Three-way merges the local profile with a synced folder or a private GitHub Gist (configured in settings when no flag is given). |
 | `cpc learn <name> [owner/repo]` | Adds or updates a GitHub rule in the profile. Without a repository, searches GitHub and picks a confident match. |
 | `cpc unlearn <name> [--provider github\|winget\|msstore]` | Removes a learned host rule from the main profile (default provider `github`). |
+| `cpc open --check \| --package <id> --provider <p> [--print] [--json]` | Opens a `chipacabra://` deep link in the desktop app: `--check` opens the updates view and runs a check, `--package` focuses one offered update. `--print` prints the canonical URL without launching the GUI; `--json` prints the versioned envelope with `url`, `action` and (for updates) `provider`/`package`. |
 
 ### Options
 
@@ -117,6 +118,7 @@ the GitHub API and must have a release asset for this platform before a rule is 
   plan array, `show` with `plan`, `blockers` and `versionEvidence`, or the upgrade batch
   summary with `selected`, `total`, `succeeded`, `failed`, `skipped`, `cancelled`,
   `logPath` and per-item `results` (including `blockers`).
+- `cpc open` adds the `open` payload (`url`, `action`, and for updates `provider` and `package`). Deep-link formats, OS registration details and ready-to-use Raycast/Alfred/Shortcuts recipes are documented in [Integrations and automation](integrations.md).
 - Version provenance is recorded in snapshots as `app.version_source` (`bundle`,
   `bundle-build`, `registry`, `executable-metadata`, `manager-json`, `winget-list`,
   `package-manifest`, `system-manager`), and `cpc show` reports installed and offered evidence separately

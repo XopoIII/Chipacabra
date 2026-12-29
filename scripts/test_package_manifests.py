@@ -224,6 +224,7 @@ class PackageManifestTests(unittest.TestCase):
         self.assertIn("\tsource = chipacabra-gui-0.25.1.AppImage::", srcinfo)
         self.assertIn("\tsource = cpc-0.25.1.tar.gz::", srcinfo)
         self.assertIn("Exec=/opt/chipacabra/chipacabra-gui.AppImage %U", desktop)
+        self.assertIn("MimeType=x-scheme-handler/chipacabra;", desktop)
         source_icon = (
             ROOT / "crates/chipacabra-gui/icons/128x128.png"
         ).read_bytes()

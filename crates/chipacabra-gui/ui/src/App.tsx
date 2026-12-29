@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import LoaderCircle from "lucide-solid/icons/loader-circle";
@@ -28,6 +28,7 @@ import type {
   ConflictPick,
   ConflictResolution,
   ConflictSide,
+  DeepLink,
   DeviceLogin,
   DoctorCheck,
   DoctorFixReport,
@@ -296,6 +297,9 @@ function App() {
   const [quarantine, setQuarantine] = createSignal<QuarantineEntry[]>([]);
 
   const [sourceDialog, setSourceDialog] = createSignal<SourceDialogState>(CLOSED_SOURCE_DIALOG);
+  const [pendingDeepLink, setPendingDeepLink] = createSignal<
+    Extract<DeepLink, { action: "update" }> | null
+  >(null);
   const [sourcePreviewLoading, setSourcePreviewLoading] = createSignal(false);
   const [sourceAdding, setSourceAdding] = createSignal(false);
 
@@ -996,6 +1000,70 @@ function App() {
       if (!background && token === activeCheck) setPhase("ready");
     }
   }
+
+  function findDeepLinkMatch(target: Extract<DeepLink, { action: "update" }>) {
+    const wantedPackage = target.package.toLowerCase();
+    const pool = [...updates(), ...skipped()];
+    const match = pool.find(
+      (update) =>
+        update.provider === target.provider &&
+        update.package.toLowerCase() === wantedPackage,
+    );
+    if (!match) return null;
+    const skippedMatch = skipped().some((update) => keyOf(update) === keyOf(match));
+    return { match, skippedMatch };
+  }
+
+  function focusDeepLinkUpdate(target: Extract<DeepLink, { action: "update" }>): boolean {
+    const found = findDeepLinkMatch(target);
+    if (!found) return false;
+    selectTab(found.match.origin === "system" ? "system" : "updates");
+    focusInspector({
+      kind: found.skippedMatch ? "skipped" : "update",
+      key: keyOf(found.match),
+    });
+    return true;
+  }
+
+  async function consumeDeepLink() {
+    let link: DeepLink | null;
+    try {
+      link = await invoke<DeepLink | null>("take_deep_link");
+    } catch {
+      return;
+    }
+    if (!link) return;
+    if (link.action === "check") {
+      selectTab("updates");
+      if (phase() === "ready" && !busy()) void runCheck();
+      return;
+    }
+    if (focusDeepLinkUpdate(link)) {
+      setPendingDeepLink(null);
+      return;
+    }
+    setPendingDeepLink(link);
+    selectTab("updates");
+    if (phase() === "ready" && !busy()) void runCheck();
+  }
+
+  createEffect(
+    () => {
+      const target = pendingDeepLink();
+      if (!target) return null;
+      const found = findDeepLinkMatch(target);
+      return found ? { found } : null;
+    },
+    (resolved) => {
+      if (!resolved) return;
+      setPendingDeepLink(null);
+      selectTab(resolved.found.match.origin === "system" ? "system" : "updates");
+      focusInspector({
+        kind: resolved.found.skippedMatch ? "skipped" : "update",
+        key: keyOf(resolved.found.match),
+      });
+    },
+  );
 
   async function cleanLeftover(item: LeftoverView) {
     if (cleanupBusy() || leftoverOperationBlocked(item)) return;
@@ -2576,6 +2644,11 @@ function App() {
     }),
   );
   track(
+    listen("deep-link", () => {
+      void consumeDeepLink();
+    }),
+  );
+  track(
     listen<InstallBatchFinished>("install-batch-finished", (event) => {
       setPhase("ready");
       setStoppingInstall(false);
@@ -2724,6 +2797,7 @@ function App() {
     void loadQuarantine();
     void checkSelfUpdate({ manual: false });
     void checkCliUpdate({ manual: false });
+    void consumeDeepLink();
     void resumeActiveInstall().then((resumed) => {
       if (!resumed) void runCheck();
     });

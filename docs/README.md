@@ -20,6 +20,7 @@ English · [Russian](ru/README.md) · [Chinese](zh/README.md)
 - [`packaging.md`](packaging.md) - generated WinGet, Homebrew, Scoop and AUR manifests:
   local generation, validation, release workflow and submission steps.
 - [`deployment.md`](deployment.md) - unattended `cpc auto` runs, plain-text allow/block
+- [`integrations.md`](integrations.md) - stable JSON envelopes, `chipacabra://` deep links, `cpc open`, Raycast/Alfred/Shortcuts recipes and tray/menu-bar parity.
   lists, execution contexts, silent mode, exit codes and Task Scheduler/Intune templates.
 - [`faq.md`](faq.md) - short answers about platforms, releases, crates.io, profiles and
   verification.

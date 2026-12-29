@@ -325,6 +325,7 @@ jobs:
           Icon=__ICON__
           Terminal=false
           Categories=Utility;
+          MimeType=x-scheme-handler/chipacabra;
           EOF
           tar -czf "dist/chipacabra-gui-${TARGET}.tar.gz" -C pkg .
           cp "${deb}" "dist/chipacabra-gui-${TARGET}.deb"

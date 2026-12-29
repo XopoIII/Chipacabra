@@ -167,7 +167,9 @@ npm run test:coverage
   **Check for updates (N)** everywhere. Left-clicking the icon opens and focuses the
   window; its menu has **Open Chipacabra**, **Check for updates** and **Quit Chipacabra**.
   Closing the window hides it to the tray instead of quitting; use **Quit Chipacabra** in
-  the tray menu to exit.
+  the tray menu to exit. The same menu items and counter behaviour are used on Windows,
+  macOS and Linux.
+- Deep links: `chipacabra://check` opens **Updates** and runs a check; `chipacabra://update/<provider>/<package>` focuses a specific offered update (running a check first if it is not in the current results). Links open or focus the existing window through the single-instance plugin, are registered per user (Windows registry, macOS bundle URL types, Linux desktop handler; no administrator rights) and can be produced or opened from scripts with `cpc open`. See [Integrations and automation](integrations.md).
 - The profile follows the same discovery order as the CLI: explicit path, an existing
   local `apps.toml`, then `$XDG_CONFIG_HOME/chipacabra/apps.toml` or
   `~/.config/chipacabra/apps.toml`; `apps.d/*.toml` drop-ins next to it are merged. On

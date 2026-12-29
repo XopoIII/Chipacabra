@@ -333,6 +333,24 @@ pub(crate) enum Command {
         #[arg(long, default_value = "github")]
         provider: String,
     },
+    /// Opens a Chipacabra deep link in the desktop app.
+    Open {
+        /// Open the updates view and run a check.
+        #[arg(long, conflicts_with_all = ["package", "provider"])]
+        check: bool,
+        /// Package id to open in the GUI.
+        #[arg(long)]
+        package: Option<String>,
+        /// Provider of the package id, for example `winget` or `brew`.
+        #[arg(long, requires = "package")]
+        provider: Option<String>,
+        /// Print the deep link URL without opening it.
+        #[arg(long)]
+        print: bool,
+        /// Print a versioned JSON envelope instead of opening the URL.
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 /// Subcommands of `cpc auth`.

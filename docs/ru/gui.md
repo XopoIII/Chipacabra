@@ -166,6 +166,8 @@ npm run test:coverage
   и переводит на него фокус; в меню есть **Open Chipacabra**, **Check for updates** и
   **Quit Chipacabra**. Закрытие окна скрывает его в трей вместо выхода; для выхода
   используйте **Quit Chipacabra** в меню трея.
+- Поведение трея и меню-бара одинаково на Windows, macOS и Linux: тот же левый клик, пункты **Open Chipacabra**, **Check for updates (N)** и **Quit Chipacabra**, счётчик в меню/подсказке/заголовке.
+- Deep links: `chipacabra://check` открывает **Updates** и запускает проверку; `chipacabra://update/<provider>/<package>` фокусирует конкретное предложенное обновление (если его ещё нет в текущих результатах, сначала запускается проверка). Ссылки открывают или фокусируют существующее окно через single-instance, регистрируются только для текущего пользователя (реестр Windows, URL types бандла macOS, desktop-handler Linux; без прав администратора) и доступны из скриптов через `cpc open`. См. [Интеграции и автоматизация](integrations.md).
 - Профиль ищется в том же порядке, что и в CLI: явный путь, существующий локальный
   `apps.toml`, затем `$XDG_CONFIG_HOME/chipacabra/apps.toml` или
   `~/.config/chipacabra/apps.toml`; фрагменты `apps.d/*.toml` рядом объединяются. При

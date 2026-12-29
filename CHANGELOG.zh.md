@@ -9,6 +9,7 @@ git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 ## Unreleased
 
 ### 功能
+- 集成与自动化：新增由桌面应用处理的 `chipacabra://check` 与 `chipacabra://update/<provider>/<package>` deep link（单实例，Windows/macOS/Linux 仅按当前用户注册，不新增权限），`cpc open` 辅助命令支持 `--print`/`--json` 并使用 `chipacabra.cli.v1` 版本化信封，同时在 `docs/integrations.md`（en/ru/zh）中记录 Raycast/Alfred/PowerShell jq 配方及托盘/菜单栏一致性。
 - 自定义软件源与无来源应用接入：识别 Homebrew 自定义 tap 和 Scoop bucket 并记录来源（`brew_tap`、`scoop_bucket`），由各自管理器检查和更新；无需网络即可发现本机 npm/pip/Cargo 注册表配置并在 `cpc doctor`（**Package sources**）中显示，自定义或 git 来源的 Cargo 包在检查中明确标记为不支持。`cpc learn` 成为完整的 GUI 流程，提供启发式匹配置信度、仓库/资源预览、执行与验证方案，并可在来源对话框和 Inspector 中撤销/删除规则（`cpc unlearn`、规则按钮）；不内置应用目录。
 - 并发与挂起保护：独立提供方检查通过有界且结果顺序确定的工作池运行，相关提供方通过按管理器的锁共享包管理器；工作线程继承取消与超时作用域。新增可选的本机 `[timeouts]` 配置（`check_seconds`、`install_seconds`、`http_seconds`、`retries`）；超时命令会连同进程树终止，并报告挂起的命令、预算和尝试次数，只读检查支持有限重试。未添加后台轮询循环。
 - 版本语义与跳过：可选 `skip_until` 临时跳过（GUI 对话框提供永久/7/30 天；`cpc skip --until YYYY-MM-DD|Nd|Nw` 与 `--days N`；过期后再次提供）、全局 `[policy] major_only` 与按规则的 `major_only` 过滤器及恢复覆盖；`schema = 2` 配置迁移保留 `pin` 和 `skip` 列表；版本解析忽略 `+` 构建元数据，为发布/包选择增加确定性平局规则，并加固 `v` 前缀、厂商后缀、构建日期和多安装版本的测试夹具。管理器的固定仍然优先。

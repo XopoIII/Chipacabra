@@ -20,6 +20,10 @@ export type GroupMode = "flat" | "provider";
 
 export type Phase = "checking" | "ready" | "installing";
 
+export type DeepLink =
+  | { action: "check" }
+  | { action: "update"; provider: string; package: string };
+
 export type ActiveOperation = {
   id: string;
   kind: string;

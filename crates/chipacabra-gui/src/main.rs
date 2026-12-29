@@ -14,6 +14,7 @@ mod aur_terminal;
 mod cancel_cmd;
 mod checks;
 mod commands;
+mod deep_links;
 mod dock_icon;
 mod doctor_fix;
 mod elevated_install;
@@ -60,6 +61,7 @@ pub(crate) struct AppState {
     check_generation: Mutex<u64>,
     self_update_checked_at: AtomicU64,
     operations: operations::OperationRegistry,
+    deep_link: Mutex<Option<chipacabra_core::deep_link::DeepLink>>,
 }
 
 /// Resolves the profile path requested by the webview.
@@ -195,11 +197,16 @@ fn main() {
 /// Builds and runs the Tauri application.
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            tray::show_main(app);
+        }))
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
         .manage(aur_terminal::AurTerminalState::default())
         .manage(github::GithubLoginState::default())
         .setup(|app| {
+            deep_links::setup(app);
             let _ = chipacabra_core::journal::recover_interrupted();
             chipacabra_core::quarantine::prune_defaults();
             let mut settings = chipacabra_core::gui_settings::load();
@@ -248,6 +255,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             sync_cmd::github_sync_disconnect,
             sync_cmd::github_sync_delete,
             commands::system_locale,
+            deep_links::take_deep_link,
             tray::get_icon_color,
             tray::set_icon_color,
             touch_id::touch_id_status,

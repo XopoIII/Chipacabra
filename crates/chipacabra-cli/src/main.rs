@@ -9,6 +9,7 @@ mod completion_cmds;
 mod filters;
 mod json_output;
 mod maintenance_cmd;
+mod open_cmd;
 mod portability_cmds;
 mod profile_cmds;
 mod self_update_cmd;
@@ -216,6 +217,19 @@ fn main() -> Result<()> {
         Some(Command::Unlearn { name, provider }) => {
             profile_cmds::unlearn(&profile, name, &provider)?;
         }
+        Some(Command::Open {
+            check,
+            package,
+            provider,
+            print,
+            json,
+        }) => open_cmd::run(open_cmd::OpenOptions {
+            check,
+            package,
+            provider,
+            print,
+            json,
+        })?,
         None => {
             tools::print_brand_banner("Personal-first software updater");
             println!();
