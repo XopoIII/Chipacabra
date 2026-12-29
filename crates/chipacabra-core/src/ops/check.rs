@@ -462,6 +462,9 @@ fn combine_report(profile: &Profile, orphan_names: &BTreeSet<String>, report: &m
     let (skipped, active) = split_skipped(profile, std::mem::take(&mut report.updates));
     report.updates = active;
     report.skipped = skipped;
+    let history = crate::state::load_history();
+    crate::state::apply_last_updated(&mut report.updates, &history);
+    crate::state::apply_last_updated(&mut report.skipped, &history);
 }
 
 /// Partitions offered updates into skipped and active lists, preserving order.

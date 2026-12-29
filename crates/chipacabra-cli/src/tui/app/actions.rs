@@ -142,6 +142,14 @@ impl App {
         self.status = status;
     }
 
+    /// Cycles the update table sort mode and reports it in the status line.
+    fn cycle_update_sort(&mut self) {
+        self.filter.sort = self.filter.sort.next();
+        let label = crate::tui::i18n::t(self.locale(), self.filter.sort.label_key());
+        self.set_status(format!("sorted by {label}"));
+        self.clamp_cursor();
+    }
+
     /// Selected updates in result order.
     pub(super) fn selected_updates(&self) -> Vec<chipacabra_core::model::AppUpdate> {
         self.results
@@ -284,6 +292,7 @@ impl App {
             }
             KeyCode::Char('c') if !self.blockers.is_empty() => self.close_blockers_and_retry(),
             KeyCode::Char('A') if self.section == Section::System => self.start_aur_all(),
+            KeyCode::Char('S') => self.cycle_update_sort(),
             KeyCode::Char('u') => self.start_install(),
             KeyCode::Enter if !self.toggle_current_group() => self.open_update_details(),
             _ => {}

@@ -99,13 +99,15 @@ impl Default for InspectorPane {
     }
 }
 
-/// Live search filter state.
+/// Live search filter and table sort mode state.
 #[derive(Debug, Clone, Default)]
 pub(super) struct FilterState {
     /// Current filter text.
     pub text: String,
     /// Whether keystrokes are currently captured by the filter prompt.
     pub editing: bool,
+    /// Current update table sort mode.
+    pub sort: crate::tui::sort::UpdateSortMode,
 }
 
 /// Primary navigation sections shown in the Navigation Rail (matching the GUI).

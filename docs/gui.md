@@ -167,6 +167,17 @@ npm run test:coverage
   first run after upgrading on macOS or Windows, an existing legacy GUI `apps.toml` is
   copied into the XDG path automatically when no XDG profile exists yet.
 
+## Update metadata and sorting
+
+Update rows show provider and source detail, install date and last update date when
+available; missing values are omitted from rows and shown as **Unknown** in the Inspector
+instead of guessed. The section header **Sort** button cycles the deterministic order
+through default, name, installed version, available version, provider, install date and
+last updated; ties fall back to name, package and provider. The Inspector shows install
+location, install date, last updated, provider/source and version evidence with copy
+buttons, and release notes appear above the update action so changes can be reviewed
+first.
+
 ## AUR updates (Arch Linux)
 
 On Arch Linux the **System** section also lists outdated AUR packages next to repository

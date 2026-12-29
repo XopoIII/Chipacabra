@@ -70,8 +70,19 @@ export type UpdateView = {
   versionEvidence?: VersionEvidence;
   origin?: UpdateOrigin;
   devel?: boolean;
+  installDate?: string | null;
+  lastUpdated?: number | null;
   plan?: UpgradePlanView;
 };
+
+export type UpdateSortMode =
+  | "default"
+  | "name"
+  | "installed"
+  | "available"
+  | "provider"
+  | "installDate"
+  | "lastUpdated";
 
 export type AurHelpersView = {
   installed: string[];

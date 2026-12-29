@@ -422,6 +422,7 @@ impl App {
             self.group_mode,
             &self.collapsed_groups,
             self.section,
+            self.filter.sort,
         )
     }
 

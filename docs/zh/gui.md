@@ -58,6 +58,14 @@ npm run test:coverage
 - 应用驻留在系统托盘/菜单栏中并显示实时更新计数：macOS/Linux 面板在图标标题中显示数字，Windows 在工具提示中显示，所有平台的菜单项为 **Check for updates (N)**。左键单击图标会打开并聚焦窗口；菜单包含 **Open Chipacabra**、**Check for updates** 和 **Quit Chipacabra**。关闭窗口会将其隐藏到托盘而不是退出；请使用托盘菜单中的 **Quit Chipacabra** 退出。
 - 配置文件采用与 CLI 相同的查找顺序：显式路径、已存在的本地 `apps.toml`，然后是 `$XDG_CONFIG_HOME/chipacabra/apps.toml` 或 `~/.config/chipacabra/apps.toml`；旁边的 `apps.d/*.toml` 片段会被合并。在 macOS 和 Windows 上升级后首次启动时，若 XDG 路径尚无配置文件，会自动复制旧版 GUI 的 `apps.toml`。
 
+## 更新元数据与排序
+
+更新行在可用时显示提供方和来源详情、安装日期与最后更新日期；缺失值不会显示在行中，而是在
+检查器中显示为**未知**，绝不猜测。分区标题中的**排序**按钮按确定性顺序循环切换：默认、名称、
+已安装版本、可用版本、提供方、安装日期和最后更新；相同值时按名称、包和提供方排序。检查器
+显示安装位置、安装日期、最后更新、提供方/来源和版本依据，并带复制按钮；发布说明位于更新
+操作上方，便于先查看更改。
+
 ## AUR 更新（Arch Linux）
 
 在 Arch Linux 上，**System** 分区还会在仓库软件包旁列出过期的 AUR 包。每行显示来源

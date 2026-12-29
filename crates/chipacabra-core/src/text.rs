@@ -328,9 +328,77 @@ fn decode_entity(body: &str) -> Option<String> {
     Some(mapped.to_owned())
 }
 
+/// Formats a Unix timestamp as a UTC `YYYY-MM-DD` date.
+#[must_use]
+pub fn format_unix_date(unix_secs: u64) -> String {
+    let days = (unix_secs / 86_400) as i64;
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let year = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = year + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
+/// Normalizes an installer or package-manager install date to `YYYY-MM-DD`.
+///
+/// Accepts `YYYYMMDD`, `YYYY-MM-DD` and `YYYY/MM/DD` (with surrounding whitespace).
+/// Returns `None` for missing, placeholder or impossible dates instead of guessing.
+#[must_use]
+pub fn normalize_install_date(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    let digits: String;
+    let (year, month, day) = match trimmed.len() {
+        8 if trimmed.bytes().all(|byte| byte.is_ascii_digit()) => {
+            digits = trimmed.to_owned();
+            (&digits[0..4], &digits[4..6], &digits[6..8])
+        }
+        10 if trimmed
+            .as_bytes()
+            .get(4)
+            .is_some_and(|byte| matches!(byte, b'-' | b'/'))
+            && trimmed
+                .as_bytes()
+                .get(7)
+                .is_some_and(|byte| matches!(byte, b'-' | b'/')) =>
+        {
+            let compact: String = trimmed.chars().filter(char::is_ascii_digit).collect();
+            if compact.len() != 8 {
+                return None;
+            }
+            digits = compact;
+            (&digits[0..4], &digits[4..6], &digits[6..8])
+        }
+        _ => return None,
+    };
+    let year: u32 = year.parse().ok()?;
+    let month: u32 = month.parse().ok()?;
+    let day: u32 = day.parse().ok()?;
+    if !(1970..=2200).contains(&year) || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let max_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return None,
+    };
+    if day > max_day {
+        return None;
+    }
+    Some(format!("{year:04}-{month:02}-{day:02}"))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{decode_console, format_release_notes_plain};
+    use super::{decode_console, format_release_notes_plain, normalize_install_date};
 
     #[test]
     fn keeps_valid_utf8_unchanged() {
@@ -399,5 +467,26 @@ mod tests {
 
         let escaped = "&lt;h2&gt;Fixes&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;Done&lt;/li&gt;&lt;/ul&gt;";
         assert_eq!(format_release_notes_plain(escaped), "Fixes\n- Done");
+    }
+
+    #[test]
+    fn normalizes_install_dates_and_rejects_placeholders() {
+        assert_eq!(
+            normalize_install_date("20240115").as_deref(),
+            Some("2024-01-15")
+        );
+        assert_eq!(
+            normalize_install_date(" 2024-02-29 ").as_deref(),
+            Some("2024-02-29")
+        );
+        assert_eq!(
+            normalize_install_date("2024/12/31").as_deref(),
+            Some("2024-12-31")
+        );
+        assert_eq!(normalize_install_date("2023-02-29"), None);
+        assert_eq!(normalize_install_date("2024-13-01"), None);
+        assert_eq!(normalize_install_date("00000000"), None);
+        assert_eq!(normalize_install_date("unknown"), None);
+        assert_eq!(normalize_install_date(""), None);
     }
 }

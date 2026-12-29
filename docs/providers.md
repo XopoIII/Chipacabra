@@ -189,6 +189,10 @@ profile rules (use pacman/helper ignore configuration) and never run unattended.
   `realtek`, `hp`) and shown under **Up to date** instead of **No source**.
 - Vendor-only applications without an automated source (CryptoPro, Rostelecom)
   remain in **No source** with a specific explanation.
+- Update rows carry optional provenance where it is cheap to collect: Windows registry
+  `InstallDate` normalized to `YYYY-MM-DD`, and the last successful Chipacabra update
+  timestamp from `history.json`. Both are optional snapshot fields, older snapshots load
+  with them unset, and missing dates are shown as unknown rather than guessed.
 - Installed versions carry an evidence source (`version_source`: `bundle`,
   `bundle-build`, `registry`, `executable-metadata`, `manager-json`, `winget-list`,
   `package-manifest`, `system-manager`). `cpc show` and the desktop Inspector show the evidence for the

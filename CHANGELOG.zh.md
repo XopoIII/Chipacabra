@@ -9,6 +9,7 @@ git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 ## Unreleased
 
 ### 功能
+- 更新可见性：行显示提供方/来源详情、安装日期（Windows 注册表 `InstallDate`）和来自历史的最后更新日期；缺失值标记为“未知”。GUI/TUI 检查器显示来源、安装位置和版本依据并提供复制操作，发布说明位于更新操作上方；更新列表可排序（GUI 排序按钮，TUI `S` 键）。快照字段保持可选且向后兼容。
 - 通过已安装的 `paru`、`yay` 或 `pikaur` 辅助工具新增 Arch Linux AUR 支持：在 System 分区检查并显示来源、已安装/可用版本及 VCS“新提交”标记；通过缓存的 AUR RPC 查询为 pacman 清单标记来源（仓库、AUR、本地、未知外部）。
 - 选择性 AUR 更新在仓库更新之后把所有选中的包合并到一次交互式辅助工具调用；“更新全部 AUR”是 CLI（`cpc upgrade --aur-all`）、TUI 和桌面 GUI 中的单独显式操作。保存的辅助工具偏好和按操作选择器解决存在多个工具的情况。
 - 桌面 GUI 通过 PTY（`portable-pty`）在内嵌 xterm.js 终端中运行 AUR 辅助工具，保留 PKGBUILD 审查、密钥导入和 sudo 提示；TUI 临时把真实终端交给辅助工具。

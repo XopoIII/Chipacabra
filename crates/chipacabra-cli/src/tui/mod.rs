@@ -4,6 +4,7 @@ mod app;
 mod format;
 mod i18n;
 mod model;
+mod sort;
 mod theme;
 mod ui;
 mod worker;

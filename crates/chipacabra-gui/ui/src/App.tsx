@@ -77,6 +77,7 @@ import type {
   Uninstalling,
   UnmanagedView,
   UpToDateView,
+  UpdateSortMode,
   UpdateView,
   WslAppView,
   WslCheckProgress,
@@ -105,7 +106,9 @@ import {
   keyOf,
   matchesNameOrPackage,
   mergeBy,
+  nextUpdateSort,
   normalizeIconColor,
+  sortUpdates,
   packageKey,
   pathOverlaps,
   plural,
@@ -179,6 +182,7 @@ function App() {
   const [query, setQuery] = createSignal("");
   const [providerFilter, setProviderFilter] = createSignal<string | null>(null);
   const [filterOpen, setFilterOpen] = createSignal(false);
+  const [sortMode, setSortMode] = createSignal<UpdateSortMode>("default");
 
   const [activeOperations, setActiveOperations] = createSignal<ActiveOperation[]>([]);
   const [phase, setPhase] = createSignal<Phase>("checking");
@@ -495,10 +499,11 @@ function App() {
   const filteredUpdates = createMemo(() => {
     const needle = query().trim().toLowerCase();
     const provider = providerFilter();
-    return tabUpdates().filter((update) => {
+    const matching = tabUpdates().filter((update) => {
       if (provider !== null && update.provider !== provider) return false;
       return matchesNameOrPackage(needle, update.name, update.package);
     });
+    return sortUpdates(matching, sortMode());
   });
 
   const hostFiltered = createMemo(() => filteredUpdates().filter((update) => !update.wslDistro));
@@ -2976,6 +2981,8 @@ function App() {
               updates={tabUpdates()}
               systemMode={activeTab() === "system"}
               onInstallAllAur={() => void startAurAll()}
+              sortMode={sortMode()}
+              onCycleSort={() => setSortMode((current) => nextUpdateSort(current))}
               hostFiltered={hostFiltered()}
               providerGroups={providerGroups()}
               groupMode={groupMode()}

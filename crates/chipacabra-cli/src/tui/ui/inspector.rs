@@ -12,6 +12,7 @@ use crate::tui::i18n::{self, t};
 use crate::tui::model::{CleanupSubTab, HitMap, Section};
 
 mod maintenance;
+mod meta;
 mod plan;
 
 /// Draws the right Inspector panel for the currently highlighted item (or System Overview).
@@ -246,6 +247,7 @@ fn update_lines(
             theme.muted(),
         ));
     }
+    meta::push_update_meta(app, update, &mut lines);
     lines.push(kv_line(
         t(locale, "inspector.cli"),
         format::cli_command_for_update(update),
@@ -268,15 +270,6 @@ fn push_update_footer(
     let locale = app.locale();
     lines.push(Line::from(""));
     lines.push(Line::from(Span::styled(
-        if is_skipped {
-            t(locale, "inspector.hintsSkipped")
-        } else {
-            t(locale, "inspector.hintsUpdate")
-        },
-        Style::new().fg(theme.accent),
-    )));
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled(
         t(locale, "inspector.releaseNotes"),
         theme.strong(),
     )));
@@ -295,6 +288,15 @@ fn push_update_footer(
             theme.muted(),
         ))),
     }
+    lines.push(Line::from(""));
+    lines.push(Line::from(Span::styled(
+        if is_skipped {
+            t(locale, "inspector.hintsSkipped")
+        } else {
+            t(locale, "inspector.hintsUpdate")
+        },
+        Style::new().fg(theme.accent),
+    )));
 }
 
 /// Inspector lines for an application row in Apps.

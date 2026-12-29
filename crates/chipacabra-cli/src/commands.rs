@@ -182,6 +182,15 @@ pub(crate) fn show(profile_path: &Path, package: &str, json: bool) -> Result<()>
                 "versionEvidence".to_owned(),
                 serde_json::to_value(&evidence)?,
             );
+            object.insert("source".to_owned(), serde_json::to_value(&update.source)?);
+            object.insert(
+                "installDate".to_owned(),
+                serde_json::to_value(&update.app.meta.install_date)?,
+            );
+            object.insert(
+                "lastUpdated".to_owned(),
+                serde_json::to_value(update.app.meta.last_updated)?,
+            );
             if let Some(info) = security {
                 object.insert("security".to_owned(), serde_json::to_value(info)?);
             }
@@ -197,6 +206,18 @@ pub(crate) fn show(profile_path: &Path, package: &str, json: bool) -> Result<()>
     println!("{} ({})", update.app.name, update.provider);
     println!("installed: {installed}");
     println!("available: {}", update.available);
+    println!("source: {}", update.source.as_deref().unwrap_or("unknown"));
+    println!(
+        "install date: {}",
+        update.app.meta.install_date.as_deref().unwrap_or("unknown")
+    );
+    println!(
+        "last updated: {}",
+        update.app.meta.last_updated.map_or_else(
+            || "unknown".to_owned(),
+            chipacabra_core::text::format_unix_date
+        )
+    );
     println!(
         "version evidence: installed {} [{}], offered {} [{}]",
         installed,

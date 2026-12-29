@@ -149,6 +149,43 @@ pub fn load_history() -> Vec<HistoryEntry> {
     load_history_in(&history_path())
 }
 
+/// Applies the latest successful install timestamp from `history` to update rows.
+///
+/// Matches by provider package id first and falls back to the normalized display
+/// name only when the package id is absent from history. Returns the number of
+/// annotated rows.
+pub fn apply_last_updated(updates: &mut [AppUpdate], history: &[HistoryEntry]) -> usize {
+    let mut by_package: std::collections::BTreeMap<String, u64> = std::collections::BTreeMap::new();
+    let mut by_name: std::collections::BTreeMap<String, u64> = std::collections::BTreeMap::new();
+    for entry in history {
+        if entry.action != "install" || !entry.ok {
+            continue;
+        }
+        if let Some(package) = entry.package.as_deref() {
+            let key = package.trim().to_lowercase();
+            let slot = by_package.entry(key).or_insert(0);
+            *slot = (*slot).max(entry.timestamp);
+        }
+        let name = entry.name.trim().to_lowercase();
+        let slot = by_name.entry(name).or_insert(0);
+        *slot = (*slot).max(entry.timestamp);
+    }
+    let mut annotated = 0;
+    for update in updates.iter_mut() {
+        let package = update.package.trim().to_lowercase();
+        let name = update.app.name.trim().to_lowercase();
+        let timestamp = by_package
+            .get(&package)
+            .copied()
+            .or_else(|| by_name.get(&name).copied());
+        if let Some(timestamp) = timestamp {
+            update.app.meta.last_updated = Some(timestamp);
+            annotated += 1;
+        }
+    }
+    annotated
+}
+
 /// Appends one entry to the history file, trimming the oldest entries.
 ///
 /// # Errors
@@ -195,8 +232,109 @@ fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CheckSnapshot, HISTORY_LIMIT, HistoryEntry, append_history_in, load_history_in};
+    use super::{
+        CheckSnapshot, HISTORY_LIMIT, HistoryEntry, append_history_in, apply_last_updated,
+        load_history_in,
+    };
+    use crate::model::{
+        AppMeta, AppUpdate, EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions,
+        Scope,
+    };
     use crate::ops::CheckReport;
+
+    fn update(package: &str, name: &str) -> AppUpdate {
+        AppUpdate {
+            app: InstalledApp {
+                entry_id: EntryId::new(format!("test:{package}")),
+                name: name.to_owned(),
+                publisher: None,
+                version: None,
+                reported_versions: ReportedVersions::default(),
+                source: InstallSource::PackageManager,
+                install: InstallInfo::default(),
+                uninstall: None,
+                meta: AppMeta::default(),
+            },
+            package: package.to_owned(),
+            available: "2.0".to_owned(),
+            provider: "winget".to_owned(),
+            source: None,
+            current_released: None,
+            available_released: None,
+            release_notes: None,
+            release_url: None,
+            scope: Scope::Host,
+            devel: false,
+        }
+    }
+
+    #[test]
+    fn reads_old_snapshots_without_visibility_fields() {
+        // Build a current snapshot from a minimal valid update instead of a
+        // hand-written JSON shape to stay resilient to unrelated schema fields.
+        let snapshot = CheckSnapshot {
+            checked_at: 1,
+            updates: vec![update("Old.App", "Old App")],
+            ..CheckSnapshot::default()
+        };
+        let json = serde_json::to_value(&snapshot).expect("snapshot serializes");
+        assert!(json["updates"][0]["app"].get("installDate").is_none());
+        assert!(json["updates"][0]["app"].get("lastUpdated").is_none());
+        let round_trip: CheckSnapshot = serde_json::from_value(json).expect("snapshot reads");
+        assert_eq!(round_trip.updates[0].app.meta.install_date, None);
+        assert_eq!(round_trip.updates[0].app.meta.last_updated, None);
+    }
+
+    #[test]
+    fn annotates_latest_successful_update_by_package_or_name() {
+        let history = vec![
+            HistoryEntry {
+                timestamp: 100,
+                action: "install".to_owned(),
+                name: "Zed".to_owned(),
+                package: Some("ZedIndustries.Zed".to_owned()),
+                ok: true,
+                detail: "ok".to_owned(),
+                detail_message: None,
+            },
+            HistoryEntry {
+                timestamp: 200,
+                action: "install".to_owned(),
+                name: "Zed".to_owned(),
+                package: Some("ZedIndustries.Zed".to_owned()),
+                ok: true,
+                detail: "ok".to_owned(),
+                detail_message: None,
+            },
+            HistoryEntry {
+                timestamp: 300,
+                action: "install".to_owned(),
+                name: "Zed".to_owned(),
+                package: Some("ZedIndustries.Zed".to_owned()),
+                ok: false,
+                detail: "failed".to_owned(),
+                detail_message: None,
+            },
+            HistoryEntry {
+                timestamp: 400,
+                action: "install".to_owned(),
+                name: "Named App".to_owned(),
+                package: None,
+                ok: true,
+                detail: "ok".to_owned(),
+                detail_message: None,
+            },
+        ];
+        let mut updates = vec![
+            update("ZedIndustries.Zed", "Zed"),
+            update("Other.Package", "Named App"),
+            update("Unknown.Package", "Unknown"),
+        ];
+        assert_eq!(apply_last_updated(&mut updates, &history), 2);
+        assert_eq!(updates[0].app.meta.last_updated, Some(200));
+        assert_eq!(updates[1].app.meta.last_updated, Some(400));
+        assert_eq!(updates[2].app.meta.last_updated, None);
+    }
 
     #[test]
     fn snapshot_round_trips_through_json() {

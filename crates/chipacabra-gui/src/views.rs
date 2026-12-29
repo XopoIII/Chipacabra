@@ -150,6 +150,12 @@ pub(crate) struct UpdateView {
     pub(crate) origin: UpdateOrigin,
     /// Whether an AUR helper reported a new revision for a VCS package.
     pub(crate) devel: bool,
+    /// Install date reported by installer metadata (`YYYY-MM-DD`), when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) install_date: Option<String>,
+    /// Unix timestamp of the last successful Chipacabra update, when recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) last_updated: Option<u64>,
     /// Exact execution and verification plan for installing this update.
     pub(crate) plan: ops::UpgradePlan,
 }
@@ -193,6 +199,8 @@ impl UpdateView {
             version_evidence: update.version_evidence(),
             origin: update.origin(),
             devel: update.devel,
+            install_date: update.app.meta.install_date.clone(),
+            last_updated: update.app.meta.last_updated,
             plan: ops::upgrade_plan(profile, update),
         }
     }

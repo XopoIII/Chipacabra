@@ -11,12 +11,14 @@ import type {
   Phase,
   ProviderGroup,
   Uninstalling,
+  UpdateSortMode,
   UpdateView,
   WslGroup,
 } from "../types";
 import {
   displayPackageId,
   displayVersion,
+  formatDateOnly,
   isPendingReboot,
   isSystemUpdate,
   keyOf,
@@ -24,6 +26,8 @@ import {
   providerChipClass,
   providerLabel,
   requiresRestart,
+  sourceLabel,
+  updateSortLabel,
   versionBump,
   wslManagers,
 } from "../utils";
@@ -90,6 +94,23 @@ function UpdateRow(props: {
             <span class={providerChipClass(props.update.provider)}>
               {providerLabel(props.update)}
             </span>
+            <Show when={sourceLabel(props.update)}>
+              {(source) => (
+                <span class="chip">{t("updates.sourceLabel", { source: source() })}</span>
+              )}
+            </Show>
+            <Show when={props.update.installDate}>
+              {(date) => (
+                <span class="chip">{t("updates.installedOn", { date: date() })}</span>
+              )}
+            </Show>
+            <Show when={props.update.lastUpdated}>
+              {(timestamp) => (
+                <span class="chip">
+                  {t("updates.lastUpdatedOn", { date: formatDateOnly(timestamp()) })}
+                </span>
+              )}
+            </Show>
             <Show when={bump() === "major"}>
               <span class="chip warn">{t("update.major")}</span>
             </Show>
@@ -190,6 +211,8 @@ export function UpdatesView(props: {
   onSkip: (update: UpdateView) => void;
   onRestoreSkipped: (update: UpdateView) => void;
   onInstallAllAur?: () => void;
+  sortMode: UpdateSortMode;
+  onCycleSort: () => void;
 }) {
   function renderRow(update: UpdateView, disableCheck = false) {
     const key = keyOf(update);
@@ -262,6 +285,14 @@ export function UpdatesView(props: {
                 ? t("system.section", { count: props.hostFiltered.length })
                 : t("updates.hostUpdates", { count: props.hostFiltered.length })}
             </span>
+            <button
+              class="btn btn-sm btn-ghost"
+              type="button"
+              aria-label={t("updates.sortAria")}
+              onClick={props.onCycleSort}
+            >
+              {t("updates.sortBy", { field: updateSortLabel(props.sortMode) })}
+            </button>
             <Show when={props.hostFiltered.some((update) => !isPendingReboot(update))}>
               <button
                 class="btn btn-sm"

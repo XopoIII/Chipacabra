@@ -18,6 +18,7 @@ import type {
   TextMessage,
   ThemeMode,
   UpToDateView,
+  UpdateSortMode,
   UpdateView,
   WslGroup,
 } from "./types";
@@ -236,6 +237,113 @@ export function providerLabel(update: UpdateView): string {
     return `${label} · ${update.source}`;
   }
   return update.target ? `${label} · ${update.target}` : label;
+}
+
+/** Source detail distinct from the provider id, when it adds information. */
+export function sourceLabel(update: UpdateView): string | null {
+  const source = update.source?.trim();
+  if (!source) return null;
+  if (source === update.provider) return null;
+  if (source === "reboot" || source === "reboot-pending") return null;
+  if (update.provider === "aur") return null;
+  return source;
+}
+
+/** Formats a Unix timestamp as a local `YYYY-MM-DD` date. */
+export function formatDateOnly(unixSeconds: number): string {
+  const date = new Date(unixSeconds * 1000);
+  if (Number.isNaN(date.getTime())) return "Unknown";
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+const UPDATE_SORT_ORDER: UpdateSortMode[] = [
+  "default",
+  "name",
+  "installed",
+  "available",
+  "provider",
+  "installDate",
+  "lastUpdated",
+];
+
+/** Next sort mode in the deterministic cycle. */
+export function nextUpdateSort(mode: UpdateSortMode): UpdateSortMode {
+  const index = UPDATE_SORT_ORDER.indexOf(mode);
+  return UPDATE_SORT_ORDER[(index + 1) % UPDATE_SORT_ORDER.length] ?? "default";
+}
+
+/** Translated label for a sort field shown on the cycle button. */
+export function updateSortLabel(mode: UpdateSortMode): string {
+  return t(`updates.sortField.${mode}` as TranslationKey);
+}
+
+function compareSortText(left: string, right: string): number {
+  return left.localeCompare(right, undefined, { sensitivity: "base", numeric: true });
+}
+
+function compareOptionalAsc(left: string | null | undefined, right: string | null | undefined): number {
+  if (left && right) return compareSortText(left, right);
+  if (left) return -1;
+  if (right) return 1;
+  return 0;
+}
+
+function compareOptionalDescText(left: string | null | undefined, right: string | null | undefined): number {
+  if (left && right) return compareSortText(right, left);
+  if (left) return -1;
+  if (right) return 1;
+  return 0;
+}
+
+function compareOptionalDescNumber(
+  left: number | null | undefined,
+  right: number | null | undefined,
+): number {
+  if (left != null && right != null) return right - left;
+  if (left != null) return -1;
+  if (right != null) return 1;
+  return 0;
+}
+
+/** Returns updates sorted for display without mutating the input array. */
+export function sortUpdates(updates: UpdateView[], mode: UpdateSortMode): UpdateView[] {
+  if (mode === "default") return updates;
+  const copy = [...updates];
+  copy.sort((left, right) => {
+    let result = 0;
+    switch (mode) {
+      case "name":
+        result = compareSortText(left.name, right.name);
+        break;
+      case "installed":
+        result = compareOptionalAsc(left.version, right.version);
+        break;
+      case "available":
+        result = compareOptionalAsc(left.available, right.available);
+        break;
+      case "provider":
+        result = compareSortText(providerLabel(left), providerLabel(right));
+        break;
+      case "installDate":
+        result = compareOptionalDescText(left.installDate, right.installDate);
+        break;
+      case "lastUpdated":
+        result = compareOptionalDescNumber(left.lastUpdated, right.lastUpdated);
+        break;
+      default:
+        result = 0;
+    }
+    if (result !== 0) return result;
+    return (
+      compareSortText(left.name, right.name) ||
+      compareSortText(left.package, right.package) ||
+      compareSortText(left.provider, right.provider)
+    );
+  });
+  return copy;
 }
 
 export function providerFamilyClass(provider: string): string {

@@ -10,6 +10,7 @@ use chipacabra_core::state::HistoryEntry;
 
 use crate::tui::i18n::{Locale, leftover_kind_label, leftover_risk_label, t};
 use crate::tui::model::{GroupMode, Section};
+use crate::tui::sort::{UpdateSortMode, compare_updates};
 
 mod apps;
 pub(in crate::tui) use apps::AppRow;
@@ -250,6 +251,7 @@ pub(super) fn update_rows(
     group_mode: GroupMode,
     collapsed: &BTreeSet<String>,
     section: Section,
+    sort: UpdateSortMode,
 ) -> Vec<UpdateRow> {
     let needle = filter.to_lowercase();
     let mut host_indices = Vec::new();
@@ -267,6 +269,15 @@ pub(super) fn update_rows(
                 .push(index);
         } else {
             host_indices.push(index);
+        }
+    }
+    if sort != UpdateSortMode::Default {
+        let mut by_sort = |left: &usize, right: &usize| {
+            compare_updates(&results.updates[*left], &results.updates[*right], sort)
+        };
+        host_indices.sort_by(&mut by_sort);
+        for indices in wsl_by_distro.values_mut() {
+            indices.sort_by(&mut by_sort);
         }
     }
 

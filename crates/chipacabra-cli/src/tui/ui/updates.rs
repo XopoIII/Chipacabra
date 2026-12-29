@@ -11,9 +11,12 @@ use ratatui::widgets::{
 use super::SPINNER;
 use super::icons::{self, COLLAPSED, EXPANDED, SELECTED_SYMBOL};
 use crate::tui::app::{App, UpdateRow, row_update};
-use crate::tui::format::{self, VersionBump};
+use crate::tui::format;
 use crate::tui::i18n::{Locale, t, t_fmt};
 use crate::tui::model::{HitMap, HitTarget, Phase, Section};
+
+#[path = "updates_row.rs"]
+mod row;
 
 /// Draws the Updates body: scan card, install gauge or grouped/flat table + action bar.
 pub(super) fn draw_body(
@@ -205,6 +208,7 @@ fn draw_table(
         Cell::from(t(locale, "updates.colApp")),
         Cell::from(t(locale, "updates.colInstalled")),
         Cell::from(t(locale, "updates.colAvailable")),
+        Cell::from(t(locale, "updates.colDates")),
         Cell::from(t(locale, "updates.colProvider")),
     ])
     .style(theme.muted().add_modifier(Modifier::BOLD));
@@ -219,6 +223,7 @@ fn draw_table(
         Constraint::Min(18),
         Constraint::Length(14),
         Constraint::Length(16),
+        Constraint::Length(22),
         Constraint::Length(16),
     ];
     let table = Table::new(rows, widths)
@@ -312,6 +317,7 @@ fn build_update_row(app: &App, row: &UpdateRow) -> Option<Row<'static>> {
                     Cell::from(""),
                     Cell::from(""),
                     Cell::from(""),
+                    Cell::from(""),
                 ])
                 .style(Style::new().bg(theme.bg_elevated)),
             )
@@ -333,6 +339,7 @@ fn build_update_row(app: &App, row: &UpdateRow) -> Option<Row<'static>> {
                     Cell::from(""),
                     Cell::from(""),
                     Cell::from(""),
+                    Cell::from(""),
                 ])
                 .style(Style::new().bg(theme.bg_elevated)),
             )
@@ -347,83 +354,20 @@ fn build_update_row(app: &App, row: &UpdateRow) -> Option<Row<'static>> {
                     Cell::from(""),
                     Cell::from(""),
                     Cell::from(""),
+                    Cell::from(""),
                 ])
                 .style(Style::new().bg(theme.bg_elevated)),
             )
         }
         UpdateRow::Active(_) | UpdateRow::WslUpdate(_) | UpdateRow::Skipped(_) => {
             let update = row_update(app.results(), row)?;
-            Some(build_update_item_row(
+            Some(row::build_update_item_row(
                 app,
                 update,
                 matches!(row, UpdateRow::Skipped(_)),
             ))
         }
     }
-}
-
-/// Builds a single update item row with selection/reboot state and version cells.
-fn build_update_item_row(
-    app: &App,
-    update: &chipacabra_core::model::AppUpdate,
-    is_skipped: bool,
-) -> Row<'static> {
-    let theme = app.theme();
-    let locale = app.locale();
-    let key = chipacabra_app::update_key(update);
-    let selected = app.is_selected(app.section(), &key);
-    let is_pending_reboot = update.is_pending_reboot();
-    let (mark, mark_style): (&str, Style) = if is_skipped {
-        (" - ", theme.muted())
-    } else if is_pending_reboot {
-        (
-            " ~ ",
-            Style::new().fg(theme.warn).add_modifier(Modifier::BOLD),
-        )
-    } else if selected {
-        (
-            "[x]",
-            Style::new().fg(theme.fresh).add_modifier(Modifier::BOLD),
-        )
-    } else {
-        ("[ ]", theme.muted())
-    };
-    let installed_raw = update.app.version.as_ref().map(ToString::to_string);
-    let installed = format::display_version(installed_raw.as_deref());
-    let available_base = format::display_version(Some(&update.available));
-    let bump = format::version_bump(installed_raw.as_deref(), &update.available);
-    let available = if update.devel {
-        format!("{available_base} ({})", t(locale, "update.newCommit"))
-    } else if bump == Some(VersionBump::Major) {
-        format!("{available_base} !")
-    } else {
-        available_base
-    };
-    let provider = format::provider_label_localized(locale, update);
-    let provider_cell = if is_pending_reboot {
-        Cell::from(format!(
-            "[{provider} · {}]",
-            t(locale, "update.restartPending")
-        ))
-        .style(Style::new().fg(theme.warn))
-    } else if update.requires_restart() {
-        Cell::from(format!("[{provider} {}]", icons::REFRESH))
-            .style(theme.provider_style(&update.provider))
-    } else {
-        Cell::from(format!("[{provider}]")).style(theme.provider_style(&update.provider))
-    };
-    let name_style = if is_skipped {
-        theme.muted()
-    } else {
-        Style::new().fg(theme.text_strong)
-    };
-    Row::new(vec![
-        Cell::from(mark).style(mark_style),
-        Cell::from(update.app.name.clone()).style(name_style),
-        Cell::from(installed).style(theme.muted()),
-        Cell::from(available).style(theme.bump_style(bump)),
-        provider_cell,
-    ])
 }
 
 /// Registers mouse hit regions for visible rows of the Updates table.

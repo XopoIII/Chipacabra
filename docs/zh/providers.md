@@ -115,6 +115,9 @@ Chipacabra 验证的构建脚本，因此 Chipacabra 会把选中的一批或单
 
 - 自更新或由系统/厂商管理的 Windows 组件（Steam 内容、Office Click-to-Run、Visual Studio Installer/SDK 组件、Windows Update 组件、NVIDIA/Intel/Realtek 驱动和 HP 打印机软件）被视为已管理（`steam`、`office`、`visual-studio`、`windows-update`、`nvidia`、`intel`、`realtek`、`hp`），显示在 **已是最新** 而不是 **无来源**。
 - 没有自动来源的厂商应用（CryptoPro、Rostelecom）仍留在 **无来源**，并给出具体说明。
+- 更新行在容易收集时带有可选来源信息：Windows 注册表的 `InstallDate`（规范化为
+  `YYYY-MM-DD`）以及 `history.json` 中最近一次成功 Chipacabra 更新的时间戳。两者都是
+  可选快照字段，旧快照加载时为空，缺失日期显示为未知而绝不猜测。
 - 已安装版本携带证据来源（`version_source`：`bundle`、`bundle-build`、`registry`、`executable-metadata`、`manager-json`、`winget-list`、`package-manifest`、`system-manager`）。`cpc show` 和桌面 Inspector 显示已安装与可用版本的依据（例如已安装 `bundle`、可用 `appcast`）。已安装版本来自应用包元数据、管理器 JSON 或注册表记录，绝不来自安装程序；macOS App Store 更新在安装后验证已安装包版本，并在更新前探测 `mas version`。
 - 排序是确定性的：来源优先级（`roblox`/`brew`/`winget`，然后 `scoop`/`chocolatey`/`macports`/`msstore`/`appstore`/`linux`/`aur`/`flatpak`/`snap`，然后 `sparkle`、`github`/`cli`、`wsl`、`drivers`/`windows-update`/`macos-update`/`firmware`/`flatpak-runtime`，然后是语言生态 `npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem` 和 `go`），然后按规范化应用名称、包 id、来源和条目标识排序。
 - 每个已安装应用（`entry_id`）只保留一个更新；优先级更高的来源获胜。相同优先级按规范化名称、包 id、来源和条目标识排序；不同 `entry_id` 的独立安装绝不会合并。

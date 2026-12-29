@@ -19,6 +19,7 @@ import {
   cliCommandForUpdate,
   displayVersion,
   formatBytes,
+  formatDateOnly,
   isPendingReboot,
   isSystemUpdate,
   keyOf,
@@ -28,6 +29,7 @@ import {
   providerLabel,
   requiresRestart,
   resolveText,
+  sourceLabel,
   upToDateKeyOf,
   versionBump,
 } from "../utils";
@@ -246,6 +248,40 @@ export function Inspector(props: {
                     </div>
                   </Show>
 
+                  <Show when={update.releaseNotes || update.releaseUrl}>
+                    <div class="meta-section">
+                      <span class="meta-heading">{t("inspector.releaseNotes")}</span>
+                      <div class="notes-card">
+                        <Show
+                          when={update.releaseNotes}
+                          fallback={
+                            <span class="settings-line muted">
+                              {t("inspector.noInlineNotes")}
+                            </span>
+                          }
+                        >
+                          {(notes) => (
+                            <ReleaseNotes text={notes()} onOpenUrl={props.onOpenUrl} />
+                          )}
+                        </Show>
+                        <Show when={update.releaseUrl}>
+                          {(url) => (
+                            <button
+                              class="btn btn-sm"
+                              type="button"
+                              onClick={() => props.onOpenUrl(url())}
+                            >
+                              <span class="btn-icon">
+                                <ExternalLink class="icon-svg" aria-hidden="true" />
+                              </span>
+                              {t("inspector.openReleasePage")}
+                            </button>
+                          )}
+                        </Show>
+                      </div>
+                    </div>
+                  </Show>
+
                   <div class="inspector-actions">
                     <Show
                       when={isSkipped}
@@ -323,6 +359,25 @@ export function Inspector(props: {
                           </button>
                         </span>
                       </div>
+                      <div class="meta-row">
+                        <span class="meta-key">{t("inspector.source")}</span>
+                        <span class="meta-val">
+                          {providerLabel(update)}
+                          {sourceLabel(update) ? ` · ${sourceLabel(update)}` : ""}
+                        </span>
+                      </div>
+                      <div class="meta-row">
+                        <span class="meta-key">{t("inspector.installedDate")}</span>
+                        <span class="meta-val">{update.installDate ?? t("inspector.unknown")}</span>
+                      </div>
+                      <div class="meta-row">
+                        <span class="meta-key">{t("inspector.lastUpdated")}</span>
+                        <span class="meta-val">
+                          {update.lastUpdated != null
+                            ? formatDateOnly(update.lastUpdated)
+                            : t("inspector.unknown")}
+                        </span>
+                      </div>
                       <Show when={update.installSource}>
                         {(src) => (
                           <div class="meta-row">
@@ -355,6 +410,21 @@ export function Inspector(props: {
                                   <FolderOpen class="icon-svg" aria-hidden="true" />
                                 </span>
                               </button>
+                              <button
+                                class="meta-link-btn"
+                                type="button"
+                                aria-label={t("inspector.copyLocation")}
+                                onClick={() => copyValue("location", path())}
+                              >
+                                <span class="btn-icon">
+                                  <Show
+                                    when={copiedKey() === "location"}
+                                    fallback={<Copy class="icon-svg" />}
+                                  >
+                                    <Check class="icon-svg" />
+                                  </Show>
+                                </span>
+                              </button>
                             </span>
                           </div>
                         )}
@@ -373,6 +443,26 @@ export function Inspector(props: {
                             <span class="meta-key">{t("inspector.versionEvidence")}</span>
                             <span class="meta-val mono">
                               {`${evidence().installedSource ?? "unknown"} -> ${evidence().offeredSource}`}
+                              <button
+                                class="meta-link-btn"
+                                type="button"
+                                aria-label={t("inspector.copyVersionEvidence")}
+                                onClick={() =>
+                                  copyValue(
+                                    "evidence",
+                                    `${evidence().installedSource ?? "unknown"} -> ${evidence().offeredSource}`,
+                                  )
+                                }
+                              >
+                                <span class="btn-icon">
+                                  <Show
+                                    when={copiedKey() === "evidence"}
+                                    fallback={<Copy class="icon-svg" />}
+                                  >
+                                    <Check class="icon-svg" />
+                                  </Show>
+                                </span>
+                              </button>
                             </span>
                           </div>
                         )}
@@ -468,39 +558,7 @@ export function Inspector(props: {
                     </div>
                   </div>
 
-                  <Show when={update.releaseNotes || update.releaseUrl}>
-                    <div class="meta-section">
-                      <span class="meta-heading">{t("inspector.releaseNotes")}</span>
-                      <div class="notes-card">
-                        <Show
-                          when={update.releaseNotes}
-                          fallback={
-                            <span class="settings-line muted">
-                              {t("inspector.noInlineNotes")}
-                            </span>
-                          }
-                        >
-                          {(notes) => (
-                            <ReleaseNotes text={notes()} onOpenUrl={props.onOpenUrl} />
-                          )}
-                        </Show>
-                        <Show when={update.releaseUrl}>
-                          {(url) => (
-                            <button
-                              class="btn btn-sm"
-                              type="button"
-                              onClick={() => props.onOpenUrl(url())}
-                            >
-                              <span class="btn-icon">
-                                <ExternalLink class="icon-svg" aria-hidden="true" />
-                              </span>
-                              {t("inspector.openReleasePage")}
-                            </button>
-                          )}
-                        </Show>
-                      </div>
-                    </div>
-                  </Show>
+
                 </>
               );
             }

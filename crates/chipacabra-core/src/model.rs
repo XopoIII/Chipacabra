@@ -142,6 +142,12 @@ pub struct AppMeta {
     /// Where a Linux distribution package (or package update) came from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub package_source: Option<PackageSourceKind>,
+    /// Install date reported by installer or package metadata (`YYYY-MM-DD`), when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub install_date: Option<String>,
+    /// Unix timestamp of the last successful Chipacabra update for this app, when recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_updated: Option<u64>,
 }
 
 /// Where a Linux package came from.

@@ -25,7 +25,7 @@ diagnostics; see [Profile](profile.md#discovery-drop-ins-and-variables).
 | `cpc --version` | Prints the version. |
 | `cpc scan [--json]` (alias `cpc apps`) | Lists installed applications. The table is tab-separated: name, version, source, detail. `--json` prints the full inventory JSON. `--unmanaged` keeps only apps no provider or profile rule can update. |
 | `cpc check [--provider <p>]... [--only <id>]... [--exclude <id>]... [--json]` | Runs every configured provider and prints offered updates and cleanup leftovers. Filters narrow reported updates and the exit status; `--json` prints the filtered snapshot in the versioned envelope. Saves `last-check.json`. Exits 10 when matching updates are available, 1 when a provider failed, 0 otherwise. |
-| `cpc show <package> [--json]` | Prints release details, execution/verification plan, preflight blocking processes, version evidence and notes for one offered update: versions, release date, link, underlying command or download mechanism, verification checks and notes. `--json` prints the update with its `plan`, `blockers` and `versionEvidence` as JSON. |
+| `cpc show <package> [--json]` | Prints release details, execution/verification plan, preflight blocking processes, version evidence and notes for one offered update: versions, release date, link, underlying command or download mechanism, verification checks and notes. Text output also includes the provider source, install date and last update date (`unknown` when not recorded); `--json` prints the update with `plan`, `blockers`, `versionEvidence`, `source`, `installDate` and `lastUpdated` as JSON. |
 | `cpc skip <package>` | Adds the offered version to the rule's `skip` list in the profile and pushes it when Gist sync is enabled; a newer version is offered again. |
 | `cpc unskip <package>` | Clears skipped versions for rules whose `id` matches the package and pushes the profile when Gist sync is enabled. |
 | `cpc upgrade --id <package> [filters] [--dry-run] [--json]` | Runs `check`, then installs the update whose package id matches (or prints its exact execution and verification plan with `--dry-run`). |
@@ -106,6 +106,10 @@ the GitHub API and must have a release asset for this platform before a rule is 
   once before the first privileged step; on Windows run `cpc` from an elevated terminal
   for machine-wide updates or use the desktop app, whose elevated helper uses one UAC
   prompt per batch.
+- In the TUI Updates and System tables, `S` cycles the sort order through default, name,
+  installed version, available version, provider, install date and last updated; date
+  columns show `-` when unknown and the Inspector shows provenance rows below the
+  versions.
 - Every `--json` command prints one versioned envelope:
   `{"schema": "chipacabra.cli.v1", "command": "<command>", "data": ...}`. The `data`
   payload keeps the command-specific shape: for example the check snapshot, the dry-run

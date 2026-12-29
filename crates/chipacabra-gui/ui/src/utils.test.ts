@@ -9,6 +9,7 @@ import {
   displayVersion,
   firstErrorLine,
   formatBytes,
+  formatDateOnly,
   formatElapsed,
   formatInstallStage,
   formatResetTime,
@@ -28,13 +29,17 @@ import {
   packageKey,
   pathOverlaps,
   normalizeFsPath,
+  nextUpdateSort,
   providerChipClass,
   providerFamilyClass,
   providerLabel,
   readStoredIconColor,
   readStoredTheme,
   requiresRestart,
+  sortUpdates,
+  sourceLabel,
   storeIconColor,
+  updateSortLabel,
   tileColor,
   upToDateEntry,
   upToDateKeyOf,
@@ -416,6 +421,93 @@ describe("utils", () => {
     expect(requiresRestart(sampleUpdate({ source: "reboot" }))).toBe(true);
     expect(requiresRestart(sampleUpdate({ source: "reboot-pending" }))).toBe(false);
     expect(requiresRestart(sampleUpdate({ source: null }))).toBe(false);
+  });
+
+  it("exposes source, date and sortable update metadata", () => {
+    expect(sourceLabel(sampleUpdate({ provider: "linux", source: "pacman" }))).toBe("pacman");
+    expect(sourceLabel(sampleUpdate({ provider: "winget", source: "winget" }))).toBeNull();
+    expect(sourceLabel(sampleUpdate({ provider: "aur", source: "paru" }))).toBeNull();
+    expect(sourceLabel(sampleUpdate({ provider: "aur", source: "reboot" }))).toBeNull();
+    expect(sourceLabel(sampleUpdate({ source: "  " }))).toBeNull();
+    expect(formatDateOnly(new Date(2026, 0, 15, 12).getTime() / 1000)).toBe("2026-01-15");
+    expect(formatDateOnly(Number.NaN)).toBe("Unknown");
+
+    expect(nextUpdateSort("default")).toBe("name");
+    expect(nextUpdateSort("lastUpdated")).toBe("default");
+    expect(updateSortLabel("name")).toBe("name");
+
+    const base = sampleUpdate();
+    const alpha = sampleUpdate({
+      package: "Alpha",
+      name: "Alpha",
+      version: "1.0",
+      available: "2.0",
+      provider: "brew",
+      installDate: "2024-01-01",
+      lastUpdated: 100,
+    });
+    const beta = sampleUpdate({
+      package: "Beta",
+      name: "Beta",
+      version: null,
+      available: "1.5",
+      provider: "winget",
+      installDate: null,
+      lastUpdated: 200,
+    });
+    const gamma = sampleUpdate({
+      package: "Gamma",
+      name: "Gamma",
+      version: "3.0",
+      available: "1.0",
+      provider: "brew",
+      installDate: "2025-01-01",
+      lastUpdated: null,
+    });
+    const input = [base, gamma, alpha, beta];
+    expect(sortUpdates(input, "default")).toBe(input);
+    expect(sortUpdates(input, "unknown" as never).map((update) => update.name)).toEqual([
+      "Alpha",
+      "Beta",
+      "Gamma",
+      "Zed",
+    ]);
+    expect(sortUpdates(input, "name").map((update) => update.name)).toEqual([
+      "Alpha",
+      "Beta",
+      "Gamma",
+      "Zed",
+    ]);
+    expect(sortUpdates(input, "installed").map((update) => update.name)).toEqual([
+      "Alpha",
+      "Zed",
+      "Gamma",
+      "Beta",
+    ]);
+    expect(sortUpdates(input, "available").map((update) => update.name)).toEqual([
+      "Gamma",
+      "Zed",
+      "Beta",
+      "Alpha",
+    ]);
+    expect(sortUpdates(input, "provider")[0]?.provider).toBe("brew");
+    expect(sortUpdates(input, "installDate").map((update) => update.name).slice(0, 2)).toEqual([
+      "Gamma",
+      "Alpha",
+    ]);
+    expect(sortUpdates(input, "lastUpdated").map((update) => update.name).slice(0, 2)).toEqual([
+      "Beta",
+      "Alpha",
+    ]);
+    expect(
+      sortUpdates(
+        [
+          sampleUpdate({ package: "NoVerA", name: "NoVerA", version: null }),
+          sampleUpdate({ package: "NoVerB", name: "NoVerB", version: null }),
+        ],
+        "installed",
+      ).map((update) => update.name),
+    ).toEqual(["NoVerA", "NoVerB"]);
   });
 });
 

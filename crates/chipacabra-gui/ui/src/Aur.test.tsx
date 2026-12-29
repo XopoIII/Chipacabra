@@ -94,6 +94,15 @@ const AUR_UPDATES: UpdateView[] = [
     currentReleased: null,
     availableReleased: null,
     devel: true,
+    installDate: "2024-05-01",
+    lastUpdated: new Date(2026, 11, 20, 12).getTime() / 1000,
+    installPath: "/usr/bin/yay",
+    versionEvidence: {
+      installedVersion: "12.3.1-1",
+      installedSource: "system-manager",
+      offeredVersion: "12.4.0-1",
+      offeredSource: "aur-helper",
+    },
   },
   {
     package: "foo-git",
@@ -116,6 +125,8 @@ const AUR_UPDATES: UpdateView[] = [
     available: "5.2.038-1",
     currentReleased: null,
     availableReleased: null,
+    installDate: "2023-03-04",
+    lastUpdated: new Date(2026, 0, 10, 12).getTime() / 1000,
   },
 ];
 
@@ -417,10 +428,38 @@ describe("App AUR flow", () => {
   }
 
   it("confirms, picks a helper, opens the terminal and applies outcomes", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
     await openSystemTab();
-    // AUR rows show the helper source and the devel marker.
+    // AUR rows show the helper source and the devel marker; metadata chips
+    // render source, install date and last-updated date when present.
     expect(host.textContent).toContain("AUR · paru");
     expect(host.textContent).toContain("new commit");
+    expect(host.textContent).toContain("source: pacman");
+    expect(host.textContent).toContain("installed 2024-05-01");
+    expect(host.textContent).toContain("updated 2026-12-20");
+
+    // Cycle sort order and verify the button label follows.
+    click(host.querySelector('button[aria-label="Change update sort order"]'));
+    await flush();
+    expect(host.textContent).toContain("Sort: name");
+
+    // Inspector shows release notes before actions and copies metadata.
+    click(byText(host, "button.row-body", "yay-bin"));
+    await flush();
+    expect(host.textContent).toContain("Installed on");
+    expect(host.textContent).toContain("Last updated");
+    expect(host.textContent).toContain("Version evidence");
+    expect(host.textContent).toContain("system-manager -> aur-helper");
+    click(host.querySelector('button[aria-label="Copy install location"]'));
+    await flush();
+    expect(writeText).toHaveBeenCalledWith("/usr/bin/yay");
+    click(host.querySelector('button[aria-label="Copy version evidence"]'));
+    await flush();
+    expect(writeText).toHaveBeenCalledWith("system-manager -> aur-helper");
 
     click(host.querySelector('button[aria-label="Update yay-bin"]'));
     await flush();

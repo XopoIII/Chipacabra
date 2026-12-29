@@ -18,7 +18,7 @@ cpc [--profile <路径>] <命令>
 | `cpc --version` | 打印版本。 |
 | `cpc scan [--json]`（别名 `cpc apps`） | 列出已安装的应用。表格以制表符分隔：名称、版本、来源、详情。`--json` 输出完整清单 JSON。`--unmanaged` 只保留没有来源或配置规则可更新的应用。 |
 | `cpc check [--provider <p>]... [--only <id>]... [--exclude <id>]... [--json]` | 运行所有已配置的来源，打印可用更新和待清理残留。过滤器缩小显示的更新和退出码范围；`--json` 以版本化信封输出过滤后的快照。写入 `last-check.json`。有匹配更新时退出码为 10，有来源失败时为 1，否则为 0。 |
-| `cpc show <包> [--json]` | 打印某个可用更新的发布详情、执行与验证计划、预检到的阻塞进程、版本依据及更新说明：版本、发布日期、链接、底层命令或下载方式、验证链和说明。`--json` 输出含 `plan`、`blockers` 和 `versionEvidence` 的 JSON。 |
+| `cpc show <包> [--json]` | 打印某个可用更新的发布详情、执行与验证计划、预检到的阻塞进程、版本依据及更新说明：版本、发布日期、链接、底层命令或下载方式、验证链和说明。文本输出还会显示提供方来源、安装日期和最后更新日期（未记录时显示 `unknown`）；`--json` 输出含 `plan`、`blockers`、`versionEvidence`、`source`、`installDate` 和 `lastUpdated` 的 JSON。 |
 | `cpc skip <包>` | 将当前提供的版本加入配置规则的 `skip` 列表，并在启用 Gist 同步时推送；出现更新版本时会再次提示。 |
 | `cpc unskip <包>` | 清空 `id` 与该包匹配的规则的跳过列表。 |
 | `cpc upgrade --id <包> [过滤器] [--dry-run] [--json]` | 先运行 `check`，然后安装包 id 匹配的那个更新（使用 `--dry-run` 时仅打印确切执行与验证计划而不安装）。 |
@@ -56,6 +56,9 @@ cpc [--profile <路径>] <命令>
 - `cpc upgrade` 需要 `--id`、`--all`、`--auto` 或 `--aur-all` 之一，可组合使用，共享过滤器会缩小选择范围。
 - Arch Linux 上的 AUR 更新只能交互进行。来自 `--all` 或 `--id` 的 AUR 行会合并到一次辅助工具调用中（`paru -S ...`、`yay -S ...` 或 `pikaur -S ...`），整个操作使用同一个辅助工具：`--aur-helper <工具>` 覆盖已保存选择，存在多个已安装工具但没有选择时会给出明确错误。与 AUR 行一起选中的仓库更新先运行；如果失败则不启动 AUR 会话。没有 TTY 的宽泛 `--all`/`--auto`（或使用 `--json`）会跳过 AUR 行并给出警告，而显式 AUR 请求会以 `interactive-required` 失败。AUR 更新永远不会用于 `cpc auto` 或计划运行。`--dry-run` 显示一条分组的会话命令，并说明 PKGBUILD 审查发生在辅助工具的交互式终端中，不由 Chipacabra 验证。`--dry-run` 会为每个选中的更新打印确切的底层命令（或直连下载方式）、提权需求与验证链而不执行安装；加上 `--json` 输出结构化 JSON。`--yes`（`-y`）确认提示，包括关闭阻塞进程。批处理默认在失败后继续（`--keep-going`）；`--stop-on-error` 在第一次失败后停止。批处理后 `cpc upgrade` 打印 `summary: <n> succeeded, <n> failed, <n> skipped` 和操作日志路径。`--close-blockers` 会在安装失败时关闭属于该应用的进程并重试一次；在交互式终端中会先询问。在尝试每个条目之前，`cpc upgrade` 还会检测阻塞其文件的进程并只询问一次是否关闭（指定 `--close-blockers` 或 `--yes` 时跳过询问）；拒绝关闭的进程会继续运行并显示恢复提示。文本和 JSON 中的失败条目会包含阻塞进程名称和提示。无人值守的 `cpc auto` 从不自动关闭阻塞进程。
 - 权限和提权错误会带上按平台的恢复提示：macOS 在系统设置中授予 App Management 或完全磁盘访问权限；Windows 接受 UAC 或以管理员身份从终端运行；Linux 在终端中用 `sudo` 授权或安装 polkit。Linux 上特权的 CLI 批处理（`upgrade`、`maintenance`、`uninstall`）会在第一个特权步骤前只请求一次 `sudo -v`；Windows 上机器范围更新请在管理员终端运行 `cpc`，或使用桌面应用（其提权助手每批只弹一次 UAC）。`--allow-publisher-change` 和 `--allow-weaker-evidence` 用于手动确认发布者身份或证据弱于上次已验证版本的安装；自动运行从不接受这些变化。
+- 在 TUI 的 Updates 和 System 表格中，按 `S` 可在默认、名称、已安装版本、可用版本、
+  提供方、安装日期和最后更新之间循环排序；日期列未知时显示 `-`，检查器会在版本下方
+  显示来源信息行。
 - 每个 `--json` 命令输出一个版本化信封：`{"schema": "chipacabra.cli.v1", "command": "<命令>", "data": ...}`。`data` 保留各命令自己的结构：例如检查快照、`--dry-run` 计划数组、含 `plan`、`blockers` 和 `versionEvidence` 的 `show` 输出，或含 `selected`、`total`、`succeeded`、`failed`、`skipped`、`cancelled`、`logPath` 以及逐项 `results`（含 `blockers`）的升级批处理摘要。
 - 版本依据在快照中记录为 `app.version_source`（`bundle`、`bundle-build`、`registry`、`executable-metadata`、`manager-json`、`winget-list`、`package-manifest`、`system-manager`），`cpc show` 分别报告已安装和可用版本的依据（例如已安装 `bundle`、可用 `appcast`）。macOS App Store 更新在安装后验证已安装应用包的版本；从不会从安装程序读取已安装版本。同一个物理应用会按确定性的来源优先级去重，详见[来源与验证](providers.md#结果合并)。
 - 退出码：`cpc check` 使用 `0`（无匹配更新）、`10`（有匹配更新）和 `1`（至少一个来源失败，详情在标准错误）。`cpc self-update --check` 有更新时退出码为 10。`cpc auto` 在 `notify` 模式发现更新时退出 `10`，所有选中的自动更新成功时为 `0`，配置、来源或安装失败时为 `1`。`cpc doctor` 和修改类命令在检查或操作失败时退出码为 1。
