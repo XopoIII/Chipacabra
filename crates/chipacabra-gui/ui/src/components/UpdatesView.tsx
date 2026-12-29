@@ -95,22 +95,17 @@ function UpdateRow(props: {
             <span class={providerChipClass(props.update.provider)}>
               {providerLabel(props.update)}
             </span>
-            <Show when={sourceLabel(props.update)}>
-              {(source) => (
-                <span class="chip">{t("updates.sourceLabel", { source: source() })}</span>
-              )}
-            </Show>
-            <Show when={props.update.installDate}>
-              {(date) => (
-                <span class="chip">{t("updates.installedOn", { date: date() })}</span>
-              )}
-            </Show>
-            <Show when={props.update.lastUpdated}>
-              {(timestamp) => (
-                <span class="chip">
-                  {t("updates.lastUpdatedOn", { date: formatDateOnly(timestamp()) })}
-                </span>
-              )}
+            <span class="ver-pair">
+              <span class="ver-old">{displayVersion(props.update.version)}</span>
+              <span class="ver-arrow">
+                <ArrowRight class="icon-svg" aria-hidden="true" />
+              </span>
+              <span class={`ver-new${bump() === "major" ? " major" : ""}`}>
+                {displayVersion(props.update.available)}
+              </span>
+            </span>
+            <Show when={props.update.availableReleased}>
+              {(date) => <span class="ver-date">{date()}</span>}
             </Show>
             <Show when={bump() === "major"}>
               <span class="chip warn">{t("update.major")}</span>
@@ -124,19 +119,28 @@ function UpdateRow(props: {
             <Show when={restartRequired()}>
               <span class="chip">{t("update.restartRequired")}</span>
             </Show>
-            <span class="ver-pair">
-              <span class="ver-old">{displayVersion(props.update.version)}</span>
-              <span class="ver-arrow">
-                <ArrowRight class="icon-svg" aria-hidden="true" />
-              </span>
-              <span class={`ver-new${bump() === "major" ? " major" : ""}`}>
-                {displayVersion(props.update.available)}
-              </span>
-            </span>
-            <Show when={props.update.availableReleased}>
-              {(date) => <span class="ver-date">{date()}</span>}
-            </Show>
           </span>
+          <Show when={sourceLabel(props.update) || props.update.installDate || props.update.lastUpdated}>
+            <span class="row-meta-line">
+              <Show when={sourceLabel(props.update)}>
+                {(source) => (
+                  <span class="row-meta-item">{t("updates.sourceLabel", { source: source() })}</span>
+                )}
+              </Show>
+              <Show when={props.update.installDate}>
+                {(date) => (
+                  <span class="row-meta-item">{t("updates.installedOn", { date: date() })}</span>
+                )}
+              </Show>
+              <Show when={props.update.lastUpdated}>
+                {(timestamp) => (
+                  <span class="row-meta-item">
+                    {t("updates.lastUpdatedOn", { date: formatDateOnly(timestamp()) })}
+                  </span>
+                )}
+              </Show>
+            </span>
+          </Show>
         </span>
       </button>
 
