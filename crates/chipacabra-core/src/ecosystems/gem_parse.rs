@@ -43,10 +43,11 @@ pub(crate) fn parse_installed(text: &str) -> Vec<(String, String)> {
     gems
 }
 
-/// Strips the `default:` marker `RubyGems` adds to bundled default gems.
+/// Strips the `default:` marker and platform suffix `RubyGems` adds to versions.
 fn clean_version_token(version: &str) -> &str {
     let version = version.trim();
-    version.strip_prefix("default:").map_or(version, str::trim)
+    let without_default = version.strip_prefix("default:").map_or(version, str::trim);
+    without_default.split_whitespace().next().unwrap_or("")
 }
 
 /// Names of gems installed only as bundled Ruby default gems.
@@ -106,7 +107,7 @@ pub(crate) fn parse_outdated(text: &str) -> Vec<GemOutdated> {
             continue;
         };
         let installed = clean_version_token(installed);
-        let available = clean_version_token(available.split_whitespace().next().unwrap_or(""));
+        let available = clean_version_token(available);
         if !valid_name(name)
             || installed.is_empty()
             || available.is_empty()
@@ -164,13 +165,26 @@ pub(crate) fn parse_dependency_graph(text: &str) -> BTreeMap<String, Vec<String>
         .collect()
 }
 
-/// Splits a `gem dependency` header `name-version` into the gem name.
+/// Splits a `gem dependency` header `name-version[-platform]` into the gem name.
 fn parse_spec_header(header: &str) -> Option<String> {
-    let (name, version) = header.rsplit_once('-')?;
-    if !valid_name(name) || !version.chars().next().is_some_and(|c| c.is_ascii_digit()) {
-        return None;
+    let mut dotted = None;
+    let mut fallback = None;
+    for (index, _) in header.match_indices('-') {
+        let name = &header[..index];
+        let rest = &header[index + 1..];
+        let token = rest.split('-').next().unwrap_or("");
+        if !valid_name(name) || !token.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+            continue;
+        }
+        if token.contains('.') {
+            if dotted.is_none() {
+                dotted = Some(name);
+            }
+        } else if fallback.is_none() {
+            fallback = Some(name);
+        }
     }
-    Some(name.to_owned())
+    dotted.or(fallback).map(str::to_owned)
 }
 
 /// Annotates outdated gems with the installed gems that require them.

@@ -6,14 +6,19 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
-## Unreleased
+## v0.27.0 - 2026-12-29
 
 ### Features
 - Persistent update views: grouping mode, collapsed provider groups, source filter and ignored sources are stored in local settings. GUI source filter is multi-select grouped into Applications / Language ecosystems / System and shared across Updates, System and Apps, with visible filtered/ignored counts, an explicit filter-empty state and no silent reset on refresh or tab switch.
 - Ignored sources: providers marked in Settings -> Ignored sources keep their inventory and `cpc check` rows, appear under a collapsible "Ignored sources" group in GUI/TUI, are excluded from select-all, `cpc upgrade --all` and `cpc auto` (`ignored-provider` decision), and remain updatable explicitly via `--provider` or `--id`.
 - Safer Ruby gem updates: updates use `gem update --conservative --no-document <gem>` on host, WSL and elevated macOS paths so unrelated dependencies are not upgraded implicitly; default-only Ruby gems are skipped by default; local `gem dependency --local` specs annotate gems required by other installed gems in the Inspector, and dependency-only gems are skipped by Select all / `cpc upgrade --all` unless explicitly selected; dependency conflict errors get an actionable message.
-- Windows file associations diagnostics: new read-only `cpc associations [--json]` report and `cpc doctor` File associations check; dead per-user ProgIDs become `orphanedAssociation` leftovers that are exported to quarantine and removable with `cpc clean` / restorable with `cpc undo`. `UserChoice` is never written. Fixed non-Windows compilation of the association leftovers module.
-- Docs (en/ru/zh) and locale catalogs updated; new tests cover view settings, ignored-source selection, VM/auto/CLI behavior, gem args/default filtering and association command parsing.
+- Windows file associations diagnostics: new read-only `cpc associations [--json]` report and `cpc doctor` File associations check; dead per-user ProgIDs become `orphanedAssociation` leftovers that are exported to quarantine and removable with `cpc clean` / restorable with `cpc undo`. `UserChoice` is never written.
+- Docs (en/ru/zh) and locale catalogs updated; new tests cover view settings, source category filters, ignored-source selection, VM/auto/CLI behavior, gem args/default filtering and association command parsing.
+
+### Bug fixes
+- Fixed non-Windows compilation of the association leftovers module and synchronized bundled TUI locale catalogs with root catalogs.
+- Fixed parsing of platform-suffixed Ruby gems (such as `arm64-darwin` on Apple Silicon and `x86_64-linux-gnu`) in `gem list --local`, `gem outdated`, post-update verification, and `gem dependency --local` headers so platform gems report clean versions and keep their runtime dependency graph intact.
+- Scoped `RELEASE_NOTES*.md`, GitHub Release bodies, and updater `latest.json` notes strictly to the current release version, and cleaned up Homebrew/Scoop install sections in the READMEs.
 
 ## v0.26.1 - 2026-12-29
 

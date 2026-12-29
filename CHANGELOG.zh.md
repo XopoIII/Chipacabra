@@ -6,14 +6,19 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
-## Unreleased
+## v0.27.0 - 2026-12-29
 
 ### 新功能
 - 持久化更新视图：分组模式、折叠的来源分组、来源筛选和忽略来源保存在本地设置中。GUI 的来源筛选支持多选，并按应用程序 / 语言生态 / 系统分类，在 Updates、System、Apps 间共享，显示已筛选/已忽略计数、明确的空状态，刷新或切换分区时不再静默重置。
 - 忽略来源：在“设置 → 已忽略的来源”中标记的来源仍保留在库存和 `cpc check` 中，在 GUI/TUI 的“已忽略的来源”可折叠分组中显示，不参与全选、`cpc upgrade --all` 和 `cpc auto`（`ignored-provider` 决策），仍可通过 `--provider` 或 `--id` 显式更新。
 - 更安全的 Ruby gem 更新：主机、WSL 和 macOS 提权路径统一使用 `gem update --conservative --no-document <gem>`，不再隐式升级无关依赖；默认跳过仅作为 Ruby 默认 gem 的包；本地 `gem dependency --local` 规格会在检查器中标注被其他已安装 gem 依赖的包，全选 / `cpc upgrade --all` 默认跳过仅作为依赖的 gem（显式选择时仍可更新）；依赖冲突会给出可操作提示。
-- Windows 文件关联诊断：新增只读的 `cpc associations [--json]` 报告和 `cpc doctor` 的“文件关联”检查；失效的用户级 ProgID 作为 `orphanedAssociation` 残留项导出到隔离区，可用 `cpc clean` 清理并用 `cpc undo` 恢复，绝不修改 `UserChoice`。修复了关联残留模块在非 Windows 平台上的编译。
-- 更新了文档（en/ru/zh）和语言目录；新增测试覆盖视图设置、忽略来源选择、CLI/auto 行为、gem 参数与默认 gem 过滤及关联命令解析。
+- Windows 文件关联诊断：新增只读的 `cpc associations [--json]` 报告和 `cpc doctor` 的“文件关联”检查；失效的用户级 ProgID 作为 `orphanedAssociation` 残留项导出到隔离区，可用 `cpc clean` 清理并用 `cpc undo` 恢复，绝不修改 `UserChoice`。
+- 更新了文档（en/ru/zh）和语言目录；新增测试覆盖视图设置、来源分类筛选、忽略来源选择、CLI/auto 行为、gem 参数与默认 gem 过滤及关联命令解析。
+
+### 修复
+- 修复了关联残留模块在非 Windows 平台上的编译，并同步了内置 TUI 语言目录与根目录语言目录。
+- 修复了带平台后缀的 Ruby gem（如 Apple Silicon 上的 `arm64-darwin` 和 `x86_64-linux-gnu`）在 `gem list --local`、`gem outdated`、更新后版本校验以及 `gem dependency --local` 标题中的解析，确保平台 gem 显示纯净版本号并保留运行时依赖关系图。
+- 将 `RELEASE_NOTES*.md`、GitHub Release 正文和更新器 `latest.json` 说明严格限定为当前版本，并清理了 README 中重复的 Homebrew/Scoop 安装章节。
 
 ## v0.26.1 - 2026-12-29
 

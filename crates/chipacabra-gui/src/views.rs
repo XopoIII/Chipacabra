@@ -306,10 +306,7 @@ impl WslAppView {
                 .to_owned(),
             manager: update.source.clone().unwrap_or_default(),
             category: provider_category(
-                update
-                    .source
-                    .as_deref()
-                    .unwrap_or(update.provider.as_str()),
+                update.source.as_deref().unwrap_or(update.provider.as_str()),
             ),
             target: update.app.meta.ecosystem_target.clone(),
             version: update.app.version.as_ref().map(ToString::to_string),

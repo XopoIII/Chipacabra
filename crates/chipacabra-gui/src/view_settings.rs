@@ -94,7 +94,10 @@ mod tests {
         }
         .normalized();
         assert_eq!(view.group_mode, "flat");
-        assert_eq!(view.provider_filter, vec!["brew".to_owned(), "gem".to_owned()]);
+        assert_eq!(
+            view.provider_filter,
+            vec!["brew".to_owned(), "gem".to_owned()]
+        );
         assert_eq!(view.collapsed_providers, vec!["winget".to_owned()]);
         assert_eq!(view.ignored_providers, vec!["npm".to_owned()]);
     }

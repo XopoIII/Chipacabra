@@ -160,3 +160,39 @@ fn strips_broken_extension_warnings_from_gem_output() {
         "Updating installed gems\nInstalling foo-1.0\nGems updated: foo"
     ));
 }
+
+#[test]
+fn strips_platform_suffixes_from_gem_versions_and_dependency_headers() {
+    assert_eq!(
+        parse_installed(
+            "prism (2.3.0 arm64-darwin, default: 1.8.2)\nnokogiri (1.18.0 x86_64-linux-gnu)\n"
+        ),
+        vec![
+            ("nokogiri".to_owned(), "1.18.0".to_owned()),
+            ("prism".to_owned(), "2.3.0".to_owned()),
+        ]
+    );
+    let outdated = parse_outdated(
+        "prism (2.3.0 arm64-darwin < 2.4.0 arm64-darwin)\nsame (2.3.0 arm64-darwin < 2.3.0)\n",
+    );
+    assert_eq!(outdated.len(), 1);
+    assert_eq!(outdated[0].name, "prism");
+    assert_eq!(outdated[0].installed, "2.3.0");
+    assert_eq!(outdated[0].available, "2.4.0");
+
+    let graph = parse_dependency_graph(
+        "Gem prism-2.3.0-arm64-darwin\n\
+         \x20 logger (>= 1.0)\n\
+         \n\
+         Gem nokogiri-1.18.0-x86_64-linux-gnu\n\
+         \x20 racc (~> 1.4)\n\
+         \n\
+         Gem foo-2-1.0.0-arm64-darwin-23\n\
+         \x20 racc (>= 1.0)\n",
+    );
+    assert_eq!(graph.get("logger"), Some(&vec!["prism".to_owned()]));
+    assert_eq!(
+        graph.get("racc"),
+        Some(&vec!["foo-2".to_owned(), "nokogiri".to_owned()])
+    );
+}
