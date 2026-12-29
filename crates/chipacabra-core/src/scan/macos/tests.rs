@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use super::inventory::{parse_brew_casks, parse_brew_formulae, parse_system_profiler};
+use super::inventory::{
+    apply_brew_inventory, parse_brew_casks, parse_brew_formulae, parse_system_profiler,
+};
 use super::{installed_apps_in, read_info_plist};
 use crate::model::{InstallSource, VersionSource};
 
@@ -202,10 +204,11 @@ fn detects_mas_receipts() {
 #[test]
 fn parses_brew_inventory() {
     let casks = parse_brew_casks(
-        r#"{"casks":[{"token":"fig","version":"2.15.0","installed":"2.14.0","artifacts":[{"app":["Fig.app"]}]}]}"#,
+        r#"{"casks":[{"token":"fig","tap":"homebrew/cask","version":"2.15.0","installed":"2.14.0","artifacts":[{"app":["Fig.app"]}]}]}"#,
     );
     assert_eq!(casks.casks.len(), 1);
     assert_eq!(casks.casks[0].token, "fig");
+    assert_eq!(casks.casks[0].tap.as_deref(), Some("homebrew/cask"));
     assert_eq!(casks.casks[0].version.as_deref(), Some("2.14.0"));
     assert_eq!(casks.casks[0].app_names, ["Fig.app"]);
 
@@ -213,18 +216,42 @@ fn parses_brew_inventory() {
         r#"{"casks":[{"token":"fig","version":"2.15.0","installed":null,"artifacts":[{"app":["Fig.app"]}]}]}"#,
     );
     assert_eq!(fallback.casks[0].version.as_deref(), Some("2.15.0"));
+    assert_eq!(fallback.casks[0].tap, None);
 
     let formulae = parse_brew_formulae(
         r#"{"formulae":[
-            {"name":"git","installed":[{"version":"2.50.0"}]},
+            {"name":"git","tap":"homebrew/core","installed":[{"version":"2.50.0"}]},
             {"name":"batt","linked_keg":"0.10.0","installed":[{"version":"0.8.0"},{"version":"0.10.0"}]},
             {"name":"vale","linked_keg":null,"installed":[{"version":"3.32.0"},{"version":"3.33.1"}]}
         ]}"#,
     );
     assert_eq!(formulae.len(), 3);
     assert_eq!(formulae[0].version.as_deref(), Some("2.50.0"));
+    assert_eq!(formulae[0].tap.as_deref(), Some("homebrew/core"));
     assert_eq!(formulae[1].version.as_deref(), Some("0.10.0"));
     assert_eq!(formulae[2].version.as_deref(), Some("3.33.1"));
+}
+
+#[test]
+fn custom_tap_fixture_sets_brew_tap_provenance() {
+    let mut inventory = parse_brew_casks(
+        r#"{"casks":[{"token":"custom-app","tap":"owner/tap","version":"1.2.0","installed":"1.1.0","artifacts":[{"app":["Custom.app"]}]}]}"#,
+    );
+    inventory.formulae = parse_brew_formulae(
+        r#"{"formulae":[{"name":"custom-cli","tap":"owner/tap","linked_keg":"0.5.0","installed":[{"version":"0.5.0"}]}]}"#,
+    );
+    let mut apps = Vec::new();
+    apply_brew_inventory(&mut apps, &inventory);
+    let cask = apps
+        .iter()
+        .find(|app| app.meta.cask_token.as_deref() == Some("custom-app"))
+        .expect("custom cask entry");
+    assert_eq!(cask.meta.brew_tap.as_deref(), Some("owner/tap"));
+    let formula = apps
+        .iter()
+        .find(|app| app.meta.formula.as_deref() == Some("custom-cli"))
+        .expect("custom formula entry");
+    assert_eq!(formula.meta.brew_tap.as_deref(), Some("owner/tap"));
 }
 
 #[test]

@@ -34,7 +34,9 @@ Chipacabra делит работу на две части: сканер стро
   бандлы, апдейтеры и компоненты отфильтровываются, а системные копии уступают
   пользовательским.
 - Homebrew casks и формулы, чеки `pkgutil` и чеки App Store обогащают записи
-  происхождением, cask-токенами, App Store id и bundle id.
+  происхождением, cask-токенами, App Store id и bundle id. Tap (`homebrew/core`,
+  `homebrew/cask` или пользовательский `owner/repo`) записывается в `brew_tap`;
+  пользовательские tap'ы проверяются через `brew outdated` и обновляются `brew upgrade`.
 - Приложения, которые выбирают Sparkle-фид в коде вместо `SUFeedURL`, сопоставляются по
   bundle id при наличии `SUPublicEDKey`; Ghostty (`com.mitchellh.ghostty`) использует
   официальный стабильный апдкаст `https://release.files.ghostty.org/appcast.xml`.
@@ -68,12 +70,15 @@ Chipacabra делит работу на две части: сканер стро
 - Версии Node, установленные через `nvm` (nvm в Unix и nvm-windows), сравниваются с
   новейшим LTS-релизом.
 - Крейты из `cargo install`, найденные по `$CARGO_HOME/.crates2.json` или `.crates.toml`;
-  установки из реестра сравниваются с crates.io, git-источники попадают в список, но
-  автоматически не проверяются.
+  крейты из crates.io сравниваются с crates.io, а крейты из пользовательских реестров или
+  git-источников перечисляются как управляемые, но проверка `cargo` сообщает, что они не
+  проверяются автоматически (неподдерживаемо).
 - Python-пакеты из `pip` и изолированные приложения из `pipx` (сравнение с PyPI), а также
   Python-пакеты внутри WSL.
 - Гемы Ruby из `gem` и инструменты Go из `go install` (сравнение с
   `proxy.golang.org`).
+
+Конфигурация реестров на машине обнаруживается без сетевых запросов: npm `registry`/`@scope:registry` из `~/.npmrc` или `NPM_CONFIG_REGISTRY`, pip `index-url`/`extra-index-url` из пользовательского `pip.conf`/`pip.ini` или переменных `PIP_*`, а также Cargo `[registries]` и `[source.crates-io] replace-with` из `$CARGO_HOME/config(.toml)`. npm и pip сами читают эти файлы, поэтому их пакеты проверяются и обновляются через настроенный реестр. Проверка Cargo использует только совместимый с crates.io endpoint в `[network] cargo_registry`; пользовательские реестры Cargo и замены источников помечаются как неподдерживаемые в `cpc doctor` (**Package sources**) и в ошибках проверки `cargo` для установленных из них пакетов. Bucket'ы Scoop (включая пользовательские) обнаруживаются на диске в `<root>/buckets` и `install.json`/манифестах bucket'ов, записываются в `scoop_bucket` и проверяются/обновляются через `scoop status` и `scoop update` так же, как официальные.
 
 Внутри WSL2 проверяются только глобальные установки: проектные репозитории, git-клоны,
 виртуальные окружения и проектные `node_modules` никогда не проверяются и не обновляются.
@@ -87,20 +92,20 @@ Chipacabra делит работу на две части: сканер стро
 | --- | --- | --- | --- |
 | `winget` | Windows | `winget upgrade --include-unknown --disable-interactivity`, разбор таблицы и сопоставление с инвентарём; зафиксированные id и пакеты Roblox (версия которых — версия бутстраппера) скрыты; даты выхода — из параллельных `winget show`. | `winget upgrade --id <id> --exact [--source <source>] --silent` с флагами согласий и без интерактива. |
 | `roblox` | Windows | Находит Roblox Player и Studio по папкам установки `Roblox\Versions\version-*` и читает установленную версию из `Roblox*Beta.exe`; запрашивает `clientsettingscdn.roblox.com/v2/client-version/WindowsPlayer` или `WindowsStudio64` (`channel/LIVE`) для текущего деплоя и ссылается на подходящую страницу release notes. | Скачивает версионный установщик с `setup.rbxcdn.com`, проверяет Authenticode и запускает его с `version-<hash>`. |
-| `scoop` | Windows | Находит пакеты в `~/scoop/apps/*/current/manifest.json` и `$SCOOP_GLOBAL`; проверяет устаревшие через `scoop status`. Если Scoop не установлен — пустой результат. | `scoop update <имя>` и `scoop uninstall <имя>` через `cmd /C scoop`. |
+| `scoop` | Windows | Находит пакеты в `~/scoop/apps/*/current/manifest.json` и `$SCOOP_GLOBAL`, включая bucket (`scoop_bucket`) из `install.json` или манифестов bucket'ов; проверяет устаревшие пакеты через `scoop status` (официальные и пользовательские bucket'ы). Недоступный Scoop считается отсутствием пакетов. | `scoop update <name>` и `scoop uninstall <name>` через `cmd /C scoop`. |
 | `chocolatey` | Windows | Находит пакеты в каталоге `lib` Chocolatey (`.nuspec`) и запускает `choco outdated -r --no-progress`; закреплённые пакеты пропускаются. | `choco upgrade`/`uninstall` выполняются с повышением прав через один запрос UAC. |
 | `msstore` | Windows | `winget upgrade --source msstore --include-unknown --disable-interactivity`, оставляя только строки `msstore` (без UI-автоматизации); явные правила профиля берут последнюю совместимую версию пакета из публичного каталога Microsoft Store, с откатом на `winget show`. | `winget install --id <id> --exact --source msstore --silent ...` (Store обновляет установленный пакет на месте). |
 | `wsl` | Windows | Каждый WSL2-дистрибутив: глобальные системные пакеты (`apt`, `dnf`, `pacman`, `zypper`, `apk`) и глобальные языковые экосистемы (`npm`, `nvm`, `cargo`, `pip`, `pipx`, `gem`, `go`); проектные пакеты пропускаются. См. [Обновления WSL2](wsl.md). | Неинтерактивное обновление внутри дистрибутива: системные менеджеры от root, экосистемы от пользователя по умолчанию. |
 | `npm` | Все | `npm outdated -g --depth=0 --json` для системного npm и каждой версии Node из nvm. | `npm install -g <пакет>@latest`; удаление через `npm uninstall -g`. |
 | `nvm` | Все | Сравнивает установленные версии Node из nvm с новейшим LTS из `nodejs.org/dist/index.json`. | `nvm install --reinstall-packages-from=<старая> <новая>` и обновление default-alias при необходимости. |
-| `cargo` | Все | Читает файлы метаданных Cargo и сравнивает крейты из реестра с crates.io. | `cargo install --force <crate>` (или `--git <url>`); удаление через `cargo uninstall`. |
+| `cargo` | Все | Читает файлы метаданных Cargo и сравнивает крейты crates.io с crates.io; крейты из пользовательских/git-источников помечаются как непроверяемые автоматически. | `cargo install --force <crate>` (или `--git <url>`); удаление через `cargo uninstall`. |
 | `pip` | Все | `pip list --outdated --format=json` с запасными интерпретаторами. | `pip install --upgrade <пакет>`; удаление через `pip uninstall -y`. |
 | `pipx` | Все | `pipx list --json` и поиск версий основных пакетов на PyPI. | `pipx upgrade <окружение>`; удаление через `pipx uninstall`. |
 | `gem` | Все | `gem outdated`; установленные версии — из `gem list --local`. | `gem update --no-document <гем>`; удаление через `gem uninstall -aIx`. |
 | `go` | Все | `go version -m` для бинарников в `GOBIN`/`GOPATH/bin`; последние версии — из `proxy.golang.org`. | `go install <модуль>@latest`; удаление убирает установленный бинарник. |
 | `drivers` | Windows | COM API Windows Update Agent (`Microsoft.Update.Session`) ищет видимые обновления `Type='Driver'` из Microsoft Update; установленные версии берутся из `Win32_PnPSignedDriver` по имени устройства, а обновления не новее установленной версии пропускаются. Версия из заголовка драйвера разбирается, а при её отсутствии показывается `latest` и дата выпуска драйвера. | Скачивает и ставит выбранное обновление через Windows Update Agent одним повышенным PowerShell-помощником (UAC); Windows проверяет подпись драйвера при установке. Удаление строки драйвера убирает привязанный сторонний пакет `oemNN.inf` командой `pnputil /delete-driver ... /uninstall /force` или скрывает предложение в Windows Update, если установленного пакета нет. |
 | `windows-update` | Windows | COM API Windows Update Agent ищет видимые обновления `Type='Software'` (безопасность, критические, накопительные и функциональные); предварительные (`BrowseOnly`) строки пропускаются, номер KB показывается как доступная версия. | Скачивает и ставит выбранное обновление через Windows Update Agent одним повышенным PowerShell-помощником (UAC), при необходимости принимая EULA. После установки может потребоваться перезагрузка. |
-| `brew` | macOS | `brew outdated --json=v2 --greedy`; зафиксированные пакеты пропускаются; casks сопоставляются с `.app` по компактному имени, несопоставленные casks/формулы становятся синтезированными записями. | `brew upgrade --cask <token>` или `brew upgrade <имя>` с отключёнными автообновлением, подсказками и аналитикой и `NONINTERACTIVE=1`. |
+| `brew` | macOS | `brew outdated --json=v2 --greedy`; зафиксированные пакеты пропускаются; casks сопоставляются с `.app` по компактному имени, несопоставленные casks/формулы становятся синтезированными записями; происхождение хранит tap (`brew_tap`), пользовательские tap'ы проверяются как официальные. | `brew upgrade --cask <token>` или `brew upgrade <name>` с отключёнными auto-update, подсказками и аналитикой и `NONINTERACTIVE=1`. |
 | `appstore` | macOS | Публичный iTunes Lookup API по bundle id, с ETag-кэшем и учётом минимальной версии macOS. | `mas update <adam-id>` с запросом администратора; если `mas` зависает после скачивания, скачанный пакет сохраняется, ставится от root и версия бандла проверяется. |
 | `macports` | macOS | Находит установленные порты через `port -q installed` и проверяет `port -q outdated` (`имя установленная < доступная`). Если MacPorts нет — пустой результат. | `port upgrade <имя>` и `port uninstall <имя>` от администратора через `osascript` (`with administrator privileges`) после проверки имени порта. |
 | `sparkle` | macOS | Читает `SUFeedURL` и `SUPublicEDKey` из `Info.plist` (а также известные фиды, задаваемые делегатом, например у Ghostty), получает апдкаст (ETag-кэш, повторы и откат к устаревшему кэшу) и выбирает последний элемент, совместимый с версией ОС, каналом и железом этого Mac. | Скачивает enclosure, проверяет EdDSA-подпись и устанавливает архив. |

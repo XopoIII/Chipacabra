@@ -1,6 +1,6 @@
 use super::{
-    Kind, OutdatedItem, build_updates, compact, failure_detail, parse_outdated, synthesized,
-    upgrade_args,
+    Kind, OutdatedItem, build_updates, compact, custom_taps_from, failure_detail, is_official_tap,
+    parse_outdated, parse_taps, synthesized, upgrade_args,
 };
 use crate::model::{EntryId, InstallInfo, InstallSource, InstalledApp, ReportedVersions};
 
@@ -122,6 +122,35 @@ fn builds_cask_and_formula_upgrade_arguments() {
         ["upgrade", "git"]
     );
     assert!(upgrade_args("x", Some("unknown")).is_err());
+}
+
+#[test]
+fn detects_custom_taps_from_brew_tap_fixture() {
+    let taps = parse_taps(
+        "\
+homebrew/core
+homebrew/cask
+owner/tools
+owner/tools
+second/tap
+",
+    );
+    assert_eq!(
+        taps,
+        [
+            "homebrew/cask",
+            "homebrew/core",
+            "owner/tools",
+            "second/tap"
+        ]
+    );
+    assert!(is_official_tap("homebrew/core"));
+    assert!(!is_official_tap("owner/tools"));
+    assert_eq!(
+        custom_taps_from(&taps),
+        ["owner/tools".to_owned(), "second/tap".to_owned()]
+    );
+    assert_eq!(parse_taps("  \n").len(), 0);
 }
 
 #[test]

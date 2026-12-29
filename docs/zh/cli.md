@@ -47,6 +47,7 @@ cpc [--profile <路径>] <命令>
 | `cpc tui` | 打开交互式终端界面，包含 Updates、System、Apps、Cleanup、Maintenance、Activity 和 Doctor 分区。 |
 | `cpc sync [--remote <path>] [--gist] [--id <gist-id-or-url>] | 与同步文件夹或私有 GitHub Gist 进行三方合并（不带参数时使用设置中配置的 Gist）。 |
 | `cpc learn <名称> [owner/repo]` | 在配置文件中添加或更新 GitHub 规则。不指定仓库时搜索 GitHub 并选择有把握的匹配。 |
+| `cpc unlearn <名称> [--provider github\|winget\|msstore]` | 从主配置文件删除已学习的 host 规则（默认提供方为 `github`）。 |
 
 ### 选项
 
@@ -160,6 +161,8 @@ API 剩余配额和重置时间；`cpc auth logout` 删除已存储的令牌。D
 `cpc learn "Krita"` 在 GitHub 上搜索（`in:name,description`，按星标数优先）。对于 `AmneziaVPN` 这类驼峰名称，还会尝试拆分单词的查询和仅名称查询；评分考虑规范化名称、驼峰分词、仓库所有者与发布者的匹配、可执行文件元数据和描述。只有分数至少为 55 且领先第二名至少 20 时才自动选择匹配；否则列出最多五个候选（含星标、语言、描述和最后推送日期），并要求提供 GitHub 链接或 `owner/repo`。
 
 `cpc learn "Krita" KDE/krita --asset=-setup.exe` 和 `cpc learn "AmneziaVPN" https://github.com/amnezia-vpn/amnezia-client/` 会直接写入规则；支持末尾斜杠、`.git`、发布页面链接和 `github.com/...` 链接。对已有规则执行 learn 时会合并：未提供的 `--asset` 或 `--silent-args` 保留旧值，而 `pin` 和 `sha256` 始终保留。`--asset` 会按当前平台写入 `assets`。配置文件保存到主配置文件路径（显式 `--profile`、本地 `./apps.toml` 或默认 XDG 路径；不会重写片段文件）。
+
+`cpc unlearn "<名称>"` 删除已学习的 host 规则（`--provider winget` 或 `msstore` 用于包管理器规则）。若应用不再被其他提供方或规则覆盖，下次检查会重新显示为 **No source**。桌面 GUI 在 **Add source** 前显示匹配置信度、仓库/资源预览和验证方案；来源对话框中的 **Remove rule** 与 Inspector 中的 **Remove source rule** 可撤销已学习的来源。
 
 ## 缓存和日志
 

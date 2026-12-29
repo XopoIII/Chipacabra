@@ -208,7 +208,7 @@ pub(crate) async fn learn_app(
 ) -> Result<LearnAppResult, String> {
     let path = resolve_profile(profile_path);
     let app_name = name.clone();
-    let (repo, update, skipped_update, up_to_date, check_error) =
+    let (repo, update, skipped_update, up_to_date, check_error, effective) =
         tauri::async_runtime::spawn_blocking(move || {
             let merged =
                 Profile::load_or_default_merged(&path).map_err(|error| error.to_string())?;
@@ -259,7 +259,14 @@ pub(crate) async fn learn_app(
                 } else {
                     None
                 };
-            Ok::<_, String>((result.repo, update, skipped_update, up_to_date, check_error))
+            Ok::<_, String>((
+                result.repo,
+                update,
+                skipped_update,
+                up_to_date,
+                check_error,
+                effective,
+            ))
         })
         .await
         .map_err(|error| format!("learn task failed: {error}"))??;
@@ -269,6 +276,7 @@ pub(crate) async fn learn_app(
         skipped_update,
         up_to_date,
         check_error,
+        &effective,
         &app,
         &state,
         |cached| cached.provider == "github" && cached.app.name == app_name,
@@ -286,6 +294,7 @@ fn finish_learn<F>(
     skipped_update: Option<chipacabra_core::model::AppUpdate>,
     up_to_date: Option<ops::UpToDateApp>,
     check_error: Option<String>,
+    profile: &Profile,
     app: &AppHandle,
     state: &State<'_, AppState>,
     is_stale: F,
@@ -293,9 +302,15 @@ fn finish_learn<F>(
 where
     F: Fn(&chipacabra_core::model::AppUpdate) -> bool,
 {
-    let update_view = update.as_ref().map(UpdateView::from);
-    let skipped_view = skipped_update.as_ref().map(UpdateView::from);
-    let up_to_date_view = up_to_date.as_ref().map(UpToDateView::from);
+    let update_view = update
+        .as_ref()
+        .map(|item| UpdateView::from_with_profile(item, profile));
+    let skipped_view = skipped_update
+        .as_ref()
+        .map(|item| UpdateView::from_with_profile(item, profile));
+    let up_to_date_view = up_to_date
+        .as_ref()
+        .map(|item| UpToDateView::from_with_profile(item, profile));
     let remaining = {
         let mut cached = state
             .updates
@@ -340,7 +355,7 @@ pub(crate) async fn learn_package_app(
 ) -> Result<LearnAppResult, String> {
     let path = resolve_profile(profile_path);
     let app_name = name.clone();
-    let (saved_id, provider_name, update, skipped_update, up_to_date, check_error) =
+    let (saved_id, provider_name, update, skipped_update, up_to_date, check_error, effective) =
         tauri::async_runtime::spawn_blocking(move || {
             let mut profile = Profile::load_or_default(&path).map_err(|error| error.to_string())?;
             let apps = chipacabra_core::scan::installed_apps();
@@ -382,6 +397,7 @@ pub(crate) async fn learn_package_app(
                 skipped_update,
                 up_to_date,
                 check_error,
+                effective,
             ))
         })
         .await
@@ -393,6 +409,7 @@ pub(crate) async fn learn_package_app(
         skipped_update,
         up_to_date,
         check_error,
+        &effective,
         &app,
         &state,
         |cached| {

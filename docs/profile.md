@@ -142,7 +142,13 @@ osv_api = "https://osv.example.com"               # OSV API base for advisory lo
 - `cargo_registry` only changes the crates.io-compatible metadata endpoint used for
   update checks. Crate installs use Cargo's own registry configuration, and crates
   installed from private or git sources are not auto-updated by Chipacabra (they are
-  reported as managed by their source).
+  reported as managed by their source, and the `cargo` check flags custom-source crates
+  as not checked automatically).
+- `cpc doctor` (**Package sources**) lists custom Homebrew taps, custom Scoop buckets and
+  npm/pip/Cargo registries discovered from machine-local configuration. npm/pip entries
+  are marked supported because those tools read their own configuration; Cargo custom
+  registries and `crates-io` replacements are marked unsupported until a compatible
+  endpoint is set with `[network] cargo_registry`.
 - `[network]` is machine-local and is not synchronized through `cpc sync` or Gist sync.
   WSL2 ecosystem commands use their in-distribution configuration instead of the host
   `[network]` table.
@@ -289,5 +295,8 @@ keeps the previous value, and `pin` and `sha256` are always preserved. An explic
 `--asset` (or the GUI asset picker) is stored in `assets` under the current `os-arch`
 key without touching other platforms; automatic selection does not pin an asset. Without a
 repository argument, `learn` searches GitHub and accepts only a confident, unambiguous
-match; otherwise it lists candidates and asks for `owner/repo`. See
-[CLI and TUI](cli.md#learn).
+match; otherwise it lists candidates and asks for `owner/repo`. `cpc unlearn <name>
+[--provider github|winget|msstore]` removes the learned host rule from the main profile;
+the GUI source picker shows confidence, repository/asset preview and verification plan
+before saving, and **Remove rule** / **Remove source rule** undo the rule from the
+profile.

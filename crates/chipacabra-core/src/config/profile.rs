@@ -450,4 +450,13 @@ impl Profile {
             self.apps.push(rule);
         }
     }
+
+    /// Removes the host rule for `name` and `provider`, returning whether one was removed.
+    pub fn remove_rule(&mut self, name: &str, provider: &str) -> bool {
+        let before = self.apps.len();
+        self.apps.retain(|rule| {
+            !(rule.name == name && rule.provider == provider && rule.distro.is_none())
+        });
+        self.apps.len() != before
+    }
 }

@@ -3,7 +3,8 @@
 //! Scoop has no JSON status output, so `scoop status` is parsed as a table:
 //! name, installed version, latest version and an optional note column.
 
-use std::path::PathBuf;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 #[cfg(windows)]
 use std::time::Duration;
 
@@ -33,6 +34,99 @@ pub(crate) fn valid_package(name: &str) -> bool {
         && name.chars().all(|character| {
             character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-' | '+')
         })
+}
+
+/// One Scoop bucket directory discovered on disk.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScoopBucket {
+    /// Bucket directory name, for example `main` or a custom bucket.
+    pub name: String,
+    /// Bucket repository directory on disk.
+    pub path: PathBuf,
+    /// Whether the bucket is one of Scoop's official buckets.
+    pub custom: bool,
+}
+
+/// Whether `name` is one of Scoop's official buckets.
+pub fn is_official_bucket(name: &str) -> bool {
+    matches!(
+        name,
+        "main"
+            | "extras"
+            | "versions"
+            | "nirsoft"
+            | "sysinternals"
+            | "php"
+            | "nonportable"
+            | "java"
+            | "games"
+    )
+}
+
+/// Buckets installed below `roots/buckets`, sorted by name.
+pub fn buckets_in(roots: &[PathBuf]) -> Vec<ScoopBucket> {
+    let mut buckets: BTreeMap<String, ScoopBucket> = BTreeMap::new();
+    for root in roots {
+        let Ok(entries) = std::fs::read_dir(root.join("buckets")) else {
+            continue;
+        };
+        let mut found: Vec<(String, PathBuf)> = entries
+            .flatten()
+            .filter(|entry| entry.path().is_dir())
+            .filter_map(|entry| {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                (valid_package(&name) && !name.starts_with('.')).then(|| (name, entry.path()))
+            })
+            .collect();
+        found.sort();
+        for (name, path) in found {
+            let custom = !is_official_bucket(&name);
+            buckets
+                .entry(name.clone())
+                .or_insert(ScoopBucket { name, path, custom });
+        }
+    }
+    buckets.into_values().collect()
+}
+
+/// Scoop buckets installed for the current user and system-wide, sorted by name.
+pub fn installed_buckets() -> Vec<ScoopBucket> {
+    buckets_in(&install_roots())
+}
+
+/// Bucket that provided an installed package, from `install.json` or a bucket manifest.
+fn package_bucket(root: &Path, current: &Path, name: &str) -> Option<String> {
+    let install = current.join("install.json");
+    if let Ok(text) = std::fs::read_to_string(install)
+        && let Ok(value) = serde_json::from_str::<serde_json::Value>(&text)
+        && let Some(bucket) = value
+            .get("bucket")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|bucket| valid_package(bucket))
+    {
+        return Some(bucket.to_owned());
+    }
+    let buckets_dir = root.join("buckets");
+    let Ok(entries) = std::fs::read_dir(&buckets_dir) else {
+        return None;
+    };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let bucket = entry.file_name().to_string_lossy().into_owned();
+            (entry.path().is_dir() && valid_package(&bucket) && !bucket.starts_with('.'))
+                .then_some(bucket)
+        })
+        .collect();
+    names.sort();
+    names.into_iter().find(|bucket| {
+        buckets_dir
+            .join(bucket)
+            .join("bucket")
+            .join(format!("{name}.json"))
+            .is_file()
+    })
 }
 
 /// Root directories where Scoop installs applications.
@@ -95,6 +189,7 @@ pub fn installed_apps_in(roots: &[PathBuf]) -> Vec<InstalledApp> {
             ]
             .into_iter()
             .find(|path| path.is_file());
+            let bucket = package_bucket(root, &current, name);
             apps.push(InstalledApp {
                 entry_id: EntryId::new(format!("scoop:{}", name.to_lowercase())),
                 name: name.to_owned(),
@@ -113,6 +208,7 @@ pub fn installed_apps_in(roots: &[PathBuf]) -> Vec<InstalledApp> {
                 uninstall: None,
                 meta: AppMeta {
                     scoop_package: Some(name.to_owned()),
+                    scoop_bucket: bucket,
                     ..AppMeta::default()
                 },
             });
@@ -255,7 +351,7 @@ impl Provider for Scoop {
                 updates,
                 errors: Vec::new(),
                 leftovers: Vec::new(),
-                hints: std::collections::BTreeMap::new(),
+                hints: BTreeMap::new(),
             }
         }
         #[cfg(not(windows))]
@@ -296,41 +392,5 @@ impl Provider for Scoop {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{installed_apps_in, parse_status};
-    use std::path::PathBuf;
-
-    #[test]
-    fn discovers_packages_from_manifests() {
-        let root = std::env::temp_dir().join(format!("chipacabra-scoop-{}", std::process::id()));
-        let current = root.join("apps").join("ripgrep").join("current");
-        std::fs::create_dir_all(&current).expect("scoop dir");
-        std::fs::write(current.join("manifest.json"), r#"{"version":"14.1.1"}"#).expect("manifest");
-        let apps = installed_apps_in(&[PathBuf::from(&root)]);
-        assert_eq!(apps.len(), 1);
-        assert_eq!(apps[0].name, "ripgrep");
-        assert_eq!(
-            apps[0].version.as_ref().map(ToString::to_string).as_deref(),
-            Some("14.1.1")
-        );
-        assert_eq!(apps[0].meta.scoop_package.as_deref(), Some("ripgrep"));
-        let _ = std::fs::remove_dir_all(root);
-    }
-
-    #[test]
-    fn parses_scoop_status_table() {
-        let text = "\
-Name      Installed Version Latest Version Info
-----      ----------------- -------------- ----
-7zip      24.09             25.01
-ripgrep   14.1.0            14.1.1
-Everything is up to date.
-";
-        let items = parse_status(text);
-        assert_eq!(items.len(), 2);
-        assert_eq!(items[0].name, "7zip");
-        assert_eq!(items[0].installed, "24.09");
-        assert_eq!(items[0].available, "25.01");
-        assert_eq!(items[1].name, "ripgrep");
-    }
-}
+#[path = "scoop_tests.rs"]
+mod tests;

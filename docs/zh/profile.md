@@ -98,6 +98,7 @@ osv_api = "https://osv.example.com"               # OSV 漏洞查询 API 基址
 - HTTP 客户端遵循 `HTTPS_PROXY`、`HTTP_PROXY`、`ALL_PROXY`、`NO_PROXY` 及其小写变体；Windows 上未设置代理环境变量时使用当前用户的系统代理。`cpc doctor` 不会打印代理凭据。
 - 未设置 npm/pip/Go 镜像字段时，不会改动管理器自己的配置，因此私有 `.npmrc`、pip 配置、Cargo registry 替换和 Git 凭据仍然可用。设置 `npm_registry`/`pip_index`/`go_proxy` 时，配置值会显式传给对应命令。
 - `cargo_registry` 只改变用于检查更新的兼容 crates.io 的元数据端点。crate 安装使用 Cargo 自身的 registry 配置，Chipacabra 不会自动更新从私有或 git 来源安装的 crate（它们会显示为由其来源管理）。
+- `cpc doctor`（**Package sources**）列出从本机配置发现的自定义 Homebrew tap、Scoop bucket 和 npm/pip/Cargo 注册表。npm/pip 条目标记为受支持，因为这些工具会读取自身配置；Cargo 自定义注册表和 `crates-io` 替换标记为不支持，直到通过 `[network] cargo_registry` 配置兼容端点。
 - `[network]` 是本机配置，不会通过 `cpc sync` 或 Gist 同步。WSL2 内的生态系统命令使用发行版内部配置，而不是主机的 `[network]` 表。
 
 ## 超时与重试
@@ -156,4 +157,4 @@ security_advisories = true     # 可选启用 OSV 公告查询
 
 ## `learn` 与合并
 
-`cpc learn <名称> [owner/repo]` 写入一条 GitHub 规则。如果已存在同名同来源的规则，`learn` 会合并：未提供的 `--asset` 或 `--silent-args` 保留原值，`pin` 和 `sha256` 始终保留。显式 `--asset`（或 GUI 安装包选择器）保存在当前 `os-arch` 键下的 `assets` 中，不影响其他平台；自动选择不会固定安装包。不指定仓库参数时，`learn` 搜索 GitHub，只在匹配有把握且无歧义时才自动接受；否则列出候选并要求 `owner/repo`。见 [CLI 和 TUI](cli.md#learn)。
+`cpc learn <名称> [owner/repo]` 写入一条 GitHub 规则。如果已存在同名同来源的规则，`learn` 会合并：未提供的 `--asset` 或 `--silent-args` 保留原值，`pin` 和 `sha256` 始终保留。显式 `--asset`（或 GUI 安装包选择器）保存在当前 `os-arch` 键下的 `assets` 中，不影响其他平台；自动选择不会固定安装包。不指定仓库参数时，`learn` 搜索 GitHub，只在匹配有把握且无歧义时才自动接受；否则列出候选并要求 `owner/repo`。`cpc unlearn <名称> [--provider github|winget|msstore]` 从主配置文件删除已学习的 host 规则；GUI 来源选择器在保存前显示置信度、仓库/安装包预览和验证方案，**Remove rule** / **Remove source rule** 可在配置文件中撤销规则。见 [CLI 和 TUI](cli.md#learn)。

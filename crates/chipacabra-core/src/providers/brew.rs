@@ -27,6 +27,38 @@ const UPDATE_TIMEOUT: Duration = Duration::from_mins(15);
 /// How often the Homebrew download cache is sampled for transfer speed.
 const DOWNLOAD_SAMPLE_INTERVAL: Duration = Duration::from_millis(250);
 
+/// Parses output lines from `brew tap` into sorted, unique tap names.
+pub fn parse_taps(text: &str) -> Vec<String> {
+    let mut taps: Vec<String> = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect();
+    taps.sort();
+    taps.dedup();
+    taps
+}
+
+/// Whether a tap belongs to the official Homebrew organization.
+pub fn is_official_tap(tap: &str) -> bool {
+    tap.split('/')
+        .next()
+        .is_some_and(|owner| owner.eq_ignore_ascii_case("homebrew"))
+}
+
+/// Custom (non-`homebrew/*`) taps from `taps`, sorted and deduplicated.
+pub fn custom_taps_from(taps: &[String]) -> Vec<String> {
+    let mut custom: Vec<String> = taps
+        .iter()
+        .filter(|tap| !is_official_tap(tap))
+        .cloned()
+        .collect();
+    custom.sort();
+    custom.dedup();
+    custom
+}
+
 /// Names of installed Homebrew taps, sorted and without duplicates.
 ///
 /// A missing or failing `brew` command reports an empty list.
@@ -41,16 +73,7 @@ pub fn installed_taps() -> Vec<String> {
     if !output.status.success() {
         return Vec::new();
     }
-    let text = crate::text::decode_console(&output.stdout);
-    let mut taps: Vec<String> = text
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map(str::to_owned)
-        .collect();
-    taps.sort();
-    taps.dedup();
-    taps
+    parse_taps(&crate::text::decode_console(&output.stdout))
 }
 
 /// Names of installed Homebrew taps, sorted and without duplicates.
@@ -59,6 +82,11 @@ pub fn installed_taps() -> Vec<String> {
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn installed_taps() -> Vec<String> {
     Vec::new()
+}
+
+/// Installed custom Homebrew taps, sorted and deduplicated.
+pub fn installed_custom_taps() -> Vec<String> {
+    custom_taps_from(&installed_taps())
 }
 
 /// The Homebrew provider.

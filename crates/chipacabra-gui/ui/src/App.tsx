@@ -60,6 +60,7 @@ import type {
   SourceCandidate,
   SelfUpdateInfo,
   SelfUpdateProgress,
+  SourcePreview,
   SourceDialogState,
   SyncConflict,
   SyncInfo,
@@ -1689,7 +1690,11 @@ function App() {
             ? t("activity.githubSearchFailed", { error: String(githubResult.reason) })
             : null,
       });
-      if (selected) void previewSource(selected);
+      if (packages[0]) {
+        void previewSource(packages[0].source, packages[0].id, name, false);
+      } else if (selected) {
+        void previewSource("github", selected, name, false);
+      }
     } catch (error) {
       const message = String(error);
       pushActivity({ name, ok: false, detail: message, tooltip: message });
@@ -1698,8 +1703,13 @@ function App() {
     }
   }
 
-  async function previewSource(repo: string) {
-    const input = repo.trim();
+  async function previewSource(
+    provider: string,
+    id: string,
+    name = sourceDialog().name,
+    reportError = true,
+  ) {
+    const input = id.trim();
     if (!input) {
       setSourceDialog((previous) => ({
         ...previous,
@@ -1709,19 +1719,36 @@ function App() {
       return;
     }
     setSourcePreviewLoading(true);
-    setSourceDialog((previous) => ({ ...previous, error: null, preview: null }));
+    setSourceDialog((previous) => ({
+      ...previous,
+      error: reportError ? null : previous.error,
+      preview: null,
+    }));
     try {
-      const preview = await invoke<RepoPreview>("preview_source", { repo: input });
+      const preview = await invoke<SourcePreview>("preview_source", {
+        profilePath: null,
+        name,
+        provider,
+        id: input,
+      });
+      const isGithub = preview.provider === "github";
       setSourceDialog((previous) => ({
         ...previous,
         preview,
         asset: "",
-        selected: preview.fullName,
-        selectedPackage: null,
+        selected: isGithub ? preview.id : null,
+        selectedPackage: isGithub
+          ? null
+          : (previous.selectedPackage ?? (previous.packages[0] ? packageKey(previous.packages[0]) : null)),
         error: null,
       }));
     } catch (error) {
-      setSourceDialog((previous) => ({ ...previous, preview: null, error: String(error) }));
+      const message = String(error);
+      setSourceDialog((previous) => ({
+        ...previous,
+        preview: null,
+        error: reportError ? message : (previous.error ?? message),
+      }));
     } finally {
       setSourcePreviewLoading(false);
     }
@@ -1735,7 +1762,7 @@ function App() {
       manualUrl: "",
       preview: null,
     }));
-    void previewSource(candidate.fullName);
+    void previewSource("github", candidate.fullName);
   }
 
   function selectPackageCandidate(candidate: PackageCandidate) {
@@ -1748,6 +1775,7 @@ function App() {
       preview: null,
       error: null,
     }));
+    void previewSource(candidate.source, candidate.id);
   }
 
   async function addSource() {
@@ -1769,7 +1797,7 @@ function App() {
         : await invoke<LearnAppResult>("learn_app", {
             profilePath: null,
             name: dialog.name,
-            repo: preview!.fullName,
+            repo: preview!.repo?.fullName ?? preview!.id,
             asset: dialog.asset || null,
           });
       const sourceLabel = selectedPackage
@@ -1819,6 +1847,46 @@ function App() {
       const message = String(error);
       setSourceDialog((previous) => ({ ...previous, error: message }));
       pushActivity({ name: dialog.name, ok: false, detail: message, tooltip: message });
+    } finally {
+      setSourceAdding(false);
+    }
+  }
+
+  async function removeSourceRule(name: string, provider: string, keepDialog: boolean) {
+    if (sourceAdding()) return;
+    setSourceAdding(true);
+    try {
+      const unmanagedView = await invoke<UnmanagedView | null>("remove_source_rule", {
+        profilePath: null,
+        name,
+        provider,
+      });
+      setUpdates((previous) =>
+        previous.filter((update) => !(update.provider === provider && update.name === name)),
+      );
+      setSkipped((previous) =>
+        previous.filter((update) => !(update.provider === provider && update.name === name)),
+      );
+      setUpToDate((previous) =>
+        previous.filter((app) => !(app.provider === provider && app.name === name)),
+      );
+      if (unmanagedView) {
+        setUnmanaged((previous) => mergeBy(previous, [unmanagedView], (item) => item.name));
+      }
+      const detail = uiMessage("activity.sourceRemoved", { name, provider });
+      pushActivity({ name, ok: true, detail, tooltip: detail });
+      if (keepDialog && sourceDialog().preview) {
+        const preview = sourceDialog().preview!;
+        void previewSource(preview.provider, preview.id, name);
+      } else {
+        closeSourceDialog();
+      }
+    } catch (error) {
+      const message = String(error);
+      pushActivity({ name, ok: false, detail: message, tooltip: message });
+      if (sourceDialog().open) {
+        setSourceDialog((previous) => ({ ...previous, error: message }));
+      }
     } finally {
       setSourceAdding(false);
     }
@@ -3294,6 +3362,7 @@ function App() {
         onRestoreSkipped={(update) => void restoreSkipped(update)}
         onUninstallKey={(key, name) => void openUninstallPlan(key, name)}
         onFindSource={(name) => void openSourceDialog(name)}
+        onRemoveRule={(rule) => void removeSourceRule(rule.name, rule.provider, false)}
         onCleanLeftover={(item) => void cleanLeftover(item)}
         onRevealPath={(path) => void revealPath(path)}
         onOpenUrl={(url) => void openExternalUrl(url)}
@@ -3413,11 +3482,15 @@ function App() {
         onManualUrlChange={(manualUrl) =>
           setSourceDialog((previous) => ({ ...previous, manualUrl }))
         }
-        onPreviewManual={() => void previewSource(sourceDialog().manualUrl)}
+        onPreviewManual={() => void previewSource("github", sourceDialog().manualUrl)}
         onSelectPackage={selectPackageCandidate}
         onSelectCandidate={selectSourceCandidate}
         onAssetChange={(asset) => setSourceDialog((previous) => ({ ...previous, asset }))}
         onAdd={() => void addSource()}
+        onRemoveRule={() => {
+          const preview = sourceDialog().preview;
+          if (preview) void removeSourceRule(sourceDialog().name, preview.provider, true);
+        }}
         onClose={closeSourceDialog}
       />
 

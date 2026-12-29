@@ -1,5 +1,10 @@
 //! Serializable view models sent from the Tauri host to the webview.
 
+mod profile_rule;
+mod up_to_date;
+
+pub(crate) use profile_rule::ProfileRuleView;
+
 use chipacabra_core::config::Profile;
 use chipacabra_core::i18n::TextMessage;
 use chipacabra_core::leftovers::{Leftover, LeftoverKind, LeftoverRisk};
@@ -158,6 +163,9 @@ pub(crate) struct UpdateView {
     pub(crate) last_updated: Option<u64>,
     /// Exact execution and verification plan for installing this update.
     pub(crate) plan: ops::UpgradePlan,
+    /// Profile rule that manages this application, when one exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) profile_rule: Option<ProfileRuleView>,
 }
 
 impl UpdateView {
@@ -202,6 +210,7 @@ impl UpdateView {
             install_date: update.app.meta.install_date.clone(),
             last_updated: update.app.meta.last_updated,
             plan: ops::upgrade_plan(profile, update),
+            profile_rule: profile_rule::rule_for_update(profile, update),
         }
     }
 }
@@ -240,37 +249,9 @@ pub(crate) struct UpToDateView {
     pub(crate) install_source: String,
     /// Source of the installed version, when known.
     pub(crate) version_source: Option<VersionSource>,
-}
-
-impl UpToDateView {
-    /// Builds a view from an installed application and its resolved provider.
-    pub(crate) fn from_parts(app: &InstalledApp, provider: String, source: Option<String>) -> Self {
-        let key = up_to_date_key(&provider, source.as_deref(), app.entry_id.as_str());
-        Self {
-            key,
-            name: app.name.clone(),
-            publisher: app.publisher.clone(),
-            version: app.version.as_ref().map(ToString::to_string),
-            provider,
-            source,
-            icon: chipacabra_core::icon::icon_data_url(app),
-            install_path: install_path(app),
-            executable_path: app
-                .install
-                .executable
-                .as_ref()
-                .map(|path| path.display().to_string()),
-            bundle_id: app.meta.bundle_id.clone(),
-            install_source: install_source_label(app.source).to_owned(),
-            version_source: app.meta.version_source,
-        }
-    }
-}
-
-impl From<&ops::UpToDateApp> for UpToDateView {
-    fn from(item: &ops::UpToDateApp) -> Self {
-        Self::from_parts(&item.app, item.provider.clone(), item.source.clone())
-    }
+    /// Profile rule that manages this application, when one exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) profile_rule: Option<ProfileRuleView>,
 }
 
 /// Installed package inside a WSL2 distribution, sent to the Apps tab.

@@ -17,6 +17,7 @@ import {
   t,
   tMessage,
   type LanguagePreference,
+  type TranslationKey,
 } from "../i18n";
 import type {
   BatchPlanItem,
@@ -1057,12 +1058,16 @@ export function SourceDialog(props: {
   onSelectCandidate: (candidate: SourceCandidate) => void;
   onAssetChange: (asset: string) => void;
   onAdd: () => void;
+  onRemoveRule: () => void;
   onClose: () => void;
 }) {
   const selectedPackage = () =>
     props.state.packages.find(
       (candidate) => packageKey(candidate) === props.state.selectedPackage,
     );
+
+  const confidenceLabel = (level: string | null | undefined) =>
+    t(`source.confidence.${level ?? "low"}` as TranslationKey);
 
   return (
     <Show when={props.state.open}>
@@ -1151,6 +1156,14 @@ export function SourceDialog(props: {
                           {candidate.stars}
                         </span>
                       </span>
+                      <Show when={candidate.score != null}>
+                        <span class="candidate-meta">
+                          {t("source.confidence", {
+                            level: confidenceLabel(candidate.confidenceLevel),
+                            score: candidate.score ?? 0,
+                          })}
+                        </span>
+                      </Show>
                       <Show when={candidate.description}>
                         <span class="candidate-desc">{candidate.description}</span>
                       </Show>
@@ -1198,45 +1211,115 @@ export function SourceDialog(props: {
             <Show when={props.state.preview}>
               {(preview) => (
                 <div class="source-preview">
-                  <div class="candidate-name mono">{preview().fullName}</div>
-                  <Show when={preview().description}>
-                    <p class="settings-line muted">{preview().description}</p>
+                  <Show when={preview().existing}>
+                    <div class="notice">
+                      <span class="notice-text">
+                        {t("source.existingRule", {
+                          provider: preview().provider,
+                          id: preview().existingRuleId ?? preview().id,
+                        })}
+                      </span>
+                      <button
+                        class="btn btn-sm"
+                        type="button"
+                        disabled={props.adding}
+                        onClick={props.onRemoveRule}
+                      >
+                        {t("source.removeRule")}
+                      </button>
+                    </div>
                   </Show>
                   <div class="candidate-meta">
-                    {preview().latestTag
-                      ? t("source.latestRelease", {
-                          tag: preview().latestTag ?? "",
-                          released: preview().latestReleased
-                            ? t("source.latestReleaseDate", {
-                                date: preview().latestReleased ?? "",
+                    {preview().confidenceSource === "package"
+                      ? t("source.confidenceSource.package", { provider: preview().provider })
+                      : preview().confidenceSource === "metadata"
+                        ? t("source.confidenceSource.metadata")
+                        : preview().confidence != null
+                          ? t("source.confidence", {
+                              level: confidenceLabel(preview().confidenceLevel),
+                              score: preview().confidence ?? 0,
+                            })
+                          : t("source.confidenceSource.manual")}
+                  </div>
+                  <Show when={preview().repo}>
+                    {(repo) => (
+                      <>
+                        <div class="candidate-name mono">{repo().fullName}</div>
+                        <Show when={repo().description}>
+                          <p class="settings-line muted">{repo().description}</p>
+                        </Show>
+                        <div class="candidate-meta">
+                          {repo().latestTag
+                            ? t("source.latestRelease", {
+                                tag: repo().latestTag ?? "",
+                                released: repo().latestReleased
+                                  ? t("source.latestReleaseDate", {
+                                      date: repo().latestReleased ?? "",
+                                    })
+                                  : "",
                               })
-                            : "",
-                        })
-                      : t("source.noPublishedRelease")}
-                  </div>
-                  <div class="candidate-meta mono">
-                    {preview().selectedAsset
-                      ? t("source.installer", { asset: preview().selectedAsset ?? "" })
-                      : t("source.noAsset")}
-                  </div>
-                  <Show when={preview().compatibleAssets.length > 0}>
-                    <label class="field-label">
-                      <span>{t("source.installerAsset")}</span>
-                      <select
-                        class="text-input"
-                        value={props.state.asset}
-                        onChange={(event) => props.onAssetChange(event.currentTarget.value)}
-                      >
-                        <option value="">{t("source.assetAutomatic")}</option>
-                        <For each={preview().compatibleAssets}>
-                          {(asset) => <option value={asset}>{asset}</option>}
-                        </For>
-                      </select>
-                    </label>
+                            : t("source.noPublishedRelease")}
+                        </div>
+                        <div class="candidate-meta mono">
+                          {repo().selectedAsset
+                            ? t("source.installer", { asset: repo().selectedAsset ?? "" })
+                            : t("source.noAsset")}
+                        </div>
+                        <Show when={repo().compatibleAssets.length > 0}>
+                          <label class="field-label">
+                            <span>{t("source.installerAsset")}</span>
+                            <select
+                              class="text-input"
+                              value={props.state.asset}
+                              onChange={(event) =>
+                                props.onAssetChange(event.currentTarget.value)
+                              }
+                            >
+                              <option value="">{t("source.assetAutomatic")}</option>
+                              <For each={repo().compatibleAssets}>
+                                {(asset) => <option value={asset}>{asset}</option>}
+                              </For>
+                            </select>
+                          </label>
+                        </Show>
+                        <Show when={repo().warning}>
+                          {(warning) => <p class="plan-note warn">{warning()}</p>}
+                        </Show>
+                      </>
+                    )}
                   </Show>
-                  <Show when={preview().warning}>
-                    {(warning) => <p class="plan-note warn">{warning()}</p>}
+                  <Show when={preview().installedVersion || preview().offeredVersion}>
+                    <div class="candidate-meta mono">
+                      {preview().installedVersion
+                        ? t("source.installedVersion", {
+                            version: preview().installedVersion ?? "",
+                          })
+                        : null}
+                      {preview().installedVersion && preview().offeredVersion ? " · " : null}
+                      {preview().offeredVersion
+                        ? t("source.offeredVersion", {
+                            version: preview().offeredVersion ?? "",
+                          })
+                        : null}
+                    </div>
                   </Show>
+                  <div class="meta-heading">{t("source.verificationPlan")}</div>
+                  <div class="source-preview">
+                    <div class="candidate-meta">
+                      {resolveText(preview().plan.mechanism, preview().plan.mechanism.fallback)}
+                    </div>
+                    <Show when={preview().plan.command}>
+                      {(command) => <div class="candidate-meta mono">{command()}</div>}
+                    </Show>
+                    <div class="candidate-meta">
+                      {preview()
+                        .plan.verification.map((item) => resolveText(item, item.fallback))
+                        .join(" · ")}
+                    </div>
+                    <Show when={preview().plan.requiresAdmin}>
+                      <div class="candidate-meta">{t("source.requiresAdmin")}</div>
+                    </Show>
+                  </div>
                 </div>
               )}
             </Show>
@@ -1252,7 +1335,7 @@ export function SourceDialog(props: {
               disabled={
                 props.adding ||
                 props.previewLoading ||
-                (!props.state.selectedPackage && !props.state.preview?.selectedAsset)
+                (!props.state.selectedPackage && !props.state.preview?.repo?.selectedAsset)
               }
               onClick={props.onAdd}
             >

@@ -226,6 +226,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             sources_cmd::search_sources,
             sources_cmd::search_package_sources,
             sources_cmd::preview_source,
+            sources_cmd::remove_source_rule,
             commands::learn_app,
             commands::learn_package_app,
             commands::close_blockers,

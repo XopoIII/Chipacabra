@@ -213,6 +213,9 @@ fn main() -> Result<()> {
             asset,
             silent_args,
         }) => profile_cmds::learn(&profile, name, repo, asset, silent_args)?,
+        Some(Command::Unlearn { name, provider }) => {
+            profile_cmds::unlearn(&profile, name, &provider)?;
+        }
         None => {
             tools::print_brand_banner("Personal-first software updater");
             println!();

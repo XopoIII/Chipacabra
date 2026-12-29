@@ -123,7 +123,7 @@ fn package_score(query: &str, candidate: &PackageCandidate) -> i32 {
 }
 
 /// Whether a package id uses only safe identifier characters.
-fn valid_package_id(id: &str) -> bool {
+pub(super) fn valid_package_id(id: &str) -> bool {
     !id.is_empty()
         && !id.chars().any(char::is_whitespace)
         && id.chars().all(|character| {

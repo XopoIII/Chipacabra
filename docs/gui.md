@@ -113,8 +113,12 @@ npm run test:coverage
   accordions docked above the bottom action bar, so their headers stay visible and their
   rows match the width of host app rows. Unmanaged apps explain why no source covers them and offer
   **Find source**, opening a picker with package manager candidates, ranked GitHub
-  repositories and a manual URL/`owner/repo` preview with optional platform asset
-  selection. **Add source** writes the rule via `learn` only after validation.
+  repositories with heuristic match confidence, a manual URL/`owner/repo` preview with
+  optional platform asset selection, and a preview of the installed/offered versions plus
+  the execution and verification plan. **Add source** writes the rule via `learn` only
+  after validation, without downloading or bundling an app catalog. When a rule already
+  exists the dialog shows it with **Remove rule** to undo or replace the source; rule-backed
+  update and **Up to date** Inspector entries also expose **Remove source rule**.
 - **Cleanup** lists detected leftovers with detection reason, approximate size, risk
   tag and total cleanable space; cleaning moves items to quarantine, and the quarantine
   is pruned automatically on start (7 days / 512 MB), with **Undo cleanup** in the

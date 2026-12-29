@@ -10,6 +10,7 @@ import { t, type TranslationKey } from "../i18n";
 import type {
   Activity,
   LeftoverView,
+  ProfileRule,
   UnmanagedView,
   UpToDateView,
   UpdateView,
@@ -64,6 +65,7 @@ export function Inspector(props: {
   onRestoreSkipped: (update: UpdateView) => void;
   onUninstallKey: (key: string, name: string) => void;
   onFindSource: (name: string) => void;
+  onRemoveRule: (rule: ProfileRule) => void;
   onCleanLeftover: (item: LeftoverView) => void;
   onRevealPath: (path: string) => void;
   onOpenUrl: (url: string) => void;
@@ -316,6 +318,18 @@ export function Inspector(props: {
                       >
                         {t("inspector.restoreUpdate")}
                       </button>
+                    </Show>
+                    <Show when={update.profileRule}>
+                      {(rule) => (
+                        <button
+                          class="btn"
+                          type="button"
+                          disabled={props.busy}
+                          onClick={() => props.onRemoveRule(rule())}
+                        >
+                          {t("inspector.removeSourceRule")}
+                        </button>
+                      )}
                     </Show>
                     <Show when={!isSystem}>
                       <button
@@ -583,6 +597,18 @@ export function Inspector(props: {
                   </div>
 
                   <div class="inspector-actions">
+                    <Show when={app.profileRule}>
+                      {(rule) => (
+                        <button
+                          class="btn"
+                          type="button"
+                          disabled={props.busy}
+                          onClick={() => props.onRemoveRule(rule())}
+                        >
+                          {t("inspector.removeSourceRule")}
+                        </button>
+                      )}
+                    </Show>
                     <button
                       class="btn btn-danger-ghost"
                       type="button"

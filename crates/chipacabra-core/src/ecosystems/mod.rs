@@ -16,6 +16,7 @@ pub(crate) mod npm;
 pub(crate) mod nvm;
 pub(crate) mod pip;
 pub(crate) mod pipx;
+pub(crate) mod registries;
 
 use std::path::PathBuf;
 

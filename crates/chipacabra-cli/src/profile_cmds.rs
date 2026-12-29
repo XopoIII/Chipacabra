@@ -136,9 +136,36 @@ fn learn_with_sync(
     }
 }
 
+/// Removes a learned host rule for `name` and `provider` from the main profile.
+pub(crate) fn unlearn(profile_path: &Path, name: String, provider: &str) -> Result<()> {
+    unlearn_with_sync(profile_path, &name, provider, true)
+}
+
+/// Implements [`unlearn`] with optional Gist push for tests.
+fn unlearn_with_sync(
+    profile_path: &Path,
+    name: &str,
+    provider: &str,
+    sync_profile: bool,
+) -> Result<()> {
+    if !matches!(provider, "github" | "winget" | "msstore") {
+        bail!("unsupported provider {provider:?}; use github, winget or msstore");
+    }
+    let mut profile = Profile::load_or_default(profile_path)?;
+    if !profile.remove_rule(name, provider) {
+        bail!("no {provider} rule for {name:?}");
+    }
+    profile.save(profile_path)?;
+    if sync_profile {
+        auto_sync(profile_path);
+    }
+    println!("removed: {name} -> {provider}");
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::learn_with_sync;
+    use super::{learn_with_sync, unlearn_with_sync};
     use chipacabra_core::config::Profile;
 
     #[test]
@@ -215,5 +242,31 @@ mod tests {
         assert_eq!(merged.apps.len(), 2);
         assert_eq!(diagnostics.conflicts, Vec::new());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn unlearn_removes_the_rule_and_validates_provider() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_nanos());
+        let path = std::env::temp_dir().join(format!(
+            "chipacabra-cli-unlearn-{}-{stamp}.toml",
+            std::process::id()
+        ));
+        learn_with_sync(
+            &path,
+            "Demo".to_owned(),
+            Some("org/demo".to_owned()),
+            None,
+            None,
+            false,
+        )
+        .expect("learns");
+        unlearn_with_sync(&path, "Demo", "github", false).expect("unlearns");
+        let profile = Profile::load(&path).expect("profile loads");
+        assert_eq!(profile.apps.len(), 0);
+        assert!(unlearn_with_sync(&path, "Demo", "github", false).is_err());
+        assert!(unlearn_with_sync(&path, "Demo", "unknown", false).is_err());
+        let _ = std::fs::remove_file(path);
     }
 }

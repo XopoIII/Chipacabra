@@ -12,6 +12,8 @@ use crate::state;
 #[cfg(target_os = "linux")]
 #[path = "doctor_aur.rs"]
 mod aur_checks;
+#[path = "doctor_sources.rs"]
+mod package_sources;
 
 /// Timeout for one diagnostic tool call.
 #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
@@ -49,6 +51,7 @@ pub fn inspect(profile_path: &Path) -> Vec<Check> {
         check_cache(),
         check_profile(profile_path),
         check_network(profile_path),
+        package_sources::check_package_sources(),
         check_github_token(profile_path),
     ];
     checks.extend(platform_tools());
@@ -405,6 +408,8 @@ mod tests {
             .expect("network row");
         assert!(network.detail.contains("github_api=https://api.github.com"));
         assert!(network.detail.contains("proxy:"));
+        assert!(checks.iter().any(|check| check.id == "network"));
+        assert!(checks.iter().any(|check| check.id == "sources"));
         assert!(checks.iter().any(|check| check.id == "github-token"));
         assert!(checks.iter().any(|check| check.id == "last-check"));
         assert!(checks.iter().any(|check| check.id == "scheduler"));

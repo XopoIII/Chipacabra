@@ -1,7 +1,5 @@
 //! Unmanaged-app detection and GitHub rule learning.
 
-use std::collections::BTreeSet;
-
 use super::github_provider;
 use crate::config::{AppRule, Profile};
 use crate::matching::{self, RepoMatch};
@@ -9,235 +7,17 @@ use crate::model::InstalledApp;
 use crate::providers::ProviderError;
 use crate::scan::normalize;
 use hint::metadata_repo_hint;
-use serde::Serialize;
 
-/// One installed application without an update source and why it is listed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UnmanagedApp {
-    /// Display name as printed by `scan`.
-    pub name: String,
-    /// Human-readable explanation of why no source covers the app.
-    pub reason: String,
-}
+mod hint;
+mod packages;
+mod preview;
+mod unmanaged;
 
-/// Explains why an installed application has no update source.
-pub fn unmanaged_reason(app: &InstalledApp) -> String {
-    unmanaged_reason_message(app).fallback
-}
-
-/// Explains why an installed application has no update source as a translatable message.
-pub fn unmanaged_reason_message(app: &InstalledApp) -> crate::i18n::TextMessage {
-    let name = app.name.to_lowercase();
-    let publisher = app.publisher.as_deref().unwrap_or_default().to_lowercase();
-    if publisher.contains("crypto-pro")
-        || publisher
-            .contains("\u{043a}\u{0440}\u{0438}\u{043f}\u{0442}\u{043e}\u{043f}\u{0440}\u{043e}")
-        || name.contains("crypto pro")
-        || name.contains("crypto-pro")
-        || name.contains("\u{043a}\u{0440}\u{0438}\u{043f}\u{0442}\u{043e}\u{043f}\u{0440}\u{043e}")
-    {
-        return crate::i18n::TextMessage::new(
-            "reason.cryptoPro",
-            "CryptoPro component: update through the CryptoPro CSP installer from cryptopro.ru.",
-        );
-    }
-    if publisher.contains("rostelecom")
-        || name.contains("rostelecom")
-        || name.contains("\u{044d}\u{043b}\u{0435}\u{043a}\u{0442}\u{0440}\u{043e}\u{043d}\u{043d}\u{043e}\u{0433}\u{043e} \u{043f}\u{0440}\u{0430}\u{0432}\u{0438}\u{0442}\u{0435}\u{043b}\u{044c}\u{0441}\u{0442}\u{0432}\u{0430}")
-    {
-        return crate::i18n::TextMessage::new(
-            "reason.rostelecom",
-            "Rostelecom/Gosuslugi plugin: update from the Gosuslugi website or the installer you downloaded it from.",
-        );
-    }
-    if name.contains("realtek") {
-        return crate::i18n::TextMessage::new(
-            "reason.realtek",
-            "Realtek component: update the driver through Windows Update or your PC manufacturer's support site.",
-        );
-    }
-    if name.contains("nvidia") {
-        return crate::i18n::TextMessage::new(
-            "reason.nvidia",
-            "NVIDIA component: update drivers through NVIDIA App (Microsoft Store) or nvidia.com/drivers; FrameView and SDK ship with the driver.",
-        );
-    }
-    if name.contains("intel") {
-        return crate::i18n::TextMessage::new(
-            "reason.intel",
-            "Intel component: update through Intel Driver & Support Assistant, Windows Update or your PC manufacturer's support site.",
-        );
-    }
-    if app.entry_id.as_str().contains("steam app") {
-        return crate::i18n::TextMessage::new(
-            "reason.steam",
-            "Steam content: updates are delivered automatically by Steam.",
-        );
-    }
-    if name.contains("microsoft edge") {
-        return crate::i18n::TextMessage::new(
-            "reason.edge",
-            "Microsoft Edge updates itself through the browser's built-in updater.",
-        );
-    }
-    if name.contains("office")
-        || name.contains("microsoft 365")
-        || name.contains("project")
-        || name.contains("teams")
-        || name.contains("visual studio")
-        || name.contains("windows sdk")
-        || name.contains("update health tools")
-        || name.contains("subsystem for linux update")
-        || name.contains("xbox service")
-    {
-        return crate::i18n::TextMessage::new(
-            "reason.office",
-            "Component updated by Windows Update, Microsoft Office Click-to-Run or the Visual Studio Installer.",
-        );
-    }
-    if app.source == crate::model::InstallSource::CliTool {
-        return crate::i18n::TextMessage::new(
-            "reason.cliDefault",
-            "Standalone CLI tool with no built-in source or profile rule. Use Find source to attach a GitHub repository.",
-        );
-    }
-    default_unmanaged_reason(app)
-}
-
-/// Platform default explanation when no specific vendor rule matched.
-fn default_unmanaged_reason(app: &InstalledApp) -> crate::i18n::TextMessage {
-    #[cfg(windows)]
-    {
-        if app.source == crate::model::InstallSource::AppxPackage {
-            return crate::i18n::TextMessage::new(
-                "reason.msStore",
-                "Microsoft Store app: updates are delivered by the Store.",
-            );
-        }
-        crate::i18n::TextMessage::new(
-            "reason.windowsDefault",
-            "Not listed by winget or the Microsoft Store and no profile rule matches this application. Use Find source to search for a source.",
-        )
-    }
-    #[cfg(target_os = "macos")]
-    {
-        let _ = app;
-        crate::i18n::TextMessage::new(
-            "reason.macosDefault",
-            "No Homebrew, Mac App Store or Sparkle source metadata and no profile rule matches this application.",
-        )
-    }
-    #[cfg(not(any(windows, target_os = "macos")))]
-    {
-        let _ = app;
-        crate::i18n::TextMessage::new(
-            "reason.otherDefault",
-            "No provider covers this application and no profile rule matches it.",
-        )
-    }
-}
-
-/// Installed applications without an update source, with explanations.
-pub fn unmanaged_details(profile: &Profile, apps: &[InstalledApp]) -> Vec<UnmanagedApp> {
-    unmanaged_apps(profile, apps)
-        .into_iter()
-        .map(|app| UnmanagedApp {
-            reason: unmanaged_reason(&app),
-            name: app.name,
-        })
-        .collect()
-}
-
-/// Installed applications that no provider or profile rule can update.
-///
-/// On macOS provenance metadata (cask, formula, App Store, Sparkle feed) and
-/// profile rules count as coverage. On Windows a package reported by
-/// `winget list`, manager metadata or a profile rule counts.
-pub fn unmanaged_apps(profile: &Profile, apps: &[InstalledApp]) -> Vec<InstalledApp> {
-    unmanaged_apps_with_updates(profile, apps, &[], &[])
-}
-
-/// Installed applications left uncovered after providers have checked the
-/// inventory.
-///
-/// Any application matched by an offered or skipped update is covered even
-/// when winget/host metadata alone cannot prove it, which keeps the unmanaged
-/// list disjoint from the update and up-to-date lists.
-pub fn unmanaged_apps_with_updates(
-    profile: &Profile,
-    apps: &[InstalledApp],
-    updates: &[crate::model::AppUpdate],
-    skipped: &[crate::model::AppUpdate],
-) -> Vec<InstalledApp> {
-    let rule_names: BTreeSet<String> = profile
-        .apps
-        .iter()
-        .map(|rule| normalize::coverage_key(&rule.name))
-        .collect();
-    let update_entry_ids: BTreeSet<&str> = updates
-        .iter()
-        .chain(skipped)
-        .map(|update| update.app.entry_id.as_str())
-        .collect();
-    let update_names: BTreeSet<String> = updates
-        .iter()
-        .chain(skipped)
-        .map(|update| normalize::coverage_key(&update.app.name))
-        .collect();
-    #[cfg(windows)]
-    let winget_managed = crate::providers::winget::managed_entry_ids(apps);
-    apps.iter()
-        .filter(|app| !app.meta.orphaned && !system_appx(app))
-        .filter(|app| {
-            let key = normalize::coverage_key(&app.name);
-            let matched = rule_names.contains(&key)
-                || update_entry_ids.contains(app.entry_id.as_str())
-                || update_names.contains(&key)
-                || app.meta.ecosystem.is_some()
-                || crate::cli::is_known_managed(app);
-            #[cfg(target_os = "macos")]
-            let covered = matched || macos_managed(app);
-            #[cfg(windows)]
-            let covered = matched
-                || winget_managed.contains(&app.entry_id)
-                || app.meta.scoop_package.is_some()
-                || app.meta.chocolatey_package.is_some()
-                || crate::providers::roblox::covers(app)
-                || super::coverage::self_managed(app).is_some();
-            #[cfg(not(any(windows, target_os = "macos")))]
-            let covered = matched;
-            !covered
-        })
-        .cloned()
-        .collect()
-}
-
-/// Inbox and OS `AppX` components updated with Windows or the Store, not
-/// individual applications the user manages.
-fn system_appx(app: &InstalledApp) -> bool {
-    if app.source != crate::model::InstallSource::AppxPackage {
-        return false;
-    }
-    app.publisher.as_deref().is_some_and(|publisher| {
-        let publisher = publisher.to_ascii_lowercase();
-        publisher.starts_with("microsoft") || publisher.starts_with("windows")
-    })
-}
-
-/// Whether macOS provenance says a provider can update this application.
-#[cfg(target_os = "macos")]
-fn macos_managed(app: &InstalledApp) -> bool {
-    use crate::model::InstallSource;
-    matches!(
-        app.source,
-        InstallSource::HomebrewCask | InstallSource::MacAppStore | InstallSource::PackageManager
-    ) || app.meta.cask_token.is_some()
-        || app.meta.formula.is_some()
-        || app.meta.macports_port.is_some()
-        || app.meta.adam_id.is_some()
-        || (app.meta.sparkle_feed.is_some() && app.meta.sparkle_public_key.is_some())
-}
+pub use preview::{LearnPreview, build_github_preview, learn_preview};
+pub use unmanaged::{
+    UnmanagedApp, unmanaged_apps, unmanaged_apps_with_updates, unmanaged_details, unmanaged_reason,
+    unmanaged_reason_message,
+};
 
 /// Error from looking up or adding a GitHub rule for an application.
 #[derive(Debug)]
@@ -422,8 +202,6 @@ pub fn search_github(
     provider.suggest(&app).map_err(LearnError::Provider)
 }
 
-mod hint;
-mod packages;
 #[cfg(test)]
 pub(super) use packages::parse_search_table;
 pub use packages::{PackageCandidate, learn_package, search_winget};
@@ -481,7 +259,7 @@ pub fn parse_repo_ref(input: &str) -> Option<String> {
 }
 
 /// An entry standing in for an application that is not installed here.
-fn synthetic_app(name: &str) -> InstalledApp {
+pub(super) fn synthetic_app(name: &str) -> InstalledApp {
     InstalledApp {
         entry_id: crate::model::EntryId::new("learn"),
         name: name.to_owned(),

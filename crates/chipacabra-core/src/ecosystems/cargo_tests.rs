@@ -1,5 +1,6 @@
 use super::{
-    CrateInstall, install_args, parse_crates_metadata, parse_install_key, parse_latest_version,
+    CrateInstall, check_installs_with, install_args, parse_crates_metadata, parse_install_key,
+    parse_latest_version,
 };
 
 #[test]
@@ -67,6 +68,36 @@ fn preserves_install_features_when_updating() {
         install_args("ripgrep", None, None).expect("args"),
         vec!["install", "--force", "ripgrep"]
     );
+}
+
+#[test]
+fn flags_custom_and_git_cargo_sources_as_unsupported() {
+    let installs = vec![
+        CrateInstall {
+            name: "git-tool".to_owned(),
+            version: "1.0.0".to_owned(),
+            source: Some("git+https://example.invalid/repo.git#abc".to_owned()),
+            features: Vec::new(),
+            bins: Vec::new(),
+            all_features: false,
+            no_default_features: false,
+        },
+        CrateInstall {
+            name: "corp-tool".to_owned(),
+            version: "2.0.0".to_owned(),
+            source: Some("registry+https://cargo.corp.example/index".to_owned()),
+            features: Vec::new(),
+            bins: Vec::new(),
+            all_features: false,
+            no_default_features: false,
+        },
+    ];
+    let found = check_installs_with(installs, &crate::network::Network::default());
+    assert_eq!(found.updates.len(), 0);
+    assert_eq!(found.errors.len(), 1);
+    let detail = found.errors[0].to_string();
+    assert!(detail.contains("corp-tool (registry+https://cargo.corp.example/index)"));
+    assert!(detail.contains("git-tool (git+https://example.invalid/repo.git#abc)"));
 }
 
 #[test]

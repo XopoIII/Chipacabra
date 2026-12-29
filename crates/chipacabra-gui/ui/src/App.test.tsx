@@ -693,14 +693,40 @@ describe("App (Obsidian Minimal)", () => {
       { name: "AmneziaVPN", id: "Amnezia.AmneziaVPN", version: "4.8.2", source: "winget" },
     ]);
     invokeMap.preview_source = vi.fn().mockResolvedValue({
-      fullName: "amnezia-vpn/amnezia-client",
-      description: "Client",
-      stars: 5000,
-      latestTag: "v4.8.2",
-      latestReleased: "2026-12-10",
-      compatibleAssets: ["AmneziaVPN-macos.dmg"],
-      selectedAsset: "AmneziaVPN-macos.dmg",
-      warning: "unsigned",
+      provider: "github",
+      id: "amnezia-vpn/amnezia-client",
+      existing: false,
+      existingRuleId: null,
+      confidence: 92,
+      confidenceLevel: "high",
+      confidenceSource: "heuristic",
+      installedVersion: "4.8.1",
+      offeredVersion: "v4.8.2",
+      repo: {
+        fullName: "amnezia-vpn/amnezia-client",
+        description: "Client",
+        stars: 5000,
+        latestTag: "v4.8.2",
+        latestReleased: "2026-12-10",
+        compatibleAssets: ["AmneziaVPN-macos.dmg"],
+        selectedAsset: "AmneziaVPN-macos.dmg",
+        warning: "unsigned",
+      },
+      plan: {
+        command: null,
+        mechanism: {
+          key: "plan.mechanism.directDownload",
+          params: { source: "GitHub Releases (amnezia-vpn/amnezia-client)" },
+          fallback: "Verified direct download from GitHub Releases (amnezia-vpn/amnezia-client)",
+        },
+        verification: [
+          {
+            key: "plan.verify.sha256",
+            fallback: "SHA-256 checksum (when published by source)",
+          },
+        ],
+        requiresAdmin: false,
+      },
     });
     invokeMap.learn_app = vi.fn().mockResolvedValue({
       repo: "amnezia-vpn/amnezia-client",
@@ -2232,6 +2258,8 @@ describe("App (Obsidian Minimal)", () => {
         fullName: "org/app",
         description: null,
         stars: 10,
+        score: 55,
+        confidenceLevel: "medium",
         language: null,
         pushedAt: null,
         archived: true,
@@ -2240,14 +2268,35 @@ describe("App (Obsidian Minimal)", () => {
     ];
     invokeMap.search_package_sources = () => [];
     invokeMap.preview_source = () => ({
-      fullName: "org/app",
-      description: null,
-      stars: 10,
-      latestTag: null,
-      latestReleased: null,
-      compatibleAssets: [],
-      selectedAsset: "app.dmg",
-      warning: null,
+      provider: "github",
+      id: "org/app",
+      existing: true,
+      existingRuleId: "org/app",
+      confidence: 55,
+      confidenceLevel: "medium",
+      confidenceSource: "heuristic",
+      installedVersion: null,
+      offeredVersion: null,
+      repo: {
+        fullName: "org/app",
+        description: null,
+        stars: 10,
+        latestTag: null,
+        latestReleased: null,
+        compatibleAssets: [],
+        selectedAsset: "app.dmg",
+        warning: null,
+      },
+      plan: {
+        command: null,
+        mechanism: {
+          key: "plan.mechanism.directDownload",
+          params: { source: "GitHub Releases (org/app)" },
+          fallback: "Verified direct download from GitHub Releases (org/app)",
+        },
+        verification: [],
+        requiresAdmin: true,
+      },
     });
     invokeMap.learn_app = () => Promise.reject(new Error("save failed"));
 
@@ -4046,6 +4095,213 @@ describe("App (Obsidian Minimal)", () => {
     expect(host.textContent).toContain("Verified direct download from GitHub Releases (BurntSushi/ripgrep)");
     expect(host.textContent).toContain("Admin required");
     expect(host.textContent).toContain("Publisher continuity check (trust.json)");
+  });
+
+  it("previews learn sources with confidence, plan and removes learned rules", async () => {
+    const rule = { name: "OrgApp", provider: "github", id: "org/app" };
+    invokeMap.check_updates = (): CheckView => ({
+      updates: [
+        {
+          ...SAMPLE_UPDATES[0]!,
+          name: "OrgApp",
+          package: "org/app",
+          provider: "github",
+          profileRule: rule,
+        },
+      ],
+      skipped: [
+        {
+          ...SAMPLE_UPDATES[1]!,
+          name: "OrgApp",
+          provider: "github",
+          profileRule: rule,
+        },
+      ],
+      upToDate: [
+        {
+          key: "uptodate:github:org/app",
+          name: "ManagedApp",
+          version: "1.0",
+          provider: "github",
+          source: "org/app",
+          profileRule: { ...rule, name: "ManagedApp" },
+        },
+      ],
+      errors: [],
+      leftovers: [],
+      unmanaged: [{ name: "Loose", reason: "No source" }],
+      checkId: 21,
+      wslPending: false,
+    });
+    invokeMap.search_sources = (): unknown[] => [
+      {
+        fullName: "org/app",
+        description: "App repo",
+        stars: 42,
+        score: 88,
+        confidenceLevel: "high",
+        language: "Rust",
+        pushedAt: "2026-01-01T00:00:00Z",
+        archived: false,
+        fork: false,
+      },
+    ];
+    invokeMap.search_package_sources = (): unknown[] => [
+      { name: "Loose", id: "Loose.App", version: "1.0", source: "winget" },
+    ];
+    const packagePreview = {
+      provider: "winget",
+      id: "Loose.App",
+      existing: false,
+      existingRuleId: null,
+      confidence: null,
+      confidenceLevel: null,
+      confidenceSource: "package",
+      installedVersion: "1.0",
+      offeredVersion: null,
+      repo: null,
+      plan: {
+        command: "winget upgrade --id Loose.App --exact --silent",
+        mechanism: {
+          key: "plan.mechanism.delegated",
+          params: { tool: "winget" },
+          fallback: "Delegated to winget",
+        },
+        verification: [
+          {
+            key: "plan.verify.managerTrust",
+            params: { tool: "winget" },
+            fallback: "Delegated to winget package verification",
+          },
+        ],
+        requiresAdmin: true,
+      },
+    };
+    const githubPreview = {
+      provider: "github",
+      id: "org/app",
+      existing: true,
+      existingRuleId: "org/app",
+      confidence: 88,
+      confidenceLevel: "high",
+      confidenceSource: "heuristic",
+      installedVersion: "1.0",
+      offeredVersion: "v2.0",
+      repo: {
+        fullName: "org/app",
+        description: "App repo",
+        stars: 42,
+        latestTag: "v2.0",
+        latestReleased: "2026-02-01",
+        compatibleAssets: ["app.dmg", "app.zip"],
+        selectedAsset: "app.dmg",
+        warning: "unsigned",
+      },
+      plan: {
+        command: null,
+        mechanism: {
+          key: "plan.mechanism.directDownload",
+          params: { source: "GitHub Releases (org/app)" },
+          fallback: "Verified direct download from GitHub Releases (org/app)",
+        },
+        verification: [
+          {
+            key: "plan.verify.sha256",
+            fallback: "SHA-256 checksum (when published by source)",
+          },
+        ],
+        requiresAdmin: false,
+      },
+    };
+    invokeMap.preview_source = vi.fn((args?: Record<string, unknown>) =>
+      args?.provider === "github" ? githubPreview : packagePreview,
+    );
+
+    mountApp();
+    await flush();
+
+    // Remove a rule from the update Inspector (pending request covers the re-entry guard).
+    click(byText(host, "button.row-body", "OrgApp"));
+    await flush();
+    let resolveRemove!: (value: unknown) => void;
+    invokeMap.remove_source_rule = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveRemove = resolve;
+        }),
+    );
+    click(byText(host, ".inspector button", "Remove source rule"));
+    await flush();
+    click(byText(host, ".inspector button", "Remove source rule"));
+    resolveRemove(null);
+    await flush();
+    expect(invokeMap.remove_source_rule).toHaveBeenCalledWith({
+      profilePath: null,
+      name: "OrgApp",
+      provider: "github",
+    });
+
+    // Remove a learned rule from the up-to-date Inspector.
+    invokeMap.remove_source_rule = vi.fn().mockResolvedValue(null);
+    click(byText(host, "button.nav-item", "Apps"));
+    await flush();
+    click(byText(host, "button.row-body", "ManagedApp"));
+    await flush();
+    click(byText(host, ".inspector button", "Remove source rule"));
+    await flush();
+    expect(invokeMap.remove_source_rule).toHaveBeenCalledWith({
+      profilePath: null,
+      name: "ManagedApp",
+      provider: "github",
+    });
+
+    // Open Find source for Loose: initial package preview, candidate confidence and GitHub preview.
+    click(byText(host, "button.nav-item", "Apps"));
+    await flush();
+    click(byText(host, ".apps-accordion-toggle", "No update source"));
+    await flush();
+    click(byText(host, "button", "Find source"));
+    await flush();
+    expect(host.textContent).toContain("Package manager candidate (winget)");
+    expect(host.textContent).toContain("winget upgrade --id Loose.App --exact --silent");
+    expect(host.textContent).toContain("Administrator privileges required");
+    click(byText(host, ".candidate-card", "org/app"));
+    await flush();
+    expect(host.textContent).toContain("Match: high confidence (88/100)");
+    expect(host.textContent).toContain("Existing github rule: org/app");
+    expect(host.textContent).toContain("Installed: 1.0");
+    expect(host.textContent).toContain("Source offers: v2.0");
+    expect(host.textContent).toContain("Verification plan");
+    expect(host.textContent).toContain("SHA-256 checksum (when published by source)");
+    expect(host.textContent).toContain("unsigned");
+    expect(host.textContent).toContain("Latest release: v2.0 (2026-02-01)");
+
+    // Remove the existing rule while the dialog stays open and re-previews.
+    invokeMap.remove_source_rule = vi.fn().mockResolvedValue({
+      key: "unmanaged:test",
+      name: "Loose",
+      reason: "No source",
+    });
+    click(byText(host, ".source-preview button", "Remove rule"));
+    await flush();
+    await flush();
+    expect(invokeMap.remove_source_rule).toHaveBeenCalledWith({
+      profilePath: null,
+      name: "Loose",
+      provider: "github",
+    });
+    expect(
+      (invokeMap.preview_source as unknown as { mock: { calls: unknown[] } }).mock.calls.length,
+    ).toBe(3);
+
+    // Failed removal shows the error inside the open dialog.
+    invokeMap.remove_source_rule = vi.fn().mockRejectedValue(new Error("remove failed"));
+    click(byText(host, ".source-preview button", "Remove rule"));
+    await flush();
+    expect(host.textContent).toContain("remove failed");
+    click(byText(host, ".modal-footer button", "Cancel"));
+    await flush();
+    expect(host.querySelector('.modal-backdrop[aria-label="Choose update source for Loose"]')).toBeNull();
   });
 
 });

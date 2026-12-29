@@ -293,8 +293,10 @@ pub(crate) fn check_installs_with(
     network: &crate::network::Network,
 ) -> EcosystemCheck {
     let mut found = EcosystemCheck::default();
+    let mut skipped = Vec::new();
     for install in installs {
-        if crate_target(install.source.as_deref()).is_some() {
+        if let Some(target) = crate_target(install.source.as_deref()) {
+            skipped.push((install.name, target));
             continue;
         }
         let url = network.cargo_crate_url(&install.name);
@@ -325,6 +327,17 @@ pub(crate) fn check_installs_with(
             location: None,
             executable: None,
         });
+    }
+    if !skipped.is_empty() {
+        skipped.sort();
+        let list = skipped
+            .iter()
+            .map(|(name, source)| format!("{name} ({source})"))
+            .collect::<Vec<_>>()
+            .join("; ");
+        found.errors.push(ProviderError::Unavailable(format!(
+            "cargo: custom or git sources are not checked automatically: {list}"
+        )));
     }
     found
 }

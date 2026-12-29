@@ -32,7 +32,10 @@ several providers are merged into one deterministic list.
 - Bundle metadata comes from `Info.plist` (XML or binary); helper bundles, updaters and
   components are filtered out, and system copies lose to user application copies.
 - Homebrew casks and formulae, `pkgutil` installer receipts and App Store receipts enrich
-  entries with provenance, cask tokens, App Store ids and bundle identifiers.
+  entries with provenance, cask tokens, App Store ids and bundle identifiers. The tap
+  (`homebrew/core`, `homebrew/cask` or a custom `owner/repo` tap) is recorded as
+  `brew_tap`; custom taps are included in `brew outdated` checks and `brew upgrade`
+  updates.
 - Apps that select their Sparkle feed in code instead of `SUFeedURL` are matched by bundle
   id when `SUPublicEDKey` is present; Ghostty (`com.mitchellh.ghostty`) uses its official
   stable appcast at `https://release.files.ghostty.org/appcast.xml`.
@@ -66,12 +69,26 @@ WSL2 the same ecosystems are checked per distribution (see [WSL2 updates](wsl.md
 - Node versions installed through `nvm` (Unix nvm and nvm-windows), compared with the
   newest LTS release.
 - Crates installed with `cargo install`, discovered from `$CARGO_HOME/.crates2.json` or
-  `.crates.toml`; registry installs are compared with crates.io, git sources are listed
-  but not checked automatically.
+  `.crates.toml`; crates.io installs are compared with crates.io, while crates from custom
+  registries or git sources are listed as managed but reported by the `cargo` check as not
+  checked automatically (unsupported).
 - Python distributions from `pip` and isolated applications from `pipx` (compared with
   PyPI), plus Python packages inside WSL.
 - Ruby gems from `gem` and Go tools installed with `go install` (compared with
   `proxy.golang.org`).
+
+Machine-local registry configuration is discovered without a network request: npm
+`registry`/`@scope:registry` entries from `~/.npmrc` or `NPM_CONFIG_REGISTRY`, pip
+`index-url`/`extra-index-url` from user `pip.conf`/`pip.ini` or `PIP_*` variables, and
+Cargo `[registries]` and `[source.crates-io] replace-with` entries from
+`$CARGO_HOME/config(.toml)`. npm and pip read those files themselves, so their packages
+are checked and updated through the configured registry. Cargo checks only talk to the
+crates.io-compatible endpoint in `[network] cargo_registry`; custom Cargo registries and
+source replacements are flagged as unsupported in `cpc doctor` (**Package sources**) and
+in `cargo` check errors for installed packages from those sources. Scoop buckets
+(including custom buckets) are detected on disk from `<root>/buckets` and
+`install.json`/bucket manifests, recorded as `scoop_bucket`, and checked/updated by
+`scoop status` and `scoop update` like official buckets.
 
 Inside WSL2 only global installations are checked: project checkouts, git repositories,
 virtual environments and project-local `node_modules` are never inspected or updated.
@@ -120,7 +137,7 @@ profile rules (use pacman/helper ignore configuration) and never run unattended.
 | --- | --- | --- | --- |
 | `winget` | Windows | `winget upgrade --include-unknown --disable-interactivity`, parsed into rows and matched to the inventory; pinned ids and Roblox packages (versioned by their bootstrapper) are hidden; release dates come from parallel `winget show` calls. | `winget upgrade --id <id> --exact [--source <source>] --silent` with agreement and no-interactivity flags. |
 | `roblox` | Windows | Finds Roblox Player and Studio by their `Roblox\Versions\version-*` install folders and reads the installed version from `Roblox*Beta.exe`; asks `clientsettingscdn.roblox.com/v2/client-version/WindowsPlayer` or `WindowsStudio64` (`channel/LIVE`) for the current deployment and links the matching release notes page. | Downloads the versioned installer from `setup.rbxcdn.com`, verifies Authenticode and runs it with `version-<hash>`. |
-| `scoop` | Windows | Discovers packages from `~/scoop/apps/*/current/manifest.json` and `$SCOOP_GLOBAL`; checks `scoop status` for outdated packages. Unavailable Scoop is treated as no packages. | `scoop update <name>` and `scoop uninstall <name>` through `cmd /C scoop`. |
+| `scoop` | Windows | Discovers packages from `~/scoop/apps/*/current/manifest.json` and `$SCOOP_GLOBAL`, including the providing bucket (`scoop_bucket`) from `install.json` or bucket manifests; checks `scoop status` for outdated packages (official and custom buckets). Unavailable Scoop is treated as no packages. | `scoop update <name>` and `scoop uninstall <name>` through `cmd /C scoop`. |
 | `chocolatey` | Windows | Discovers packages from the Chocolatey `lib` directory (`.nuspec`) and runs `choco outdated -r --no-progress`; pinned packages are skipped. | `choco upgrade`/`uninstall` run elevated through one UAC prompt. |
 | `msstore` | Windows | `winget upgrade --source msstore --include-unknown --disable-interactivity`, keeping only `msstore` rows (no UI automation); explicit profile rules resolve the newest compatible package version from the public Microsoft Store display catalog, falling back to `winget show`. | `winget install --id <id> --exact --source msstore --silent ...` (Store updates an installed package in place). |
 | `wsl` | Windows | Every WSL2 distribution: global OS packages (`apt`, `dnf`, `pacman`, `zypper`, `apk`) and global language ecosystems (`npm`, `nvm`, `cargo`, `pip`, `pipx`, `gem`, `go`); project-local packages are skipped. See [WSL2 updates](wsl.md). | Non-interactive upgrade inside the distribution: OS managers as root, ecosystems as the default user. |
@@ -136,7 +153,7 @@ profile rules (use pacman/helper ignore configuration) and never run unattended.
 | `macos-update` | macOS | `/usr/sbin/softwareupdate --list` in the C locale; entries are parsed into title, version, recommended and restart flags. | `softwareupdate --install <label>` through one `osascript` administrator prompt. The Mac is never restarted automatically. |
 | `firmware` | Linux | `fwupdmgr get-updates --json`; devices with an available firmware release are matched with their installed version. | Refreshes metadata and runs `fwupdmgr update -y --no-reboot-check <device>` as root through `sudo` or `pkexec`. |
 | `flatpak-runtime` | Linux | `flatpak list --runtime` and `flatpak remote-ls --runtime --updates`; runtimes are matched by full reference and shown in the System section. | `flatpak update --noninteractive -y <ref>`. |
-| `brew` | macOS | `brew outdated --json=v2 --greedy`; pinned packages are skipped; casks match `.app` bundles by compact name, unmatched casks/formulae become synthesized entries. | `brew upgrade --cask <token>` or `brew upgrade <name>` with auto-update, hints and analytics disabled and `NONINTERACTIVE=1`. |
+| `brew` | macOS | `brew outdated --json=v2 --greedy`; pinned packages are skipped; casks match `.app` bundles by compact name, unmatched casks/formulae become synthesized entries; provenance records the tap (`brew_tap`) and custom taps are checked like official ones. | `brew upgrade --cask <token>` or `brew upgrade <name>` with auto-update, hints and analytics disabled and `NONINTERACTIVE=1`. |
 | `appstore` | macOS | Public iTunes Lookup API by bundle id, with ETag caching and the minimum macOS version respected. | `mas update <adam-id>` with an administrator prompt; when `mas` hangs after downloading, the downloaded package is kept, installed as root and the bundle version verified. |
 | `macports` | macOS | Discovers installed ports with `port -q installed` and checks `port -q outdated` (`name installed < available`). Missing MacPorts yields no packages. | `port upgrade <name>` and `port uninstall <name>` as administrator through `osascript` (`with administrator privileges`), after validating the port name. |
 | `sparkle` | macOS | Reads `SUFeedURL` and `SUPublicEDKey` from `Info.plist` (plus known delegate-supplied feeds such as Ghostty's), fetches the appcast (ETag cache, retries and stale-cache fallback) and picks the latest item compatible with this Mac's OS version, channel and hardware. | Downloads the enclosure, verifies its EdDSA signature and installs the archive. |

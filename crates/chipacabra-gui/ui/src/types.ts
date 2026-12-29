@@ -45,6 +45,13 @@ export type VersionEvidence = {
   offeredSource: string;
 };
 
+export type ProfileRule = {
+  name: string;
+  provider: string;
+  id: string;
+  distro?: string | null;
+};
+
 export type UpdateView = {
   package: string;
   provider: string;
@@ -73,6 +80,7 @@ export type UpdateView = {
   installDate?: string | null;
   lastUpdated?: number | null;
   plan?: UpgradePlanView;
+  profileRule?: ProfileRule | null;
 };
 
 export type UpdateSortMode =
@@ -128,6 +136,7 @@ export type UpToDateView = {
   bundleId?: string | null;
   installSource?: string | null;
   versionSource?: string | null;
+  profileRule?: ProfileRule | null;
 };
 
 export type WslAppView = {
@@ -256,6 +265,8 @@ export type SourceCandidate = {
   fullName: string;
   description?: string | null;
   stars: number;
+  score?: number | null;
+  confidenceLevel?: string | null;
   language?: string | null;
   pushedAt?: string | null;
   archived: boolean;
@@ -294,6 +305,20 @@ export type PackageCandidate = {
   source: string;
 };
 
+export type SourcePreview = {
+  provider: string;
+  id: string;
+  existing: boolean;
+  existingRuleId?: string | null;
+  confidence?: number | null;
+  confidenceLevel?: string | null;
+  confidenceSource: string;
+  installedVersion?: string | null;
+  offeredVersion?: string | null;
+  repo?: RepoPreview | null;
+  plan: UpgradePlanView;
+};
+
 export type SourceDialogState = {
   open: boolean;
   name: string;
@@ -303,7 +328,7 @@ export type SourceDialogState = {
   selectedPackage: string | null;
   manualUrl: string;
   asset: string;
-  preview: RepoPreview | null;
+  preview: SourcePreview | null;
   error: string | null;
 };
 

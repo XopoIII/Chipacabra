@@ -224,6 +224,17 @@ pub fn rank(app: &InstalledApp, candidates: &[RepoCandidate]) -> Vec<RepoMatch> 
     ranked
 }
 
+/// Human-readable confidence bucket for a heuristic match score.
+pub fn confidence_level(score: i32) -> &'static str {
+    if score >= 80 {
+        "high"
+    } else if score >= ACCEPT_SCORE {
+        "medium"
+    } else {
+        "low"
+    }
+}
+
 /// Picks the best match when it is confident and clearly ahead of the runner-up.
 pub fn pick(ranked: &[RepoMatch]) -> Option<&RepoMatch> {
     let first = ranked.first()?;

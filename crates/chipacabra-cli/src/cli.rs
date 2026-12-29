@@ -325,6 +325,14 @@ pub(crate) enum Command {
         #[arg(long)]
         silent_args: Option<String>,
     },
+    /// Removes a learned host rule from the profile.
+    Unlearn {
+        /// Installed application name, as used in the rule.
+        name: String,
+        /// Rule provider to remove.
+        #[arg(long, default_value = "github")]
+        provider: String,
+    },
 }
 
 /// Subcommands of `cpc auth`.

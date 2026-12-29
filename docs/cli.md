@@ -54,6 +54,7 @@ diagnostics; see [Profile](profile.md#discovery-drop-ins-and-variables).
 | `cpc tui` | Opens the interactive terminal UI with Updates, System, Apps, Cleanup, Maintenance, Activity and Doctor sections. |
 | `cpc sync [--remote <path>] [--gist] [--id <gist-id-or-url>] | Three-way merges the local profile with a synced folder or a private GitHub Gist (configured in settings when no flag is given). |
 | `cpc learn <name> [owner/repo]` | Adds or updates a GitHub rule in the profile. Without a repository, searches GitHub and picks a confident match. |
+| `cpc unlearn <name> [--provider github\|winget\|msstore]` | Removes a learned host rule from the main profile (default provider `github`). |
 
 ### Options
 
@@ -328,6 +329,12 @@ Learning an existing rule merges into it: an omitted `--asset` or `--silent-args
 the old value, while `pin` and `sha256` are always preserved. The profile is saved to the
 main profile path (explicit `--profile`, local `./apps.toml`, or the XDG default; drop-in
 files are not rewritten).
+
+`cpc unlearn "<name>"` removes the learned host rule (`--provider winget` or `msstore` for
+package-manager rules). Unless another provider or rule still covers the application, the
+next check lists it as **No source** again. The desktop GUI shows match confidence, a
+repository/asset preview and the verification plan before **Add source**, and offers
+**Remove rule** in the source dialog and Inspector to undo a learned source.
 
 ## Cache and logs
 

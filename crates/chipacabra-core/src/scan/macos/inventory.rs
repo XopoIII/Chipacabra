@@ -122,6 +122,8 @@ pub(super) struct BrewInventory {
 pub(super) struct BrewCask {
     /// Cask token, for example `google-chrome`.
     pub(super) token: String,
+    /// Tap that provides the cask, for example `homebrew/cask` or `owner/repo`.
+    pub(super) tap: Option<String>,
     /// Latest installed version string.
     pub(super) version: Option<String>,
     /// `.app` bundle file names installed by the cask.
@@ -133,6 +135,8 @@ pub(super) struct BrewCask {
 pub(super) struct BrewFormula {
     /// Formula name.
     pub(super) name: String,
+    /// Tap that provides the formula, for example `homebrew/core` or `owner/repo`.
+    pub(super) tap: Option<String>,
     /// Installed version.
     pub(super) version: Option<String>,
 }
@@ -181,8 +185,13 @@ pub(super) fn parse_brew_casks(text: &str) -> BrewInventory {
                         .and_then(normalize::non_empty)
                 });
             let app_names = cask_app_names(item);
+            let tap = item
+                .get("tap")
+                .and_then(serde_json::Value::as_str)
+                .and_then(normalize::non_empty);
             casks.push(BrewCask {
                 token: token.to_owned(),
+                tap,
                 version,
                 app_names,
             });
@@ -244,8 +253,13 @@ pub(super) fn parse_brew_formulae(text: &str) -> Vec<BrewFormula> {
                     .and_then(serde_json::Value::as_str)
                     .and_then(normalize::non_empty)
             });
+            let tap = item
+                .get("tap")
+                .and_then(serde_json::Value::as_str)
+                .and_then(normalize::non_empty);
             Some(BrewFormula {
                 name: name.to_owned(),
+                tap,
                 version,
             })
         })
@@ -254,7 +268,11 @@ pub(super) fn parse_brew_formulae(text: &str) -> Vec<BrewFormula> {
 
 /// Applies Homebrew provenance to scanned apps and adds brew-only packages.
 pub(super) fn apply_brew(apps: &mut Vec<InstalledApp>) {
-    let inventory = brew_inventory();
+    apply_brew_inventory(apps, &brew_inventory());
+}
+
+/// Applies a parsed Homebrew inventory to scanned apps (fixture-testable).
+pub(super) fn apply_brew_inventory(apps: &mut Vec<InstalledApp>, inventory: &BrewInventory) {
     let mut matched_tokens = BTreeSet::new();
     for app in apps.iter_mut() {
         let Some(bundle) = app.meta.bundle_path.clone() else {
@@ -270,6 +288,7 @@ pub(super) fn apply_brew(apps: &mut Vec<InstalledApp>) {
         }) {
             app.source = InstallSource::HomebrewCask;
             app.meta.cask_token = Some(cask.token.clone());
+            app.meta.brew_tap.clone_from(&cask.tap);
             if app.version.is_none() {
                 app.version = cask.version.as_deref().map(AppVersion::parse);
                 app.meta.version_source = app.version.as_ref().map(|_| VersionSource::ManagerJson);
@@ -295,6 +314,7 @@ pub(super) fn apply_brew(apps: &mut Vec<InstalledApp>) {
             uninstall: None,
             meta: AppMeta {
                 cask_token: Some(cask.token.clone()),
+                brew_tap: cask.tap.clone(),
                 version_source: Some(VersionSource::ManagerJson),
                 ..AppMeta::default()
             },
@@ -315,6 +335,7 @@ pub(super) fn apply_brew(apps: &mut Vec<InstalledApp>) {
             uninstall: None,
             meta: AppMeta {
                 formula: Some(formula.name.clone()),
+                brew_tap: formula.tap.clone(),
                 version_source: Some(VersionSource::ManagerJson),
                 ..AppMeta::default()
             },

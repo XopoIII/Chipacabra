@@ -31,7 +31,11 @@ pub(crate) fn check_view(
             .iter()
             .map(|update| UpdateView::from_with_profile(update, profile))
             .collect(),
-        up_to_date: report.up_to_date.iter().map(UpToDateView::from).collect(),
+        up_to_date: report
+            .up_to_date
+            .iter()
+            .map(|item| UpToDateView::from_with_profile(item, profile))
+            .collect(),
         errors: report
             .errors
             .iter()

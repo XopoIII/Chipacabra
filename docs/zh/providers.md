@@ -16,7 +16,7 @@ Chipacabra 把工作分成两部分：扫描器构建已安装应用的清单，
 
 - `/Applications`、`~/Applications` 和 Setapp 目录下的 `.app` 包（最多向下三层，跳过隐藏目录），并由 `system_profiler SPApplicationsDataType` 和 Spotlight（`mdfind`）补充。
 - 包元数据来自 `Info.plist`（XML 或二进制）；辅助包、更新器和组件会被过滤掉，系统副本让位于用户应用副本。
-- Homebrew cask 和 formula、`pkgutil` 安装收据以及 App Store 收据为条目补充来源、cask token、App Store id 和 bundle id。
+- Homebrew cask 和 formula、`pkgutil` 安装收据以及 App Store 收据为条目补充来源、cask token、App Store id 和 bundle id。Tap（`homebrew/core`、`homebrew/cask` 或自定义 `owner/repo`）记录为 `brew_tap`；自定义 tap 与官方 tap 一样通过 `brew outdated` 检查并由 `brew upgrade` 更新。
 - 在代码中选择 Sparkle feed 而不使用 `SUFeedURL` 的应用，在存在 `SUPublicEDKey` 时按 bundle id 匹配；Ghostty（`com.mitchellh.ghostty`）使用官方稳定 appcast `https://release.files.ghostty.org/appcast.xml`。
 - 条目身份为 `macos-app:<小写包路径>`。
 
@@ -33,9 +33,11 @@ Chipacabra 把工作分成两部分：扫描器构建已安装应用的清单，
 
 - 全局 `npm` 包，每个 nvm 管理的 Node 版本作为单独目标。
 - 通过 `nvm` 安装的 Node 版本（Unix nvm 和 nvm-windows），与最新 LTS 发布比较。
-- 通过 `cargo install` 安装的 crate，从 `$CARGO_HOME/.crates2.json` 或 `.crates.toml` 发现；注册表安装与 crates.io 比较，git 来源仅列出而不自动检查。
+- 通过 `cargo install` 安装的 crate，从 `$CARGO_HOME/.crates2.json` 或 `.crates.toml` 发现；crates.io 来源与 crates.io 比较，自定义注册表或 git 来源的 crate 会列为已管理，但 `cargo` 检查会报告为不自动检查（不支持）。
 - `pip` 的 Python 包和 `pipx` 的隔离应用（与 PyPI 比较），以及 WSL 内的 Python 包。
 - `gem` 的 Ruby gem 和通过 `go install` 安装的 Go 工具（与 `proxy.golang.org` 比较）。
+
+本机注册表配置无需网络请求即可发现：从 `~/.npmrc` 或 `NPM_CONFIG_REGISTRY` 读取 npm `registry`/`@scope:registry`，从用户 `pip.conf`/`pip.ini` 或 `PIP_*` 变量读取 pip `index-url`/`extra-index-url`，从 `$CARGO_HOME/config(.toml)` 读取 Cargo `[registries]` 与 `[source.crates-io] replace-with`。npm 和 pip 会自行读取这些文件，因此其包通过配置的注册表检查和更新。Cargo 检查只使用 `[network] cargo_registry` 中兼容 crates.io 的端点；自定义 Cargo 注册表和来源替换会在 `cpc doctor`（**Package sources**）以及相关已安装包的 `cargo` 检查错误中标记为不支持。Scoop bucket（包括自定义 bucket）从磁盘上的 `<root>/buckets` 以及 `install.json`/bucket 清单发现，记录为 `scoop_bucket`，并像官方 bucket 一样通过 `scoop status` 和 `scoop update` 检查和更新。
 
 在 WSL2 内只检查全局安装：项目仓库、git 克隆、虚拟环境和项目本地 `node_modules` 永远不会被检查或更新。
 生态包在已是最新时显示在 **Up to date**，永远不会列为无来源；更新使用与其他来源相同的跳过/配置文件机制。
@@ -46,20 +48,20 @@ Chipacabra 把工作分成两部分：扫描器构建已安装应用的清单，
 | --- | --- | --- | --- |
 | `winget` | Windows | `winget upgrade --include-unknown --disable-interactivity`，解析表格并与清单匹配；固定的 id 和 Roblox 包（winget 按引导程序为其定版本）被隐藏；发布日期来自并行的 `winget show` 调用。 | `winget upgrade --id <id> --exact [--source <source>] --silent`，带协议和无交互标志。 |
 | `roblox` | Windows | 通过 `Roblox\Versions\version-*` 安装目录发现 Roblox Player 和 Studio，并从 `Roblox*Beta.exe` 读取已安装版本；向 `clientsettingscdn.roblox.com/v2/client-version/WindowsPlayer` 或 `WindowsStudio64`（`channel/LIVE`）查询当前部署并链接对应版本的发布说明页面。 | 从 `setup.rbxcdn.com` 下载对应版本的安装程序，验证 Authenticode 后以 `version-<hash>` 参数运行。 |
-| `scoop` | Windows | 从 `~/scoop/apps/*/current/manifest.json` 和 `$SCOOP_GLOBAL` 发现包，并用 `scoop status` 检查过期包；未安装 Scoop 时返回空结果。 | 通过 `cmd /C scoop` 执行 `scoop update <名称>` 和 `scoop uninstall <名称>`。 |
+| `scoop` | Windows | 从 `~/scoop/apps/*/current/manifest.json` 和 `$SCOOP_GLOBAL` 发现包，并从 `install.json` 或 bucket 清单读取所属 bucket（`scoop_bucket`）；通过 `scoop status` 检查过期包（包括官方和自定义 bucket）。不可用的 Scoop 视为没有包。 | 通过 `cmd /C scoop` 运行 `scoop update <name>` 和 `scoop uninstall <name>`。 |
 | `chocolatey` | Windows | 从 Chocolatey `lib` 目录（`.nuspec`）发现包，并运行 `choco outdated -r --no-progress`；跳过固定版本的包。 | 通过一次 UAC 提权执行 `choco upgrade`/`uninstall`。 |
 | `msstore` | Windows | `winget upgrade --source msstore --include-unknown --disable-interactivity`，只保留 `msstore` 行（不做 UI 自动化）；显式配置规则从公开的 Microsoft Store 显示目录解析最新的兼容包版本，失败时回退到 `winget show`。 | `winget install --id <id> --exact --source msstore --silent ...`（Store 会就地更新已安装的包）。 |
 | `wsl` | Windows | 每个 WSL2 发行版：全局系统包（`apt`、`dnf`、`pacman`、`zypper`、`apk`）和全局语言生态（`npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem`、`go`）；跳过项目本地包。见 [WSL2 更新](wsl.md)。 | 在发行版内非交互升级：系统管理器以 root 运行，生态以默认用户运行。 |
 | `npm` | 全部 | 对系统 npm 和每个 nvm 管理的 Node 版本运行 `npm outdated -g --depth=0 --json`。 | `npm install -g <包>@latest`；使用 `npm uninstall -g` 卸载。 |
 | `nvm` | 全部 | 将已安装的 nvm Node 版本与 `nodejs.org/dist/index.json` 的最新 LTS 比较。 | `nvm install --reinstall-packages-from=<旧> <新>`，必要时更新 default 别名。 |
-| `cargo` | 全部 | 读取 Cargo 元数据文件并将注册表 crate 与 crates.io 比较。 | `cargo install --force <crate>`（或 `--git <url>`）；使用 `cargo uninstall` 卸载。 |
+| `cargo` | 全部 | 读取 Cargo 元数据文件并将 crates.io 来源的 crate 与 crates.io 比较；自定义注册表或 git 来源的 crate 标记为不自动检查。 | `cargo install --force <crate>`（或 `--git <url>`）；使用 `cargo uninstall` 卸载。 |
 | `pip` | 全部 | `pip list --outdated --format=json`，并回退到其他解释器。 | `pip install --upgrade <包>`；使用 `pip uninstall -y` 卸载。 |
 | `pipx` | 全部 | `pipx list --json`，并为每个主包查询 PyPI 版本。 | `pipx upgrade <环境>`；使用 `pipx uninstall` 卸载。 |
 | `gem` | 全部 | `gem outdated`；已安装版本来自 `gem list --local`。 | `gem update --no-document <gem>`；使用 `gem uninstall -aIx` 卸载。 |
 | `go` | 全部 | 对 `GOBIN`/`GOPATH/bin` 中的二进制运行 `go version -m`；最新版本来自 `proxy.golang.org`。 | `go install <模块>@latest`；卸载会删除已安装的二进制。 |
 | `drivers` | Windows | Windows Update Agent COM API（`Microsoft.Update.Session`）搜索 Microsoft Update 提供的可见 `Type='Driver'` 更新；已安装版本通过 `Win32_PnPSignedDriver` 按设备名称匹配，不比已安装版本新的更新会被跳过。会从驱动标题解析可用版本；没有版本时显示 `latest` 和驱动发布日期。 | 通过一个提权的 PowerShell 辅助程序（UAC）使用 Windows Update Agent 下载并安装选中的更新；Windows 在安装时强制验证驱动签名。卸载驱动行会用 `pnputil /delete-driver ... /uninstall /force` 移除绑定的第三方 `oemNN.inf` 包；没有已安装包时则隐藏 Windows Update 中的提议。 |
 | `windows-update` | Windows | Windows Update Agent COM API 搜索可见的 `Type='Software'` 更新（安全、关键、累积和功能更新）；跳过预览（`BrowseOnly`）条目，KB 编号显示为可用版本。 | 通过一个提权的 PowerShell 辅助程序（UAC）使用 Windows Update Agent 下载并安装选中更新，必要时接受 EULA。安装后可能需要重启。 |
-| `brew` | macOS | `brew outdated --json=v2 --greedy`；固定包被跳过；cask 按紧凑名称匹配 `.app` 包，未匹配的 cask/formula 成为合成条目。 | `brew upgrade --cask <token>` 或 `brew upgrade <名称>`，禁用自动更新、提示和分析并设置 `NONINTERACTIVE=1`。 |
+| `brew` | macOS | `brew outdated --json=v2 --greedy`；固定包被跳过；cask 按紧凑名称匹配 `.app` 包，未匹配的 cask/formula 成为合成条目；来源记录 tap（`brew_tap`），自定义 tap 与官方 tap 一样检查。 | `brew upgrade --cask <token>` 或 `brew upgrade <名称>`，禁用自动更新、提示和分析并设置 `NONINTERACTIVE=1`。 |
 | `appstore` | macOS | 按 bundle id 查询公开的 iTunes Lookup API，使用 ETag 缓存并遵守最低 macOS 版本要求。 | `mas update <adam-id>` 并请求管理员权限；当 `mas` 下载后卡住时，保留已下载的包，以 root 安装并验证包版本。 |
 | `macports` | macOS | 通过 `port -q installed` 发现已安装端口，并用 `port -q outdated` 检查（`名称 已安装 < 可用`）；未安装 MacPorts 时返回空结果。 | 验证端口名后通过 `osascript`（`with administrator privileges`）以管理员身份运行 `port upgrade <名称>` 和 `port uninstall <名称>`。 |
 | `sparkle` | macOS | 从 `Info.plist` 读取 `SUFeedURL` 和 `SUPublicEDKey`（以及 Ghostty 等由 delegate 提供的已知 feed），获取 appcast（ETag 缓存、重试和过期缓存回退），选择与本机 OS 版本、通道和硬件兼容的最新条目。 | 下载归档、验证 EdDSA 签名并安装归档。 |

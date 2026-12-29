@@ -252,6 +252,25 @@ pub fn learn_package(
     Ok(saved)
 }
 
+/// Removes the host rule for `name` and `provider`, returning whether one was removed.
+pub fn remove_source(
+    profile_path: &Path,
+    name: &str,
+    provider: &str,
+    sync_gist: bool,
+) -> AppResult<bool> {
+    let mut profile = profile::load_main(profile_path)?;
+    if !profile.remove_rule(name, provider) {
+        return Ok(false);
+    }
+    if sync_gist {
+        profile::save_and_sync(&profile, profile_path)?;
+    } else {
+        profile::save(&profile, profile_path)?;
+    }
+    Ok(true)
+}
+
 /// Scans installed applications on this machine.
 pub fn installed_apps() -> Vec<chipacabra_core::model::InstalledApp> {
     chipacabra_core::scan::installed_apps()
