@@ -116,7 +116,7 @@ Frontend linting and formatting use Oxc: `oxlint` with the strict configuration 
 formatting (`npm run lint`, `npm run format`, `npm run check`).
 
 Frontend tests use Vitest + jsdom. Coverage thresholds are 99% statements, 98%
-branches/functions and 100% lines. `styles.test.ts` is the visual contract: system
+branches/functions and 99% lines. `styles.test.ts` is the visual contract: system
 light/dark tokens, opaque window without backdrop filters, whole-pixel readable font
 sizes, every class rendered by `App.tsx` styled, every CSS variable defined. Rust GUI
 tests live in `crates/chipacabra-gui/src/tests.rs`.

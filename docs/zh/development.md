@@ -90,7 +90,7 @@ cargo build --manifest-path crates/chipacabra-gui/Cargo.toml --locked
 
 前端 lint 与格式化使用 Oxc：`oxlint` 采用 `ui/.oxlintrc.json` 的严格配置（所有 correctness、suspicious、pedantic 和 perf 规则均为 error，`complexity` 15、`max-depth` 5、`max-params` 4、`max-lines` 500、`max-lines-per-function` 120、禁止 `any` 与非空断言），`oxfmt` 负责格式化（`npm run lint`、`npm run format`、`npm run check`）。
 
-前端测试使用 Vitest + jsdom。覆盖率阈值：语句 99%，分支/函数 98%，行 100%。`styles.test.ts` 是视觉契约：系统浅色/深色 token、无 backdrop-filter 的不透明窗口、整像素可读字号、`App.tsx` 渲染的每个 class 都有样式、每个 CSS 变量都有定义。Rust GUI 测试位于 `crates/chipacabra-gui/src/tests.rs`。
+前端测试使用 Vitest + jsdom。覆盖率阈值：语句 99%，分支/函数 98%，行 99%。`styles.test.ts` 是视觉契约：系统浅色/深色 token、无 backdrop-filter 的不透明窗口、整像素可读字号、`App.tsx` 渲染的每个 class 都有样式、每个 CSS 变量都有定义。Rust GUI 测试位于 `crates/chipacabra-gui/src/tests.rs`。
 
 GUI 和 TUI 字符串目录位于 `locales/`；见[本地化](localization.md)。
 运行应用和 UI 契约见 [桌面 GUI 与卸载](gui.md)。

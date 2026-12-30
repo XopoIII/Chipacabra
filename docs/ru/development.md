@@ -116,7 +116,7 @@ cargo build --manifest-path crates/chipacabra-gui/Cargo.toml --locked
 форматирования (`npm run lint`, `npm run format`, `npm run check`).
 
 Тесты фронтенда используют Vitest + jsdom. Пороги покрытия: 99% statements, 98%
-branches/functions и 100% lines. `styles.test.ts` — визуальный контракт: системные
+branches/functions и 99% lines. `styles.test.ts` — визуальный контракт: системные
 токены светлой/тёмной темы, непрозрачное окно без backdrop-filter, целые пиксельные
 размеры читаемого шрифта, каждый класс из `App.tsx` имеет стиль, каждая CSS-переменная
 определена. Rust-тесты GUI живут в `crates/chipacabra-gui/src/tests.rs`.

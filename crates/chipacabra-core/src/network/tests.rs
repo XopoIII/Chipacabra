@@ -404,7 +404,7 @@ fn github_client_uses_mirror_and_falls_back_to_cache_on_server_error() {
 }
 
 #[test]
-fn proxy_agent_routes_plain_http_requests_through_proxy() {
+fn proxy_agent_forwards_plain_http_requests_through_proxy() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("proxy listener binds");
     let address = listener.local_addr().expect("proxy address").to_string();
     let captured = Arc::new(Mutex::new(Vec::new()));
@@ -412,13 +412,8 @@ fn proxy_agent_routes_plain_http_requests_through_proxy() {
     let thread = thread::spawn(move || {
         let (mut stream, _) = listener.accept().expect("proxy accepts");
         let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
-        let connect = read_http_head(&mut stream);
-        captured_thread.lock().expect("capture lock").push(connect);
-        stream
-            .write_all(b"HTTP/1.1 200 Connection established\r\n\r\n")
-            .expect("connect response writes");
-        let inner = read_http_head(&mut stream);
-        captured_thread.lock().expect("capture lock").push(inner);
+        let forward = read_http_head(&mut stream);
+        captured_thread.lock().expect("capture lock").push(forward);
         let body = r#"{"ok":true}"#;
         let response = format!(
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
@@ -440,15 +435,18 @@ fn proxy_agent_routes_plain_http_requests_through_proxy() {
     assert!(body.contains("ok"));
     thread.join().expect("proxy thread");
     let requests = captured.lock().expect("capture lock").clone();
+    assert_eq!(requests.len(), 1);
     assert!(
-        requests[0].starts_with("CONNECT upstream.invalid:80 "),
-        "unexpected connect request: {}",
+        requests[0].starts_with("GET http://upstream.invalid/installer.json "),
+        "unexpected forwarded request: {}",
         requests[0]
     );
     assert!(
-        requests[1].starts_with("GET /installer.json "),
-        "unexpected tunneled request: {}",
-        requests[1]
+        requests[0]
+            .to_ascii_lowercase()
+            .contains("host: upstream.invalid"),
+        "forwarded request lost the destination host: {}",
+        requests[0]
     );
 }
 

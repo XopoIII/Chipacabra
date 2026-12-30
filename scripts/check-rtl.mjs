@@ -86,10 +86,14 @@ for (const root of SCAN_ROOTS) {
   }
 }
 
-const guiCss = readFileSync(
+const guiStylesDir = path.join(ROOT, "crates", "chipacabra-gui", "ui", "src", "styles");
+const guiCssFiles = [
   path.join(ROOT, "crates", "chipacabra-gui", "ui", "src", "styles.css"),
-  "utf8",
-);
+  ...readdirSync(guiStylesDir)
+    .filter((file) => file.endsWith(".css"))
+    .map((file) => path.join(guiStylesDir, file)),
+];
+const guiCss = guiCssFiles.map((file) => readFileSync(file, "utf8")).join("\n");
 if (!guiCss.includes(":dir(rtl)")) {
   fail(
     path.join(ROOT, "crates", "chipacabra-gui", "ui", "src", "styles.css"),

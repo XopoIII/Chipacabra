@@ -16,5 +16,16 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "xterm", test: /node_modules[/\\]@?xterm/u },
+            { name: "lucide", test: /node_modules[/\\]lucide-solid/u },
+            { name: "vendor", test: /node_modules/u },
+          ],
+        },
+      },
+    },
   },
 });
