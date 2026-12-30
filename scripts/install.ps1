@@ -7,6 +7,7 @@
 #   CHIPACABRA_VERSION      Release tag with or without the leading "v" (default: latest)
 #   CHIPACABRA_INSTALL_DIR  CLI destination directory (default: %LOCALAPPDATA%\Programs\chipacabra)
 #   CHIPACABRA_BASE_URL     Releases base URL (used for testing)
+#   CHIPACABRA_CLI_ONLY     Set to 1 to install only cpc.exe (skip the desktop app)
 #   CHIPACABRA_LAUNCH       What to start: gui, tui or none (skips the prompt)
 #   CHIPACABRA_NO_LAUNCH    Set to 1 to skip the prompt and start nothing
 Set-StrictMode -Version Latest
@@ -21,12 +22,16 @@ if ($env:CHIPACABRA_VERSION) {
     $downloadUrl = "$baseUrl/latest/download"
 }
 $installDir = if ($env:CHIPACABRA_INSTALL_DIR) { $env:CHIPACABRA_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\chipacabra' }
+$cliOnly = $env:CHIPACABRA_CLI_ONLY -eq '1'
 $launch = if ($env:CHIPACABRA_LAUNCH) { $env:CHIPACABRA_LAUNCH.ToLowerInvariant() } else { '' }
 if ($env:CHIPACABRA_NO_LAUNCH -eq '1') {
     $launch = 'none'
 }
 if ($launch -and $launch -notin @('gui', 'tui', 'none')) {
     throw "install.ps1: invalid CHIPACABRA_LAUNCH value: $launch (use gui, tui or none)"
+}
+if ($cliOnly -and $launch -eq 'gui') {
+    throw 'install.ps1: CHIPACABRA_LAUNCH=gui cannot be used with CHIPACABRA_CLI_ONLY=1'
 }
 
 if (-not [Environment]::Is64BitOperatingSystem) {
@@ -70,13 +75,21 @@ try {
         # PowerShell 7 and newer .NET use the system TLS defaults.
     }
 
-    Write-Host "Downloading $guiArchive, $cliArchive and SHA256SUMS..."
-    Invoke-WebRequest -UseBasicParsing -Uri "$downloadUrl/$guiArchive" -OutFile (Join-Path $tmpDir $guiArchive)
-    Invoke-WebRequest -UseBasicParsing -Uri "$downloadUrl/$cliArchive" -OutFile (Join-Path $tmpDir $cliArchive)
-    Invoke-WebRequest -UseBasicParsing -Uri "$downloadUrl/SHA256SUMS" -OutFile (Join-Path $tmpDir 'SHA256SUMS')
+    if ($cliOnly) {
+        Write-Host "Downloading $cliArchive and SHA256SUMS..."
+        Invoke-WebRequest -UseBasicParsing -Uri "$downloadUrl/$cliArchive" -OutFile (Join-Path $tmpDir $cliArchive)
+        Invoke-WebRequest -UseBasicParsing -Uri "$downloadUrl/SHA256SUMS" -OutFile (Join-Path $tmpDir 'SHA256SUMS')
+    } else {
+        Write-Host "Downloading $guiArchive, $cliArchive and SHA256SUMS..."
+        Invoke-WebRequest -UseBasicParsing -Uri "$downloadUrl/$guiArchive" -OutFile (Join-Path $tmpDir $guiArchive)
+        Invoke-WebRequest -UseBasicParsing -Uri "$downloadUrl/$cliArchive" -OutFile (Join-Path $tmpDir $cliArchive)
+        Invoke-WebRequest -UseBasicParsing -Uri "$downloadUrl/SHA256SUMS" -OutFile (Join-Path $tmpDir 'SHA256SUMS')
+    }
 
     $sums = Get-Content -LiteralPath (Join-Path $tmpDir 'SHA256SUMS')
-    Test-Checksum -Sums $sums -FilePath (Join-Path $tmpDir $guiArchive) -FileName $guiArchive
+    if (-not $cliOnly) {
+        Test-Checksum -Sums $sums -FilePath (Join-Path $tmpDir $guiArchive) -FileName $guiArchive
+    }
     Test-Checksum -Sums $sums -FilePath (Join-Path $tmpDir $cliArchive) -FileName $cliArchive
 
     Expand-Archive -LiteralPath (Join-Path $tmpDir $cliArchive) -DestinationPath $tmpDir -Force
@@ -84,37 +97,41 @@ try {
     if (-not (Test-Path -LiteralPath $binary -PathType Leaf)) {
         throw 'install.ps1: archive does not contain cpc.exe'
     }
-    $guiInstaller = Join-Path $tmpDir $guiArchive
 
-    Write-Host 'Installing the Chipacabra desktop app...'
-    $installerProcess = Start-Process -FilePath $guiInstaller -ArgumentList '/S', '/UPDATE' -Wait -PassThru
-    if ($installerProcess.ExitCode -ne 0) {
-        throw "install.ps1: desktop installer exited with code $($installerProcess.ExitCode)"
-    }
-
-    $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Chipacabra'
+    $guiExe = $null
     $guiDir = $null
-    if (Test-Path -LiteralPath $uninstallKey) {
-        $uninstallEntry = Get-ItemProperty -LiteralPath $uninstallKey -ErrorAction SilentlyContinue
-        if ($null -ne $uninstallEntry -and $uninstallEntry.PSObject.Properties.Name -contains 'InstallLocation') {
-            $guiDir = ([string]$uninstallEntry.InstallLocation).Trim('"')
+    if (-not $cliOnly) {
+        $guiInstaller = Join-Path $tmpDir $guiArchive
+
+        Write-Host 'Installing the Chipacabra desktop app...'
+        $installerProcess = Start-Process -FilePath $guiInstaller -ArgumentList '/S', '/UPDATE' -Wait -PassThru
+        if ($installerProcess.ExitCode -ne 0) {
+            throw "install.ps1: desktop installer exited with code $($installerProcess.ExitCode)"
         }
-    }
-    if (-not $guiDir) {
-        $guiDir = Join-Path $env:LOCALAPPDATA 'Chipacabra'
-    }
-    if (-not (Test-Path -LiteralPath $guiDir -PathType Container)) {
-        throw "install.ps1: desktop app install directory was not found: $guiDir"
-    }
-    $guiExe = Join-Path $guiDir 'chipacabra-gui.exe'
-    if (-not (Test-Path -LiteralPath $guiExe -PathType Leaf)) {
-        $candidate = Get-ChildItem -LiteralPath $guiDir -Filter '*.exe' -File |
-            Where-Object { $_.Name -notin @('uninstall.exe', 'uninstaller.exe') } |
-            Select-Object -First 1
-        if ($null -eq $candidate) {
-            throw "install.ps1: desktop app executable was not found in $guiDir"
+
+        $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Chipacabra'
+        if (Test-Path -LiteralPath $uninstallKey) {
+            $uninstallEntry = Get-ItemProperty -LiteralPath $uninstallKey -ErrorAction SilentlyContinue
+            if ($null -ne $uninstallEntry -and $uninstallEntry.PSObject.Properties.Name -contains 'InstallLocation') {
+                $guiDir = ([string]$uninstallEntry.InstallLocation).Trim('"')
+            }
         }
-        $guiExe = $candidate.FullName
+        if (-not $guiDir) {
+            $guiDir = Join-Path $env:LOCALAPPDATA 'Chipacabra'
+        }
+        if (-not (Test-Path -LiteralPath $guiDir -PathType Container)) {
+            throw "install.ps1: desktop app install directory was not found: $guiDir"
+        }
+        $guiExe = Join-Path $guiDir 'chipacabra-gui.exe'
+        if (-not (Test-Path -LiteralPath $guiExe -PathType Leaf)) {
+            $candidate = Get-ChildItem -LiteralPath $guiDir -Filter '*.exe' -File |
+                Where-Object { $_.Name -notin @('uninstall.exe', 'uninstaller.exe') } |
+                Select-Object -First 1
+            if ($null -eq $candidate) {
+                throw "install.ps1: desktop app executable was not found in $guiDir"
+            }
+            $guiExe = $candidate.FullName
+        }
     }
 
     New-Item -ItemType Directory -Force -Path $installDir | Out-Null
@@ -138,44 +155,46 @@ try {
 
     $version = (& $installed --version).Trim()
     Write-Host "Installed $version to $installed"
-    Write-Host "Installed Chipacabra desktop app to $guiExe"
+    if (-not $cliOnly) {
+        Write-Host "Installed Chipacabra desktop app to $guiExe"
 
-    $programsDir = [Environment]::GetFolderPath('Programs')
-    $desktopDir = [Environment]::GetFolderPath('Desktop')
-    $shortcutShell = New-Object -ComObject WScript.Shell
-    # Remove first so an old lowercase `chipacabra.lnk` is recreated as `Chipacabra.lnk`
-    # (Windows paths are case-insensitive, otherwise the existing casing is kept).
-    foreach ($link in @((Join-Path $programsDir 'Chipacabra.lnk'), (Join-Path $desktopDir 'Chipacabra.lnk'))) {
-        if (Test-Path -LiteralPath $link -PathType Leaf) {
-            Remove-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
+        $programsDir = [Environment]::GetFolderPath('Programs')
+        $desktopDir = [Environment]::GetFolderPath('Desktop')
+        $shortcutShell = New-Object -ComObject WScript.Shell
+        # Remove first so an old lowercase `chipacabra.lnk` is recreated as `Chipacabra.lnk`
+        # (Windows paths are case-insensitive, otherwise the existing casing is kept).
+        foreach ($link in @((Join-Path $programsDir 'Chipacabra.lnk'), (Join-Path $desktopDir 'Chipacabra.lnk'))) {
+            if (Test-Path -LiteralPath $link -PathType Leaf) {
+                Remove-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
+            }
+            $shortcut = $shortcutShell.CreateShortcut($link)
+            $shortcut.TargetPath = $guiExe
+            $shortcut.WorkingDirectory = Split-Path -Parent $guiExe
+            $shortcut.IconLocation = $guiExe
+            $shortcut.Description = 'Chipacabra'
+            $shortcut.Save()
         }
-        $shortcut = $shortcutShell.CreateShortcut($link)
-        $shortcut.TargetPath = $guiExe
-        $shortcut.WorkingDirectory = Split-Path -Parent $guiExe
-        $shortcut.IconLocation = $guiExe
-        $shortcut.Description = 'Chipacabra'
-        $shortcut.Save()
-    }
 
-    # Best-effort migration from the old lowercase product name. Compare
-    # normalized paths explicitly: on Windows %LOCALAPPDATA%\chipacabra and
-    # %LOCALAPPDATA%\Chipacabra, as well as the cache directory, are the same
-    # directory; never recursively delete the active install directory.
-    $legacyDir = Join-Path $env:LOCALAPPDATA 'chipacabra'
-    $legacyNormalized = [IO.Path]::GetFullPath($legacyDir).TrimEnd('\')
-    $guiNormalized = [IO.Path]::GetFullPath($guiDir).TrimEnd('\')
-    $guiInsideLegacy = $guiNormalized.StartsWith(
-        "$legacyNormalized\",
-        [System.StringComparison]::OrdinalIgnoreCase
-    )
-    if ((Test-Path -LiteralPath $legacyDir -PathType Container) -and
-        ($legacyNormalized -ine $guiNormalized) -and
-        (-not $guiInsideLegacy)) {
-        Remove-Item -LiteralPath $legacyDir -Recurse -Force -ErrorAction SilentlyContinue
-    }
-    $legacyUninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\chipacabra'
-    if (Test-Path -LiteralPath $legacyUninstallKey) {
-        Remove-Item -LiteralPath $legacyUninstallKey -Recurse -Force -ErrorAction SilentlyContinue
+        # Best-effort migration from the old lowercase product name. Compare
+        # normalized paths explicitly: on Windows %LOCALAPPDATA%\chipacabra and
+        # %LOCALAPPDATA%\Chipacabra, as well as the cache directory, are the same
+        # directory; never recursively delete the active install directory.
+        $legacyDir = Join-Path $env:LOCALAPPDATA 'chipacabra'
+        $legacyNormalized = [IO.Path]::GetFullPath($legacyDir).TrimEnd('\')
+        $guiNormalized = [IO.Path]::GetFullPath($guiDir).TrimEnd('\')
+        $guiInsideLegacy = $guiNormalized.StartsWith(
+            "$legacyNormalized\",
+            [System.StringComparison]::OrdinalIgnoreCase
+        )
+        if ((Test-Path -LiteralPath $legacyDir -PathType Container) -and
+            ($legacyNormalized -ine $guiNormalized) -and
+            (-not $guiInsideLegacy)) {
+            Remove-Item -LiteralPath $legacyDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        $legacyUninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\chipacabra'
+        if (Test-Path -LiteralPath $legacyUninstallKey) {
+            Remove-Item -LiteralPath $legacyUninstallKey -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 
     $interactive = $false
@@ -189,24 +208,42 @@ try {
     if (-not $launch -and $interactive) {
         Write-Host ''
         Write-Host 'What do you want to launch?'
-        Write-Host '  1) Chipacabra desktop app'
-        Write-Host '  2) cpc terminal UI (TUI)'
-        Write-Host '  3) Nothing'
-        $choice = Read-Host 'Choice [1]'
-        if ([string]::IsNullOrWhiteSpace($choice)) {
-            $choice = '1'
-        }
-        switch ($choice.Trim().ToLowerInvariant()) {
-            '1' { $launch = 'gui' }
-            'g' { $launch = 'gui' }
-            'gui' { $launch = 'gui' }
-            '2' { $launch = 'tui' }
-            't' { $launch = 'tui' }
-            'tui' { $launch = 'tui' }
-            '3' { $launch = 'none' }
-            'n' { $launch = 'none' }
-            'none' { $launch = 'none' }
-            default { throw "install.ps1: invalid launch choice: $choice" }
+        if ($cliOnly) {
+            Write-Host '  1) cpc terminal UI (TUI)'
+            Write-Host '  2) Nothing'
+            $choice = Read-Host 'Choice [1]'
+            if ([string]::IsNullOrWhiteSpace($choice)) {
+                $choice = '1'
+            }
+            switch ($choice.Trim().ToLowerInvariant()) {
+                '1' { $launch = 'tui' }
+                't' { $launch = 'tui' }
+                'tui' { $launch = 'tui' }
+                '2' { $launch = 'none' }
+                'n' { $launch = 'none' }
+                'none' { $launch = 'none' }
+                default { throw "install.ps1: invalid launch choice: $choice" }
+            }
+        } else {
+            Write-Host '  1) Chipacabra desktop app'
+            Write-Host '  2) cpc terminal UI (TUI)'
+            Write-Host '  3) Nothing'
+            $choice = Read-Host 'Choice [1]'
+            if ([string]::IsNullOrWhiteSpace($choice)) {
+                $choice = '1'
+            }
+            switch ($choice.Trim().ToLowerInvariant()) {
+                '1' { $launch = 'gui' }
+                'g' { $launch = 'gui' }
+                'gui' { $launch = 'gui' }
+                '2' { $launch = 'tui' }
+                't' { $launch = 'tui' }
+                'tui' { $launch = 'tui' }
+                '3' { $launch = 'none' }
+                'n' { $launch = 'none' }
+                'none' { $launch = 'none' }
+                default { throw "install.ps1: invalid launch choice: $choice" }
+            }
         }
     } elseif (-not $launch) {
         $launch = 'none'
@@ -223,7 +260,11 @@ try {
         }
         'none' {
             Write-Host ''
-            Write-Host "Next steps: open `"$guiExe`" or run `"$installed`" tui for the terminal UI."
+            if ($cliOnly) {
+                Write-Host "Next steps: run `"$installed`" tui for the terminal UI or `"$installed`" --help."
+            } else {
+                Write-Host "Next steps: open `"$guiExe`" or run `"$installed`" tui for the terminal UI."
+            }
         }
     }
 } finally {

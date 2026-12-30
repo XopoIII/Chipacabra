@@ -151,10 +151,11 @@ scoop install xopoiii/cpc
 приложение ставится для текущего пользователя с ярлыками в меню «Пуск» и на рабочем
 столе, а `cpc.exe` — в `%LOCALAPPDATA%\Programs\chipacabra` (с добавлением в
 пользовательский `PATH`). После установки скрипт спрашивает, что запустить: настольное
-приложение, `cpc tui` или ничего. Чтобы закрепить версию или выбрать другие каталоги,
-задайте `CHIPACABRA_VERSION=vX.Y.Z`, `CHIPACABRA_INSTALL_DIR`, `CHIPACABRA_APP_DIR`
-(macOS) или `CHIPACABRA_LAUNCH=gui|tui|none`; `CHIPACABRA_NO_LAUNCH=1` отключает
-вопрос. Чтобы сначала посмотреть скрипт, скачайте его в файл и запустите.
+приложение, `cpc tui` или ничего. Чтобы закрепить версию, поставить только `cpc` без
+настольного приложения или выбрать другие каталоги, задайте `CHIPACABRA_VERSION=vX.Y.Z`,
+`CHIPACABRA_CLI_ONLY=1`, `CHIPACABRA_INSTALL_DIR`, `CHIPACABRA_APP_DIR` (macOS) или
+`CHIPACABRA_LAUNCH=gui|tui|none`; `CHIPACABRA_NO_LAUNCH=1` отключает вопрос. Чтобы
+сначала посмотреть скрипт, скачайте его в файл и запустите.
 
 Готовые архивы также можно скачать вручную со страницы
 [релизов GitHub](https://github.com/Xopoiii/Chipacabra/releases):

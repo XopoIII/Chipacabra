@@ -156,8 +156,9 @@ desktop GUI go to `~/.local/bin` and a desktop entry is added under
 `~/.local/share/applications`. On Windows, the desktop app is installed per-user with
 Start menu and desktop shortcuts, and `cpc.exe` goes to
 `%LOCALAPPDATA%\Programs\chipacabra` (added to the user `PATH`). After installing, the
-script asks what to launch: the desktop app, `cpc tui`, or nothing. To pin a release or
-change locations, set `CHIPACABRA_VERSION=vX.Y.Z`, `CHIPACABRA_INSTALL_DIR`,
+script asks what to launch: the desktop app, `cpc tui`, or nothing. To pin a release,
+install only `cpc` without the desktop app, or change locations, set
+`CHIPACABRA_VERSION=vX.Y.Z`, `CHIPACABRA_CLI_ONLY=1`, `CHIPACABRA_INSTALL_DIR`,
 `CHIPACABRA_APP_DIR` (macOS) or `CHIPACABRA_LAUNCH=gui|tui|none`; set
 `CHIPACABRA_NO_LAUNCH=1` to skip the prompt. To inspect a script first, download it to a
 file and run it.

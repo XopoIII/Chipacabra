@@ -14,7 +14,8 @@ README 中的快速开始命令会从 GitHub Releases 同时安装桌面应用�
 `cpc.exe` 加入用户 `PATH`。在 Linux 上，`install.sh` 会把 `cpc` 和 `chipacabra-gui`
 安装到 `~/.local/bin`，并在 `~/.local/share/applications` 添加桌面条目；同时也会发布便携版
 `.AppImage`（内嵌 `gh-releases-zsync` 元数据并附带 `.zsync` 文件）和 `.deb` 包。安装完成后，两个脚本都会询问要启动桌面应用、`cpc tui` 还是什么都不启动；
-设置 `CHIPACABRA_LAUNCH=gui|tui|none` 可跳过询问。macOS 应用仅有 ad-hoc 签名，
+设置 `CHIPACABRA_CLI_ONLY=1` 可仅安装 `cpc`（跳过桌面应用），设置
+`CHIPACABRA_LAUNCH=gui|tui|none` 可跳过询问。macOS 应用仅有 ad-hoc 签名，
 Windows 安装程序和 Linux 归档未签名，因此 Gatekeeper 和 SmartScreen 可能会警告。
 没有 Apple Developer ID 时，从浏览器下载的 DMG 中的应用首次启动需在右键菜单选择
 **打开**，或在 **系统设置 → 隐私与安全性 → 仍要打开** 中确认。
@@ -55,7 +56,7 @@ npm run test:coverage
 - **Activity** 启动时从 `history.json`（`cpc history`）加载，记录安装、卸载、跳过版本和清理操作，可在 Inspector 查看详情并提供 **Reveal log**。打开可用更新时检查器会预检阻塞进程，显示进程名并提供 **Close & retry**（关闭进程并开始更新）；若因进程运行导致安装失败，横幅会标出阻塞进程并提供相同操作。
 - 点击左侧栏 **Doctor** 打开 **Environment diagnostics**，显示每项 `cpc doctor` 检查状态、详情与 **Check again**；提供方错误以可展开警告条显示。
 - **Settings** 包含 **Appearance**（System / Dark / Light 主题以及像素吉祥物 **图标颜色**：自动单色 / 薄荷绿 / 珊瑚橙 / 电光蓝，实时更新侧栏图标、macOS 程序坞与菜单栏模板图标，以及 Windows/Linux 托盘和窗口图标，并与 TUI 和 CLI 共享）、**Window and tray**（**Close to tray** 和 **Minimize to tray**，默认均关闭：关闭窗口会退出应用，最小化使用任务栏；启用任一项后，关闭或最小化会销毁 WebView2 窗口而不是隐藏它，从而释放内存，恢复时重新创建窗口并显示缓存的检查结果）、**Language**（System / English / Russian / Simplified Chinese / Spanish）、**GitHub**（OAuth Device Flow 登录、个人访问令牌、登录名与 API 配额、退出；令牌仅存于系统钥匙串）、**Sync across machines**（启用或关联私有 GitHub Gist、**Sync now**、**Disconnect** 以及需确认的 **Delete Gist**）和更新：桌面应用本身（Windows、macOS 以及 Linux `.AppImage`/`.deb` 使用签名的 Tauri updater，独立 Linux 归档安装使用已签名发布清单）以及已安装的 `cpc` CLI 可执行文件，均显示当前和可用版本、下载进度及安装按钮。界面默认跟随系统语言，不支持的系统语言回退为英语，手动选择保存在本地；所有 GUI 文本及后端生成的提示会立即更新。在 Linux 上管理员授权使用 `pkexec`（从终端启动时使用 `sudo`）。macOS 上的 **Touch ID** 卡片可在 `/etc/pam.d/sudo_local` 中启用 `pam_tid.so`，让管理员授权和 App Store 更新改用指纹确认；未启用时仍使用密码。选中的 App Store 更新共用一个管理员授权提示，失败的更新保留在列表中并显示包含具体错误的汇总横幅。启用同步后在检查前拉取、在 `learn` 和修改跳过版本后推送；拉取失败显示 **Profile sync failed** 通知且不阻塞更新列表。
-- 应用驻留在系统托盘/菜单栏中并显示实时更新计数：macOS/Linux 面板在图标标题中显示数字，Windows 在工具提示中显示，所有平台的菜单项为 **Check for updates (N)**。左键单击图标会打开并聚焦窗口；菜单包含 **Open Chipacabra**、**Check for updates** 和 **Quit Chipacabra**。默认关闭 **Close to tray** 时，关闭窗口会退出应用；启用后，关闭或最小化会销毁 WebView2 窗口，托盘进程继续运行（约 50 MB 工作集，而不是带 WebView2 时的数百 MB），再次打开窗口会重新创建 webview 并恢复缓存的更新列表。要完全退出，请使用托盘菜单中的 **Quit Chipacabra**。较长的**已是最新**和 **WSL2** 应用列表每次显示 80 行并提供**显示更多**按钮（停靠的 WSL2 列表滚动到底部时也会自动加载下一页），因此包含数千个软件包的发行版不会把整个列表保留在 DOM 中。
+- 应用驻留在系统托盘/菜单栏中并显示实时更新计数：macOS/Linux 面板在图标标题中显示数字，Windows 在工具提示中显示，所有平台的菜单项为 **Check for updates (N)**。左键单击图标会打开并聚焦窗口；菜单包含 **Open Chipacabra**、**Check for updates** 和 **Quit Chipacabra**。默认关闭 **Close to tray** 时，关闭窗口会退出应用；启用后，关闭或最小化会销毁 WebView2 窗口，托盘进程继续运行（约 50 MB 工作集，而不是带 WebView2 时的数百 MB），再次打开窗口会重新创建 webview 并恢复缓存的更新列表。要完全退出，请使用托盘菜单中的 **Quit Chipacabra**。较长的**已是最新**和 **WSL2** 应用列表每次显示 80 行并提供**显示更多**按钮（停靠的 WSL2 列表滚动到底部时也会自动加载下一页），因此包含数千个软件包的发行版不会把整个列表保留在 DOM 中。在 Windows 上，WebView2 默认启用硬件合成；如果更在意降低提交内存（commit）而非 GPU 加速，可使用 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--disable-gpu` 启动应用（软件渲染会在滚动时增加 CPU 占用，且属于 WebView2 的非生产测试参数）。
 - 托盘/菜单栏行为在 Windows、macOS 和 Linux 上保持一致：相同的左键单击、**Open Chipacabra**、**Check for updates (N)** 和 **Quit Chipacabra** 菜单项，以及菜单/提示/标题中的计数。
 - Deep link：`chipacabra://check` 打开 **Updates** 并运行检查；`chipacabra://update/<provider>/<package>` 聚焦指定的可用更新（若当前结果中尚无该更新，会先运行检查）。链接通过 single-instance 打开或聚焦已有窗口，仅按当前用户注册（Windows 注册表、macOS 应用包 URL types、Linux desktop handler；不需要管理员权限），并可通过 `cpc open` 从脚本使用。见[集成与自动化](integrations.md)。
 - 配置文件采用与 CLI 相同的查找顺序：显式路径、已存在的本地 `apps.toml`，然后是 `$XDG_CONFIG_HOME/chipacabra/apps.toml` 或 `~/.config/chipacabra/apps.toml`；旁边的 `apps.d/*.toml` 片段会被合并。在 macOS 和 Windows 上升级后首次启动时，若 XDG 路径尚无配置文件，会自动复制旧版 GUI 的 `apps.toml`。

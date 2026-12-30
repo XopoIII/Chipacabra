@@ -110,8 +110,9 @@ scoop install xopoiii/cpc
 `/Applications`（需要时会请求管理员权限）并在 Launch Services 注册，把 `cpc` 装到
 `~/.local/bin` 并在缺少时写入 zsh 配置。Linux 上会把 `cpc` 和桌面应用装到 `~/.local/bin`，并在 `~/.local/share/applications` 添加桌面条目。Windows 上会为当前用户安装桌面应用并创建开始菜单和桌面快捷方式，把
 `cpc.exe` 装到 `%LOCALAPPDATA%\Programs\chipacabra`（并加入用户 `PATH`）。安装完成后，
-脚本会询问要启动桌面应用、`cpc tui` 还是什么都不启动。要固定版本或更换目录，请设置
-`CHIPACABRA_VERSION=vX.Y.Z`、`CHIPACABRA_INSTALL_DIR`、`CHIPACABRA_APP_DIR`（macOS）或
+脚本会询问要启动桌面应用、`cpc tui` 还是什么都不启动。要固定版本、仅安装 `cpc`
+（跳过桌面应用）或更换目录，请设置 `CHIPACABRA_VERSION=vX.Y.Z`、`CHIPACABRA_CLI_ONLY=1`、
+`CHIPACABRA_INSTALL_DIR`、`CHIPACABRA_APP_DIR`（macOS）或
 `CHIPACABRA_LAUNCH=gui|tui|none`；`CHIPACABRA_NO_LAUNCH=1` 可跳过询问。若想先检查脚本，
 可先把它下载为文件再运行。
 
