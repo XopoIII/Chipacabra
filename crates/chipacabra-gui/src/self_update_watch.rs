@@ -1,11 +1,12 @@
 //! Daily background check for Chipacabra desktop and `cpc` CLI updates.
 //!
 //! The GUI stays alive in the tray, so a background thread wakes once an hour
-//! and emits [`CHECK_DUE_EVENT`] when 24 hours have passed since the last
-//! successful self-update check. The webview then re-runs only the lightweight
-//! self-update and CLI checks (never provider scans), updates the sidebar
-//! indicator, and shows a native notification once per newly discovered
-//! version.
+//! and checks whether 24 hours have passed since the last successful
+//! self-update check. When the main window is open it emits [`CHECK_DUE_EVENT`]
+//! so the webview refreshes the sidebar indicator and notifies once per newly
+//! discovered version. When the window was destroyed to stay in the tray, the
+//! same check runs in Rust, marks the check time and sends the native
+//! notification without needing a live webview.
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -107,12 +108,95 @@ pub(crate) async fn notify_self_update(
 
 /// Emits [`CHECK_DUE_EVENT`] when the 24-hour interval has elapsed.
 pub(crate) fn emit_if_due(app: &AppHandle) {
-    let due = app
-        .try_state::<crate::AppState>()
-        .is_some_and(|state| state.self_update_due(chipacabra_core::state::now_unix()));
-    if due {
+    if is_due(app) {
         let _ = app.emit(CHECK_DUE_EVENT, ());
     }
+}
+
+/// Returns whether the daily self-update check is due.
+fn is_due(app: &AppHandle) -> bool {
+    app.try_state::<crate::AppState>()
+        .is_some_and(|state| state.self_update_due(chipacabra_core::state::now_unix()))
+}
+
+/// Wakes the watcher: emits to a live webview or checks in Rust while in the tray.
+pub(crate) fn wake(app: &AppHandle) {
+    if !is_due(app) {
+        return;
+    }
+    if app
+        .get_webview_window(crate::window::MAIN_WINDOW_LABEL)
+        .is_some()
+    {
+        let _ = app.emit(CHECK_DUE_EVENT, ());
+    } else {
+        run_background_check(app);
+    }
+}
+
+/// Runs the desktop and CLI self-update checks without a webview.
+fn run_background_check(app: &AppHandle) {
+    let desktop = tauri::async_runtime::block_on(crate::self_update_cmd::check_desktop_update(app));
+    match desktop {
+        Ok(update) => {
+            if let Some(state) = app.try_state::<crate::AppState>() {
+                state.mark_self_update_checked(chipacabra_core::state::now_unix());
+            }
+            if let Some(update) = update {
+                let version = update.version();
+                let body = notification_body(
+                    UpdateComponent::App,
+                    version,
+                    sys_locale::get_locale().as_deref(),
+                );
+                let _ = notify_once(UpdateComponent::App, version, "Chipacabra", &body);
+            }
+        }
+        Err(error) => {
+            eprintln!("chipacabra-gui: background self-update check failed: {error}");
+        }
+    }
+    match crate::self_update_cmd::check_cli_update() {
+        Ok(Some(update)) => {
+            let version = update.version();
+            let body = notification_body(
+                UpdateComponent::Cli,
+                version,
+                sys_locale::get_locale().as_deref(),
+            );
+            let _ = notify_once(UpdateComponent::Cli, version, "Chipacabra", &body);
+        }
+        Ok(None) => {}
+        Err(error) => {
+            eprintln!("chipacabra-gui: background CLI update check failed: {error}");
+        }
+    }
+}
+
+/// Builds the background notification body in the system locale.
+fn notification_body(component: UpdateComponent, version: &str, locale: Option<&str>) -> String {
+    let tag = locale.unwrap_or_default().to_ascii_lowercase();
+    let template = match (component, tag.as_str()) {
+        (UpdateComponent::App, tag) if tag.starts_with("ru") => {
+            "Доступно обновление Chipacabra: v{version}. Откройте Chipacabra, чтобы установить."
+        }
+        (UpdateComponent::App, tag) if tag.starts_with("zh") => {
+            "有可用更新：v{version}。打开 Chipacabra 进行安装。"
+        }
+        (UpdateComponent::App, tag) if tag.starts_with("es") => {
+            "Actualización disponible: v{version}. Abra Chipacabra para instalarla."
+        }
+        (UpdateComponent::App, _) => "Update available: v{version}. Open Chipacabra to install it.",
+        (UpdateComponent::Cli, tag) if tag.starts_with("ru") => {
+            "Доступно обновление cpc CLI: v{version}."
+        }
+        (UpdateComponent::Cli, tag) if tag.starts_with("zh") => "cpc CLI 有可用更新：v{version}。",
+        (UpdateComponent::Cli, tag) if tag.starts_with("es") => {
+            "Actualización de la CLI de cpc disponible: v{version}."
+        }
+        (UpdateComponent::Cli, _) => "cpc CLI update available: v{version}.",
+    };
+    template.replace("{version}", version)
 }
 
 /// Starts the background thread that wakes hourly to trigger due checks.
@@ -122,7 +206,7 @@ pub(crate) fn spawn(app: AppHandle) {
         .spawn(move || {
             loop {
                 std::thread::sleep(Duration::from_secs(WAKE_INTERVAL_SECS));
-                emit_if_due(&app);
+                wake(&app);
             }
         });
 }
@@ -146,8 +230,38 @@ impl crate::AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{UpdateComponent, already_notified, check_due, mark_notified};
+    use super::{UpdateComponent, already_notified, check_due, mark_notified, notification_body};
     use chipacabra_core::gui_settings::GuiSettings;
+
+    #[test]
+    fn localizes_background_self_update_notifications_from_gui_catalogs() {
+        let catalogs = [
+            ("en-US", include_str!("../../../locales/gui/en.json")),
+            ("ru-RU", include_str!("../../../locales/gui/ru.json")),
+            ("zh-CN", include_str!("../../../locales/gui/zh.json")),
+            ("es-ES", include_str!("../../../locales/gui/es.json")),
+        ];
+        for (locale, source) in catalogs {
+            let catalog: serde_json::Value =
+                serde_json::from_str(source).expect("GUI catalog parses");
+            for (component, key) in [
+                (UpdateComponent::App, "notify.selfUpdateBody"),
+                (UpdateComponent::Cli, "notify.cliUpdateBody"),
+            ] {
+                let template = catalog[key].as_str().expect("notification template exists");
+                let expected = template.replace("{version}", "0.28.0");
+                assert_eq!(
+                    notification_body(component, "0.28.0", Some(locale)),
+                    expected,
+                    "{locale} {key}"
+                );
+            }
+        }
+        assert_eq!(
+            notification_body(UpdateComponent::Cli, "0.28.0", None),
+            "cpc CLI update available: v0.28.0."
+        );
+    }
 
     #[test]
     fn checks_once_a_day_and_recovers_from_clock_rollbacks() {

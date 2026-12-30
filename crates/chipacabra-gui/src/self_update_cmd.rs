@@ -36,6 +36,20 @@ pub(crate) struct CliUpdateView {
     path: String,
 }
 
+impl SelfUpdateView {
+    /// Version offered by the release manifest.
+    pub(crate) fn version(&self) -> &str {
+        &self.version
+    }
+}
+
+impl CliUpdateView {
+    /// Version offered by the release manifest.
+    pub(crate) fn version(&self) -> &str {
+        &self.version
+    }
+}
+
 /// Result returned when a full self-update finishes without restarting GUI.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -78,26 +92,31 @@ fn emit_progress(app: &AppHandle, source: &str, stage: &str, downloaded: u64, to
 /// Checks for an available desktop application update.
 #[tauri::command]
 pub(crate) async fn self_update_check(app: AppHandle) -> Result<Option<SelfUpdateView>, String> {
-    let result = {
-        #[cfg(target_os = "linux")]
-        {
-            if uses_tauri_updater(&app) {
-                check_desktop_plugin(app.clone()).await
-            } else {
-                check_desktop_linux().await
-            }
-        }
-        #[cfg(not(target_os = "linux"))]
-        {
-            check_desktop_plugin(app.clone()).await
-        }
-    };
+    let result = check_desktop_update(&app).await;
     if result.is_ok()
         && let Some(state) = app.try_state::<crate::AppState>()
     {
         state.mark_self_update_checked(chipacabra_core::state::now_unix());
     }
     result
+}
+
+/// Checks the active desktop updater backend without touching GUI state.
+pub(crate) async fn check_desktop_update(
+    app: &AppHandle,
+) -> Result<Option<SelfUpdateView>, String> {
+    #[cfg(target_os = "linux")]
+    {
+        if uses_tauri_updater(app) {
+            check_desktop_plugin(app.clone()).await
+        } else {
+            check_desktop_linux().await
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        check_desktop_plugin(app.clone()).await
+    }
 }
 
 /// Downloads, verifies and installs the available desktop update, then restarts.
@@ -371,7 +390,7 @@ pub(crate) async fn cli_update_install(
 }
 
 /// Locates `cpc`, reads its version and checks the signed release manifest.
-fn check_cli_update() -> Result<Option<CliUpdateView>, String> {
+pub(crate) fn check_cli_update() -> Result<Option<CliUpdateView>, String> {
     let installed = locate_cli()?.ok_or_else(|| "cpc CLI was not found".to_owned())?;
     let update = chipacabra_app::self_update::check_cli(&installed.version)?;
     Ok(update.map(|update| CliUpdateView {

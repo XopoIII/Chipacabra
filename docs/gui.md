@@ -90,8 +90,10 @@ npm run test:coverage
   applications). When a newer desktop release is available, the sidebar update button
   offers to download and install it with progress and restart the app; checks for an
   installed `cpc` CLI update run alongside it and are surfaced in Settings. Each newly
-  discovered version shows a native notification once. Automatic check failures stay
-  quiet; manual checks show errors.
+  discovered version shows a native notification once. When the window was closed to
+  the tray, the watcher runs the same lightweight desktop and `cpc` check in Rust and
+  sends the native notification without keeping a webview alive. Automatic check
+  failures stay quiet; manual checks show errors.
 - Clicking a row focuses it in the **Inspector** without toggling selection; checkboxes
   select host rows for batch installation, while each host row also exposes quick
   **Update** and **Skip** actions. Versions are rendered in monospace with tabular
