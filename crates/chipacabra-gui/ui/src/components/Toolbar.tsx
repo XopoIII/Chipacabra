@@ -51,9 +51,7 @@ export function Toolbar(props: {
   onRefresh: () => void;
 }) {
   const showProviderFilter = () =>
-    (props.activeTab === "updates" ||
-      props.activeTab === "system" ||
-      props.activeTab === "apps") &&
+    (props.activeTab === "updates" || props.activeTab === "system" || props.activeTab === "apps") &&
     props.providers.length > 1;
 
   const isProviderActive = (provider: string) =>
@@ -126,7 +124,11 @@ export function Toolbar(props: {
           />
           <Show
             when={props.query}
-            fallback={<span class="search-kbd" aria-hidden="true">/</span>}
+            fallback={
+              <span class="search-kbd" aria-hidden="true">
+                /
+              </span>
+            }
           >
             <button
               class="search-clear"

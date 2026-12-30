@@ -271,16 +271,12 @@ function App() {
   const [selfUpdateInstalling, setSelfUpdateInstalling] = createSignal(false);
   const [selfUpdateMessage, setSelfUpdateMessage] = createSignal<string | null>(null);
   const [selfUpdateError, setSelfUpdateError] = createSignal<string | null>(null);
-  const [selfUpdateProgress, setSelfUpdateProgress] = createSignal<SelfUpdateProgress | null>(
-    null,
-  );
+  const [selfUpdateProgress, setSelfUpdateProgress] = createSignal<SelfUpdateProgress | null>(null);
   const [cliUpdate, setCliUpdate] = createSignal<CliUpdateInfo | null>(null);
   const [cliUpdateBusy, setCliUpdateBusy] = createSignal(false);
   const [cliUpdateMessage, setCliUpdateMessage] = createSignal<string | null>(null);
   const [cliUpdateError, setCliUpdateError] = createSignal<string | null>(null);
-  const [cliUpdateProgress, setCliUpdateProgress] = createSignal<SelfUpdateProgress | null>(
-    null,
-  );
+  const [cliUpdateProgress, setCliUpdateProgress] = createSignal<SelfUpdateProgress | null>(null);
   const [githubStatus, setGithubStatus] = createSignal<GithubStatus | null>(null);
   const [githubError, setGithubError] = createSignal<string | null>(null);
   const [githubBusy, setGithubBusy] = createSignal(false);
@@ -291,9 +287,9 @@ function App() {
   const [syncBusy, setSyncBusy] = createSignal(false);
   const [syncMessage, setSyncMessage] = createSignal<string | null>(null);
   const [syncConflicts, setSyncConflicts] = createSignal<SyncConflict[]>([]);
-  const [syncResolutions, setSyncResolutions] = createSignal<
-    Record<string, ConflictResolution>
-  >({});
+  const [syncResolutions, setSyncResolutions] = createSignal<Record<string, ConflictResolution>>(
+    {},
+  );
   const [touchIdStatus, setTouchIdStatus] = createSignal<TouchIdStatus | null>(null);
   const [touchIdBusy, setTouchIdBusy] = createSignal(false);
   const [touchIdError, setTouchIdError] = createSignal<string | null>(null);
@@ -304,9 +300,10 @@ function App() {
   const [quarantine, setQuarantine] = createSignal<QuarantineEntry[]>([]);
 
   const [sourceDialog, setSourceDialog] = createSignal<SourceDialogState>(CLOSED_SOURCE_DIALOG);
-  const [pendingDeepLink, setPendingDeepLink] = createSignal<
-    Extract<DeepLink, { action: "update" }> | null
-  >(null);
+  const [pendingDeepLink, setPendingDeepLink] = createSignal<Extract<
+    DeepLink,
+    { action: "update" }
+  > | null>(null);
   const [sourcePreviewLoading, setSourcePreviewLoading] = createSignal(false);
   const [sourceAdding, setSourceAdding] = createSignal(false);
 
@@ -361,9 +358,7 @@ function App() {
     if (operation.global) return true;
     if (target.keys?.some((key) => operation.keys.includes(key))) return true;
     if (
-      target.identities?.some((identity) =>
-        operation.identities.includes(identity.toLowerCase()),
-      )
+      target.identities?.some((identity) => operation.identities.includes(identity.toLowerCase()))
     ) {
       return true;
     }
@@ -371,9 +366,7 @@ function App() {
       return true;
     }
     return Boolean(
-      target.paths?.some((path) =>
-        operation.paths.some((claimed) => pathOverlaps(claimed, path)),
-      ),
+      target.paths?.some((path) => operation.paths.some((claimed) => pathOverlaps(claimed, path))),
     );
   }
 
@@ -383,8 +376,8 @@ function App() {
       matchesOperation(operation, {
         keys: [keyOf(update)],
         identities,
-        paths: [update.installPath, update.executablePath].filter(
-          (path): path is string => Boolean(path),
+        paths: [update.installPath, update.executablePath].filter((path): path is string =>
+          Boolean(path),
         ),
       }),
     );
@@ -396,8 +389,8 @@ function App() {
       matchesOperation(operation, {
         keys: [upToDateKeyOf(app)],
         identities,
-        paths: [app.installPath, app.executablePath].filter(
-          (path): path is string => Boolean(path),
+        paths: [app.installPath, app.executablePath].filter((path): path is string =>
+          Boolean(path),
         ),
       }),
     );
@@ -454,7 +447,9 @@ function App() {
     leftovers().reduce((total, item) => total + (item.sizeBytes ?? 0), 0),
   );
 
-  const applicationUpdates = createMemo(() => updates().filter((update) => !isSystemUpdate(update)));
+  const applicationUpdates = createMemo(() =>
+    updates().filter((update) => !isSystemUpdate(update)),
+  );
   const systemUpdates = createMemo(() => updates().filter(isSystemUpdate));
   const applicationSkipped = createMemo(() =>
     skipped().filter((update) => !isSystemUpdate(update)),
@@ -506,8 +501,6 @@ function App() {
     if (unmanaged().length > 0) providers.add(NO_SOURCE_FILTER);
     return [...providers].sort();
   });
-
-
 
   const cleanupProviders = createMemo(() => {
     const counts = new Map<string, number>();
@@ -578,8 +571,7 @@ function App() {
     const needle = query().trim().toLowerCase();
     return upToDate().filter(
       (app) =>
-        providerFilterAllows(app.provider) &&
-        matchesNameOrPackage(needle, app.name, app.source),
+        providerFilterAllows(app.provider) && matchesNameOrPackage(needle, app.name, app.source),
     );
   });
 
@@ -607,8 +599,7 @@ function App() {
       return filteredUpToDate().length + filteredWslApps().length + filteredUnmanaged().length;
     }
     return (
-      hostFiltered().length +
-      wslGroups().reduce((total, group) => total + group.updates.length, 0)
+      hostFiltered().length + wslGroups().reduce((total, group) => total + group.updates.length, 0)
     );
   });
 
@@ -663,8 +654,7 @@ function App() {
   const allAppsSelected = createMemo(() => {
     const visible = filteredUpToDate();
     return (
-      visible.length > 0 &&
-      visible.every((app) => uninstallSelection().has(upToDateKeyOf(app)))
+      visible.length > 0 && visible.every((app) => uninstallSelection().has(upToDateKeyOf(app)))
     );
   });
 
@@ -961,13 +951,14 @@ function App() {
   function updateIgnoredProviders(next: Set<string>) {
     setIgnoredProviders(next);
     const ignored = new Set([...next].map((provider) => provider.toLowerCase()));
-    setSelected((previous) =>
-      new Set(
-        [...previous].filter((key) => {
-          const update = updates().find((candidate) => keyOf(candidate) === key);
-          return !update || !ignored.has(update.provider.toLowerCase());
-        }),
-      ),
+    setSelected(
+      (previous) =>
+        new Set(
+          [...previous].filter((key) => {
+            const update = updates().find((candidate) => keyOf(candidate) === key);
+            return !update || !ignored.has(update.provider.toLowerCase());
+          }),
+        ),
     );
     persistViewSettings({ ignoredProviders: next });
   }
@@ -1010,15 +1001,10 @@ function App() {
     if (!update.wslDistro && !isSystemUpdate(update)) {
       const incoming = upToDateEntry(update);
       const names = new Set([update.name, incoming.name]);
-      setUpToDate((previous) => [
-        ...previous.filter((app) => !names.has(app.name)),
-        incoming,
-      ]);
+      setUpToDate((previous) => [...previous.filter((app) => !names.has(app.name)), incoming]);
     }
     removeUpdates((candidate) => keyOf(candidate) === key);
-    setSelected(
-      (previous) => new Set([...previous].filter((selectedKey) => selectedKey !== key)),
-    );
+    setSelected((previous) => new Set([...previous].filter((selectedKey) => selectedKey !== key)));
     setInspectorTarget((previous) =>
       previous?.kind === "update" && previous.key === key ? null : previous,
     );
@@ -1026,7 +1012,11 @@ function App() {
 
   async function loadWslCheck(checkId: number, token: number) {
     setWslCheckId(checkId);
-    setWslProgress({ label: "Initializing WSL2", percent: 0, message: uiMessage("progress.initializingWsl") });
+    setWslProgress({
+      label: "Initializing WSL2",
+      percent: 0,
+      message: uiMessage("progress.initializingWsl"),
+    });
     setWslStages([]);
     setWslError(null);
     let failed = false;
@@ -1050,7 +1040,11 @@ function App() {
       failed = true;
       const message = String(error);
       setWslError(message);
-      setWslProgress({ label: "WSL2 check failed", percent: 100, message: uiMessage("progress.wslFailed") });
+      setWslProgress({
+        label: "WSL2 check failed",
+        percent: 100,
+        message: uiMessage("progress.wslFailed"),
+      });
       setErrors((previous) => [
         ...previous,
         uiMessage("activity.checkWslFailed", { error: message }),
@@ -1060,7 +1054,11 @@ function App() {
         setWslCheckId(null);
         setWslChecking(false);
         if (!failed) {
-          setWslProgress({ label: "WSL2 check finished", percent: 100, message: uiMessage("progress.wslFinished") });
+          setWslProgress({
+            label: "WSL2 check finished",
+            percent: 100,
+            message: uiMessage("progress.wslFinished"),
+          });
         }
       }
     }
@@ -1076,11 +1074,19 @@ function App() {
     }
     if (!background) {
       setPhase("checking");
-      setCheckProgress({ label: "Preparing check", percent: 0, message: uiMessage("progress.preparingCheck") });
+      setCheckProgress({
+        label: "Preparing check",
+        percent: 0,
+        message: uiMessage("progress.preparingCheck"),
+      });
       setCheckStages([]);
       setWslChecking(false);
       setWslCheckId(null);
-      setWslProgress({ label: "Preparing WSL2 check", percent: 0, message: uiMessage("progress.preparingWsl") });
+      setWslProgress({
+        label: "Preparing WSL2 check",
+        percent: 0,
+        message: uiMessage("progress.preparingWsl"),
+      });
       setWslStages([]);
       setWslDetailsOpen(false);
       setWslError(null);
@@ -1103,10 +1109,7 @@ function App() {
       setSyncError(result.syncError ?? null);
       const available = new Set(
         result.updates
-          .filter(
-            (update) =>
-              !isPendingReboot(update) && !providerIsIgnored(update.provider),
-          )
+          .filter((update) => !isPendingReboot(update) && !providerIsIgnored(update.provider))
           .map(keyOf),
       );
       setSelected((previous) => new Set([...previous].filter((key) => available.has(key))));
@@ -1196,8 +1199,7 @@ function App() {
     const pool = [...updates(), ...skipped()];
     const match = pool.find(
       (update) =>
-        update.provider === target.provider &&
-        update.package.toLowerCase() === wantedPackage,
+        update.provider === target.provider && update.package.toLowerCase() === wantedPackage,
     );
     if (!match) return null;
     const skippedMatch = skipped().some((update) => keyOf(update) === keyOf(match));
@@ -1365,16 +1367,12 @@ function App() {
             detail: formatWarningDetail(t("activity.cleanedUp"), detail.warnings),
             tooltip: formatLeftoverTooltip(detail.removed, detail.notes, detail.warnings),
           });
-          setLeftovers((previous) =>
-            previous.filter((entry) => entry.id !== result.id),
-          );
+          setLeftovers((previous) => previous.filter((entry) => entry.id !== result.id));
           cleaned += 1;
         } else {
           const message = result.error ?? "cleanup failed";
           if (message.includes("leftover was not found")) {
-            setLeftovers((previous) =>
-              previous.filter((entry) => entry.id !== result.id),
-            );
+            setLeftovers((previous) => previous.filter((entry) => entry.id !== result.id));
             pushActivity({
               name: result.name,
               ok: true,
@@ -1492,8 +1490,7 @@ function App() {
       });
       setSkipped((previous) =>
         previous.filter(
-          (candidate) =>
-            !(keyOf(candidate) === key && candidate.available === update.available),
+          (candidate) => !(keyOf(candidate) === key && candidate.available === update.available),
         ),
       );
       setUpdates((previous) => mergeBy(previous, [restored], keyOf));
@@ -1556,9 +1553,7 @@ function App() {
       setPhase("installing");
       setProgress(snapshot.progress);
       setInstallStage(snapshot.stage);
-      lastStageMarker = snapshot.stage
-        ? `${snapshot.stage.key}:${snapshot.stage.stage}`
-        : null;
+      lastStageMarker = snapshot.stage ? `${snapshot.stage.key}:${snapshot.stage.stage}` : null;
       const now = Date.now();
       setStageStartedAt(now);
       setClockTick(now);
@@ -1640,10 +1635,9 @@ function App() {
   }
 
   function notifyUpdateOnce(component: "app" | "cli", version: string) {
-    const body = t(
-      component === "app" ? "notify.selfUpdateBody" : "notify.cliUpdateBody",
-      { version },
-    );
+    const body = t(component === "app" ? "notify.selfUpdateBody" : "notify.cliUpdateBody", {
+      version,
+    });
     void invoke("notify_self_update", {
       component,
       version,
@@ -2033,7 +2027,8 @@ function App() {
         selected: isGithub ? preview.id : null,
         selectedPackage: isGithub
           ? null
-          : (previous.selectedPackage ?? (previous.packages[0] ? packageKey(previous.packages[0]) : null)),
+          : (previous.selectedPackage ??
+            (previous.packages[0] ? packageKey(previous.packages[0]) : null)),
         error: null,
       }));
     } catch (error) {
@@ -2195,9 +2190,7 @@ function App() {
     } catch (error) {
       const message = String(error);
       setBlocked((previous) =>
-        previous.map((item) =>
-          item.key === entry.key ? { ...item, closeError: message } : item,
-        ),
+        previous.map((item) => (item.key === entry.key ? { ...item, closeError: message } : item)),
       );
     }
   }
@@ -2226,9 +2219,7 @@ function App() {
       const saved =
         helpers.saved && helpers.installed.includes(helpers.saved) ? helpers.saved : null;
       const selected =
-        helpers.selected && helpers.installed.includes(helpers.selected)
-          ? helpers.selected
-          : null;
+        helpers.selected && helpers.installed.includes(helpers.selected) ? helpers.selected : null;
       setAurConfirm({
         keys,
         regularKeys,
@@ -2272,12 +2263,7 @@ function App() {
     await openAurConfirm([], [], true, count);
   }
 
-  async function runAurUpdate(
-    keys: string[],
-    regularKeys: string[],
-    all: boolean,
-    helper: string,
-  ) {
+  async function runAurUpdate(keys: string[], regularKeys: string[], all: boolean, helper: string) {
     if (installInFlight || activeOperations().length > 0 || phase() !== "ready") return;
     installInFlight = true;
     setStoppingInstall(false);
@@ -2357,9 +2343,7 @@ function App() {
           pending: String(pending),
           failed: String(failed),
         }),
-        tooltip: summary.outcomes
-          .map((item) => `${item.name}: ${item.kind}`)
-          .join("\n"),
+        tooltip: summary.outcomes.map((item) => `${item.name}: ${item.kind}`).join("\n"),
       });
     } else if (error) {
       setInstallError(error);
@@ -2605,9 +2589,7 @@ function App() {
     try {
       const result = await invoke<UninstallPlan>("plan_uninstall", { key });
       setPendingPlan({ key, plan: result });
-      setPlanSelected(
-        new Set(result.items.filter((item) => item.enabled).map((item) => item.id)),
-      );
+      setPlanSelected(new Set(result.items.filter((item) => item.enabled).map((item) => item.id)));
     } catch (error) {
       const message = String(error);
       setUninstallError(message);
@@ -2978,10 +2960,7 @@ function App() {
         setBlocked((previous) => {
           const rest = previous.filter((item) => item.key !== result.key);
           if (blockers.length === 0) return rest;
-          return [
-            ...rest,
-            { key: result.key, name: result.name, blockers, closeError: null },
-          ];
+          return [...rest, { key: result.key, name: result.name, blockers, closeError: null }];
         });
         setInstallFailures((previous) => [
           ...previous.filter((item) => item.key !== result.key),
@@ -3052,11 +3031,11 @@ function App() {
   const hasError = () =>
     Boolean(
       checkError() ||
-        installError() ||
-        uninstallError() ||
-        leftoverError() ||
-        installFailures().length > 0 ||
-        uninstallFailures().length > 0,
+      installError() ||
+      uninstallError() ||
+      leftoverError() ||
+      installFailures().length > 0 ||
+      uninstallFailures().length > 0,
     );
 
   function retryFailedUpdates() {
@@ -3137,9 +3116,7 @@ function App() {
           totalCount={tabTotalCount()}
           ignoredCount={activeIgnoredCount()}
           groupMode={groupMode()}
-          onToggleGroupMode={() =>
-            updateGroupMode(groupMode() === "flat" ? "provider" : "flat")
-          }
+          onToggleGroupMode={() => updateGroupMode(groupMode() === "flat" ? "provider" : "flat")}
           busy={busy()}
           onRefresh={() => void runCheck(true)}
         />
@@ -3206,11 +3183,7 @@ function App() {
                   >
                     {t("banner.retryFailed")}
                   </button>
-                  <button
-                    class="btn btn-sm"
-                    type="button"
-                    onClick={() => selectTab("activity")}
-                  >
+                  <button class="btn btn-sm" type="button" onClick={() => selectTab("activity")}>
                     {t("banner.openActivity")}
                   </button>
                 </span>
@@ -3349,9 +3322,7 @@ function App() {
                   </span>
                 </summary>
                 <ul class="notice-list">
-                  <For each={errors()}>
-                    {(error) => <li>{resolveText(error)}</li>}
-                  </For>
+                  <For each={errors()}>{(error) => <li>{resolveText(error)}</li>}</For>
                 </ul>
               </details>
               <button
@@ -3513,13 +3484,7 @@ function App() {
             >
               <span
                 class={`status-dot${
-                  hasError()
-                    ? " bad"
-                    : busy()
-                      ? " busy"
-                      : updates().length > 0
-                        ? " accent"
-                        : ""
+                  hasError() ? " bad" : busy() ? " busy" : updates().length > 0 ? " accent" : ""
                 }`}
               />
               <Show
@@ -3565,20 +3530,13 @@ function App() {
                       </span>
                     </Show>
                     <span class="status-text status-name">{cleanupTitle(task())}</span>
-                    <span class="status-stage">
-                      {task().current ?? t("cleanup.cleaning")}
-                    </span>
+                    <span class="status-stage">{task().current ?? t("cleanup.cleaning")}</span>
                   </span>
                 )}
               </Show>
             </div>
 
-            <Show
-              when={
-                (phase() === "installing" && progress()) ||
-                cleanupProgress() !== null
-              }
-            >
+            <Show when={(phase() === "installing" && progress()) || cleanupProgress() !== null}>
               <div class="install-bar-progress">
                 <div class="progress-track">
                   <span
@@ -3746,9 +3704,7 @@ function App() {
         onOpenFullDiskAccess={() => void invoke("open_full_disk_access_settings")}
         onGistInput={setGistInput}
         onRefreshGists={() => void loadGists()}
-        onUseGist={(id) =>
-          void syncWithGist("github_sync_link", { profilePath: null, gistId: id })
-        }
+        onUseGist={(id) => void syncWithGist("github_sync_link", { profilePath: null, gistId: id })}
         onEnableSync={() => void syncWithGist("github_sync_enable", { profilePath: null })}
         onLinkGist={() =>
           void syncWithGist("github_sync_link", { profilePath: null, gistId: gistInput() })

@@ -73,7 +73,12 @@ export function AurConfirmDialog(props: {
               </Show>
             </div>
             <div class="modal-footer">
-              <button class="btn btn-ghost" type="button" disabled={props.busy} onClick={props.onClose}>
+              <button
+                class="btn btn-ghost"
+                type="button"
+                disabled={props.busy}
+                onClick={props.onClose}
+              >
                 {t("common.cancel")}
               </button>
               <button
@@ -197,12 +202,7 @@ export function AurTerminal(props: {
   }
 
   return (
-    <div
-      class="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={props.session.display}
-    >
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label={props.session.display}>
       <div class="modal-card aur-terminal-card">
         <div class="modal-head">
           <div>
@@ -219,12 +219,7 @@ export function AurTerminal(props: {
           />
         </div>
         <div class="modal-footer">
-          <button
-            class="btn btn-danger"
-            type="button"
-            disabled={closing()}
-            onClick={cancelSession}
-          >
+          <button class="btn btn-danger" type="button" disabled={closing()} onClick={cancelSession}>
             {closing() ? t("aur.terminalCancelling") : t("aur.terminalClose")}
           </button>
         </div>

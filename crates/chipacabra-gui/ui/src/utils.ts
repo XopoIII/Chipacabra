@@ -37,14 +37,7 @@ export const CLOSED_SOURCE_DIALOG: SourceDialogState = {
   error: null,
 };
 
-const TILE_COLORS = [
-  "#61afef",
-  "#98c379",
-  "#c678dd",
-  "#56b6c2",
-  "#d19a66",
-  "#e06c75",
-];
+const TILE_COLORS = ["#61afef", "#98c379", "#c678dd", "#56b6c2", "#d19a66", "#e06c75"];
 
 const ECOSYSTEM_PROVIDERS = new Set(["npm", "nvm", "cargo", "pip", "pipx", "gem", "go"]);
 const SYSTEM_PROVIDERS = new Set([
@@ -105,10 +98,7 @@ export function matchesNameOrPackage(
   packageId?: string | null,
 ): boolean {
   if (!needle) return true;
-  return (
-    name.toLowerCase().includes(needle) ||
-    (packageId ?? "").toLowerCase().includes(needle)
-  );
+  return name.toLowerCase().includes(needle) || (packageId ?? "").toLowerCase().includes(needle);
 }
 
 export function readStoredTheme(): ThemeMode {
@@ -168,7 +158,6 @@ export function isEffectiveDarkTheme(mode: ThemeMode): boolean {
   }
 }
 
-
 /** Normalizes a filesystem path for conservative overlap checks. */
 export function normalizeFsPath(path: string): string {
   let text = path.replace(/\\/g, "/").replace(/\/{2,}/g, "/");
@@ -181,11 +170,7 @@ export function pathOverlaps(left: string, right: string): boolean {
   if (!left || !right) return false;
   const first = normalizeFsPath(left);
   const second = normalizeFsPath(right);
-  return (
-    first === second ||
-    first.startsWith(`${second}/`) ||
-    second.startsWith(`${first}/`)
-  );
+  return first === second || first.startsWith(`${second}/`) || second.startsWith(`${first}/`);
 }
 
 export function packageKey(candidate: PackageCandidate): string {
@@ -209,17 +194,10 @@ export function isSystemUpdate(update: UpdateView): boolean {
   return SYSTEM_ORIGIN_PROVIDERS.has(update.provider);
 }
 
-export const UPDATE_CATEGORY_ORDER: UpdateCategory[] = [
-  "application",
-  "ecosystem",
-  "system",
-];
+export const UPDATE_CATEGORY_ORDER: UpdateCategory[] = ["application", "ecosystem", "system"];
 
 /** Broad source category; prefers the backend-serialized category when present. */
-export function providerCategory(
-  provider: string,
-  category?: UpdateCategory,
-): UpdateCategory {
+export function providerCategory(provider: string, category?: UpdateCategory): UpdateCategory {
   if (category) return category;
   if (ECOSYSTEM_PROVIDERS.has(provider)) return "ecosystem";
   if (SYSTEM_ORIGIN_PROVIDERS.has(provider) || provider === "wsl") return "system";
@@ -307,14 +285,20 @@ function compareSortText(left: string, right: string): number {
   return left.localeCompare(right, undefined, { sensitivity: "base", numeric: true });
 }
 
-function compareOptionalAsc(left: string | null | undefined, right: string | null | undefined): number {
+function compareOptionalAsc(
+  left: string | null | undefined,
+  right: string | null | undefined,
+): number {
   if (left && right) return compareSortText(left, right);
   if (left) return -1;
   if (right) return 1;
   return 0;
 }
 
-function compareOptionalDescText(left: string | null | undefined, right: string | null | undefined): number {
+function compareOptionalDescText(
+  left: string | null | undefined,
+  right: string | null | undefined,
+): number {
   if (left && right) return compareSortText(right, left);
   if (left) return -1;
   if (right) return 1;
@@ -466,9 +450,7 @@ export function activityTooltip(item: Activity): string {
 }
 
 export function compactPath(path: string): string {
-  return path
-    .replace(/^\/Users\/[^/]+/, "~")
-    .replace(/^[A-Za-z]:\\Users\\[^\\]+/, "~");
+  return path.replace(/^\/Users\/[^/]+/, "~").replace(/^[A-Za-z]:\\Users\\[^\\]+/, "~");
 }
 
 export function displayVersion(version: string | null): string {
@@ -641,9 +623,7 @@ export function formatResetTime(resetAt?: number | null): string {
 }
 
 export function initials(name: string): string {
-  const words = name
-    .split(/[\s\-_.()[\]]+/)
-    .filter((word) => /[\p{L}\p{N}]/u.test(word));
+  const words = name.split(/[\s\-_.()[\]]+/).filter((word) => /[\p{L}\p{N}]/u.test(word));
   if (words.length === 0) return "?";
   if (words.length === 1) return [...words[0]!].slice(0, 2).join("").toUpperCase();
   return words
@@ -710,9 +690,7 @@ export function formatInstallResultDetail(
     list.length > 0
       ? t("activity.blockedBy", {
           names: list
-            .map((blocker) =>
-              t("banner.blockerPid", { name: blocker.name, pid: blocker.pid }),
-            )
+            .map((blocker) => t("banner.blockerPid", { name: blocker.name, pid: blocker.pid }))
             .join(", "),
         })
       : tooltip;

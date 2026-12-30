@@ -53,22 +53,12 @@ const PALETTES: Record<IconColor, Palette> = {
   blue: { tileBg: "#1e222a", body: "#61afef", eye: "#e5c07b", fang: "#eef2f7" },
 };
 
-export function BrandMark(props: {
-  color: IconColor;
-  size?: number;
-  badge?: boolean;
-}) {
+export function BrandMark(props: { color: IconColor; size?: number; badge?: boolean }) {
   const palette = () => PALETTES[props.color] ?? PALETTES.auto;
   const size = () => props.size ?? 26;
 
   return (
-    <svg
-      class="brand-svg"
-      width={size()}
-      height={size()}
-      viewBox="0 0 16 16"
-      aria-hidden="true"
-    >
+    <svg class="brand-svg" width={size()} height={size()} viewBox="0 0 16 16" aria-hidden="true">
       <Show when={props.badge ?? true}>
         <rect x="0" y="0" width="16" height="16" rx="3.2" fill={palette().tileBg} />
       </Show>

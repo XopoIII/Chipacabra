@@ -106,10 +106,7 @@ export function Inspector(props: {
     t(`update.bump.${bump}` as TranslationKey);
 
   return (
-    <aside
-      class={`inspector${props.openMobile ? " open" : ""}`}
-      aria-label={t("inspector.aria")}
-    >
+    <aside class={`inspector${props.openMobile ? " open" : ""}`} aria-label={t("inspector.aria")}>
       <div class="inspector-head">
         <span class="inspector-kicker">{kicker()}</span>
         <button
@@ -293,14 +290,10 @@ export function Inspector(props: {
                         <Show
                           when={update.releaseNotes}
                           fallback={
-                            <span class="settings-line muted">
-                              {t("inspector.noInlineNotes")}
-                            </span>
+                            <span class="settings-line muted">{t("inspector.noInlineNotes")}</span>
                           }
                         >
-                          {(notes) => (
-                            <ReleaseNotes text={notes()} onOpenUrl={props.onOpenUrl} />
-                          )}
+                          {(notes) => <ReleaseNotes text={notes()} onOpenUrl={props.onOpenUrl} />}
                         </Show>
                         <Show when={update.releaseUrl}>
                           {(url) => (
@@ -402,7 +395,10 @@ export function Inspector(props: {
                             onClick={() => copyValue("pkg", update.package)}
                           >
                             <span class="btn-icon">
-                              <Show when={copiedKey() === "pkg"} fallback={<Copy class="icon-svg" />}>
+                              <Show
+                                when={copiedKey() === "pkg"}
+                                fallback={<Copy class="icon-svg" />}
+                              >
                                 <Check class="icon-svg" />
                               </Show>
                             </span>
@@ -607,8 +603,6 @@ export function Inspector(props: {
                       </button>
                     </div>
                   </div>
-
-
                 </>
               );
             }
@@ -651,9 +645,7 @@ export function Inspector(props: {
                       aria-label={t("inspector.uninstallAria", { name: app.name })}
                       disabled={props.uninstallBlocked ?? props.busy}
                       title={
-                        (props.uninstallBlocked ?? props.busy)
-                          ? t("operation.blocked")
-                          : undefined
+                        (props.uninstallBlocked ?? props.busy) ? t("operation.blocked") : undefined
                       }
                       onClick={() => props.onUninstallKey(key, app.name)}
                     >
@@ -870,9 +862,7 @@ export function Inspector(props: {
                       </Show>
                       <div class="meta-row">
                         <span class="meta-key">{t("inspector.detail")}</span>
-                        <span class="meta-val">
-                          {resolveText(item.detailMessage, item.detail)}
-                        </span>
+                        <span class="meta-val">{resolveText(item.detailMessage, item.detail)}</span>
                       </div>
                       <Show when={item.reason}>
                         {(reason) => (

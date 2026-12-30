@@ -111,10 +111,7 @@ export function CleanupView(props: {
       });
       if (token !== loadToken) return;
       const next = Array.isArray(loaded) ? loaded : [];
-      setActions((previous) => [
-        ...previous.filter((item) => item.provider !== provider),
-        ...next,
-      ]);
+      setActions((previous) => [...previous.filter((item) => item.provider !== provider), ...next]);
     } catch {
       // Keep the previous plan when a background refresh fails.
     }
@@ -209,7 +206,10 @@ export function CleanupView(props: {
     if (action.command) return action.command;
     const paths = actionPaths(action);
     if (paths.length === 0) return "";
-    const shown = paths.slice(0, 2).map((detail) => compactPath(detail.path)).join(" · ");
+    const shown = paths
+      .slice(0, 2)
+      .map((detail) => compactPath(detail.path))
+      .join(" · ");
     return paths.length > 2 ? `${shown} · +${paths.length - 2}` : shown;
   };
 
@@ -268,9 +268,7 @@ export function CleanupView(props: {
                 {t("cleanup.free", { size: formatBytes(props.totalBytes) })}
               </span>
             </Show>
-            <div
-              class={`confirm-anchor${confirmAllLeftovers() ? " bulk-confirm" : ""}`}
-            >
+            <div class={`confirm-anchor${confirmAllLeftovers() ? " bulk-confirm" : ""}`}>
               <Show when={confirmAllLeftovers()}>
                 <button
                   class="icon-btn confirm-cancel"
@@ -300,9 +298,7 @@ export function CleanupView(props: {
                     {t("cleanup.confirmDeleteAll")}
                   </span>
                   <span class="confirm-label">
-                    {confirmAllLeftovers()
-                      ? t("cleanup.confirmDeleteAll")
-                      : t("cleanup.deleteAll")}
+                    {confirmAllLeftovers() ? t("cleanup.confirmDeleteAll") : t("cleanup.deleteAll")}
                   </span>
                 </span>
               </button>
@@ -392,8 +388,7 @@ export function CleanupView(props: {
                           props.inspectorTarget.id === item.id;
                         const isRisky = Boolean(item.risk && item.risk !== "safe");
                         const detailText = () => resolveText(item.detailMessage, item.detail);
-                        const subtitle = () =>
-                          item.path ? compactPath(item.path) : detailText();
+                        const subtitle = () => (item.path ? compactPath(item.path) : detailText());
                         return (
                           <div class={`item-row${focused() ? " focused" : ""}`}>
                             <button
@@ -428,9 +423,7 @@ export function CleanupView(props: {
                                 </span>
                               </span>
                               <Show when={item.sizeBytes}>
-                                {(size) => (
-                                  <span class="row-size-tag">{formatBytes(size())}</span>
-                                )}
+                                {(size) => <span class="row-size-tag">{formatBytes(size())}</span>}
                               </Show>
                             </button>
 
@@ -516,279 +509,278 @@ export function CleanupView(props: {
         <Show when={!loadingActions()}>
           <div class="maintenance-list">
             <For each={maintenanceGroups()}>
-            {(group) => (
-              <div class="group-card maintenance-card">
-                <div class="maintenance-head">
-                  <span class={providerChipClass(group.provider)}>
-                    {providerLabel(group.provider)}
-                  </span>
-                  <span class="group-meta">{group.actions.length}</span>
-                </div>
-                <div class="group-body">
-                  <For each={group.actions}>
-                    {(action) => {
-                      const result = () => results()[action.id];
-                      const runningAction = () => {
-                        const active = running();
-                        return active?.actionId === action.id && active.path === null;
-                      };
-                      const confirming = () => confirmAction() === action.id;
-                      const expanded = () => expandedActions().has(action.id);
-                      const paths = () => actionPaths(action);
-                      return (
-                        <div class="maintenance-row">
-                          <div class="maintenance-info">
-                            <span class="maintenance-title">
-                              {actionTitle(action)}
-                            </span>
-                            <span class="maintenance-desc">
-                              {t(action.descriptionKey as TranslationKey)}
-                            </span>
-                            <Show when={actionPreview(action)}>
-                              {(preview) => (
-                                <span
-                                  class="maintenance-preview mono"
-                                  title={paths().map((detail) => detail.path).join("\n")}
+              {(group) => (
+                <div class="group-card maintenance-card">
+                  <div class="maintenance-head">
+                    <span class={providerChipClass(group.provider)}>
+                      {providerLabel(group.provider)}
+                    </span>
+                    <span class="group-meta">{group.actions.length}</span>
+                  </div>
+                  <div class="group-body">
+                    <For each={group.actions}>
+                      {(action) => {
+                        const result = () => results()[action.id];
+                        const runningAction = () => {
+                          const active = running();
+                          return active?.actionId === action.id && active.path === null;
+                        };
+                        const confirming = () => confirmAction() === action.id;
+                        const expanded = () => expandedActions().has(action.id);
+                        const paths = () => actionPaths(action);
+                        return (
+                          <div class="maintenance-row">
+                            <div class="maintenance-info">
+                              <span class="maintenance-title">{actionTitle(action)}</span>
+                              <span class="maintenance-desc">
+                                {t(action.descriptionKey as TranslationKey)}
+                              </span>
+                              <Show when={actionPreview(action)}>
+                                {(preview) => (
+                                  <span
+                                    class="maintenance-preview mono"
+                                    title={paths()
+                                      .map((detail) => detail.path)
+                                      .join("\n")}
+                                  >
+                                    {preview()}
+                                  </span>
+                                )}
+                              </Show>
+                              <Show when={paths().length > 0}>
+                                <button
+                                  class="maintenance-paths-toggle"
+                                  type="button"
+                                  aria-expanded={expanded() ? "true" : "false"}
+                                  onClick={() => toggleExpanded(action.id)}
                                 >
-                                  {preview()}
+                                  <span class={`group-caret${expanded() ? " open" : ""}`}>
+                                    <ChevronRight class="icon-svg" aria-hidden="true" />
+                                  </span>
+                                  {expanded()
+                                    ? t("cleanup.hidePaths")
+                                    : t("cleanup.showPaths", { count: paths().length })}
+                                </button>
+                              </Show>
+                            </div>
+                            <div class="maintenance-side">
+                              <Show when={action.sizeBytes != null && action.sizeBytes > 0}>
+                                <span class="row-size-tag">
+                                  {formatBytes(action.sizeBytes ?? 0)}
+                                </span>
+                              </Show>
+                              <Show when={action.requiresAdmin}>
+                                <span class="chip warn">{t("common.admin")}</span>
+                              </Show>
+                              <div
+                                class={`confirm-anchor${
+                                  confirming() ? " maintenance-confirm" : ""
+                                }`}
+                              >
+                                <Show when={confirming()}>
+                                  <button
+                                    class="icon-btn confirm-cancel"
+                                    type="button"
+                                    aria-label={t("common.cancel")}
+                                    disabled={runningAction()}
+                                    onClick={() => setConfirmAction(null)}
+                                  >
+                                    <X class="icon-svg" aria-hidden="true" />
+                                  </button>
+                                </Show>
+                                <button
+                                  class={`btn btn-sm confirm-button${
+                                    confirming() ? " btn-danger" : " maintenance-clean"
+                                  }`}
+                                  type="button"
+                                  disabled={
+                                    confirming()
+                                      ? runningAction()
+                                      : props.busy ||
+                                        running() !== null ||
+                                        Boolean(props.isActionBlocked?.(action, null))
+                                  }
+                                  onClick={() => {
+                                    if (confirming()) void runAction(action);
+                                    else {
+                                      setConfirmPath(null);
+                                      setConfirmAction(action.id);
+                                    }
+                                  }}
+                                >
+                                  <span class="confirm-label-stack">
+                                    <span class="confirm-label-measure" aria-hidden="true">
+                                      {t("cleanup.confirmClean")}
+                                    </span>
+                                    <span class="confirm-label-measure" aria-hidden="true">
+                                      {t("cleanup.cleaning")}
+                                    </span>
+                                    <span class="confirm-label">
+                                      {runningAction()
+                                        ? t("cleanup.cleaning")
+                                        : confirming()
+                                          ? t("cleanup.confirmClean")
+                                          : t("cleanup.clean")}
+                                    </span>
+                                  </span>
+                                </button>
+                              </div>
+                            </div>
+                            <Show when={expanded()}>
+                              <div class="maintenance-paths">
+                                <span class="maintenance-path-hint">
+                                  {action.command
+                                    ? t("cleanup.commandHint")
+                                    : t("cleanup.pathHint")}
+                                </span>
+                                <For each={paths()}>
+                                  {(detail) => {
+                                    const resultKey = `${action.id}\u0000${detail.path}`;
+                                    const pathResult = () => pathResults()[resultKey];
+                                    const pathRunning = () => {
+                                      const active = running();
+                                      return (
+                                        active?.actionId === action.id &&
+                                        active.path === detail.path
+                                      );
+                                    };
+                                    const pathConfirming = () => {
+                                      const pending = confirmPath();
+                                      return (
+                                        pending?.actionId === action.id &&
+                                        pending.path === detail.path
+                                      );
+                                    };
+                                    return (
+                                      <div class="maintenance-path-row">
+                                        <div class="maintenance-path-main">
+                                          <span
+                                            class="maintenance-path-value mono"
+                                            title={detail.path}
+                                          >
+                                            {detail.path}
+                                          </span>
+                                          <Show when={detail.sizeBytes > 0}>
+                                            <span class="row-size-tag">
+                                              {formatBytes(detail.sizeBytes)}
+                                            </span>
+                                          </Show>
+                                        </div>
+                                        <Show when={action.command === null}>
+                                          <div
+                                            class={`confirm-anchor${
+                                              pathConfirming() ? " maintenance-confirm" : ""
+                                            }`}
+                                          >
+                                            <Show when={pathConfirming()}>
+                                              <button
+                                                class="icon-btn confirm-cancel"
+                                                type="button"
+                                                aria-label={t("common.cancel")}
+                                                disabled={pathRunning()}
+                                                onClick={() => setConfirmPath(null)}
+                                              >
+                                                <X class="icon-svg" aria-hidden="true" />
+                                              </button>
+                                            </Show>
+                                            <button
+                                              class={`btn btn-sm confirm-button${
+                                                pathConfirming()
+                                                  ? " btn-danger"
+                                                  : " maintenance-clean"
+                                              }`}
+                                              type="button"
+                                              aria-label={
+                                                pathConfirming()
+                                                  ? undefined
+                                                  : t("cleanup.cleanPathAria", {
+                                                      path: detail.path,
+                                                    })
+                                              }
+                                              disabled={
+                                                pathConfirming()
+                                                  ? pathRunning()
+                                                  : props.busy ||
+                                                    running() !== null ||
+                                                    Boolean(
+                                                      props.isActionBlocked?.(action, detail.path),
+                                                    )
+                                              }
+                                              onClick={() => {
+                                                if (pathConfirming()) {
+                                                  void runAction(action, detail.path);
+                                                } else {
+                                                  setConfirmAction(null);
+                                                  setConfirmPath({
+                                                    actionId: action.id,
+                                                    path: detail.path,
+                                                  });
+                                                }
+                                              }}
+                                            >
+                                              <span class="confirm-label-stack">
+                                                <span
+                                                  class="confirm-label-measure"
+                                                  aria-hidden="true"
+                                                >
+                                                  {t("cleanup.confirmClean")}
+                                                </span>
+                                                <span
+                                                  class="confirm-label-measure"
+                                                  aria-hidden="true"
+                                                >
+                                                  {t("cleanup.cleaning")}
+                                                </span>
+                                                <span class="confirm-label">
+                                                  {pathRunning()
+                                                    ? t("cleanup.cleaning")
+                                                    : pathConfirming()
+                                                      ? t("cleanup.confirmClean")
+                                                      : t("cleanup.clean")}
+                                                </span>
+                                              </span>
+                                            </button>
+                                          </div>
+                                        </Show>
+                                        <Show when={pathResult()}>
+                                          {(entry) => (
+                                            <span
+                                              class={`maintenance-path-result${
+                                                entry().ok ? "" : " error"
+                                              }`}
+                                              title={entry().detail ?? undefined}
+                                            >
+                                              {entry().text}
+                                            </span>
+                                          )}
+                                        </Show>
+                                      </div>
+                                    );
+                                  }}
+                                </For>
+                              </div>
+                            </Show>
+                            <Show when={result()}>
+                              {(entry) => (
+                                <span
+                                  class={`maintenance-result${entry().ok ? "" : " error"}`}
+                                  title={entry().detail ?? undefined}
+                                >
+                                  {entry().text}
                                 </span>
                               )}
                             </Show>
-                            <Show when={paths().length > 0}>
-                              <button
-                                class="maintenance-paths-toggle"
-                                type="button"
-                                aria-expanded={expanded() ? "true" : "false"}
-                                onClick={() => toggleExpanded(action.id)}
-                              >
-                                <span class={`group-caret${expanded() ? " open" : ""}`}>
-                                  <ChevronRight class="icon-svg" aria-hidden="true" />
-                                </span>
-                                {expanded()
-                                  ? t("cleanup.hidePaths")
-                                  : t("cleanup.showPaths", { count: paths().length })}
-                              </button>
-                            </Show>
                           </div>
-                          <div class="maintenance-side">
-                            <Show when={action.sizeBytes != null && action.sizeBytes > 0}>
-                              <span class="row-size-tag">
-                                {formatBytes(action.sizeBytes ?? 0)}
-                              </span>
-                            </Show>
-                            <Show when={action.requiresAdmin}>
-                              <span class="chip warn">{t("common.admin")}</span>
-                            </Show>
-                            <div
-                              class={`confirm-anchor${
-                                confirming() ? " maintenance-confirm" : ""
-                              }`}
-                            >
-                              <Show when={confirming()}>
-                                <button
-                                  class="icon-btn confirm-cancel"
-                                  type="button"
-                                  aria-label={t("common.cancel")}
-                                  disabled={runningAction()}
-                                  onClick={() => setConfirmAction(null)}
-                                >
-                                  <X class="icon-svg" aria-hidden="true" />
-                                </button>
-                              </Show>
-                              <button
-                                class={`btn btn-sm confirm-button${
-                                  confirming() ? " btn-danger" : " maintenance-clean"
-                                }`}
-                                type="button"
-                                disabled={
-                                  confirming()
-                                    ? runningAction()
-                                    : props.busy ||
-                                      running() !== null ||
-                                      Boolean(props.isActionBlocked?.(action, null))
-                                }
-                                onClick={() => {
-                                  if (confirming()) void runAction(action);
-                                  else {
-                                    setConfirmPath(null);
-                                    setConfirmAction(action.id);
-                                  }
-                                }}
-                              >
-                                <span class="confirm-label-stack">
-                                  <span class="confirm-label-measure" aria-hidden="true">
-                                    {t("cleanup.confirmClean")}
-                                  </span>
-                                  <span class="confirm-label-measure" aria-hidden="true">
-                                    {t("cleanup.cleaning")}
-                                  </span>
-                                  <span class="confirm-label">
-                                    {runningAction()
-                                      ? t("cleanup.cleaning")
-                                      : confirming()
-                                        ? t("cleanup.confirmClean")
-                                        : t("cleanup.clean")}
-                                  </span>
-                                </span>
-                              </button>
-                            </div>
-                          </div>
-                          <Show when={expanded()}>
-                            <div class="maintenance-paths">
-                              <span class="maintenance-path-hint">
-                                {action.command
-                                  ? t("cleanup.commandHint")
-                                  : t("cleanup.pathHint")}
-                              </span>
-                              <For each={paths()}>
-                                {(detail) => {
-                                  const resultKey = `${action.id}\u0000${detail.path}`;
-                                  const pathResult = () => pathResults()[resultKey];
-                                  const pathRunning = () => {
-                                    const active = running();
-                                    return (
-                                      active?.actionId === action.id &&
-                                      active.path === detail.path
-                                    );
-                                  };
-                                  const pathConfirming = () => {
-                                    const pending = confirmPath();
-                                    return (
-                                      pending?.actionId === action.id &&
-                                      pending.path === detail.path
-                                    );
-                                  };
-                                  return (
-                                    <div class="maintenance-path-row">
-                                      <div class="maintenance-path-main">
-                                        <span
-                                          class="maintenance-path-value mono"
-                                          title={detail.path}
-                                        >
-                                          {detail.path}
-                                        </span>
-                                        <Show when={detail.sizeBytes > 0}>
-                                          <span class="row-size-tag">
-                                            {formatBytes(detail.sizeBytes)}
-                                          </span>
-                                        </Show>
-                                      </div>
-                                      <Show when={action.command === null}>
-                                        <div
-                                          class={`confirm-anchor${
-                                            pathConfirming() ? " maintenance-confirm" : ""
-                                          }`}
-                                        >
-                                          <Show when={pathConfirming()}>
-                                            <button
-                                              class="icon-btn confirm-cancel"
-                                              type="button"
-                                              aria-label={t("common.cancel")}
-                                              disabled={pathRunning()}
-                                              onClick={() => setConfirmPath(null)}
-                                            >
-                                              <X class="icon-svg" aria-hidden="true" />
-                                            </button>
-                                          </Show>
-                                          <button
-                                            class={`btn btn-sm confirm-button${
-                                              pathConfirming()
-                                                ? " btn-danger"
-                                                : " maintenance-clean"
-                                            }`}
-                                            type="button"
-                                            aria-label={
-                                              pathConfirming()
-                                                ? undefined
-                                                : t("cleanup.cleanPathAria", {
-                                                    path: detail.path,
-                                                  })
-                                            }
-                                            disabled={
-                                              pathConfirming()
-                                                ? pathRunning()
-                                                : props.busy ||
-                                                  running() !== null ||
-                                                  Boolean(
-                                                    props.isActionBlocked?.(action, detail.path),
-                                                  )
-                                            }
-                                            onClick={() => {
-                                              if (pathConfirming()) {
-                                                void runAction(action, detail.path);
-                                              } else {
-                                                setConfirmAction(null);
-                                                setConfirmPath({
-                                                  actionId: action.id,
-                                                  path: detail.path,
-                                                });
-                                              }
-                                            }}
-                                          >
-                                            <span class="confirm-label-stack">
-                                              <span
-                                                class="confirm-label-measure"
-                                                aria-hidden="true"
-                                              >
-                                                {t("cleanup.confirmClean")}
-                                              </span>
-                                              <span
-                                                class="confirm-label-measure"
-                                                aria-hidden="true"
-                                              >
-                                                {t("cleanup.cleaning")}
-                                              </span>
-                                              <span class="confirm-label">
-                                                {pathRunning()
-                                                  ? t("cleanup.cleaning")
-                                                  : pathConfirming()
-                                                    ? t("cleanup.confirmClean")
-                                                    : t("cleanup.clean")}
-                                              </span>
-                                            </span>
-                                          </button>
-                                        </div>
-                                      </Show>
-                                      <Show when={pathResult()}>
-                                        {(entry) => (
-                                          <span
-                                            class={`maintenance-path-result${
-                                              entry().ok ? "" : " error"
-                                            }`}
-                                            title={entry().detail ?? undefined}
-                                          >
-                                            {entry().text}
-                                          </span>
-                                        )}
-                                      </Show>
-                                    </div>
-                                  );
-                                }}
-                              </For>
-                            </div>
-                          </Show>
-                          <Show when={result()}>
-                            {(entry) => (
-                              <span
-                                class={`maintenance-result${entry().ok ? "" : " error"}`}
-                                title={entry().detail ?? undefined}
-                              >
-                                {entry().text}
-                              </span>
-                            )}
-                          </Show>
-                        </div>
-                      );
-                    }}
-                  </For>
+                        );
+                      }}
+                    </For>
+                  </div>
                 </div>
-              </div>
-            )}
-          </For>
+              )}
+            </For>
           </div>
         </Show>
       </Show>
-
     </>
   );
 }

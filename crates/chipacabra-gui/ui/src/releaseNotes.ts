@@ -264,9 +264,7 @@ function parseMarkdownBlocks(raw: string): NoteBlock[] {
       while (index < lines.length) {
         const m = lines[index]!.match(/^\s*(?:[-*+•·])\s+(.*)$/);
         if (!m) break;
-        const itemText = m[1]!
-          .replace(/^\[x\]\s+/i, "✓ ")
-          .replace(/^\[ \]\s+/, "☐ ");
+        const itemText = m[1]!.replace(/^\[x\]\s+/i, "✓ ").replace(/^\[ \]\s+/, "☐ ");
         items.push(parseInlineMarkdown(itemText.trim()));
         index += 1;
       }

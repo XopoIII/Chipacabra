@@ -1,0 +1,50 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["import", "jsx-a11y", "oxc", "promise", "react", "typescript", "unicorn", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "pedantic": "error",
+    "perf": "error"
+  },
+  "env": {
+    "browser": true,
+    "es2026": true
+  },
+  "rules": {
+    "complexity": ["error", { "max": 15 }],
+    "max-lines": ["error", { "max": 500, "skipBlankLines": false, "skipComments": false }],
+    "max-lines-per-function": [
+      "error",
+      { "max": 120, "skipBlankLines": false, "skipComments": false }
+    ],
+    "max-depth": ["error", { "max": 5 }],
+    "max-params": ["error", { "max": 4 }],
+    "max-nested-callbacks": ["error", { "max": 4 }],
+    "max-classes-per-file": ["error", { "max": 1 }],
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "react/no-array-index-key": "error",
+    "no-console": "error",
+    "no-alert": "error",
+    "no-debugger": "error",
+    "eqeqeq": "error",
+    "import/no-cycle": "error",
+    "react/react-in-jsx-scope": "off",
+    "react/no-unknown-property": "off",
+    "unicorn/no-useless-undefined": "off",
+    "vitest/require-mock-type-parameters": "off",
+    "import/max-dependencies": "off"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        "typescript/no-non-null-assertion": "off",
+        "vitest/no-conditional-in-test": "off",
+        "vitest/no-conditional-expect": "off"
+      }
+    }
+  ],
+  "ignorePatterns": ["dist", "node_modules"]
+}

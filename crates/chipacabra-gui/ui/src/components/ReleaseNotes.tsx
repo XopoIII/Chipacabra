@@ -40,7 +40,9 @@ function renderInlines(nodes: NoteInline[], onOpenUrl?: (url: string) => void) {
 function renderBlock(block: NoteBlock, onOpenUrl?: (url: string) => void) {
   switch (block.type) {
     case "heading":
-      return <div class={`notes-h notes-h${block.level}`}>{renderInlines(block.content, onOpenUrl)}</div>;
+      return (
+        <div class={`notes-h notes-h${block.level}`}>{renderInlines(block.content, onOpenUrl)}</div>
+      );
     case "paragraph":
       return <p class="notes-p">{renderInlines(block.content, onOpenUrl)}</p>;
     case "list":
@@ -62,10 +64,7 @@ function renderBlock(block: NoteBlock, onOpenUrl?: (url: string) => void) {
   }
 }
 
-export function ReleaseNotes(props: {
-  text: string;
-  onOpenUrl?: (url: string) => void;
-}) {
+export function ReleaseNotes(props: { text: string; onOpenUrl?: (url: string) => void }) {
   const blocks = createMemo(() => parseReleaseNotes(props.text));
 
   return (

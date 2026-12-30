@@ -709,9 +709,11 @@ describe("App (Obsidian Minimal)", () => {
         fork: false,
       },
     ]);
-    invokeMap.search_package_sources = vi.fn().mockResolvedValue([
-      { name: "AmneziaVPN", id: "Amnezia.AmneziaVPN", version: "4.8.2", source: "winget" },
-    ]);
+    invokeMap.search_package_sources = vi
+      .fn()
+      .mockResolvedValue([
+        { name: "AmneziaVPN", id: "Amnezia.AmneziaVPN", version: "4.8.2", source: "winget" },
+      ]);
     invokeMap.preview_source = vi.fn().mockResolvedValue({
       provider: "github",
       id: "amnezia-vpn/amnezia-client",
@@ -1098,7 +1100,7 @@ describe("App (Obsidian Minimal)", () => {
       name: "AmneziaVPN",
       provider: "github",
       distro: "Ubuntu",
-      detail: "AmneziaVPN (github, Ubuntu): pin differs (local \"1.0\", remote \"2.0\")",
+      detail: 'AmneziaVPN (github, Ubuntu): pin differs (local "1.0", remote "2.0")',
     };
     invokeMap.github_sync_now = () => ({ gistId: "abc123", conflicts: [krita, amnezia] });
     const resolveSync = vi.fn((args): Record<string, unknown> => {
@@ -1128,7 +1130,9 @@ describe("App (Obsidian Minimal)", () => {
     await flush();
 
     expect(host.textContent).toContain("Resolve profile sync conflicts");
-    expect(host.textContent).toContain("Krita (winget): removed on one side and edited on the other");
+    expect(host.textContent).toContain(
+      "Krita (winget): removed on one side and edited on the other",
+    );
     expect(byText(host, "button", "Keep all local")).toBeTruthy();
     expect(byText(host, "button", "Take all from Gist")).toBeTruthy();
 
@@ -1166,9 +1170,7 @@ describe("App (Obsidian Minimal)", () => {
     await flush();
     expect(invokeMap.github_sync_resolve).toHaveBeenLastCalledWith({
       profilePath: null,
-      resolutions: [
-        { name: "Krita", provider: "winget", distro: null, side: "local" },
-      ],
+      resolutions: [{ name: "Krita", provider: "winget", distro: null, side: "local" }],
     });
     // Only the remaining conflict is listed; the first choice is remembered.
     expect(host.textContent).not.toContain("Krita (winget):");
@@ -1318,8 +1320,7 @@ describe("App (Obsidian Minimal)", () => {
 
   it("opens Full Disk Access settings when Touch ID needs it", async () => {
     invokeMap.touch_id_status = () => ({ available: true, enabled: false });
-    invokeMap.enable_touch_id = () =>
-      Promise.reject(new Error("full disk access required"));
+    invokeMap.enable_touch_id = () => Promise.reject(new Error("full disk access required"));
     invokeMap.open_full_disk_access_settings = vi.fn().mockResolvedValue(undefined);
     mountApp();
     await flush();
@@ -1596,8 +1597,7 @@ describe("App (Obsidian Minimal)", () => {
     const groupCancel = groupConfirm!.querySelector('button[aria-label="Cancel delete"]');
     const groupConfirmButton = groupConfirm!.querySelector(".btn-danger");
     expect(
-      groupCancel!.compareDocumentPosition(groupConfirmButton!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
+      groupCancel!.compareDocumentPosition(groupConfirmButton!) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(groupConfirmButton!.querySelector(".confirm-label-measure")?.textContent).toBe(
       "Delete all now",
@@ -1906,8 +1906,12 @@ describe("App (Obsidian Minimal)", () => {
 
     click(byText(host, ".maintenance-paths-toggle", "Show paths (2)"));
     await flush();
-    expect(byText(host, ".maintenance-path-value", "/Users/me/Programming/Alpha/target")).toBeTruthy();
-    expect(byText(host, ".maintenance-path-value", "/Users/me/Programming/Beta/target")).toBeTruthy();
+    expect(
+      byText(host, ".maintenance-path-value", "/Users/me/Programming/Alpha/target"),
+    ).toBeTruthy();
+    expect(
+      byText(host, ".maintenance-path-value", "/Users/me/Programming/Beta/target"),
+    ).toBeTruthy();
 
     const pathButton = host.querySelector(
       'button[aria-label="Clean path /Users/me/Programming/Alpha/target"]',
@@ -1927,9 +1931,7 @@ describe("App (Obsidian Minimal)", () => {
     expect(planCalls).toBe(2);
 
     // The background refresh is still pending, but controls are usable again.
-    expect(host.querySelector<HTMLButtonElement>("button.maintenance-clean")?.disabled).toBe(
-      false,
-    );
+    expect(host.querySelector<HTMLButtonElement>("button.maintenance-clean")?.disabled).toBe(false);
     expect(
       host.querySelector<HTMLButtonElement>(
         'button[aria-label="Clean path /Users/me/Programming/Beta/target"]',
@@ -1940,11 +1942,7 @@ describe("App (Obsidian Minimal)", () => {
     await flush();
 
     // A failed per-path cleanup reports the error on that path.
-    click(
-      host.querySelector(
-        'button[aria-label="Clean path /Users/me/Programming/Beta/target"]',
-      ),
-    );
+    click(host.querySelector('button[aria-label="Clean path /Users/me/Programming/Beta/target"]'));
     await flush();
     click(host.querySelector(".maintenance-path-row .btn-danger"));
     await flush();
@@ -2197,7 +2195,9 @@ describe("App (Obsidian Minimal)", () => {
       new Promise<CheckView>((_resolve, reject) => {
         rejectWsl = reject;
       });
-    invokeMap.install_updates = vi.fn().mockResolvedValue({ succeeded: 1, failed: 0, logPath: null });
+    invokeMap.install_updates = vi
+      .fn()
+      .mockResolvedValue({ succeeded: 1, failed: 0, logPath: null });
     invokeMap.skip_update = vi.fn().mockResolvedValue(undefined);
     invokeMap.close_blockers = () => Promise.reject(new Error("cannot kill"));
     invokeMap.reveal_path = vi.fn().mockResolvedValue(undefined);
@@ -2227,7 +2227,7 @@ describe("App (Obsidian Minimal)", () => {
     await flush();
     click(byText(host, "button", "Clear selection"));
     await flush();
-    click(host.querySelector('.inspector button.btn-primary'));
+    click(host.querySelector(".inspector button.btn-primary"));
     await flush();
 
     // Refresh button in toolbar
@@ -3010,16 +3010,22 @@ describe("App (Obsidian Minimal)", () => {
       wslPending: false,
     });
     invokeMap.plan_uninstall_batch = vi.fn((args) =>
-      Promise.resolve(
-        plans.filter((entry) => (args?.keys as string[]).includes(entry.key)),
-      ),
+      Promise.resolve(plans.filter((entry) => (args?.keys as string[]).includes(entry.key))),
     );
     let resolveBatch: ((value: unknown) => void) | undefined;
     const uninstallBatchMock = vi.fn(() => {
       const promise = new Promise((resolve) => {
         resolveBatch = resolve;
       });
-      listeners.get("uninstall-progress")?.({ payload: { done: 0, total: 2, key: "uptodate:brew:ghostty", name: "Ghostty", package: "ghostty" } });
+      listeners.get("uninstall-progress")?.({
+        payload: {
+          done: 0,
+          total: 2,
+          key: "uptodate:brew:ghostty",
+          name: "Ghostty",
+          package: "ghostty",
+        },
+      });
       return promise;
     });
     invokeMap.uninstall_apps = uninstallBatchMock;
@@ -3176,9 +3182,7 @@ describe("App (Obsidian Minimal)", () => {
       .fn()
       .mockRejectedValueOnce(new Error("plan failed"))
       .mockImplementation((args) =>
-        Promise.resolve(
-          ((args?.keys as string[]) ?? []).map((key) => ({ key, plan: simplePlan })),
-        ),
+        Promise.resolve(((args?.keys as string[]) ?? []).map((key) => ({ key, plan: simplePlan }))),
       );
     invokeMap.plan_uninstall_batch = planBatch;
     invokeMap.uninstall_apps = vi.fn().mockRejectedValue(new Error("batch failed"));
@@ -4184,7 +4188,9 @@ describe("App (Obsidian Minimal)", () => {
     click(byText(host, "button.row-body", "7-Zip"));
     await flush();
     expect(host.textContent).toContain("Execution & verification");
-    expect(host.textContent).toContain("winget upgrade --id 7zip.7zip --exact --source winget --silent");
+    expect(host.textContent).toContain(
+      "winget upgrade --id 7zip.7zip --exact --source winget --silent",
+    );
     expect(host.textContent).toContain("Delegated to winget package verification");
     const copyUnderlying = host.querySelector<HTMLButtonElement>(
       'button[aria-label="Copy underlying command"]',
@@ -4196,7 +4202,9 @@ describe("App (Obsidian Minimal)", () => {
 
     click(byText(host, "button.row-body", "ripgrep"));
     await flush();
-    expect(host.textContent).toContain("Verified direct download from GitHub Releases (BurntSushi/ripgrep)");
+    expect(host.textContent).toContain(
+      "Verified direct download from GitHub Releases (BurntSushi/ripgrep)",
+    );
     expect(host.textContent).toContain("Admin required");
     expect(host.textContent).toContain("Publisher continuity check (trust.json)");
   });
@@ -4405,7 +4413,9 @@ describe("App (Obsidian Minimal)", () => {
     expect(host.textContent).toContain("remove failed");
     click(byText(host, ".modal-footer button", "Cancel"));
     await flush();
-    expect(host.querySelector('.modal-backdrop[aria-label="Choose update source for Loose"]')).toBeNull();
+    expect(
+      host.querySelector('.modal-backdrop[aria-label="Choose update source for Loose"]'),
+    ).toBeNull();
   });
 
   it("opens check and specific update deep links", async () => {
@@ -4492,9 +4502,7 @@ describe("App (Obsidian Minimal)", () => {
   });
 
   it("shows preflight blockers in Inspector, closes and retries, and handles errors", async () => {
-    invokeMap.detect_blockers = vi
-      .fn()
-      .mockResolvedValue([{ name: "zed.exe", pid: 5150 }]);
+    invokeMap.detect_blockers = vi.fn().mockResolvedValue([{ name: "zed.exe", pid: 5150 }]);
     invokeMap.close_blockers = vi.fn().mockResolvedValue(undefined);
     invokeMap.install_updates = vi
       .fn()
@@ -4525,9 +4533,7 @@ describe("App (Obsidian Minimal)", () => {
     expect(host.textContent).not.toContain("Blocking processes");
 
     // Close failures surface through the install error banner.
-    invokeMap.detect_blockers = vi
-      .fn()
-      .mockResolvedValue([{ name: "zed.exe", pid: 5150 }]);
+    invokeMap.detect_blockers = vi.fn().mockResolvedValue([{ name: "zed.exe", pid: 5150 }]);
     invokeMap.close_blockers = vi.fn().mockRejectedValue(new Error("cannot kill"));
     click(byText(host, "button.row-body", "Zed"));
     await flush();
@@ -4598,22 +4604,20 @@ describe("App (Obsidian Minimal)", () => {
     // Unchecking the ignored source in Settings restores it and persists new view settings.
     click(host.querySelector('button[aria-label="Settings"]'));
     await flush();
-    const gemCheckbox = [...host.querySelectorAll<HTMLInputElement>(".ignored-source-row input")].find(
-      (input) => input.closest(".ignored-source-row")?.textContent?.includes("gem"),
-    );
+    const gemCheckbox = [
+      ...host.querySelectorAll<HTMLInputElement>(".ignored-source-row input"),
+    ].find((input) => input.closest(".ignored-source-row")?.textContent?.includes("gem"));
     expect(gemCheckbox?.checked).toBe(true);
     click(gemCheckbox);
     await flush();
-    const saveCall = mocks.invoke.mock.calls
-      .filter(([cmd]) => cmd === "save_view_settings")
-      .at(-1);
+    const saveCall = mocks.invoke.mock.calls.filter(([cmd]) => cmd === "save_view_settings").at(-1);
     const savedView = saveCall?.[1]?.view as { ignoredProviders: string[] };
     expect(savedView.ignoredProviders).toEqual([]);
 
     // Adding another ignored source also persists the new list.
-    const wingetCheckbox = [...host.querySelectorAll<HTMLInputElement>(".ignored-source-row input")].find(
-      (input) => input.closest(".ignored-source-row")?.textContent?.includes("winget"),
-    );
+    const wingetCheckbox = [
+      ...host.querySelectorAll<HTMLInputElement>(".ignored-source-row input"),
+    ].find((input) => input.closest(".ignored-source-row")?.textContent?.includes("winget"));
     expect(wingetCheckbox?.checked).toBe(false);
     click(wingetCheckbox);
     await flush();
@@ -4669,9 +4673,7 @@ describe("App (Obsidian Minimal)", () => {
     click(byText(host, "button", "Clear selection"));
     await flush();
     expect(byText(host, "button", "Update 1")).toBeTruthy();
-    expect(host.querySelector('button[aria-label="Select rack"]')?.className).toContain(
-      "checked",
-    );
+    expect(host.querySelector('button[aria-label="Select rack"]')?.className).toContain("checked");
   });
 
   it("drops a selected update when its source is ignored and persists the change", async () => {
@@ -4713,9 +4715,9 @@ describe("App (Obsidian Minimal)", () => {
 
     click(host.querySelector('button[aria-label="Settings"]'));
     await flush();
-    const gemCheckbox = [...host.querySelectorAll<HTMLInputElement>(".ignored-source-row input")].find(
-      (input) => input.closest(".ignored-source-row")?.textContent?.includes("gem"),
-    );
+    const gemCheckbox = [
+      ...host.querySelectorAll<HTMLInputElement>(".ignored-source-row input"),
+    ].find((input) => input.closest(".ignored-source-row")?.textContent?.includes("gem"));
     click(gemCheckbox);
     await flush();
     expect(byText(host, "button", "Update 1")).toBeTruthy();
@@ -4758,9 +4760,7 @@ describe("App (Obsidian Minimal)", () => {
     click(byText(host, ".filter-option", "All providers"));
     await flush();
     expect(host.textContent).toContain("Zed");
-    const saveCall = mocks.invoke.mock.calls
-      .filter(([cmd]) => cmd === "save_view_settings")
-      .at(-1);
+    const saveCall = mocks.invoke.mock.calls.filter(([cmd]) => cmd === "save_view_settings").at(-1);
     const savedView = saveCall?.[1]?.view as { providerFilter: string[] };
     expect(savedView.providerFilter).toEqual([]);
   });
@@ -5127,7 +5127,11 @@ describe("App (Obsidian Minimal)", () => {
     host.innerHTML = "";
     check.mockClear();
     invokeMap.resume_active_install = () => null;
-    let finishInstall!: (summary: { succeeded: number; failed: number; logPath: string | null }) => void;
+    let finishInstall!: (summary: {
+      succeeded: number;
+      failed: number;
+      logPath: string | null;
+    }) => void;
     invokeMap.install_updates = () =>
       new Promise((resolve) => {
         finishInstall = resolve;
@@ -5145,5 +5149,4 @@ describe("App (Obsidian Minimal)", () => {
     finishInstall({ succeeded: 1, failed: 0, logPath: "install.log" });
     await flush();
   });
-
 });

@@ -282,9 +282,7 @@ describe("AurDialogs", () => {
     xtermMocks.state.fitThrow = true;
 
     dispose = render(
-      () => (
-        <AurTerminal session={SESSION} onFinished={onFinished} onFailed={onFailed} />
-      ),
+      () => <AurTerminal session={SESSION} onFinished={onFinished} onFailed={onFailed} />,
       container,
     );
     await flush();
@@ -335,9 +333,7 @@ describe("AurDialogs", () => {
     mocks.invoke.mockResolvedValue(undefined);
     const onFinished = vi.fn();
     dispose = render(
-      () => (
-        <AurTerminal session={SESSION} onFinished={onFinished} onFailed={vi.fn()} />
-      ),
+      () => <AurTerminal session={SESSION} onFinished={onFinished} onFailed={vi.fn()} />,
       container,
     );
     await flush();
@@ -480,9 +476,9 @@ describe("App AUR flow", () => {
 
     click(host.querySelector('button[aria-label="Update yay-bin"]'));
     await flush();
-    const helperButton = [...host.querySelectorAll<HTMLButtonElement>(".aur-helper-list button")].find(
-      (button) => button.textContent?.trim() === "yay",
-    );
+    const helperButton = [
+      ...host.querySelectorAll<HTMLButtonElement>(".aur-helper-list button"),
+    ].find((button) => button.textContent?.trim() === "yay");
     click(helperButton);
     await flush();
     click(byText(host, "button", "Open terminal and update"));

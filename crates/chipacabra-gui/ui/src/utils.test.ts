@@ -160,7 +160,9 @@ describe("utils", () => {
     expect(keyOf(sampleUpdate())).toBe("winget:ZedIndustries.Zed");
     expect(keyOf(sampleUpdate({ target: "v20" }))).toBe("winget:ZedIndustries.Zed@v20");
     expect(
-      keyOf(sampleUpdate({ provider: "wsl", wslDistro: "Ubuntu", manager: "apt", package: "curl" })),
+      keyOf(
+        sampleUpdate({ provider: "wsl", wslDistro: "Ubuntu", manager: "apt", package: "curl" }),
+      ),
     ).toBe("wsl:Ubuntu:apt:curl");
     expect(
       keyOf(sampleUpdate({ provider: "wsl", wslDistro: "Ubuntu", manager: null, package: "curl" })),
@@ -220,7 +222,9 @@ describe("utils", () => {
     expect(host.name).toBe("Node 20.2.0");
     expect(host.source).toBe("typescript");
 
-    const regular = upToDateEntry(sampleUpdate({ name: "Zed", version: "1.2.3", available: "1.3.0" }));
+    const regular = upToDateEntry(
+      sampleUpdate({ name: "Zed", version: "1.2.3", available: "1.3.0" }),
+    );
     expect(regular.name).toBe("Zed");
     expect(regular.source).toBeNull();
   });
@@ -284,9 +288,9 @@ describe("utils", () => {
     expect(tileColor("Zed")).toMatch(/^#[0-9a-f]{6}$/);
 
     expect(cliCommandForUpdate(sampleUpdate())).toBe('cpc update "ZedIndustries.Zed"');
-    expect(
-      cliCommandForUpdate(sampleUpdate({ wslDistro: "Ubuntu", package: "curl" })),
-    ).toBe('cpc update "curl" --distro "Ubuntu"');
+    expect(cliCommandForUpdate(sampleUpdate({ wslDistro: "Ubuntu", package: "curl" }))).toBe(
+      'cpc update "curl" --distro "Ubuntu"',
+    );
   });
 
   it("merges lists by key without duplicates", async () => {
@@ -296,7 +300,16 @@ describe("utils", () => {
       { id: "b", v: 1 },
     ];
     expect(mergeBy(base, [], (x) => x.id)).toBe(base);
-    expect(mergeBy(base, [{ id: "b", v: 2 }, { id: "c", v: 3 }], (x) => x.id)).toEqual([
+    expect(
+      mergeBy(
+        base,
+        [
+          { id: "b", v: 2 },
+          { id: "c", v: 3 },
+        ],
+        (x) => x.id,
+      ),
+    ).toEqual([
       { id: "a", v: 1 },
       { id: "b", v: 2 },
       { id: "c", v: 3 },
@@ -374,9 +387,9 @@ describe("utils", () => {
         bytesPerSecond: 0,
       }),
     ).toBe("Downloading 2.0 KB");
-    expect(
-      formatInstallStage({ ...base, stage: "downloading", detail: "Retrying" }),
-    ).toBe("Downloading · Retrying");
+    expect(formatInstallStage({ ...base, stage: "downloading", detail: "Retrying" })).toBe(
+      "Downloading · Retrying",
+    );
     expect(formatInstallStage({ ...base, stage: "verifying", detail: "Hash" })).toBe(
       "Verifying · Hash",
     );
@@ -385,9 +398,9 @@ describe("utils", () => {
     expect(installProgressFraction(null, null)).toBe(0);
     expect(installProgressFraction({ ...progress, total: 0 }, null)).toBe(0);
     expect(installProgressFraction(progress, null)).toBe(0);
-    expect(
-      installProgressFraction(progress, { ...base, key: "other", stage: "installing" }),
-    ).toBe(0);
+    expect(installProgressFraction(progress, { ...base, key: "other", stage: "installing" })).toBe(
+      0,
+    );
     expect(installProgressFraction(progress, { ...base, stage: "verifying" })).toBeCloseTo(0.475);
     expect(installProgressFraction(progress, { ...base, stage: "installing" })).toBeCloseTo(0.49);
     expect(installProgressFraction(progress, { ...base, stage: "downloading" })).toBeCloseTo(0.025);
@@ -498,14 +511,16 @@ describe("utils", () => {
       "Alpha",
     ]);
     expect(sortUpdates(input, "provider")[0]?.provider).toBe("brew");
-    expect(sortUpdates(input, "installDate").map((update) => update.name).slice(0, 2)).toEqual([
-      "Gamma",
-      "Alpha",
-    ]);
-    expect(sortUpdates(input, "lastUpdated").map((update) => update.name).slice(0, 2)).toEqual([
-      "Beta",
-      "Alpha",
-    ]);
+    expect(
+      sortUpdates(input, "installDate")
+        .map((update) => update.name)
+        .slice(0, 2),
+    ).toEqual(["Gamma", "Alpha"]);
+    expect(
+      sortUpdates(input, "lastUpdated")
+        .map((update) => update.name)
+        .slice(0, 2),
+    ).toEqual(["Beta", "Alpha"]);
     expect(
       sortUpdates(
         [

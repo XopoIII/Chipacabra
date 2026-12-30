@@ -40,9 +40,7 @@ export function AppsView(props: {
   onFocusUpToDate: (app: UpToDateView) => void;
 }) {
   const [visibleUpToDateCount, setVisibleUpToDateCount] = createSignal(APP_LIST_PAGE_SIZE);
-  const visibleUpToDateList = createMemo(() =>
-    props.upToDate.slice(0, visibleUpToDateCount()),
-  );
+  const visibleUpToDateList = createMemo(() => props.upToDate.slice(0, visibleUpToDateCount()));
   const remainingUpToDateCount = createMemo(() =>
     Math.max(0, props.upToDate.length - visibleUpToDateList().length),
   );
@@ -120,11 +118,7 @@ export function AppsView(props: {
           <span class="section-label">
             {t("apps.upToDateSection", { count: props.upToDate.length })}
           </span>
-          <button
-            class="btn btn-sm"
-            type="button"
-            onClick={props.onToggleAllApps}
-          >
+          <button class="btn btn-sm" type="button" onClick={props.onToggleAllApps}>
             {props.allSelected ? t("apps.clearSelection") : t("apps.selectAll")}
           </button>
         </div>
@@ -136,9 +130,7 @@ export function AppsView(props: {
                 props.inspectorTarget?.kind === "upToDate" && props.inspectorTarget.key === key;
               const checked = () => props.selectedKeys.has(key);
               return (
-                <div
-                  class={`item-row${focused() ? " focused" : ""}${checked() ? " checked" : ""}`}
-                >
+                <div class={`item-row${focused() ? " focused" : ""}${checked() ? " checked" : ""}`}>
                   <button
                     class={`row-check${checked() ? " checked" : ""}`}
                     type="button"
@@ -165,10 +157,7 @@ export function AppsView(props: {
                       <span class="row-sub-line">
                         <span class={providerChipClass(app.provider)}>{app.provider}</span>
                         <Show
-                          when={
-                            app.source &&
-                            app.source.toLowerCase() !== app.name.toLowerCase()
-                          }
+                          when={app.source && app.source.toLowerCase() !== app.name.toLowerCase()}
                         >
                           <span class="row-sub-text mono">{app.source}</span>
                         </Show>
@@ -247,15 +236,10 @@ export function AppsDock(props: {
     Math.max(0, wslList().length - visibleWslList().length),
   );
   const showMoreWsl = () =>
-    setVisibleWslCount((current) =>
-      Math.min(wslList().length, current + APP_LIST_PAGE_SIZE),
-    );
+    setVisibleWslCount((current) => Math.min(wslList().length, current + APP_LIST_PAGE_SIZE));
   const handleWslScroll = (event: Event & { currentTarget: HTMLDivElement }) => {
     const el = event.currentTarget;
-    if (
-      remainingWslCount() > 0 &&
-      el.scrollTop + el.clientHeight >= el.scrollHeight - 160
-    ) {
+    if (remainingWslCount() > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 160) {
       showMoreWsl();
     }
   };
@@ -317,11 +301,7 @@ export function AppsDock(props: {
                   })}
                 </span>
               </button>
-              <button
-                class="btn btn-sm"
-                type="button"
-                onClick={props.onToggleAllWslApps}
-              >
+              <button class="btn btn-sm" type="button" onClick={props.onToggleAllWslApps}>
                 {props.allWslSelected ? t("apps.clearSelection") : t("apps.selectAll")}
               </button>
             </div>
@@ -349,9 +329,7 @@ export function AppsDock(props: {
                               <span class="row-name" title={app.name}>
                                 {app.name}
                               </span>
-                              <Show
-                                when={app.package.toLowerCase() !== app.name.toLowerCase()}
-                              >
+                              <Show when={app.package.toLowerCase() !== app.name.toLowerCase()}>
                                 <span class="row-pkg-id" title={app.package}>
                                   {app.package}
                                 </span>
@@ -368,9 +346,7 @@ export function AppsDock(props: {
                             <span class="chip fresh">{displayVersion(app.version)}</span>
                             <Show when={app.available}>
                               {(available) => (
-                                <span class="chip accent">
-                                  → {displayVersion(available())}
-                                </span>
+                                <span class="chip accent">→ {displayVersion(available())}</span>
                               )}
                             </Show>
                           </span>
@@ -404,9 +380,7 @@ export function AppsDock(props: {
                 class="apps-accordion-toggle"
                 type="button"
                 aria-expanded={openSection() === "unmanaged" ? "true" : "false"}
-                onClick={() =>
-                  setOpenSection(openSection() === "unmanaged" ? null : "unmanaged")
-                }
+                onClick={() => setOpenSection(openSection() === "unmanaged" ? null : "unmanaged")}
               >
                 <span class={`group-caret${openSection() === "unmanaged" ? " open" : ""}`}>
                   <ChevronRight class="icon-svg" aria-hidden="true" />
@@ -467,9 +441,7 @@ export function AppsDock(props: {
                           disabled={props.learning !== null || props.busy}
                           onClick={() => props.onFindSource(app.name)}
                         >
-                          {props.learning === app.name
-                            ? t("apps.searching")
-                            : t("apps.findSource")}
+                          {props.learning === app.name ? t("apps.searching") : t("apps.findSource")}
                         </button>
                       </div>
                     );

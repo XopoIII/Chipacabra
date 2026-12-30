@@ -1,7 +1,7 @@
 {
   "name": "chipacabra-gui-ui",
-  "private": true,
   "version": "0.28.0",
+  "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,14 +9,19 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "check": "oxlint && oxfmt --check"
   },
   "dependencies": {
     "@solidjs/web": "^2.0.6",
     "@tauri-apps/api": "^2.13.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
-    "lucide-solid": "^1.96.0",
+    "lucide-solid": "^1.97.0",
     "solid-js": "^2.0.6"
   },
   "devDependencies": {
@@ -27,6 +32,8 @@
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.3.0",
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

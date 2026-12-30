@@ -203,7 +203,8 @@ export function plural(count: number, base: string, params?: MessageParams): str
   const category = new Intl.PluralRules(current).select(count);
   const candidates = [`${base}.${category}`, `${base}.other`];
   for (const candidate of candidates) {
-    const template = catalogs[current]?.[candidate] ?? (hasTranslation(candidate) ? en[candidate] : undefined);
+    const template =
+      catalogs[current]?.[candidate] ?? (hasTranslation(candidate) ? en[candidate] : undefined);
     if (template !== undefined) {
       return interpolate(template, { count, ...params });
     }

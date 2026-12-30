@@ -3,11 +3,10 @@
 :root {
   color-scheme: light dark;
   --font-sans:
-    "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", -apple-system,
-    BlinkMacSystemFont, system-ui, sans-serif;
+    "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont,
+    system-ui, sans-serif;
   --font-mono:
-    "JetBrains Mono", "SF Mono", "Cascadia Mono", ui-monospace, Menlo, Consolas,
-    monospace;
+    "JetBrains Mono", "SF Mono", "Cascadia Mono", ui-monospace, Menlo, Consolas, monospace;
   font-family: var(--font-sans);
   font-size: 13px;
   line-height: 1.45;
@@ -3369,8 +3368,6 @@ select:focus-visible {
     opacity: 0.35;
   }
 }
-
-
 
 @media (max-width: 840px) {
   .window {

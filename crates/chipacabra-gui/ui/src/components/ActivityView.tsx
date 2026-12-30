@@ -33,11 +33,7 @@ export function ActivityView(props: {
           </span>
           <Show when={props.logPath}>
             {(path) => (
-              <button
-                class="btn btn-sm"
-                type="button"
-                onClick={() => props.onRevealPath(path())}
-              >
+              <button class="btn btn-sm" type="button" onClick={() => props.onRevealPath(path())}>
                 {t("activity.revealLog")}
               </button>
             )}
@@ -69,9 +65,7 @@ export function ActivityView(props: {
                       <span class="row-title-line">
                         <span class="row-name">{item.name}</span>
                       </span>
-                      <span
-                        class={`row-sub-line${item.ok ? "" : " activity-detail-failed"}`}
-                      >
+                      <span class={`row-sub-line${item.ok ? "" : " activity-detail-failed"}`}>
                         <span class={item.ok ? "row-sub-text" : undefined}>
                           {activityDetail(item)}
                         </span>

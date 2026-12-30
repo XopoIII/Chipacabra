@@ -300,10 +300,26 @@ export function SettingsDialog(props: {
                 >
                   <For
                     each={[
-                      { color: "auto" as const, label: t("settings.iconColorAuto"), swatch: "currentColor" },
-                      { color: "mint" as const, label: t("settings.iconColorMint"), swatch: "#38d9a9" },
-                      { color: "coral" as const, label: t("settings.iconColorCoral"), swatch: "#e06c58" },
-                      { color: "blue" as const, label: t("settings.iconColorBlue"), swatch: "#61afef" },
+                      {
+                        color: "auto" as const,
+                        label: t("settings.iconColorAuto"),
+                        swatch: "currentColor",
+                      },
+                      {
+                        color: "mint" as const,
+                        label: t("settings.iconColorMint"),
+                        swatch: "#38d9a9",
+                      },
+                      {
+                        color: "coral" as const,
+                        label: t("settings.iconColorCoral"),
+                        swatch: "#e06c58",
+                      },
+                      {
+                        color: "blue" as const,
+                        label: t("settings.iconColorBlue"),
+                        swatch: "#61afef",
+                      },
                     ]}
                   >
                     {(entry) => (
@@ -344,9 +360,7 @@ export function SettingsDialog(props: {
                   <input
                     type="checkbox"
                     checked={props.minimizeToTray}
-                    onChange={(event) =>
-                      props.onMinimizeToTrayChange(event.currentTarget.checked)
-                    }
+                    onChange={(event) => props.onMinimizeToTrayChange(event.currentTarget.checked)}
                   />
                   <span>{t("settings.minimizeToTray")}</span>
                 </label>
@@ -389,9 +403,7 @@ export function SettingsDialog(props: {
                           disabled={props.touchIdBusy}
                           onClick={props.onEnableTouchId}
                         >
-                          {props.touchIdBusy
-                            ? t("settings.waiting")
-                            : t("settings.enableTouchId")}
+                          {props.touchIdBusy ? t("settings.waiting") : t("settings.enableTouchId")}
                         </button>
                       </div>
                     </>
@@ -405,9 +417,7 @@ export function SettingsDialog(props: {
                     return (
                       <>
                         <p class="settings-line settings-error">
-                          {needsAccess()
-                            ? t("settings.touchIdFullDiskAccess")
-                            : error()}
+                          {needsAccess() ? t("settings.touchIdFullDiskAccess") : error()}
                         </p>
                         <Show when={needsAccess()}>
                           <div class="settings-actions">
@@ -468,7 +478,11 @@ export function SettingsDialog(props: {
               <Show when={props.githubError}>
                 {(err) => (
                   <ul class="settings-error-list">
-                    <For each={err().split("\n").filter((line) => line.trim() !== "")}>
+                    <For
+                      each={err()
+                        .split("\n")
+                        .filter((line) => line.trim() !== "")}
+                    >
                       {(line) => <li>{line}</li>}
                     </For>
                   </ul>
@@ -498,7 +512,10 @@ export function SettingsDialog(props: {
                         onClick={() => copyCode(login().userCode)}
                       >
                         <span class="btn-icon">
-                          <Show when={codeCopied()} fallback={<Copy class="icon-svg" aria-hidden="true" />}>
+                          <Show
+                            when={codeCopied()}
+                            fallback={<Copy class="icon-svg" aria-hidden="true" />}
+                          >
                             <Check class="icon-svg" aria-hidden="true" />
                           </Show>
                         </span>
@@ -688,9 +705,7 @@ export function SettingsDialog(props: {
                             class="btn btn-sm"
                             type="button"
                             disabled={props.syncBusy}
-                            onClick={() =>
-                              props.onResolveConflicts([{ conflict, side: "local" }])
-                            }
+                            onClick={() => props.onResolveConflicts([{ conflict, side: "local" }])}
                           >
                             {t("settings.keepLocal")}
                           </button>
@@ -698,9 +713,7 @@ export function SettingsDialog(props: {
                             class="btn btn-sm"
                             type="button"
                             disabled={props.syncBusy}
-                            onClick={() =>
-                              props.onResolveConflicts([{ conflict, side: "remote" }])
-                            }
+                            onClick={() => props.onResolveConflicts([{ conflict, side: "remote" }])}
                           >
                             {t("settings.takeRemote")}
                           </button>
@@ -799,9 +812,7 @@ export function SettingsDialog(props: {
               <p class="settings-line muted">{t("settings.ignoredSourcesHint")}</p>
               <Show
                 when={props.availableProviders.length > 0}
-                fallback={
-                  <p class="settings-line muted">{t("settings.ignoredSourcesEmpty")}</p>
-                }
+                fallback={<p class="settings-line muted">{t("settings.ignoredSourcesEmpty")}</p>}
               >
                 <div class="ignored-source-list">
                   <For each={props.availableProviders}>
@@ -901,9 +912,7 @@ export function SettingsDialog(props: {
                   disabled={props.cliUpdateBusy}
                   onClick={props.onCheckCliUpdate}
                 >
-                  {props.cliUpdateBusy
-                    ? t("settings.waiting")
-                    : t("settings.checkCliUpdate")}
+                  {props.cliUpdateBusy ? t("settings.waiting") : t("settings.checkCliUpdate")}
                 </button>
                 <Show when={props.cliUpdate}>
                   <button
@@ -1012,11 +1021,7 @@ export function DoctorDialog(props: {
                         </For>
                         <Show when={report().openSettings}>
                           <div class="settings-actions">
-                            <button
-                              class="btn btn-sm"
-                              type="button"
-                              onClick={props.onOpenSettings}
-                            >
+                            <button class="btn btn-sm" type="button" onClick={props.onOpenSettings}>
                               {t("doctor.openGithubSettings")}
                             </button>
                           </div>
@@ -1058,9 +1063,7 @@ export function DoctorDialog(props: {
                     )}
                   </span>
                   <span class="doctor-text">
-                    <span class="doctor-label">
-                      {resolveText(check.labelMessage, check.label)}
-                    </span>
+                    <span class="doctor-label">{resolveText(check.labelMessage, check.label)}</span>
                     <span class="doctor-detail">
                       {resolveText(check.detailMessage, check.detail)}
                     </span>
@@ -1085,20 +1088,10 @@ export function DoctorDialog(props: {
                 </Show>
               </button>
             </Show>
-            <button
-              class="btn"
-              type="button"
-              disabled={props.fixing}
-              onClick={props.onRefresh}
-            >
+            <button class="btn" type="button" disabled={props.fixing} onClick={props.onRefresh}>
               {t("doctor.checkAgain")}
             </button>
-            <button
-              class="btn"
-              type="button"
-              disabled={props.fixing}
-              onClick={props.onClose}
-            >
+            <button class="btn" type="button" disabled={props.fixing} onClick={props.onClose}>
               {t("common.close")}
             </button>
           </div>
@@ -1127,9 +1120,7 @@ export function SourceDialog(props: {
   onClose: () => void;
 }) {
   const selectedPackage = () =>
-    props.state.packages.find(
-      (candidate) => packageKey(candidate) === props.state.selectedPackage,
-    );
+    props.state.packages.find((candidate) => packageKey(candidate) === props.state.selectedPackage);
 
   const confidenceLabel = (level: string | null | undefined) =>
     t(`source.confidence.${level ?? "low"}` as TranslationKey);
@@ -1336,9 +1327,7 @@ export function SourceDialog(props: {
                             <select
                               class="text-input"
                               value={props.state.asset}
-                              onChange={(event) =>
-                                props.onAssetChange(event.currentTarget.value)
-                              }
+                              onChange={(event) => props.onAssetChange(event.currentTarget.value)}
                             >
                               <option value="">{t("source.assetAutomatic")}</option>
                               <For each={repo().compatibleAssets}>
@@ -1426,8 +1415,7 @@ export function UninstallDialog(props: {
     <Show when={props.pending}>
       {(pending) => {
         const plan = () => pending().plan;
-        const allSelected = () =>
-          plan().items.every((item) => props.selectedIds.has(item.id));
+        const allSelected = () => plan().items.every((item) => props.selectedIds.has(item.id));
         const planNote = (note: string, index: number): string => {
           const message: TextMessage | undefined = plan().noteMessages?.[index];
           return message ? tMessage(message, note) : note;
@@ -1442,9 +1430,7 @@ export function UninstallDialog(props: {
             <div class="modal-card">
               <div class="modal-head">
                 <div>
-                  <div class="modal-title">
-                    {t("uninstall.title", { name: plan().name })}
-                  </div>
+                  <div class="modal-title">{t("uninstall.title", { name: plan().name })}</div>
                   <div class="modal-subtitle mono">
                     {plan().method === "manual"
                       ? t("uninstall.appBundle")
@@ -1791,9 +1777,7 @@ export function SelfUpdateDialog(props: {
               <Show when={props.selfUpdate}>
                 {(app) => (
                   <div class="self-update-component">
-                    <span class="self-update-component-name">
-                      {t("updateDialog.appComponent")}
-                    </span>
+                    <span class="self-update-component-name">{t("updateDialog.appComponent")}</span>
                     <span class="mono self-update-component-ver">
                       v{app().currentVersion} → v{app().version}
                     </span>
@@ -1843,10 +1827,7 @@ export function SelfUpdateDialog(props: {
                   aria-valuemax="100"
                   aria-valuenow={progressPercent() ?? 0}
                 >
-                  <span
-                    class="progress-fill"
-                    style={{ width: `${progressPercent() ?? 35}%` }}
-                  />
+                  <span class="progress-fill" style={{ width: `${progressPercent() ?? 35}%` }} />
                 </div>
               </div>
             </Show>

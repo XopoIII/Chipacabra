@@ -49,8 +49,7 @@ function UpdateRow(props: {
   onSkip: () => void;
 }) {
   const bump = () => versionBump(props.update.version, props.update.available);
-  const showPkgId = () =>
-    props.update.package.toLowerCase() !== props.update.name.toLowerCase();
+  const showPkgId = () => props.update.package.toLowerCase() !== props.update.name.toLowerCase();
   const allowSkip = () => !props.systemMode && !isSystemUpdate(props.update);
   const pendingReboot = () => isPendingReboot(props.update);
   const restartRequired = () => requiresRestart(props.update);
@@ -120,11 +119,15 @@ function UpdateRow(props: {
               <span class="chip">{t("update.restartRequired")}</span>
             </Show>
           </span>
-          <Show when={sourceLabel(props.update) || props.update.installDate || props.update.lastUpdated}>
+          <Show
+            when={sourceLabel(props.update) || props.update.installDate || props.update.lastUpdated}
+          >
             <span class="row-meta-line">
               <Show when={sourceLabel(props.update)}>
                 {(source) => (
-                  <span class="row-meta-item">{t("updates.sourceLabel", { source: source() })}</span>
+                  <span class="row-meta-item">
+                    {t("updates.sourceLabel", { source: source() })}
+                  </span>
                 )}
               </Show>
               <Show when={props.update.installDate}>
@@ -230,9 +233,7 @@ export function UpdatesView(props: {
       <UpdateRow
         update={update}
         checked={props.selected.has(key)}
-        focused={
-          props.inspectorTarget?.kind === "update" && props.inspectorTarget.key === key
-        }
+        focused={props.inspectorTarget?.kind === "update" && props.inspectorTarget.key === key}
         removing={props.uninstalling?.key === key}
         skipping={props.skippingKey === key}
         busy={props.busy}
@@ -262,10 +263,7 @@ export function UpdatesView(props: {
             aria-valuemax="100"
             aria-valuenow={props.checkProgress.percent}
           >
-            <span
-              class="progress-fill"
-              style={{ width: `${props.checkProgress.percent}%` }}
-            />
+            <span class="progress-fill" style={{ width: `${props.checkProgress.percent}%` }} />
           </div>
           <span class="scan-stage-label">{progressLabel(props.checkProgress)}…</span>
           <Show when={props.checkStages.length > 0}>
@@ -299,9 +297,7 @@ export function UpdatesView(props: {
               class="sort-select"
               aria-label={t("updates.sortAria")}
               value={props.sortMode}
-              onChange={(event) =>
-                props.onSortChange(event.currentTarget.value as UpdateSortMode)
-              }
+              onChange={(event) => props.onSortChange(event.currentTarget.value as UpdateSortMode)}
             >
               <For each={UPDATE_SORT_ORDER}>
                 {(mode) => (
@@ -312,11 +308,7 @@ export function UpdatesView(props: {
               </For>
             </select>
             <Show when={props.hostFiltered.some((update) => !isPendingReboot(update))}>
-              <button
-                class="btn btn-sm"
-                type="button"
-                onClick={props.onToggleAllVisible}
-              >
+              <button class="btn btn-sm" type="button" onClick={props.onToggleAllVisible}>
                 {props.allVisibleSelected ? t("updates.clearSelection") : t("updates.selectAll")}
               </button>
             </Show>
@@ -324,7 +316,9 @@ export function UpdatesView(props: {
               when={
                 props.systemMode &&
                 props.onInstallAllAur &&
-                props.hostFiltered.some((update) => update.provider === "aur" && !isPendingReboot(update))
+                props.hostFiltered.some(
+                  (update) => update.provider === "aur" && !isPendingReboot(update),
+                )
               }
             >
               <button
@@ -361,9 +355,7 @@ export function UpdatesView(props: {
                         <span class={`group-caret${open() ? " open" : ""}`}>
                           <ChevronRight class="icon-svg" aria-hidden="true" />
                         </span>
-                        <span class={providerChipClass(group.provider)}>
-                          {group.provider}
-                        </span>
+                        <span class={providerChipClass(group.provider)}>{group.provider}</span>
                         <span class="group-count">{group.updates.length}</span>
                       </button>
                     </div>
@@ -542,11 +534,13 @@ export function UpdatesView(props: {
         </Show>
 
         <Show
-          when={props.providerFilterActive &&
+          when={
+            props.providerFilterActive &&
             props.hostFiltered.length === 0 &&
             props.wslGroups.length === 0 &&
             props.ignoredUpdates.length === 0 &&
-            !props.checkError}
+            !props.checkError
+          }
         >
           <div class="empty-state">
             <span class="empty-title">{t("updates.filterEmptyTitle")}</span>

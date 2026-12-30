@@ -45,7 +45,13 @@ export function Sidebar(props: {
 
   const doctorStatusLabel = () => {
     const state = doctorState();
-    return t(state === "bad" ? "doctor.status.fail" : state === "warn" ? "doctor.status.warn" : "doctor.status.ok");
+    return t(
+      state === "bad"
+        ? "doctor.status.fail"
+        : state === "warn"
+          ? "doctor.status.warn"
+          : "doctor.status.ok",
+    );
   };
 
   const doctorCheckLabel = (check: DoctorCheck) => resolveText(check.labelMessage, check.label);
@@ -219,9 +225,7 @@ export function Sidebar(props: {
             onClick={props.onOpenDoctor}
           >
             <span class="rail-action-icon">
-              <span
-                class={`doctor-dot${doctorState() === "ok" ? "" : ` ${doctorState()}`}`}
-              />
+              <span class={`doctor-dot${doctorState() === "ok" ? "" : ` ${doctorState()}`}`} />
             </span>
             <span class="rail-action-text">{t("nav.doctor")}</span>
             <span class="rail-action-meta">{doctorStatusLabel()}</span>
