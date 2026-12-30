@@ -150,7 +150,11 @@ npm run test:coverage
 - **Settings** groups **Appearance** (System / Dark / Light theme and pixel-art
   Chupacabra **Icon color**: Auto monochrome / Mint / Coral / Blue, updating the
   sidebar mark, macOS Dock and menu bar template, and Windows/Linux tray and window
-  icon live, shared with the TUI and CLI), **Language** (System /
+  icon live, shared with the TUI and CLI), **Window and tray** (**Close to tray** and
+  **Minimize to tray**, both off by default: closing the window exits the app and
+  minimizing uses the taskbar; enabling either destroys the WebView2 window instead of
+  keeping it hidden and releases its memory, recreating it with cached check results
+  when restored), **Language** (System /
   English / Russian / Simplified Chinese / Spanish), **Ignored sources** (providers whose
   pending updates are excluded from **Select all** and bulk updates, shown under
   **Ignored sources** in Updates while staying visible in Apps), **GitHub** (OAuth Device Flow login,
@@ -175,9 +179,12 @@ npm run test:coverage
   shows the number on macOS/Linux panels, the tooltip on Windows, and the menu item reads
   **Check for updates (N)** everywhere. Left-clicking the icon opens and focuses the
   window; its menu has **Open Chipacabra**, **Check for updates** and **Quit Chipacabra**.
-  Closing the window hides it to the tray instead of quitting; use **Quit Chipacabra** in
-  the tray menu to exit. The same menu items and counter behaviour are used on Windows,
-  macOS and Linux.
+  With **Close to tray** disabled (the default), closing the window exits the app;
+  with it enabled, closing or minimizing destroys the WebView2 window while the tray
+  process stays alive (~40 MB instead of hundreds of MB), and opening the window again
+  recreates the webview and restores the cached update list. Use **Quit Chipacabra** in
+  the tray menu to exit completely. The same menu items and counter behaviour are used
+  on Windows, macOS and Linux.
 - Deep links: `chipacabra://check` opens **Updates** and runs a check; `chipacabra://update/<provider>/<package>` focuses a specific offered update (running a check first if it is not in the current results). Links open or focus the existing window through the single-instance plugin, are registered per user (Windows registry, macOS bundle URL types, Linux desktop handler; no administrator rights) and can be produced or opened from scripts with `cpc open`. See [Integrations and automation](integrations.md).
 - The profile follows the same discovery order as the CLI: explicit path, an existing
   local `apps.toml`, then `$XDG_CONFIG_HOME/chipacabra/apps.toml` or

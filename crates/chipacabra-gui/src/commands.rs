@@ -54,6 +54,7 @@ pub(crate) async fn skip_update(
         cached.len()
     };
     crate::tray::set_count(&app, remaining);
+    crate::check_cache::skip_update(&state, &key);
     Ok(())
 }
 
@@ -100,6 +101,7 @@ pub(crate) async fn unskip_update(
         cached.len()
     };
     crate::tray::set_count(&app, remaining);
+    crate::check_cache::unskip_update(&state, &key);
     Ok(UpdateView::from(&update))
 }
 
@@ -334,6 +336,7 @@ where
     if let Some(item) = up_to_date {
         state.upsert_up_to_date(item);
     }
+    crate::check_cache::invalidate(state);
     crate::tray::set_count(app, remaining);
     Ok(LearnAppResult {
         repo,

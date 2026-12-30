@@ -65,5 +65,8 @@ pub(crate) async fn run_maintenance(
     .await
     .map_err(|error| format!("maintenance task failed: {error}"))?;
     drop(handle);
+    if result.is_ok() {
+        crate::check_cache::invalidate(&state);
+    }
     result
 }

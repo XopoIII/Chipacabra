@@ -83,6 +83,7 @@ import type {
   UpdateSortMode,
   UpdateView,
   ViewSettings,
+  WindowSettings,
   WslAppView,
   WslCheckProgress,
   WslGroup,
@@ -173,6 +174,8 @@ function App() {
   const [collapsedProviders, setCollapsedProviders] = createSignal<Set<string>>(new Set());
   const [providerFilter, setProviderFilter] = createSignal<Set<string>>(new Set());
   const [ignoredProviders, setIgnoredProviders] = createSignal<Set<string>>(new Set());
+  const [closeToTray, setCloseToTray] = createSignal(false);
+  const [minimizeToTray, setMinimizeToTray] = createSignal(false);
 
   const [updates, setUpdates] = createSignal<UpdateView[]>([]);
   const [skipped, setSkipped] = createSignal<UpdateView[]>([]);
@@ -890,6 +893,7 @@ function App() {
       providerFilter?: Set<string>;
       collapsedProviders?: Set<string>;
       ignoredProviders?: Set<string>;
+      activeTab?: NavTab;
     } = {},
   ) {
     const view: ViewSettings = {
@@ -897,6 +901,7 @@ function App() {
       providerFilter: [...(overrides.providerFilter ?? providerFilter())].sort(),
       collapsedProviders: [...(overrides.collapsedProviders ?? collapsedProviders())].sort(),
       ignoredProviders: [...(overrides.ignoredProviders ?? ignoredProviders())].sort(),
+      activeTab: overrides.activeTab ?? activeTab(),
     };
     void invoke("save_view_settings", { view }).catch(() => {});
   }
@@ -911,9 +916,35 @@ function App() {
       setProviderFilter(new Set(saved.providerFilter ?? []));
       setCollapsedProviders(new Set(saved.collapsedProviders ?? []));
       setIgnoredProviders(new Set((saved.ignoredProviders ?? []).map((p) => p.toLowerCase())));
+      if (
+        saved.activeTab === "updates" ||
+        saved.activeTab === "system" ||
+        saved.activeTab === "apps" ||
+        saved.activeTab === "cleanup" ||
+        saved.activeTab === "activity"
+      ) {
+        setActiveTab(saved.activeTab);
+      }
     } catch {
       // Missing persisted settings fall back to defaults.
     }
+  }
+
+  async function loadWindowSettings() {
+    try {
+      const saved = await invoke<WindowSettings | null>("get_window_settings");
+      if (!saved) return;
+      setCloseToTray(Boolean(saved.closeToTray));
+      setMinimizeToTray(Boolean(saved.minimizeToTray));
+    } catch {
+      // Missing persisted window settings fall back to normal close/minimize.
+    }
+  }
+
+  function persistWindowSettings(next: WindowSettings) {
+    setCloseToTray(next.closeToTray);
+    setMinimizeToTray(next.minimizeToTray);
+    void invoke("save_window_settings", { settings: next }).catch(() => {});
   }
 
   function updateGroupMode(next: GroupMode) {
@@ -955,6 +986,7 @@ function App() {
     setQuery("");
     // Keep the overview visible instead of selecting the first row automatically.
     setInspectorTarget(null);
+    persistViewSettings({ activeTab: tab });
   }
 
   function focusInspector(target: InspectorTarget) {
@@ -1106,6 +1138,49 @@ function App() {
     } finally {
       if (!background && token === activeCheck) setPhase("ready");
     }
+  }
+
+  /**
+   * Restores the last check views from the Rust process cache when a recreated
+   * webview attaches after closing or minimizing to the tray.
+   */
+  async function hydrateCheckViews(): Promise<boolean> {
+    let cached: CheckView[] | null;
+    try {
+      cached = await invoke<CheckView[] | null>("cached_check_views");
+    } catch {
+      return false;
+    }
+    if (!Array.isArray(cached) || cached.length === 0) return false;
+    const first = cached[0];
+    if (!first) return false;
+    const token = ++activeCheck;
+    setUpdates(first.updates ?? []);
+    setSkipped(first.skipped ?? []);
+    setUpToDate(first.upToDate ?? []);
+    setWslApps(first.wslApps ?? []);
+    setErrors(first.errors ?? []);
+    setLeftovers(first.leftovers ?? []);
+    setUnmanaged(first.unmanaged ?? []);
+    setSyncError(first.syncError ?? null);
+    for (const extra of cached.slice(1)) {
+      setUpdates((previous) => mergeBy(previous, extra.updates ?? [], keyOf));
+      setSkipped((previous) => mergeBy(previous, extra.skipped ?? [], keyOf));
+      setUpToDate((previous) => mergeBy(previous, extra.upToDate ?? [], (item) => item.name));
+      setWslApps((previous) => mergeBy(previous, extra.wslApps ?? [], (app) => app.key));
+      setLeftovers((previous) => mergeBy(previous, extra.leftovers ?? [], (item) => item.id));
+      setUnmanaged((previous) => mergeBy(previous, extra.unmanaged ?? [], (item) => item.name));
+      const extraErrors = extra.errors ?? [];
+      if (extraErrors.length > 0) {
+        setErrors((previous) => [...previous, ...extraErrors]);
+      }
+    }
+    setPhase("ready");
+    if (cached.length === 1 && first.wslPending && typeof first.checkId === "number") {
+      setWslChecking(true);
+      void loadWslCheck(first.checkId, token);
+    }
+    return true;
   }
 
   function findDeepLinkMatch(target: Extract<DeepLink, { action: "update" }>) {
@@ -2934,6 +3009,7 @@ function App() {
   });
 
   queueMicrotask(() => {
+    void loadWindowSettings();
     void loadViewSettings().finally(() => {
       void loadActiveOperations();
       void loadHistory();
@@ -2942,9 +3018,15 @@ function App() {
       void loadQuarantine();
       void checkSelfUpdate({ manual: false });
       void checkCliUpdate({ manual: false });
-      void consumeDeepLink();
       void resumeActiveInstall().then((resumed) => {
-        if (!resumed) void runCheck();
+        if (resumed) {
+          void consumeDeepLink();
+          return;
+        }
+        void hydrateCheckViews().then((hydrated) => {
+          if (!hydrated) void runCheck();
+          void consumeDeepLink();
+        });
       });
     });
   });
@@ -3610,6 +3692,14 @@ function App() {
         onThemeChange={updateTheme}
         iconColor={iconColor()}
         onIconColorChange={updateIconColor}
+        closeToTray={closeToTray()}
+        minimizeToTray={minimizeToTray()}
+        onCloseToTrayChange={(enabled) =>
+          persistWindowSettings({ closeToTray: enabled, minimizeToTray: minimizeToTray() })
+        }
+        onMinimizeToTrayChange={(enabled) =>
+          persistWindowSettings({ closeToTray: closeToTray(), minimizeToTray: enabled })
+        }
         language={languagePreference()}
         onLanguageChange={setLanguagePreference}
         githubStatus={githubStatus()}

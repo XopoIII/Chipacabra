@@ -815,6 +815,12 @@ select:focus-visible {
   cursor: pointer;
 }
 
+.tray-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 /* Segmented pills & buttons */
 
 .segmented {

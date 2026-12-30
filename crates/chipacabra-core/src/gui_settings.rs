@@ -55,6 +55,24 @@ pub struct GuiSettings {
     /// Local policy: providers whose pending updates are excluded from bulk updates.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ignored_providers: Vec<String>,
+    /// Close the window into the system tray instead of exiting (default `false`).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub close_to_tray: bool,
+    /// Minimize the window into the system tray (default `false`).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub minimize_to_tray: bool,
+    /// Last active GUI section (`updates`, `system`, `apps`, `cleanup`, `activity`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_gui_tab: Option<String>,
+}
+
+/// Returns whether a boolean setting is at its default `false` value.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde skip_serializing_if requires a &bool predicate"
+)]
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 impl GuiSettings {
@@ -220,6 +238,37 @@ mod tests {
         assert_eq!(
             serde_json::from_str::<GuiSettings>(&notified_json).expect("parses notified versions"),
             with_notifications
+        );
+    }
+
+    #[test]
+    fn defaults_to_closing_and_minimizing_normally_and_round_trips_tray_flags() {
+        let empty: GuiSettings = serde_json::from_str("{}").expect("empty settings parse");
+        assert!(!empty.close_to_tray);
+        assert!(!empty.minimize_to_tray);
+
+        let defaults = serde_json::to_string(&GuiSettings::default()).expect("defaults serialize");
+        assert_eq!(defaults, "{}");
+
+        let settings = GuiSettings {
+            close_to_tray: true,
+            minimize_to_tray: true,
+            ..GuiSettings::default()
+        };
+        let json = serde_json::to_string(&settings).expect("tray flags serialize");
+        assert_eq!(json, r#"{"closeToTray":true,"minimizeToTray":true}"#);
+        assert_eq!(
+            serde_json::from_str::<GuiSettings>(&json).expect("tray flags parse"),
+            settings
+        );
+
+        let close_only = GuiSettings {
+            close_to_tray: true,
+            ..GuiSettings::default()
+        };
+        assert_eq!(
+            serde_json::to_string(&close_only).expect("close flag serializes"),
+            r#"{"closeToTray":true}"#
         );
     }
 

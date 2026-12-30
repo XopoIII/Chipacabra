@@ -13,6 +13,7 @@
 mod aur_terminal;
 mod aur_terminal_gate;
 mod cancel_cmd;
+mod check_cache;
 mod checks;
 mod commands;
 mod deep_links;
@@ -38,6 +39,7 @@ mod touch_id;
 mod tray;
 mod view_settings;
 mod views;
+mod window;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -65,6 +67,9 @@ pub(crate) struct AppState {
     self_update_checked_at: AtomicU64,
     operations: operations::OperationRegistry,
     deep_link: Mutex<Option<chipacabra_core::deep_link::DeepLink>>,
+    /// Serialized check views from the current process, used to hydrate a
+    /// recreated webview window without scanning providers again.
+    cached_views: Mutex<Vec<String>>,
 }
 
 /// Resolves the profile path requested by the webview.
@@ -180,6 +185,7 @@ async fn check_updates(
         unmanaged_apps,
     )? {
         tray::set_count(&tray_app, count);
+        check_cache::store_main_view(&state, &view)?;
     }
     state.cache_wsl_packages(check_id, &packages)?;
     Ok(view)
@@ -226,7 +232,7 @@ fn record_gui_startup() {
 
 /// Builds and runs the Tauri application.
 fn run() -> Result<(), Box<dyn std::error::Error>> {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             tray::show_main(app);
         }))
@@ -235,6 +241,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .manage(AppState::default())
         .manage(aur_terminal::AurTerminalState::default())
         .manage(github::GithubLoginState::default())
+        .manage(window::WindowLifecycle::default())
         .setup(|app| {
             deep_links::setup(app);
             let _ = chipacabra_core::journal::recover_interrupted();
@@ -242,14 +249,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             record_gui_startup();
             tray::setup(app.handle())?;
             self_update_watch::spawn(app.handle().clone());
+            window::setup(app.handle());
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
-            }
-        })
+        .on_window_event(window::handle_window_event)
         .invoke_handler(tauri::generate_handler![
             check_updates,
             checks::check_wsl_updates,
@@ -320,9 +323,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             self_update_cmd::cli_update_install,
             self_update_watch::notify_self_update,
             view_settings::load_view_settings,
-            view_settings::save_view_settings
+            view_settings::save_view_settings,
+            check_cache::cached_check_views,
+            window::get_window_settings,
+            window::save_window_settings
         ])
-        .run(tauri::generate_context!())?;
+        .build(tauri::generate_context!())?;
+    app.run(window::handle_run_event);
     Ok(())
 }
 

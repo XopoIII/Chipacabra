@@ -20,6 +20,9 @@ pub(crate) struct ViewSettings {
     /// Providers excluded from bulk update selection.
     #[serde(default)]
     pub(crate) ignored_providers: Vec<String>,
+    /// Last active workspace section.
+    #[serde(default)]
+    pub(crate) active_tab: String,
 }
 
 impl ViewSettings {
@@ -33,7 +36,16 @@ impl ViewSettings {
         self.provider_filter = normalize_providers(self.provider_filter);
         self.collapsed_providers = normalize_providers(self.collapsed_providers);
         self.ignored_providers = normalize_providers(self.ignored_providers);
+        self.active_tab = normalize_tab(&self.active_tab);
         self
+    }
+}
+
+/// Returns a known workspace section or the default `updates`.
+fn normalize_tab(value: &str) -> String {
+    match value {
+        "updates" | "system" | "apps" | "cleanup" | "activity" => value.to_owned(),
+        _ => "updates".to_owned(),
     }
 }
 
@@ -59,6 +71,9 @@ pub(crate) fn load_view_settings() -> ViewSettings {
         provider_filter: settings.provider_filter,
         collapsed_providers: settings.collapsed_providers,
         ignored_providers: settings.ignored_providers,
+        active_tab: settings
+            .last_gui_tab
+            .unwrap_or_else(|| "updates".to_owned()),
     }
     .normalized()
 }
@@ -76,6 +91,7 @@ pub(crate) fn save_view_settings(view: ViewSettings) -> Result<ViewSettings, Str
     settings
         .ignored_providers
         .clone_from(&view.ignored_providers);
+    settings.last_gui_tab = Some(view.active_tab.clone());
     chipacabra_core::gui_settings::save(&settings)?;
     Ok(view)
 }
@@ -91,9 +107,11 @@ mod tests {
             provider_filter: vec![" Gem ".to_owned(), "brew".to_owned(), "gem".to_owned()],
             collapsed_providers: vec!["  ".to_owned(), "Winget".to_owned()],
             ignored_providers: vec!["NPM".to_owned(), "npm".to_owned()],
+            active_tab: "bogus".to_owned(),
         }
         .normalized();
         assert_eq!(view.group_mode, "flat");
+        assert_eq!(view.active_tab, "updates");
         assert_eq!(
             view.provider_filter,
             vec!["brew".to_owned(), "gem".to_owned()]
@@ -106,9 +124,11 @@ mod tests {
     fn keeps_provider_group_mode() {
         let view = ViewSettings {
             group_mode: "provider".to_owned(),
+            active_tab: "apps".to_owned(),
             ..ViewSettings::default()
         }
         .normalized();
         assert_eq!(view.group_mode, "provider");
+        assert_eq!(view.active_tab, "apps");
     }
 }

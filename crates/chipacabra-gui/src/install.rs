@@ -305,6 +305,7 @@ fn forget_cached_update(app: &AppHandle, key: &str) {
     if let Ok(count) = count {
         tray::set_count(app, count);
     }
+    crate::check_cache::remove_update(&state, key);
 }
 
 /// Runs each installation, logging and notifying the caller around every item.

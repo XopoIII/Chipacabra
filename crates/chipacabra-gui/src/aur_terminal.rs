@@ -14,7 +14,7 @@ use chipacabra_core::cancel::CancelToken;
 use chipacabra_core::model::{AppUpdate, update_key};
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager as _, State};
 
 use crate::AppState;
 use crate::aur_terminal_gate::{self, OutputGate, TerminalCompletion};
@@ -234,11 +234,23 @@ pub(crate) fn aur_terminal_attach(app: AppHandle, terminal: State<'_, AurTermina
 /// Cancels the running helper session and closes its pseudoterminal.
 #[tauri::command]
 pub(crate) fn aur_terminal_close(terminal: State<'_, AurTerminalState>) {
+    stop_terminal(&terminal);
+}
+
+/// Stops the active AUR terminal session, if any.
+fn stop_terminal(terminal: &AurTerminalState) {
     if let Ok(mut guard) = terminal.inner.lock()
         && let Some(active) = guard.as_mut()
     {
         active.cancel.request();
         let _ = active.killer.kill();
+    }
+}
+
+/// Kills any active AUR helper child before the GUI process exits.
+pub(crate) fn shutdown(app: &AppHandle) {
+    if let Some(terminal) = app.try_state::<AurTerminalState>() {
+        stop_terminal(&terminal);
     }
 }
 

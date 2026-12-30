@@ -25,6 +25,12 @@ export type ViewSettings = {
   providerFilter: string[];
   collapsedProviders: string[];
   ignoredProviders: string[];
+  activeTab: NavTab;
+};
+
+export type WindowSettings = {
+  closeToTray: boolean;
+  minimizeToTray: boolean;
 };
 
 export type Phase = "checking" | "ready" | "installing";

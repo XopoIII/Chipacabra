@@ -284,6 +284,7 @@ impl AppState {
             unmanaged
                 .retain(|app| chipacabra_app::keys::unmanaged_key(app.entry_id.as_str()) != key);
         }
+        crate::check_cache::remove_application(self, key);
         Ok(cached.len())
     }
 
@@ -350,6 +351,7 @@ pub(crate) async fn check_wsl_updates(
     if let Some(count) = count {
         merge_snapshot(&report);
         tray::set_count(&tray_app, count);
+        crate::check_cache::store_wsl_view(&state, &view)?;
     }
     Ok(view)
 }

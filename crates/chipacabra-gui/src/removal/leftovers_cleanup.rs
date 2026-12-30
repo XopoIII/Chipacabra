@@ -35,18 +35,22 @@ pub(super) async fn clean_leftover(
         Some(&app),
     )?;
     let token = handle.token();
+    let worker_app = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        emit_cleanup_progress(&app, leftover_progress(&id, 0, 1));
+        emit_cleanup_progress(&worker_app, leftover_progress(&id, 0, 1));
         let context = OperationContext::with_token(token);
         let result = chipacabra_app::cleanup::clean_leftover(&id, &context)
             .map_err(|error| error.to_string());
-        emit_cleanup_progress(&app, leftover_progress(&id, 1, 1));
-        let _ = app.emit("cleanup-finished", ());
+        emit_cleanup_progress(&worker_app, leftover_progress(&id, 1, 1));
+        let _ = worker_app.emit("cleanup-finished", ());
         result
     })
     .await
     .map_err(|error| format!("cleanup task failed: {error}"))?;
     drop(handle);
+    if result.is_ok() {
+        crate::check_cache::invalidate(&app.state::<crate::AppState>());
+    }
     result
 }
 
@@ -64,19 +68,23 @@ pub(super) async fn clean_leftovers(
             .operations
             .begin("leftover", &label, claims, Some(&app))?;
     let token = handle.token();
+    let worker_app = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let context = OperationContext::with_token(token);
         let mut sink = |event: AppEvent| {
             if let AppEvent::CleanupProgress(progress) = event {
-                emit_cleanup_progress(&app, progress);
+                emit_cleanup_progress(&worker_app, progress);
             }
         };
         let summary = chipacabra_app::cleanup::clean_leftovers(&items, &context, &mut sink);
-        let _ = app.emit("cleanup-finished", ());
+        let _ = worker_app.emit("cleanup-finished", ());
         Ok(summary)
     })
     .await
     .map_err(|error| format!("cleanup task failed: {error}"))?;
     drop(handle);
+    if result.is_ok() {
+        crate::check_cache::invalidate(&app.state::<crate::AppState>());
+    }
     result
 }

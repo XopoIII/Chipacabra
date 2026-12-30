@@ -4683,4 +4683,75 @@ describe("App (Obsidian Minimal)", () => {
     expect(savedView.providerFilter).toEqual([]);
   });
 
+  it("saves close-to-tray and minimize-to-tray preferences from Settings", async () => {
+    invokeMap.get_window_settings = () => ({ closeToTray: false, minimizeToTray: false });
+    const saveWindowSettings = vi.fn((args?: Record<string, unknown>) => args?.settings);
+    invokeMap.save_window_settings = saveWindowSettings;
+
+    mountApp();
+    await flush();
+    click(host.querySelector('button[aria-label="Settings"]'));
+    await flush();
+
+    const closeToggle = byText(host, "label", "Close to tray")?.querySelector("input");
+    const minimizeToggle = byText(host, "label", "Minimize to tray")?.querySelector("input");
+    expect(closeToggle).toBeTruthy();
+    expect(minimizeToggle).toBeTruthy();
+    expect((closeToggle as HTMLInputElement).checked).toBe(false);
+
+    click(closeToggle);
+    await flush();
+    expect(saveWindowSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ settings: { closeToTray: true, minimizeToTray: false } }),
+    );
+
+    click(minimizeToggle);
+    await flush();
+    expect(saveWindowSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ settings: { closeToTray: true, minimizeToTray: true } }),
+    );
+    expect((minimizeToggle as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("hydrates cached check views after window recreation without rescanning", async () => {
+    const check = vi.fn();
+    invokeMap.check_updates = check;
+    invokeMap.cached_check_views = () => [
+      {
+        updates: SAMPLE_UPDATES,
+        skipped: [],
+        upToDate: [],
+        errors: [],
+        leftovers: [],
+        unmanaged: [],
+        syncError: null,
+        checkId: 7,
+        wslPending: false,
+      },
+    ];
+
+    mountApp();
+    await flush();
+    await flush();
+
+    expect(check).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("Zed");
+  });
+
+  it("restores the last active section from view settings", async () => {
+    invokeMap.load_view_settings = () => ({
+      groupMode: "flat",
+      providerFilter: [],
+      collapsedProviders: [],
+      ignoredProviders: [],
+      activeTab: "apps",
+    });
+
+    mountApp();
+    await flush();
+    await flush();
+
+    expect(document.querySelector(".nav-item.active")?.textContent).toContain("Apps");
+  });
+
 });

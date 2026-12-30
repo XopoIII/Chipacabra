@@ -95,7 +95,7 @@ pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
                 show_main(app);
                 let _ = app.emit("tray-check", ());
             }
-            MENU_QUIT => app.exit(0),
+            MENU_QUIT => crate::window::quit_cleanly(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -161,14 +161,14 @@ pub(crate) fn set_icon_color(
     Ok(parsed.as_str().to_owned())
 }
 
-/// Shows, restores and focuses the main window.
+/// Shows, restores and focuses the main window, recreating it when needed.
 pub(crate) fn show_main(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.show();
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-    }
-    crate::self_update_watch::emit_if_due(app);
+    crate::window::show_main(app);
+}
+
+/// Applies the saved window/taskbar icon to a recreated main window.
+pub(crate) fn apply_window_icon(window: &tauri::WebviewWindow) {
+    let _ = window.set_icon(build_window_icon(saved_icon_color(), true));
 }
 
 /// Updates the title, tooltip and menu label with the offered update count.

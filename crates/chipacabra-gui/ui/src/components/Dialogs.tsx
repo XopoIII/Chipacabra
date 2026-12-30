@@ -150,6 +150,10 @@ export function SettingsDialog(props: {
   onThemeChange: (mode: ThemeMode) => void;
   iconColor: IconColor;
   onIconColorChange: (color: IconColor) => void;
+  closeToTray: boolean;
+  minimizeToTray: boolean;
+  onCloseToTrayChange: (enabled: boolean) => void;
+  onMinimizeToTrayChange: (enabled: boolean) => void;
   language: LanguagePreference;
   onLanguageChange: (language: LanguagePreference) => void;
   githubStatus: GithubStatus | null;
@@ -320,6 +324,33 @@ export function SettingsDialog(props: {
                     )}
                   </For>
                 </div>
+              </div>
+            </section>
+
+            <section class="settings-card">
+              <div class="settings-title">{t("settings.windowTray")}</div>
+              <p class="settings-line muted">{t("settings.windowTrayHint")}</p>
+              <div class="tray-option-list">
+                <label class="ignored-source-row">
+                  <input
+                    type="checkbox"
+                    checked={props.closeToTray}
+                    onChange={(event) => props.onCloseToTrayChange(event.currentTarget.checked)}
+                  />
+                  <span>{t("settings.closeToTray")}</span>
+                </label>
+                <p class="settings-line muted">{t("settings.closeToTrayHint")}</p>
+                <label class="ignored-source-row">
+                  <input
+                    type="checkbox"
+                    checked={props.minimizeToTray}
+                    onChange={(event) =>
+                      props.onMinimizeToTrayChange(event.currentTarget.checked)
+                    }
+                  />
+                  <span>{t("settings.minimizeToTray")}</span>
+                </label>
+                <p class="settings-line muted">{t("settings.minimizeToTrayHint")}</p>
               </div>
             </section>
 
