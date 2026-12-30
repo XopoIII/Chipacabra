@@ -173,29 +173,36 @@ fn run_background_check(app: &AppHandle) {
     }
 }
 
+/// GUI notification catalogs embedded so tray checks follow the same copy.
+const GUI_CATALOGS: [(&str, &str); 4] = [
+    ("en", include_str!("../../../locales/gui/en.json")),
+    ("ru", include_str!("../../../locales/gui/ru.json")),
+    ("zh", include_str!("../../../locales/gui/zh.json")),
+    ("es", include_str!("../../../locales/gui/es.json")),
+];
+
 /// Builds the background notification body in the system locale.
 fn notification_body(component: UpdateComponent, version: &str, locale: Option<&str>) -> String {
     let tag = locale.unwrap_or_default().to_ascii_lowercase();
-    let template = match (component, tag.as_str()) {
-        (UpdateComponent::App, tag) if tag.starts_with("ru") => {
-            "Доступно обновление Chipacabra: v{version}. Откройте Chipacabra, чтобы установить."
-        }
-        (UpdateComponent::App, tag) if tag.starts_with("zh") => {
-            "有可用更新：v{version}。打开 Chipacabra 进行安装。"
-        }
-        (UpdateComponent::App, tag) if tag.starts_with("es") => {
-            "Actualización disponible: v{version}. Abra Chipacabra para instalarla."
-        }
-        (UpdateComponent::App, _) => "Update available: v{version}. Open Chipacabra to install it.",
-        (UpdateComponent::Cli, tag) if tag.starts_with("ru") => {
-            "Доступно обновление cpc CLI: v{version}."
-        }
-        (UpdateComponent::Cli, tag) if tag.starts_with("zh") => "cpc CLI 有可用更新：v{version}。",
-        (UpdateComponent::Cli, tag) if tag.starts_with("es") => {
-            "Actualización de la CLI de cpc disponible: v{version}."
-        }
-        (UpdateComponent::Cli, _) => "cpc CLI update available: v{version}.",
+    let language = ["ru", "zh", "es"]
+        .into_iter()
+        .find(|prefix| tag.starts_with(prefix))
+        .unwrap_or("en");
+    let key = match component {
+        UpdateComponent::App => "notify.selfUpdateBody",
+        UpdateComponent::Cli => "notify.cliUpdateBody",
     };
+    let template = GUI_CATALOGS
+        .iter()
+        .find(|(code, _)| *code == language)
+        .and_then(|(_, source)| serde_json::from_str::<serde_json::Value>(source).ok())
+        .and_then(|catalog| {
+            catalog
+                .get(key)
+                .and_then(|value| value.as_str())
+                .map(str::to_owned)
+        })
+        .unwrap_or_default();
     template.replace("{version}", version)
 }
 
@@ -257,9 +264,14 @@ mod tests {
                 );
             }
         }
+        let english = "cpc CLI update available: v0.28.0.";
         assert_eq!(
             notification_body(UpdateComponent::Cli, "0.28.0", None),
-            "cpc CLI update available: v0.28.0."
+            english
+        );
+        assert_eq!(
+            notification_body(UpdateComponent::App, "0.28.0", Some("de-DE")),
+            "Update available: v0.28.0. Open Chipacabra to install it."
         );
     }
 
