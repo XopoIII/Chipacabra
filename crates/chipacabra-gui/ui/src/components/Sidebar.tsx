@@ -58,7 +58,7 @@ export function Sidebar(props: {
 
   const doctorCheckDetail = (check: DoctorCheck) => resolveText(check.detailMessage, check.detail);
 
-  const latestQuarantine = () => props.quarantine[props.quarantine.length - 1];
+  const latestQuarantine = () => props.quarantine.at(-1);
 
   return (
     <aside class="rail" aria-label={t("nav.aria")}>

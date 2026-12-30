@@ -52,7 +52,7 @@ const NAMED_ENTITIES: Record<string, string> = {
 
 /** Decodes common named and numeric HTML entities. */
 export function decodeHtmlEntities(input: string): string {
-  return input.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (match, body: string) => {
+  return input.replaceAll(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (match, body: string) => {
     const lower = body.toLowerCase();
     if (lower.startsWith("#x")) {
       const code = Number.parseInt(lower.slice(2), 16);
@@ -85,7 +85,7 @@ function safeHref(raw: string | null | undefined): string | null {
 
 /** Collapses redundant whitespace inside inline text while preserving single spaces. */
 function cleanText(text: string): string {
-  return text.replace(/\r\n?/g, "\n").replace(/[ \t\n]+/g, " ");
+  return text.replaceAll(/\r\n?/g, "\n").replaceAll(/[ \t\n]+/g, " ");
 }
 
 /** Trims leading/trailing whitespace-only inline tokens. */
@@ -108,7 +108,7 @@ function trimInlines(inlines: NoteInline[]): NoteInline[] {
     }
   }
   while (out.length > 0) {
-    const last = out[out.length - 1]!;
+    const last = out.at(-1)!;
     if (last.type === "break") {
       out.pop();
     } else if (last.type === "text") {
@@ -209,7 +209,7 @@ function stripHtmlComments(input: string): string {
 
 /** Parses Markdown and plain text release notes into structured blocks. */
 function parseMarkdownBlocks(raw: string): NoteBlock[] {
-  const cleaned = decodeHtmlEntities(stripHtmlComments(raw)).replace(/\r\n?/g, "\n");
+  const cleaned = decodeHtmlEntities(stripHtmlComments(raw)).replaceAll(/\r\n?/g, "\n");
   const lines = cleaned.split("\n");
   const blocks: NoteBlock[] = [];
   let index = 0;
@@ -419,7 +419,7 @@ function htmlNodesToBlocks(nodes: Iterable<Node>, blocks: NoteBlock[]) {
       if (items.length > 0) blocks.push({ type: "list", ordered: tag === "OL", items });
     } else if (tag === "PRE") {
       flushInline();
-      const text = (el.textContent ?? "").replace(/\r\n?/g, "\n").trim();
+      const text = (el.textContent ?? "").replaceAll(/\r\n?/g, "\n").trim();
       if (text) blocks.push({ type: "code", text });
     } else if (tag === "BLOCKQUOTE") {
       flushInline();

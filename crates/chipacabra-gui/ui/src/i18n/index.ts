@@ -73,7 +73,7 @@ export function catalogFor(locale: Locale): Record<string, string> {
 
 export function normalizeLocale(tag: string | null | undefined): Locale | null {
   if (!tag) return null;
-  const primary = tag.trim().toLowerCase().replace(/_/g, "-").split("-")[0];
+  const primary = tag.trim().toLowerCase().replaceAll("_", "-").split("-")[0];
   return SUPPORTED_LOCALES.find((code) => code.toLowerCase() === primary) ?? null;
 }
 
@@ -174,7 +174,7 @@ export function setLanguagePreference(preference: LanguagePreference): void {
 
 function interpolate(template: string, params?: MessageParams): string {
   if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+  return template.replaceAll(/\{(\w+)\}/g, (match, name: string) =>
     name in params ? String(params[name]) : match,
   );
 }

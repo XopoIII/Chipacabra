@@ -69,22 +69,22 @@ describe("utils", () => {
 
   afterEach(() => {
     localStorage.clear();
-    document.documentElement.removeAttribute("data-theme");
+    delete document.documentElement.dataset.theme;
     vi.restoreAllMocks();
   });
 
   it("reads and applies theme modes including storage fallback", () => {
     expect(readStoredTheme()).toBe("system");
     applyTheme("dark");
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(document.documentElement.dataset.theme).toBe("dark");
     expect(readStoredTheme()).toBe("dark");
 
     applyTheme("light");
-    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(document.documentElement.dataset.theme).toBe("light");
     expect(readStoredTheme()).toBe("light");
 
     applyTheme("system");
-    expect(document.documentElement.getAttribute("data-theme")).toBeNull();
+    expect(document.documentElement.dataset.theme).toBeNull();
     expect(readStoredTheme()).toBe("system");
 
     localStorage.setItem(THEME_STORAGE_KEY, "invalid");

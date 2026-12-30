@@ -6,7 +6,7 @@ import { decodeHtmlEntities, parseInlineMarkdown, parseReleaseNotes } from "./re
 let dispose: (() => void) | null = null;
 function mount(view: () => any): HTMLDivElement {
   const host = document.createElement("div");
-  document.body.appendChild(host);
+  document.body.append(host);
   dispose = render(view, host);
   return host;
 }

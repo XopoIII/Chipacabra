@@ -156,7 +156,7 @@ describe("AurDialogs", () => {
 
   beforeEach(() => {
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     resetI18nForTests("en-US");
     xtermMocks.state.onData = undefined;
     xtermMocks.state.fitThrow = false;
@@ -356,10 +356,10 @@ describe("App AUR flow", () => {
   beforeEach(() => {
     Object.defineProperty(navigator, "platform", { value: "Linux", configurable: true });
     host = document.createElement("div");
-    document.body.appendChild(host);
+    document.body.append(host);
     localStorage.clear();
     resetI18nForTests("en-US");
-    document.documentElement.removeAttribute("data-theme");
+    delete document.documentElement.dataset.theme;
     xtermMocks.state.onData = undefined;
     xtermMocks.state.fitThrow = false;
     xtermMocks.state.fitCalls = 0;

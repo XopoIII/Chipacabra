@@ -419,9 +419,9 @@ export function Inspector(props: {
                       <div class="meta-row">
                         <span class="meta-key">{t("inspector.lastUpdated")}</span>
                         <span class="meta-val">
-                          {update.lastUpdated != null
-                            ? formatDateOnly(update.lastUpdated)
-                            : t("inspector.unknown")}
+                          {update.lastUpdated == null
+                            ? t("inspector.unknown")
+                            : formatDateOnly(update.lastUpdated)}
                         </span>
                       </div>
                       <Show when={update.installSource}>

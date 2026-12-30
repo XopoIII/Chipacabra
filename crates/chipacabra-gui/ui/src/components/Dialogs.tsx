@@ -1290,12 +1290,12 @@ export function SourceDialog(props: {
                       ? t("source.confidenceSource.package", { provider: preview().provider })
                       : preview().confidenceSource === "metadata"
                         ? t("source.confidenceSource.metadata")
-                        : preview().confidence != null
-                          ? t("source.confidence", {
+                        : preview().confidence == null
+                          ? t("source.confidenceSource.manual")
+                          : t("source.confidence", {
                               level: confidenceLabel(preview().confidenceLevel),
                               score: preview().confidence ?? 0,
-                            })
-                          : t("source.confidenceSource.manual")}
+                            })}
                   </div>
                   <Show when={preview().repo}>
                     {(repo) => (

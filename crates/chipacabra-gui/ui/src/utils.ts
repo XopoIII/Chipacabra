@@ -114,8 +114,11 @@ export function readStoredTheme(): ThemeMode {
 export function applyTheme(mode: ThemeMode) {
   const root = document.documentElement;
   if (mode === "system") {
+    // dataset deletion behaves inconsistently under jsdom; keep explicit attributes.
+    // oxlint-disable-next-line unicorn/prefer-dom-node-dataset -- jsdom-safe attribute removal
     root.removeAttribute("data-theme");
   } else {
+    // oxlint-disable-next-line unicorn/prefer-dom-node-dataset -- jsdom-safe attribute assignment
     root.setAttribute("data-theme", mode);
   }
   try {
@@ -160,7 +163,7 @@ export function isEffectiveDarkTheme(mode: ThemeMode): boolean {
 
 /** Normalizes a filesystem path for conservative overlap checks. */
 export function normalizeFsPath(path: string): string {
-  let text = path.replace(/\\/g, "/").replace(/\/{2,}/g, "/");
+  let text = path.replaceAll("\\", "/").replaceAll(/\/{2,}/g, "/");
   while (text.length > 1 && text.endsWith("/")) text = text.slice(0, -1);
   return text.toLowerCase();
 }
@@ -552,7 +555,7 @@ export function formatInstallStage(stage: InstallStageEvent | null): string {
   if (stage.stage !== "downloading") return label;
   if (stage.downloaded == null) return `${label}…`;
   const amount = formatBytes(stage.downloaded);
-  const total = stage.totalBytes != null ? ` / ${formatBytes(stage.totalBytes)}` : "";
+  const total = stage.totalBytes == null ? "" : ` / ${formatBytes(stage.totalBytes)}`;
   if (stage.bytesPerSecond != null && stage.bytesPerSecond > 0) {
     return t("status.downloading", {
       amount,

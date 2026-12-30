@@ -11,7 +11,7 @@ async function bootstrap() {
   } catch {
     initI18n(null);
   }
-  render(() => <App />, document.getElementById("root")!);
+  render(() => <App />, document.querySelector("#root")!);
 }
 
 void bootstrap();

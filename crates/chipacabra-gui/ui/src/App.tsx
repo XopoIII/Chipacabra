@@ -493,7 +493,7 @@ function App() {
   );
 
   const allSourceProviders = createMemo(() => {
-    const providers = new Set<string>([...ignoredProviders()]);
+    const providers = new Set<string>(ignoredProviders());
     for (const update of updates()) providers.add(update.provider);
     for (const update of skipped()) providers.add(update.provider);
     for (const app of upToDate()) providers.add(app.provider);
@@ -1574,7 +1574,7 @@ function App() {
 
   async function undoLast() {
     const entries = quarantine();
-    const latest = entries[entries.length - 1];
+    const latest = entries.at(-1);
     if (!latest || busy()) return;
     try {
       const report = await invoke<UndoReport>("undo_quarantine", { id: null });
@@ -2817,7 +2817,7 @@ function App() {
       const next = event.payload;
       setCheckProgress(next);
       setCheckStages((previous) => {
-        const last = previous[previous.length - 1];
+        const last = previous.at(-1);
         if (last && last.label === next.label && last.percent === next.percent) return previous;
         return [...previous, next];
       });
@@ -2834,7 +2834,7 @@ function App() {
       };
       setWslProgress(next);
       setWslStages((previous) => {
-        const last = previous[previous.length - 1];
+        const last = previous.at(-1);
         if (last && last.label === next.label && last.percent === next.percent) return previous;
         return [...previous, next];
       });

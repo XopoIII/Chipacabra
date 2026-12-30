@@ -144,10 +144,10 @@ describe("App (Obsidian Minimal)", () => {
   beforeEach(() => {
     Object.defineProperty(navigator, "platform", { value: "Win32", configurable: true });
     host = document.createElement("div");
-    document.body.appendChild(host);
+    document.body.append(host);
     localStorage.clear();
     resetI18nForTests("en-US");
-    document.documentElement.removeAttribute("data-theme");
+    delete document.documentElement.dataset.theme;
 
     listeners = new Map();
     mocks.listen.mockImplementation((event: string, handler: EventHandler) => {
@@ -1022,11 +1022,11 @@ describe("App (Obsidian Minimal)", () => {
 
     // Switch themes: Dark -> Light -> System
     click(byText(host, 'button[role="radio"]', "Dark"));
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(document.documentElement.dataset.theme).toBe("dark");
     click(byText(host, 'button[role="radio"]', "Light"));
-    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(document.documentElement.dataset.theme).toBe("light");
     click(byText(host, 'button[role="radio"]', "System"));
-    expect(document.documentElement.getAttribute("data-theme")).toBeNull();
+    expect(document.documentElement.dataset.theme).toBeNull();
 
     // Switch mascot icon color presets
     const coralBtn = byText(host, 'button[role="radio"]', "Coral");
