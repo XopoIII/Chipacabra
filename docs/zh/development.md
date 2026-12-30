@@ -12,7 +12,7 @@
 
 ## Pre-commit 与发布说明
 
-运行一次 `lefthook install` 安装 git hook。pre-commit 会运行与 CI 相同的检查：格式化（core 和 GUI）、静态检查、`taplo`、`actionlint`、`shellcheck`、文档站点构建、`cargo deny`（core 和 GUI）、`cargo machete`、core 的构建/clippy/nextest，以及 GUI 构建、前端覆盖率、clippy、测试和构建。需要本地工具：`lefthook`、`taplo`、`actionlint`、`shellcheck`、`cargo-deny`、`cargo-machete`、`cargo-nextest`、Node.js/npm 以及平台 Tauri 前置条件。
+运行一次 `lefthook install` 安装 git hook。pre-commit 会运行与 CI 相同的检查：格式化（core 和 GUI）、静态检查、`taplo`、`actionlint`、`shellcheck`、安装脚本 smoke 测试、文档站点构建、`cargo deny`（core 和 GUI）、`cargo machete`、core 的构建/clippy/nextest，以及 GUI 构建、前端 lint/格式/覆盖率、clippy、测试和构建。需要本地工具：`lefthook`、`taplo`、`actionlint`、`shellcheck`、`cargo-deny`、`cargo-machete`、`cargo-nextest`、Node.js/npm 以及平台 Tauri 前置条件。
 
 发布说明和更新日志与 README 一样使用英语、俄语和中文：`RELEASE_NOTES.md` / `RELEASE_NOTES.ru.md` / `RELEASE_NOTES.zh.md` 和 `CHANGELOG.md` / `CHANGELOG.ru.md` / `CHANGELOG.zh.md`。每次发布都要同步维护三个版本。
 
@@ -50,7 +50,10 @@ CI 在 Linux x86_64、macOS aarch64 和 Windows x86_64 上运行 `cargo build --
 
 `.github/workflows/ci.yml` 中的其他检查：
 
-- `sh scripts/check-file-size.sh` —— 每个被跟踪的 `.rs` 文件不得超过 500 行。
+- `sh scripts/check-file-size.sh` —— 每个被跟踪的 `.rs`、`.ts`、`.tsx` 和 `.css` 文件不得超过 500 行。
+- `shellcheck scripts/*.sh` —— shell 脚本检查。
+- `sh scripts/test-install-scripts.sh` —— 在本地伪发布上对 `scripts/install.sh` 的 `CHIPACABRA_CLI_ONLY=1` 模式做 smoke 测试。
+- 对 `scripts/install.ps1` 和部署模板进行 PowerShell 语法解析。
 - `taplo fmt --check` —— TOML 格式。
 - `actionlint` —— workflow 语法。
 - `sh scripts/check-actions.sh` —— 每个 workflow action 都固定到完整 commit SHA，
@@ -77,12 +80,15 @@ GUI 是 `crates/chipacabra-gui` 中的独立 workspace，避免 Tauri/WebView �
 
 ```sh
 npm ci --prefix crates/chipacabra-gui/ui
+npm run check --prefix crates/chipacabra-gui/ui
 npm run build --prefix crates/chipacabra-gui/ui
 npm run test:coverage --prefix crates/chipacabra-gui/ui
 cargo clippy --manifest-path crates/chipacabra-gui/Cargo.toml --all-targets --locked -- -D warnings
 cargo test --manifest-path crates/chipacabra-gui/Cargo.toml --locked
 cargo build --manifest-path crates/chipacabra-gui/Cargo.toml --locked
 ```
+
+前端 lint 与格式化使用 Oxc：`oxlint` 采用 `ui/.oxlintrc.json` 的严格配置（所有 correctness、suspicious、pedantic 和 perf 规则均为 error，`complexity` 15、`max-depth` 5、`max-params` 4、`max-lines` 500、`max-lines-per-function` 120、禁止 `any` 与非空断言），`oxfmt` 负责格式化（`npm run lint`、`npm run format`、`npm run check`）。
 
 前端测试使用 Vitest + jsdom。覆盖率阈值：语句 99%，分支/函数 98%，行 100%。`styles.test.ts` 是视觉契约：系统浅色/深色 token、无 backdrop-filter 的不透明窗口、整像素可读字号、`App.tsx` 渲染的每个 class 都有样式、每个 CSS 变量都有定义。Rust GUI 测试位于 `crates/chipacabra-gui/src/tests.rs`。
 

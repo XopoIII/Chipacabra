@@ -15,10 +15,11 @@ English · [Russian](ru/development.md) · [Chinese](zh/development.md)
 
 Install the git hook once with `lefthook install`. The pre-commit hook runs the same
 gates as CI: formatting (core and GUI), static checks, `taplo`, `actionlint`,
-`shellcheck`, the documentation site build, `cargo deny` (core and GUI), `cargo machete`,
-the core build/clippy/nextest run, and the GUI build/frontend coverage/clippy/test/build.
-Required local tools: `lefthook`, `taplo`, `actionlint`, `shellcheck`, `cargo-deny`,
-`cargo-machete`, `cargo-nextest`, Node.js/npm and the platform Tauri prerequisites.
+`shellcheck`, the install-script smoke test, the documentation site build, `cargo deny`
+(core and GUI), `cargo machete`, the core build/clippy/nextest run, and the GUI
+build/frontend lint/format/coverage/clippy/test/build. Required local tools: `lefthook`,
+`taplo`, `actionlint`, `shellcheck`, `cargo-deny`, `cargo-machete`, `cargo-nextest`,
+Node.js/npm and the platform Tauri prerequisites.
 
 Release notes and the changelog are maintained in English, Russian and Chinese like the
 README: `RELEASE_NOTES.md` / `RELEASE_NOTES.ru.md` / `RELEASE_NOTES.zh.md` and
@@ -63,8 +64,12 @@ CI runs `cargo build --locked`, `cargo clippy --all-targets --locked -- -D warni
 
 Other checks from `.github/workflows/ci.yml`:
 
-- `sh scripts/check-file-size.sh` — every tracked `.rs` file must stay at or below 500
-  lines.
+- `sh scripts/check-file-size.sh` — every tracked `.rs`, `.ts`, `.tsx` and `.css` source
+  file must stay at or below 500 lines.
+- `shellcheck scripts/*.sh` — shell script linting.
+- `sh scripts/test-install-scripts.sh` — smoke-tests `scripts/install.sh` in
+  `CHIPACABRA_CLI_ONLY=1` mode against a local fake release.
+- PowerShell syntax parsing of `scripts/install.ps1` and the deployment templates.
 - `taplo fmt --check` — TOML formatting.
 - `actionlint` — workflow syntax.
 - `sh scripts/check-actions.sh` — every workflow action is pinned to a full
@@ -96,12 +101,19 @@ stay out of the core workspace.
 
 ```sh
 npm ci --prefix crates/chipacabra-gui/ui
+npm run check --prefix crates/chipacabra-gui/ui
 npm run build --prefix crates/chipacabra-gui/ui
 npm run test:coverage --prefix crates/chipacabra-gui/ui
 cargo clippy --manifest-path crates/chipacabra-gui/Cargo.toml --all-targets --locked -- -D warnings
 cargo test --manifest-path crates/chipacabra-gui/Cargo.toml --locked
 cargo build --manifest-path crates/chipacabra-gui/Cargo.toml --locked
 ```
+
+Frontend linting and formatting use Oxc: `oxlint` with the strict configuration in
+`ui/.oxlintrc.json` (all correctness, suspicious, pedantic and perf rules as errors,
+`complexity` 15, `max-depth` 5, `max-params` 4, `max-lines` 500,
+`max-lines-per-function` 120, no `any`, no non-null assertions) and `oxfmt` for
+formatting (`npm run lint`, `npm run format`, `npm run check`).
 
 Frontend tests use Vitest + jsdom. Coverage thresholds are 99% statements, 98%
 branches/functions and 100% lines. `styles.test.ts` is the visual contract: system

@@ -44,6 +44,28 @@ jobs:
           node-version: lts/*
       - name: Localization catalogs
         run: node scripts/check-locales.mjs
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: Shell scripts
+        run: shellcheck scripts/*.sh
+      - name: Install script CLI-only smoke test
+        run: sh scripts/test-install-scripts.sh
+      - name: PowerShell syntax
+        run: |
+          pwsh -NoProfile -Command '
+            $failed = $false
+            foreach ($path in @("scripts/install.ps1", "configs/deployment/intune-detect.ps1", "configs/deployment/intune-remediate.ps1")) {
+              $tokens = $null
+              $errors = $null
+              [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors) | Out-Null
+              foreach ($error in $errors) {
+                Write-Host "::error file=$path::$($error.Message)"
+                $failed = $true
+              }
+            }
+            if ($failed) { exit 1 }
+          '
+
       - name: RTL layout audit
         run: node scripts/check-rtl.mjs
       - name: Community files

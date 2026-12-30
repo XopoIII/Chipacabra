@@ -15,11 +15,11 @@
 
 Один раз установите git-хук командой `lefthook install`. Pre-commit запускает те же
 проверки, что и CI: форматирование (core и GUI), статические проверки, `taplo`,
-`actionlint`, `shellcheck`, сборку сайта документации, `cargo deny` (core и GUI),
-`cargo machete`, сборку/clippy/nextest core, а также сборку GUI, покрытие фронтенда,
-clippy, тесты и сборку GUI. Нужные локальные инструменты: `lefthook`, `taplo`,
-`actionlint`, `shellcheck`, `cargo-deny`, `cargo-machete`, `cargo-nextest`, Node.js/npm
-и платформенные предпосылки Tauri.
+`actionlint`, `shellcheck`, smoke-тест скриптов установки, сборку сайта документации,
+`cargo deny` (core и GUI), `cargo machete`, сборку/clippy/nextest core, а также сборку
+GUI, линт/формат/покрытие фронтенда, clippy, тесты и сборку GUI. Нужные локальные
+инструменты: `lefthook`, `taplo`, `actionlint`, `shellcheck`, `cargo-deny`,
+`cargo-machete`, `cargo-nextest`, Node.js/npm и платформенные предпосылки Tauri.
 
 Заметки к релизам и история изменений ведутся на английском, русском и китайском, как
 README: `RELEASE_NOTES.md` / `RELEASE_NOTES.ru.md` / `RELEASE_NOTES.zh.md` и
@@ -64,8 +64,12 @@ CI запускает `cargo build --locked`, `cargo clippy --all-targets --lock
 
 Другие проверки из `.github/workflows/ci.yml`:
 
-- `sh scripts/check-file-size.sh` — каждый отслеживаемый `.rs`-файл не длиннее 500
-  строк.
+- `sh scripts/check-file-size.sh` — каждый отслеживаемый файл `.rs`, `.ts`, `.tsx` и
+  `.css` не длиннее 500 строк.
+- `shellcheck scripts/*.sh` — линтинг shell-скриптов.
+- `sh scripts/test-install-scripts.sh` — smoke-тест `scripts/install.sh` в режиме
+  `CHIPACABRA_CLI_ONLY=1` на локальном фейковом релизе.
+- Проверка синтаксиса PowerShell для `scripts/install.ps1` и шаблонов развёртывания.
 - `taplo fmt --check` — форматирование TOML.
 - `actionlint` — синтаксис workflow.
 - `sh scripts/check-actions.sh` — каждое action в workflow закреплено полным
@@ -97,12 +101,19 @@ GUI — отдельный workspace в `crates/chipacabra-gui`, чтобы за
 
 ```sh
 npm ci --prefix crates/chipacabra-gui/ui
+npm run check --prefix crates/chipacabra-gui/ui
 npm run build --prefix crates/chipacabra-gui/ui
 npm run test:coverage --prefix crates/chipacabra-gui/ui
 cargo clippy --manifest-path crates/chipacabra-gui/Cargo.toml --all-targets --locked -- -D warnings
 cargo test --manifest-path crates/chipacabra-gui/Cargo.toml --locked
 cargo build --manifest-path crates/chipacabra-gui/Cargo.toml --locked
 ```
+
+Линтинг и форматирование фронтенда используют Oxc: `oxlint` со строгой конфигурацией
+`ui/.oxlintrc.json` (все правила correctness, suspicious, pedantic и perf включены как
+ошибки, `complexity` 15, `max-depth` 5, `max-params` 4, `max-lines` 500,
+`max-lines-per-function` 120, без `any` и non-null assertions) и `oxfmt` для
+форматирования (`npm run lint`, `npm run format`, `npm run check`).
 
 Тесты фронтенда используют Vitest + jsdom. Пороги покрытия: 99% statements, 98%
 branches/functions и 100% lines. `styles.test.ts` — визуальный контракт: системные

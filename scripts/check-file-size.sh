@@ -1,10 +1,10 @@
 #!/usr/bin/env sh
 # Keep source files at a size a person can hold in their head.
 #
-# The limit is 500 lines for Rust files, with no exceptions. A file that reaches it is
-# split into modules; it is not listed here.
+# The limit is 500 lines for Rust, TypeScript, TSX and CSS files, with no exceptions.
+# A file that reaches it is split into modules; it is not listed here.
 #
-# Usage: check-file-size.sh [<file> ...]   (no arguments: every tracked .rs file)
+# Usage: check-file-size.sh [<file> ...] (no arguments: every tracked source file)
 set -e
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -14,7 +14,7 @@ LIMIT=500
 
 if [ "$#" -eq 0 ]; then
     # shellcheck disable=SC2046  # intentional word splitting of tracked paths
-    set -- $(git ls-files '*.rs')
+    set -- $(git ls-files '*.rs' '*.ts' '*.tsx' '*.css')
 fi
 
 status=0
@@ -22,6 +22,8 @@ for file in "$@"; do
     [ -f "$file" ] || continue
     case "$file" in
         *.rs) ;;
+        *.ts | *.tsx) ;;
+        *.css) ;;
         *) continue ;;
     esac
 
