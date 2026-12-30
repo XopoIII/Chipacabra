@@ -3,7 +3,7 @@
 mod profile_rule;
 mod up_to_date;
 
-pub(crate) use profile_rule::ProfileRuleView;
+pub use profile_rule::ProfileRuleView;
 
 use chipacabra_core::config::Profile;
 use chipacabra_core::i18n::TextMessage;
@@ -16,7 +16,7 @@ use chipacabra_core::ops;
 use serde::Serialize;
 
 /// Human-readable label describing how an installed application was discovered.
-pub(crate) fn install_source_label(source: InstallSource) -> &'static str {
+pub fn install_source_label(source: InstallSource) -> &'static str {
     match source {
         InstallSource::WindowsRegistry => "Windows Registry",
         InstallSource::ProgramFiles => "Program Files",
@@ -49,7 +49,7 @@ fn install_path(app: &InstalledApp) -> Option<String> {
 }
 
 /// Key used by the webview to identify one offered update.
-pub(crate) fn update_key(update: &AppUpdate) -> String {
+pub fn update_key(update: &AppUpdate) -> String {
     let target = update
         .app
         .meta
@@ -68,12 +68,12 @@ pub(crate) fn update_key(update: &AppUpdate) -> String {
 }
 
 /// Key used by the webview to identify one up-to-date managed application.
-pub(crate) fn up_to_date_key(provider: &str, source: Option<&str>, entry_id: &str) -> String {
+pub fn up_to_date_key(provider: &str, source: Option<&str>, entry_id: &str) -> String {
     format!("uptodate:{provider}:{}", source.unwrap_or(entry_id))
 }
 
 /// Builds a synthetic [`AppUpdate`] from an up-to-date app for uninstall flows.
-pub(crate) fn up_to_date_as_update(item: &ops::UpToDateApp) -> AppUpdate {
+pub fn up_to_date_as_update(item: &ops::UpToDateApp) -> AppUpdate {
     let package = item
         .source
         .clone()
@@ -107,76 +107,76 @@ pub(crate) fn up_to_date_as_update(item: &ops::UpToDateApp) -> AppUpdate {
 /// One update as sent to the webview.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct UpdateView {
+pub struct UpdateView {
     /// Provider-specific package id.
-    pub(crate) package: String,
+    pub package: String,
     /// Provider identifier, for example `winget` or `brew`.
-    pub(crate) provider: String,
+    pub provider: String,
     /// Upstream provider source, when present.
-    pub(crate) source: Option<String>,
+    pub source: Option<String>,
     /// WSL distribution name when the update is inside WSL2.
-    pub(crate) wsl_distro: Option<String>,
+    pub wsl_distro: Option<String>,
     /// Package manager inside WSL (`apt`, `dnf`, `pacman`, `zypper`, `apk`).
-    pub(crate) manager: Option<String>,
+    pub manager: Option<String>,
     /// Variant of the package, such as an nvm-managed Node version.
-    pub(crate) target: Option<String>,
+    pub target: Option<String>,
     /// Display name of the installed application.
-    pub(crate) name: String,
+    pub name: String,
     /// Publisher or vendor, when known.
-    pub(crate) publisher: Option<String>,
+    pub publisher: Option<String>,
     /// Installed version, when known.
-    pub(crate) version: Option<String>,
+    pub version: Option<String>,
     /// Version the provider offers.
-    pub(crate) available: String,
+    pub available: String,
     /// Release date of the installed version (`YYYY-MM-DD`), when known.
-    pub(crate) current_released: Option<String>,
+    pub current_released: Option<String>,
     /// Release date of the offered version (`YYYY-MM-DD`), when known.
-    pub(crate) available_released: Option<String>,
+    pub available_released: Option<String>,
     /// Release notes of the offered version, when the provider publishes them.
-    pub(crate) release_notes: Option<String>,
+    pub release_notes: Option<String>,
     /// Link to the offered release's page or notes, when known.
-    pub(crate) release_url: Option<String>,
+    pub release_url: Option<String>,
     /// Installed gems that declare this package as a runtime dependency.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(crate) required_by: Vec<String>,
+    pub required_by: Vec<String>,
     /// PNG application icon as a data URL, when one could be extracted.
-    pub(crate) icon: Option<String>,
+    pub icon: Option<String>,
     /// Install folder or application bundle path, when known.
-    pub(crate) install_path: Option<String>,
+    pub install_path: Option<String>,
     /// Main executable path, when known.
-    pub(crate) executable_path: Option<String>,
+    pub executable_path: Option<String>,
     /// macOS bundle identifier, when known.
-    pub(crate) bundle_id: Option<String>,
+    pub bundle_id: Option<String>,
     /// Discovery mechanism label.
-    pub(crate) install_source: String,
+    pub install_source: String,
     /// Raw installer version string, when reported.
-    pub(crate) installer_version: Option<String>,
+    pub installer_version: Option<String>,
     /// Raw executable version string, when reported.
-    pub(crate) executable_version: Option<String>,
+    pub executable_version: Option<String>,
     /// Installed and offered version strings with their evidence sources.
-    pub(crate) version_evidence: VersionEvidence,
+    pub version_evidence: VersionEvidence,
     /// Whether the update targets an application or the operating system.
-    pub(crate) origin: UpdateOrigin,
+    pub origin: UpdateOrigin,
     /// Broad source category: application, language ecosystem or system.
-    pub(crate) category: UpdateCategory,
+    pub category: UpdateCategory,
     /// Whether an AUR helper reported a new revision for a VCS package.
-    pub(crate) devel: bool,
+    pub devel: bool,
     /// Install date reported by installer metadata (`YYYY-MM-DD`), when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) install_date: Option<String>,
+    pub install_date: Option<String>,
     /// Unix timestamp of the last successful Chipacabra update, when recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) last_updated: Option<u64>,
+    pub last_updated: Option<u64>,
     /// Exact execution and verification plan for installing this update.
-    pub(crate) plan: ops::UpgradePlan,
+    pub plan: ops::UpgradePlan,
     /// Profile rule that manages this application, when one exists.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) profile_rule: Option<ProfileRuleView>,
+    pub profile_rule: Option<ProfileRuleView>,
 }
 
 impl UpdateView {
     /// Builds a view from an update and the active profile (for SHA-256 rules).
-    pub(crate) fn from_with_profile(update: &AppUpdate, profile: &Profile) -> Self {
+    pub fn from_with_profile(update: &AppUpdate, profile: &Profile) -> Self {
         let wsl_distro = update.scope.wsl_distro().map(str::to_owned);
         let manager = wsl_distro.as_ref().and_then(|_| update.source.clone());
         Self {
@@ -232,65 +232,65 @@ impl From<&AppUpdate> for UpdateView {
 /// Managed application with no available update, sent to the webview.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct UpToDateView {
+pub struct UpToDateView {
     /// Stable uninstall/inspector key.
-    pub(crate) key: String,
+    pub key: String,
     /// Display name of the installed application.
-    pub(crate) name: String,
+    pub name: String,
     /// Publisher or vendor, when known.
-    pub(crate) publisher: Option<String>,
+    pub publisher: Option<String>,
     /// Installed version, when known.
-    pub(crate) version: Option<String>,
+    pub version: Option<String>,
     /// Provider covering the application.
-    pub(crate) provider: String,
+    pub provider: String,
     /// Broad source category: application, language ecosystem or system.
-    pub(crate) category: UpdateCategory,
+    pub category: UpdateCategory,
     /// Provider-specific package id or repository, when known.
-    pub(crate) source: Option<String>,
+    pub source: Option<String>,
     /// PNG application icon as a data URL, when one could be extracted.
-    pub(crate) icon: Option<String>,
+    pub icon: Option<String>,
     /// Install folder or application bundle path, when known.
-    pub(crate) install_path: Option<String>,
+    pub install_path: Option<String>,
     /// Main executable path, when known.
-    pub(crate) executable_path: Option<String>,
+    pub executable_path: Option<String>,
     /// macOS bundle identifier, when known.
-    pub(crate) bundle_id: Option<String>,
+    pub bundle_id: Option<String>,
     /// Discovery mechanism label.
-    pub(crate) install_source: String,
+    pub install_source: String,
     /// Source of the installed version, when known.
-    pub(crate) version_source: Option<VersionSource>,
+    pub version_source: Option<VersionSource>,
     /// Profile rule that manages this application, when one exists.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) profile_rule: Option<ProfileRuleView>,
+    pub profile_rule: Option<ProfileRuleView>,
 }
 
 /// Installed package inside a WSL2 distribution, sent to the Apps tab.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct WslAppView {
+pub struct WslAppView {
     /// Stable uninstall key matching `update_key`.
-    pub(crate) key: String,
+    pub key: String,
     /// Display name.
-    pub(crate) name: String,
+    pub name: String,
     /// Package identifier passed to the package manager.
-    pub(crate) package: String,
+    pub package: String,
     /// WSL distribution name.
-    pub(crate) distro: String,
+    pub distro: String,
     /// Package manager or ecosystem (`apt`, `pip`, `npm`, ...).
-    pub(crate) manager: String,
+    pub manager: String,
     /// Broad source category of the package manager.
-    pub(crate) category: UpdateCategory,
+    pub category: UpdateCategory,
     /// Variant target such as an nvm Node version.
-    pub(crate) target: Option<String>,
+    pub target: Option<String>,
     /// Installed version.
-    pub(crate) version: Option<String>,
+    pub version: Option<String>,
     /// Newer version offered by the check, when one exists.
-    pub(crate) available: Option<String>,
+    pub available: Option<String>,
 }
 
 impl WslAppView {
     /// Builds a view from an inventory package and optional offered version.
-    pub(crate) fn from_package(update: &AppUpdate, available: Option<String>) -> Self {
+    pub fn from_package(update: &AppUpdate, available: Option<String>) -> Self {
         Self {
             key: update_key(update),
             name: update.app.name.clone(),
@@ -318,44 +318,44 @@ impl WslAppView {
 /// Progress event emitted while a check is running.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct CheckProgress {
+pub struct CheckProgress {
     /// Current stage label, for example `Checking winget packages`.
-    pub(crate) label: String,
+    pub label: String,
     /// Approximate completion percentage from 0 to 100.
-    pub(crate) percent: u8,
+    pub percent: u8,
     /// Keyed translation of the stage label.
-    pub(crate) message: TextMessage,
+    pub message: TextMessage,
 }
 
 /// One installed application without an update source.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct UnmanagedView {
+pub struct UnmanagedView {
     /// Stable key used by inspector and uninstall flows.
-    pub(crate) key: String,
+    pub key: String,
     /// Display name of the application.
-    pub(crate) name: String,
+    pub name: String,
     /// Why no source covers it.
-    pub(crate) reason: String,
+    pub reason: String,
     /// Keyed translation of the reason.
-    pub(crate) reason_message: TextMessage,
+    pub reason_message: TextMessage,
     /// Installed version, when known.
-    pub(crate) version: Option<String>,
+    pub version: Option<String>,
     /// Publisher or vendor, when known.
-    pub(crate) publisher: Option<String>,
+    pub publisher: Option<String>,
     /// Install folder or application bundle path, when known.
-    pub(crate) install_path: Option<String>,
+    pub install_path: Option<String>,
     /// Whether an uninstall action is available for this application.
-    pub(crate) uninstallable: bool,
+    pub uninstallable: bool,
     /// PNG application icon as a data URL, when one could be extracted.
-    pub(crate) icon: Option<String>,
+    pub icon: Option<String>,
 }
 
 impl UnmanagedView {
     /// Builds an unmanaged application view from a scanned app and reason message.
-    pub(crate) fn from_app(app: &InstalledApp, reason: TextMessage) -> Self {
+    pub fn from_app(app: &InstalledApp, reason: TextMessage) -> Self {
         Self {
-            key: chipacabra_app::keys::unmanaged_key(app.entry_id.as_str()),
+            key: crate::keys::unmanaged_key(app.entry_id.as_str()),
             name: app.name.clone(),
             reason: reason.fallback.clone(),
             reason_message: reason,
@@ -371,29 +371,29 @@ impl UnmanagedView {
 /// One leftover row with keyed detail and reason messages.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct LeftoverListView {
+pub struct LeftoverListView {
     /// Stable identifier.
-    pub(crate) id: String,
+    pub id: String,
     /// Kind of leftover.
-    pub(crate) kind: LeftoverKind,
+    pub kind: LeftoverKind,
     /// Human-readable name.
-    pub(crate) name: String,
+    pub name: String,
     /// English description kept as fallback.
-    pub(crate) detail: String,
+    pub detail: String,
     /// Keyed description.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) detail_message: Option<TextMessage>,
+    pub detail_message: Option<TextMessage>,
     /// File or directory to remove, when the item is a filesystem leftover.
-    pub(crate) path: Option<String>,
+    pub path: Option<String>,
     /// English reason kept as fallback.
-    pub(crate) reason: String,
+    pub reason: String,
     /// Keyed reason.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) reason_message: Option<TextMessage>,
+    pub reason_message: Option<TextMessage>,
     /// Approximate size in bytes.
-    pub(crate) size_bytes: u64,
+    pub size_bytes: u64,
     /// How safe it is to remove the item.
-    pub(crate) risk: LeftoverRisk,
+    pub risk: LeftoverRisk,
 }
 
 impl From<&Leftover> for LeftoverListView {
@@ -416,27 +416,27 @@ impl From<&Leftover> for LeftoverListView {
 /// Result of one check.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct CheckView {
+pub struct CheckView {
     /// Updates offered by the providers.
-    pub(crate) updates: Vec<UpdateView>,
+    pub updates: Vec<UpdateView>,
     /// Updates withheld because the offered version was skipped.
-    pub(crate) skipped: Vec<UpdateView>,
+    pub skipped: Vec<UpdateView>,
     /// Managed applications with no active or skipped update.
-    pub(crate) up_to_date: Vec<UpToDateView>,
+    pub up_to_date: Vec<UpToDateView>,
     /// Provider errors that did not stop the check.
-    pub(crate) errors: Vec<TextMessage>,
+    pub errors: Vec<TextMessage>,
     /// Orphaned uninstall entries and broken shortcuts available for cleanup.
-    pub(crate) leftovers: Vec<LeftoverListView>,
+    pub leftovers: Vec<LeftoverListView>,
     /// Installed applications no provider or rule can update, with reasons.
-    pub(crate) unmanaged: Vec<UnmanagedView>,
+    pub unmanaged: Vec<UnmanagedView>,
     /// Installed packages inside WSL2 distributions, for the Apps tab.
-    pub(crate) wsl_apps: Vec<WslAppView>,
+    pub wsl_apps: Vec<WslAppView>,
     /// Failure of the automatic profile sync, when Gist sync is configured.
-    pub(crate) sync_error: Option<TextMessage>,
+    pub sync_error: Option<TextMessage>,
     /// Identifier used to discard stale background WSL2 results.
-    pub(crate) check_id: u64,
+    pub check_id: u64,
     /// Whether a follow-up WSL2 background check is pending.
-    pub(crate) wsl_pending: bool,
+    pub wsl_pending: bool,
 }
 
 #[cfg(test)]

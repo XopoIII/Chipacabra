@@ -11,7 +11,7 @@ use chipacabra_core::providers::ProviderError;
 use serde::Serialize;
 
 /// Converts a Gist sync failure into a keyed banner message.
-pub(crate) fn gist_sync_error_message(error: &GistSyncError) -> TextMessage {
+pub fn gist_sync_error_message(error: &GistSyncError) -> TextMessage {
     let fallback = error.to_string();
     match error {
         GistSyncError::NotAuthenticated => {
@@ -32,7 +32,7 @@ pub(crate) fn gist_sync_error_message(error: &GistSyncError) -> TextMessage {
 }
 
 /// Converts a provider error into a keyed message while keeping the raw text.
-pub(crate) fn provider_error_message(error: &ProviderError) -> TextMessage {
+pub fn provider_error_message(error: &ProviderError) -> TextMessage {
     let fallback = error.to_string();
     match error {
         ProviderError::Unavailable(detail) => {
@@ -91,7 +91,7 @@ pub(crate) fn provider_error_message(error: &ProviderError) -> TextMessage {
 }
 
 /// Maps a check-progress label from core to a translatable message.
-pub(crate) fn progress_message(label: &str) -> TextMessage {
+pub fn progress_message(label: &str) -> TextMessage {
     let fallback = label.to_owned();
     let static_key = match label {
         "Scanning installed applications" => Some("progress.stage.scanInstalled"),
@@ -150,24 +150,24 @@ pub(crate) fn progress_message(label: &str) -> TextMessage {
 /// One environment diagnostic row sent to the webview.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct DoctorCheckView {
+pub struct DoctorCheckView {
     /// Stable identifier.
-    pub(crate) id: String,
+    pub id: String,
     /// English label kept for compatibility.
-    pub(crate) label: String,
+    pub label: String,
     /// Keyed label translation.
-    pub(crate) label_message: TextMessage,
+    pub label_message: TextMessage,
     /// `ok`, `warn` or `fail`.
-    pub(crate) status: String,
+    pub status: String,
     /// English detail kept as fallback.
-    pub(crate) detail: String,
+    pub detail: String,
     /// Keyed detail translation when the detail is an authored message.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) detail_message: Option<TextMessage>,
+    pub detail_message: Option<TextMessage>,
 }
 
 /// Builds a localizable GUI row from one core doctor check.
-pub(crate) fn doctor_check_view(check: &Check) -> DoctorCheckView {
+pub fn doctor_check_view(check: &Check) -> DoctorCheckView {
     let label_message = TextMessage::new(&format!("doctor.check.{}", check.id), &check.label);
     let detail_message = doctor_detail_message(&check.id, &check.detail);
     DoctorCheckView {

@@ -13,12 +13,14 @@ pub mod error;
 pub mod events;
 pub mod install;
 pub mod keys;
+pub mod messages;
 pub mod profile;
 pub mod removal;
 pub mod self_update;
 pub mod settings;
 pub mod types;
 pub mod updates;
+pub mod views;
 
 pub use cleanup::MaintenanceSummary;
 pub use context::{EventSink, OperationContext};

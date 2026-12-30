@@ -25,7 +25,6 @@ mod github;
 mod helper;
 mod install;
 mod maintenance_cmd;
-mod messages;
 mod notify;
 mod operations;
 mod removal;
@@ -38,7 +37,6 @@ mod sync_cmd;
 mod touch_id;
 mod tray;
 mod view_settings;
-mod views;
 mod window;
 
 use std::path::{Path, PathBuf};
@@ -50,6 +48,8 @@ use chipacabra_core::model::{AppUpdate, InstalledApp};
 use chipacabra_core::ops;
 use tauri::{AppHandle, Emitter, State};
 
+pub(crate) use chipacabra_app::messages;
+pub(crate) use chipacabra_app::views;
 pub(crate) use views::{
     CheckProgress, CheckView, LeftoverListView, UnmanagedView, UpToDateView, UpdateView,
     WslAppView, up_to_date_as_update, up_to_date_key, update_key,

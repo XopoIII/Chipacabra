@@ -8,7 +8,7 @@ use super::{UpToDateView, install_path, install_source_label, profile_rule, up_t
 
 impl UpToDateView {
     /// Builds a view from an installed application and its resolved provider.
-    pub(crate) fn from_parts(app: &InstalledApp, provider: String, source: Option<String>) -> Self {
+    pub fn from_parts(app: &InstalledApp, provider: String, source: Option<String>) -> Self {
         let key = up_to_date_key(&provider, source.as_deref(), app.entry_id.as_str());
         let category = provider_category(&provider);
         Self {
@@ -34,7 +34,7 @@ impl UpToDateView {
     }
 
     /// Builds a view including the profile rule covering the application.
-    pub(crate) fn from_with_profile(item: &ops::UpToDateApp, profile: &Profile) -> Self {
+    pub fn from_with_profile(item: &ops::UpToDateApp, profile: &Profile) -> Self {
         let mut view = Self::from_parts(&item.app, item.provider.clone(), item.source.clone());
         view.profile_rule =
             profile_rule::rule_for_app(profile, &item.app, &item.provider, item.source.as_deref());

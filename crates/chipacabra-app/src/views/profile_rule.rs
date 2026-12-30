@@ -8,19 +8,19 @@ use serde::Serialize;
 /// Host profile rule that manages an application.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct ProfileRuleView {
+pub struct ProfileRuleView {
     /// Rule display name.
-    pub(crate) name: String,
+    pub name: String,
     /// Rule provider (`github`, `winget`, `msstore`, ...).
-    pub(crate) provider: String,
+    pub provider: String,
     /// Rule package id or repository.
-    pub(crate) id: String,
+    pub id: String,
     /// Optional WSL distribution scope.
-    pub(crate) distro: Option<String>,
+    pub distro: Option<String>,
 }
 
 /// Finds the rule covering `update` under the same matching rules as skip lookups.
-pub(crate) fn rule_for_update(profile: &Profile, update: &AppUpdate) -> Option<ProfileRuleView> {
+pub(super) fn rule_for_update(profile: &Profile, update: &AppUpdate) -> Option<ProfileRuleView> {
     let distro = update.scope.wsl_distro();
     let wanted = normalize::name(&update.app.name);
     profile
@@ -36,7 +36,7 @@ pub(crate) fn rule_for_update(profile: &Profile, update: &AppUpdate) -> Option<P
 }
 
 /// Finds the host rule covering an up-to-date application.
-pub(crate) fn rule_for_app(
+pub(super) fn rule_for_app(
     profile: &Profile,
     app: &InstalledApp,
     provider: &str,
