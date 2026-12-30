@@ -6,6 +6,19 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.28.0 - 2026-12-30
+
+### Features
+- Window and tray lifecycle settings: added **Close to tray** and **Minimize to tray** options in GUI Settings (both off by default so closing the window exits completely with zero background WebView2 processes). When either option is enabled, closing or minimizing destroys the WebView2 window instead of keeping it hidden, releasing its memory while the tray process stays alive and recreating the window from an in-process view cache on reopen.
+- Headless tray self-update checks: when the main window is closed to the tray, the hourly background self-update watcher runs the desktop and `cpc` CLI checks directly in Rust and sends localized native notifications from the GUI locale catalogs without starting a webview.
+- Paged long application lists: **Up to date** and **WSL2** lists in the GUI Apps tab render 80 rows per page with **Show more** (and scroll-to-bottom auto-loading for the docked WSL2 list) to cut WebView DOM and renderer memory on systems with thousands of packages.
+- Optional CLI-only install mode: `scripts/install.ps1` and `scripts/install.sh` now support `CHIPACABRA_CLI_ONLY=1` to install only `cpc` (CLI and interactive TUI) without downloading or installing the desktop GUI.
+
+### Bug fixes
+- Fixed tray **Check for updates** losing its trigger when the main window was closed to the tray: the check is queued until the recreated webview attaches and immediately runs a fresh check instead of staying on cached results.
+- Preserved live progress when reopening the window during an active in-process update batch, hydrated cached views behind the active install progress bar, invalidated the check cache after quarantine undo and source-rule removal, and matched the recreated window icon to the active light/dark theme.
+- Extracted shared GUI view models into `chipacabra-app`, split `install/outcome.rs`, and expanded Rust and frontend hydration test coverage.
+
 ## v0.27.0 - 2026-12-29
 
 ### Features

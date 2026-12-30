@@ -2,14 +2,14 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
-## Chipacabra v0.27.0
+## Chipacabra v0.28.0
 
-新增持久化更新视图、按分类多选的来源筛选器、贯穿 GUI/TUI/CLI/auto 的忽略来源策略、带依赖感知的保守 Ruby gem 更新（完整支持 macOS/Linux 平台后缀 gem），以及带隔离区清理的只读 Windows 文件关联诊断。
+大幅降低桌面 GUI 在 Windows 及其他平台上的内存占用：默认关闭窗口即完全退出，启用托盘模式时销毁而非隐藏 WebView2 窗口，在无 webview 的情况下执行后台自更新检查，对长应用列表进行分页渲染，并在安装脚本中新增仅安装 CLI/TUI 的选项。
 
 ### 亮点
 
-- **持久化更新视图与分类来源筛选：** 分组模式、折叠分组、来源筛选和忽略来源会保存在本地设置中。GUI 来源筛选支持按“应用程序 / 语言生态 / 系统”多选，并在 Updates、System 和 Apps 间共享，刷新或切换标签页时不重置。
-- **忽略来源：** 在“设置 → 已忽略的来源”中标记的来源会保留在库存和可折叠分组中，不参与全选、`cpc upgrade --all` 和 `cpc auto`（`ignored-provider`），但仍可通过 `--provider` 或 `--id` 显式更新。
-- **更安全的 Ruby gem 更新：** 主机、WSL 和 macOS 提权路径统一使用 `gem update --conservative --no-document <gem>`，跳过仅作为默认 gem 的包，基于 `gem dependency --local` 在检查器中标注被其他 gem 依赖的包并在批量选择中默认跳过，并正确解析 `arm64-darwin` 等平台后缀 gem。
-- **Windows 文件关联诊断：** 新增只读 `cpc associations [--json]` 与 `cpc doctor` 检查，将失效的用户级 ProgID 作为 `orphanedAssociation` 残留项导出到隔离区（支持 `cpc clean` 清理与 `cpc undo` 恢复，绝不写入 `UserChoice`），并在 macOS 与 Linux 上保持无警告运行。
-- **发布与打包完善：** GitHub Release 说明和更新器 `latest.json` 仅包含当前版本内容，同步内置 TUI 语言目录以保证 `crates.io` 打包无误，并在 README 中补充已发布的 Homebrew 和 Scoop 安装渠道。
+- **默认完全退出与无 WebView 托盘模式：** 新增**关闭到托盘**和**最小化到托盘**设置（默认均关闭，关闭窗口直接退出进程）。启用后，关闭或最小化会销毁 WebView2 窗口并释放其进程与内存，仅保留轻量的 Rust 托盘进程，重新打开时从缓存恢复视图。
+- **无 WebView 后台自更新检查：** 托盘驻留期间的每日桌面端和 `cpc` CLI 更新检查直接在 Rust 中运行，并发送本地化系统通知，无需启动 webview。
+- **长应用列表分页：** Apps 中的**已是最新**与 **WSL2** 列表每次渲染 80 行（支持**显示更多**以及 WSL2 滚动自动加载），即使面对数千个软件包也能保持较低的 DOM 与渲染进程内存占用。
+- **托盘生命周期与缓存修复：** 修复窗口关闭到托盘后点击 **Check for updates** 丢失触发的问题，重建窗口时无缝接管进行中的安装进度并恢复缓存视图，撤销隔离区和删除来源规则后正确失效缓存，并保持浅色/深色窗口图标一致。
+- **可选仅 CLI/TUI 安装：** `install.ps1` 和 `install.sh` 现支持 `CHIPACABRA_CLI_ONLY=1`，可跳过桌面应用仅安装 `cpc`。

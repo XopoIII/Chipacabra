@@ -6,6 +6,19 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.28.0 - 2026-12-30
+
+### 新功能
+- 窗口与托盘生命周期设置：在 GUI 设置中新增**关闭到托盘**和**最小化到托盘**开关（默认均关闭，关闭窗口会完全退出应用且不残留后台 WebView2 进程）。启用任一选项后，关闭或最小化会销毁 WebView2 窗口而非隐藏它，在保持托盘图标存活的同时释放内存，重新打开时从进程内缓存快速恢复窗口。
+- 无 WebView 的托盘后台自更新检查：主窗口关闭到托盘时，每小时唤醒的后台监视器直接在 Rust 中检查桌面端和 `cpc` CLI 更新，并使用 GUI 语言目录发送本地化系统通知，无需拉起 webview。
+- 长应用列表分页：GUI 的 Apps 标签页中**已是最新**和 **WSL2** 列表每次渲染 80 行并提供**显示更多**（停靠的 WSL2 列表滚动到底部时自动加载下一页），显著降低包含数千个软件包时的 DOM 和渲染进程内存占用。
+- 可选仅 CLI/TUI 安装模式：`scripts/install.ps1` 和 `scripts/install.sh` 新增 `CHIPACABRA_CLI_ONLY=1` 支持，可仅安装 `cpc`（CLI 与交互式 TUI）而不下载或安装桌面 GUI。
+
+### 修复
+- 修复窗口关闭到托盘后点击托盘菜单 **Check for updates** 丢失触发的问题：请求会排队等待重建的 webview 挂载后立即执行全新检查，而非停留在缓存结果。
+- 窗口在安装进行中关闭到托盘并重新打开时可无缝接管实时进度并在后台恢复缓存视图，撤销隔离区清理和删除来源规则后正确失效缓存，重建窗口时立即应用匹配当前浅色/深色主题的图标。
+- 将共享的 GUI 视图模型提取至 `chipacabra-app`，拆分 `install/outcome.rs`，并扩充 Rust 与前端缓存恢复测试覆盖。
+
 ## v0.27.0 - 2026-12-29
 
 ### 新功能

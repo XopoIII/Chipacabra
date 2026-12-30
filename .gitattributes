@@ -4,3 +4,4 @@
 *.rs   eol=lf
 *.sh   eol=lf
 *.toml eol=lf
+*.lock eol=lf
