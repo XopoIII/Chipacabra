@@ -145,7 +145,25 @@ pub(crate) async fn install_updates(
         .begin("install", &label, claims, Some(&app))?;
     let token = handle.token();
     let path = resolve_profile(profile_path);
-    tauri::async_runtime::spawn_blocking(move || {
+    let initial_progress = selected.first().map(|update| InstallProgress {
+        done: 0,
+        total: selected.len(),
+        name: update.app.name.clone(),
+        package: update.package.clone(),
+        key: update_key(update),
+    });
+    if let Some(progress) = initial_progress {
+        crate::elevated_resume::record_active_install_progress(&app, progress, None);
+    }
+    let finish_app = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        struct ActiveInstallGuard(AppHandle);
+        impl Drop for ActiveInstallGuard {
+            fn drop(&mut self) {
+                crate::elevated_resume::clear_active_install(&self.0);
+            }
+        }
+        let _guard = ActiveInstallGuard(app.clone());
         let context = chipacabra_app::OperationContext::with_token(token);
         let profile = load_profile(&path)?;
         context.scope(|| {
@@ -180,7 +198,21 @@ pub(crate) async fn install_updates(
         })
     })
     .await
-    .map_err(|error| format!("install task failed: {error}"))?
+    .map_err(|error| format!("install task failed: {error}"))?;
+    let finished = match &result {
+        Ok(summary) => crate::elevated_resume::InstallBatchFinished {
+            succeeded: summary.succeeded,
+            failed: summary.failed,
+            log_path: summary.log_path.clone(),
+        },
+        Err(_) => crate::elevated_resume::InstallBatchFinished {
+            succeeded: 0,
+            failed: 0,
+            log_path: None,
+        },
+    };
+    let _ = finish_app.emit("install-batch-finished", finished);
+    result
 }
 
 /// Installs updates one by one, logging and emitting progress events.
@@ -194,11 +226,8 @@ pub(crate) fn install_selected(
         return appstore::install_selected(profile, updates, app);
     }
     let mut log = OperationLog::create().ok();
-    let mut journal = ActiveBatch::new_scoped(
-        "install",
-        log.as_ref().map(|log| log.path().display().to_string()),
-        updates.len(),
-    );
+    let log_path = log.as_ref().map(|log| log.path().display().to_string());
+    let mut journal = ActiveBatch::new_scoped("install", log_path.clone(), updates.len());
     let _ = journal.save();
     let summary = install_with(
         profile,
@@ -209,9 +238,15 @@ pub(crate) fn install_selected(
             InstallEvent::Progress(progress) => {
                 journal.current = Some(format!("{} ({})", progress.name, progress.package));
                 let _ = journal.save();
+                crate::elevated_resume::record_active_install_progress(
+                    app,
+                    progress.clone(),
+                    log_path.clone(),
+                );
                 let _ = app.emit("install-progress", progress.clone());
             }
             InstallEvent::Stage(stage) => {
+                crate::elevated_resume::record_active_install_stage(app, stage.clone());
                 let _ = app.emit("install-stage", stage.clone());
             }
             InstallEvent::Result(result) => {
@@ -225,7 +260,6 @@ pub(crate) fn install_selected(
             }
         },
     );
-    let log_path = log.as_ref().map(|log| log.path().display().to_string());
     journal.remove_file();
     InstallSummary {
         succeeded: summary.succeeded,

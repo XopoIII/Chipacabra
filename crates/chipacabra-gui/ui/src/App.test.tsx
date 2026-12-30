@@ -5024,4 +5024,126 @@ describe("App (Obsidian Minimal)", () => {
     ).toBe(false);
   });
 
+  it("runs a fresh check instead of hydrating cache when reopened via tray Check for updates", async () => {
+    const check = vi.fn(() => ({
+      updates: SAMPLE_UPDATES,
+      skipped: [],
+      upToDate: [],
+      errors: [],
+      leftovers: [],
+      unmanaged: [],
+      syncError: null,
+      checkId: 8,
+      wslPending: false,
+    }));
+    invokeMap.check_updates = check;
+    invokeMap.cached_check_views = () => [
+      {
+        updates: SAMPLE_UPDATES,
+        skipped: [],
+        upToDate: [],
+        errors: [],
+        leftovers: [],
+        unmanaged: [],
+        syncError: null,
+        checkId: 7,
+        wslPending: false,
+      },
+    ];
+    invokeMap.take_pending_tray_check = () => true;
+
+    mountApp();
+    await flush();
+    await flush();
+
+    expect(check).toHaveBeenCalledTimes(1);
+
+    dispose?.();
+    dispose = undefined;
+    host.innerHTML = "";
+    check.mockClear();
+    invokeMap.take_pending_tray_check = () => Promise.reject(new Error("unavailable"));
+    mountApp();
+    await flush();
+    await flush();
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it("hydrates cached views behind a resumed active install and ignores install-batch-finished while in flight", async () => {
+    const check = vi.fn(() => ({
+      updates: [],
+      skipped: [],
+      upToDate: [],
+      errors: [],
+      leftovers: [],
+      unmanaged: [],
+      syncError: null,
+      checkId: 12,
+      wslPending: false,
+    }));
+    invokeMap.check_updates = check;
+    invokeMap.cached_check_views = () => [
+      {
+        updates: SAMPLE_UPDATES,
+        skipped: [],
+        upToDate: [],
+        errors: [],
+        leftovers: [],
+        unmanaged: [],
+        syncError: null,
+        checkId: 11,
+        wslPending: false,
+      },
+    ];
+    invokeMap.resume_active_install = () => ({
+      progress: {
+        done: 0,
+        total: 1,
+        name: "Zed",
+        package: "ZedIndustries.Zed",
+        key: "winget:ZedIndustries.Zed",
+      },
+      stage: null,
+      logPath: "install.log",
+    });
+
+    mountApp();
+    await flush();
+    await flush();
+
+    expect(host.textContent).toContain("Zed");
+    expect(host.textContent).toContain("Installing…");
+    expect(check).not.toHaveBeenCalled();
+
+    listeners.get("install-batch-finished")?.({
+      payload: { succeeded: 1, failed: 0, logPath: "install.log" },
+    });
+    await flush();
+    expect(check).toHaveBeenCalledTimes(1);
+
+    // Originating window with an in-flight install_updates call ignores install-batch-finished.
+    dispose?.();
+    dispose = undefined;
+    host.innerHTML = "";
+    check.mockClear();
+    invokeMap.resume_active_install = () => null;
+    let finishInstall!: (summary: { succeeded: number; failed: number; logPath: string | null }) => void;
+    invokeMap.install_updates = () =>
+      new Promise((resolve) => {
+        finishInstall = resolve;
+      });
+    mountApp();
+    await flush();
+    await flush();
+    click(host.querySelector('button[aria-label="Update Zed"]'));
+    await flush();
+    listeners.get("install-batch-finished")?.({
+      payload: { succeeded: 1, failed: 0, logPath: "install.log" },
+    });
+    await flush();
+    expect(check).not.toHaveBeenCalled();
+    finishInstall({ succeeded: 1, failed: 0, logPath: "install.log" });
+    await flush();
+  });
+
 });

@@ -170,6 +170,7 @@ pub(crate) async fn remove_source_rule(
         });
         cached.len()
     };
+    crate::check_cache::invalidate(&state);
     crate::tray::set_count(&app, remaining);
     Ok(unmanaged)
 }

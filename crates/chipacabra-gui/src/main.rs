@@ -41,7 +41,7 @@ mod window;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicBool, AtomicU64};
 
 use chipacabra_core::config::Profile;
 use chipacabra_core::model::{AppUpdate, InstalledApp};
@@ -70,6 +70,12 @@ pub(crate) struct AppState {
     /// Serialized check views from the current process, used to hydrate a
     /// recreated webview window without scanning providers again.
     cached_views: Mutex<Vec<String>>,
+    /// True when the user clicked "Check for updates" in the tray while the
+    /// main webview was destroyed, so the recreated webview runs a fresh check.
+    pending_tray_check: AtomicBool,
+    /// Snapshot of an in-process `install_updates` batch so a webview recreated
+    /// after closing to the tray can reattach to live progress.
+    active_install: Mutex<Option<elevated_resume::ActiveInstallSnapshot>>,
 }
 
 /// Resolves the profile path requested by the webview.
@@ -325,6 +331,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             view_settings::load_view_settings,
             view_settings::save_view_settings,
             check_cache::cached_check_views,
+            tray::take_pending_tray_check,
             window::get_window_settings,
             window::save_window_settings
         ])

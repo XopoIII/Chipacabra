@@ -7,8 +7,9 @@ use std::time::{Duration, Instant};
 use chipacabra_core::journal::ActiveBatch;
 use chipacabra_core::model::AppUpdate;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager as _, State};
 
+use crate::AppState;
 use crate::elevated_install::EventTail;
 use crate::helper::{HelperEvent, InstallJob, read_json_job};
 use crate::install::{
@@ -45,11 +46,78 @@ pub(crate) struct InstallBatchFinished {
     pub(crate) log_path: Option<String>,
 }
 
-/// Returns the active helper snapshot and starts tailing its remaining events.
+/// Records the active in-process installation progress so a recreated webview
+/// can reattach without missing updates or spawning a duplicate helper tailer.
+pub(crate) fn record_active_install_progress(
+    app: &AppHandle,
+    progress: InstallProgress,
+    log_path: Option<String>,
+) {
+    if let Some(state) = app.try_state::<AppState>() {
+        set_active_install_progress(&state, progress, log_path);
+    }
+}
+
+/// Updates the active in-process installation stage snapshot.
+pub(crate) fn record_active_install_stage(app: &AppHandle, stage: InstallStageEvent) {
+    if let Some(state) = app.try_state::<AppState>() {
+        set_active_install_stage(&state, stage);
+    }
+}
+
+/// Clears the active in-process installation snapshot once the batch ends.
+pub(crate) fn clear_active_install(app: &AppHandle) {
+    if let Some(state) = app.try_state::<AppState>() {
+        clear_active_install_state(&state);
+    }
+}
+
+fn set_active_install_progress(
+    state: &AppState,
+    progress: InstallProgress,
+    log_path: Option<String>,
+) {
+    if let Ok(mut active) = state.active_install.lock() {
+        *active = Some(ActiveInstallSnapshot {
+            progress,
+            stage: None,
+            log_path,
+        });
+    }
+}
+
+fn set_active_install_stage(state: &AppState, stage: InstallStageEvent) {
+    if let Ok(mut active) = state.active_install.lock()
+        && let Some(snapshot) = active.as_mut()
+    {
+        snapshot.stage = Some(stage);
+    }
+}
+
+fn clear_active_install_state(state: &AppState) {
+    if let Ok(mut active) = state.active_install.lock() {
+        *active = None;
+    }
+}
+
+fn current_active_install(state: &AppState) -> Option<ActiveInstallSnapshot> {
+    state
+        .active_install
+        .lock()
+        .ok()
+        .and_then(|active| active.clone())
+}
+
+/// Returns the active install snapshot (in-process or surviving elevated
+/// helper) and starts tailing helper events when reattaching after a restart.
 #[tauri::command]
 pub(crate) async fn resume_active_install(
     app: AppHandle,
+    state: State<'_, AppState>,
 ) -> Result<Option<ActiveInstallSnapshot>, String> {
+    if let Some(snapshot) = current_active_install(&state) {
+        return Ok(Some(snapshot));
+    }
     let Some(journal) = ActiveBatch::load() else {
         return Ok(None);
     };
@@ -264,5 +332,53 @@ fn apply_event(
             }
             emit_install_result(app, result);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        clear_active_install_state, current_active_install, set_active_install_progress,
+        set_active_install_stage,
+    };
+    use crate::AppState;
+    use crate::install::{InstallProgress, InstallStageEvent};
+
+    #[test]
+    fn tracks_and_clears_in_process_active_install_snapshots() {
+        let state = AppState::default();
+        assert!(current_active_install(&state).is_none());
+
+        let progress = InstallProgress {
+            done: 0,
+            total: 2,
+            name: "Git".to_owned(),
+            package: "Git.Git".to_owned(),
+            key: "winget:Git.Git".to_owned(),
+        };
+        set_active_install_progress(&state, progress.clone(), Some("install.log".to_owned()));
+        let snapshot = current_active_install(&state).expect("active snapshot exists");
+        assert_eq!(snapshot.progress, progress);
+        assert!(snapshot.stage.is_none());
+        assert_eq!(snapshot.log_path.as_deref(), Some("install.log"));
+
+        let stage = InstallStageEvent {
+            done: 0,
+            total: 2,
+            name: "Git".to_owned(),
+            package: "Git.Git".to_owned(),
+            key: "winget:Git.Git".to_owned(),
+            stage: "downloading".to_owned(),
+            downloaded: Some(512),
+            total_bytes: Some(1024),
+            bytes_per_second: Some(256),
+            detail: None,
+        };
+        set_active_install_stage(&state, stage.clone());
+        let snapshot = current_active_install(&state).expect("snapshot updated with stage");
+        assert_eq!(snapshot.stage, Some(stage));
+
+        clear_active_install_state(&state);
+        assert!(current_active_install(&state).is_none());
     }
 }

@@ -126,6 +126,7 @@ fn run_helper(
     let mut state = BatchState {
         app,
         updates,
+        log_path: (!log_path.is_empty()).then(|| log_path.to_owned()),
         succeeded: 0,
         failed: 0,
     };
@@ -221,6 +222,7 @@ fn append_failure_log(
 struct BatchState<'a> {
     app: &'a AppHandle,
     updates: &'a [AppUpdate],
+    log_path: Option<String>,
     succeeded: usize,
     failed: usize,
 }
@@ -245,6 +247,11 @@ impl BatchState<'_> {
                     package,
                     key,
                 };
+                crate::elevated_resume::record_active_install_progress(
+                    self.app,
+                    progress.clone(),
+                    self.log_path.clone(),
+                );
                 let _ = self.app.emit("install-progress", progress);
             }
             HelperEvent::Progress {
@@ -271,6 +278,7 @@ impl BatchState<'_> {
                     bytes_per_second,
                     detail,
                 };
+                crate::elevated_resume::record_active_install_stage(self.app, event.clone());
                 let _ = self.app.emit("install-stage", event);
             }
             HelperEvent::Result {

@@ -7,12 +7,16 @@
 //! the menu bar, Dock (macOS), and window/taskbar icon live whenever the
 //! user changes the mascot color or light/dark theme.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use chipacabra_core::brand::{BadgeLayout, IconColor, render_badge_rgba, render_tray_rgba};
 use chipacabra_core::gui_settings;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::AppState;
 
 /// Id of the single tray icon.
 const TRAY_ID: &str = "chipacabra";
@@ -71,10 +75,13 @@ pub(crate) fn saved_icon_color() -> IconColor {
         .map_or(IconColor::Auto, IconColor::from_key)
 }
 
-/// State kept for updating the tray menu label.
+/// State kept for updating the tray menu label and matching window icon theme.
 struct TrayMenu {
     /// The "Check for updates (N)" menu item.
     check: MenuItem<tauri::Wry>,
+    /// Last applied effective dark-surface flag so recreated windows get the
+    /// matching badge variant immediately.
+    dark_surface: AtomicBool,
 }
 
 /// Creates the tray icon, its menu and event handlers.
@@ -91,10 +98,7 @@ pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             MENU_OPEN => show_main(app),
-            MENU_CHECK => {
-                show_main(app);
-                let _ = app.emit("tray-check", ());
-            }
+            MENU_CHECK => request_tray_check(app),
             MENU_QUIT => crate::window::quit_cleanly(app),
             _ => {}
         })
@@ -119,12 +123,52 @@ pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
     }
     crate::dock_icon::apply(app, color, true);
     crate::shortcut_icon::apply(color, true);
-    app.manage(TrayMenu { check });
+    app.manage(TrayMenu {
+        check,
+        dark_surface: AtomicBool::new(true),
+    });
     Ok(())
+}
+
+/// Triggers an update check from the tray menu, queuing it if the webview is
+/// being recreated so the event is not lost before listeners attach.
+fn request_tray_check(app: &AppHandle) {
+    if app
+        .get_webview_window(crate::window::MAIN_WINDOW_LABEL)
+        .is_some()
+    {
+        show_main(app);
+        let _ = app.emit("tray-check", ());
+        return;
+    }
+    if let Some(state) = app.try_state::<AppState>() {
+        queue_tray_check(&state);
+    }
+    show_main(app);
+}
+
+/// Marks a pending tray-initiated update check for the next webview mount.
+fn queue_tray_check(state: &AppState) {
+    state.pending_tray_check.store(true, Ordering::SeqCst);
+}
+
+/// Consumes and returns whether a tray-initiated update check is pending.
+fn consume_tray_check(state: &AppState) -> bool {
+    state.pending_tray_check.swap(false, Ordering::SeqCst)
+}
+
+/// Returns whether the recreated webview should immediately run a tray-requested
+/// update check instead of hydrating cached results.
+#[tauri::command]
+pub(crate) fn take_pending_tray_check(state: State<'_, AppState>) -> bool {
+    consume_tray_check(&state)
 }
 
 /// Applies a mascot icon color live to the system tray, Dock, and window icon.
 pub(crate) fn apply_icon_color(app: &AppHandle, color: IconColor, dark_surface: bool) {
+    if let Some(menu) = app.try_state::<TrayMenu>() {
+        menu.dark_surface.store(dark_surface, Ordering::Relaxed);
+    }
     let (tray_icon, as_template) = build_tray_icon(color, dark_surface);
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         if as_template {
@@ -168,7 +212,11 @@ pub(crate) fn show_main(app: &AppHandle) {
 
 /// Applies the saved window/taskbar icon to a recreated main window.
 pub(crate) fn apply_window_icon(window: &tauri::WebviewWindow) {
-    let _ = window.set_icon(build_window_icon(saved_icon_color(), true));
+    let dark_surface = window
+        .app_handle()
+        .try_state::<TrayMenu>()
+        .is_none_or(|menu| menu.dark_surface.load(Ordering::Relaxed));
+    let _ = window.set_icon(build_window_icon(saved_icon_color(), dark_surface));
 }
 
 /// Updates the title, tooltip and menu label with the offered update count.
@@ -186,7 +234,20 @@ pub(crate) fn set_count(app: &AppHandle, count: usize) {
 mod tests {
     use chipacabra_core::brand::IconColor;
 
-    use super::{build_tray_icon, build_window_icon, check_label, title, tooltip};
+    use super::{
+        build_tray_icon, build_window_icon, check_label, consume_tray_check, queue_tray_check,
+        title, tooltip,
+    };
+    use crate::AppState;
+
+    #[test]
+    fn consumes_pending_tray_check_exactly_once() {
+        let state = AppState::default();
+        assert!(!consume_tray_check(&state));
+        queue_tray_check(&state);
+        assert!(consume_tray_check(&state));
+        assert!(!consume_tray_check(&state));
+    }
 
     #[test]
     fn formats_the_counter_in_menu_tooltip_and_title() {

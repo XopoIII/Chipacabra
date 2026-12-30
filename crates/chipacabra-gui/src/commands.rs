@@ -134,6 +134,9 @@ pub(crate) async fn undo_quarantine(
     .await
     .map_err(|error| format!("undo task failed: {error}"))?;
     drop(handle);
+    if result.is_ok() {
+        crate::check_cache::invalidate(&state);
+    }
     result
 }
 

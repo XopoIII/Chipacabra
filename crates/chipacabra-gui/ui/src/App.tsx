@@ -1144,7 +1144,7 @@ function App() {
    * Restores the last check views from the Rust process cache when a recreated
    * webview attaches after closing or minimizing to the tray.
    */
-  async function hydrateCheckViews(): Promise<boolean> {
+  async function hydrateCheckViews(keepPhase = false): Promise<boolean> {
     let cached: CheckView[] | null;
     try {
       cached = await invoke<CheckView[] | null>("cached_check_views");
@@ -1175,12 +1175,20 @@ function App() {
         setErrors((previous) => [...previous, ...extraErrors]);
       }
     }
-    setPhase("ready");
+    if (!keepPhase) setPhase("ready");
     if (cached.length === 1 && first.wslPending && typeof first.checkId === "number") {
       setWslChecking(true);
       void loadWslCheck(first.checkId, token);
     }
     return true;
+  }
+
+  async function takePendingTrayCheck(): Promise<boolean> {
+    try {
+      return Boolean(await invoke<boolean>("take_pending_tray_check"));
+    } catch {
+      return false;
+    }
   }
 
   function findDeepLinkMatch(target: Extract<DeepLink, { action: "update" }>) {
@@ -2869,6 +2877,7 @@ function App() {
   );
   track(
     listen<InstallBatchFinished>("install-batch-finished", (event) => {
+      if (installInFlight) return;
       setPhase("ready");
       setStoppingInstall(false);
       setProgress(null);
@@ -3018,16 +3027,24 @@ function App() {
       void loadQuarantine();
       void checkSelfUpdate({ manual: false });
       void checkCliUpdate({ manual: false });
-      void resumeActiveInstall().then((resumed) => {
-        if (resumed) {
-          void consumeDeepLink();
-          return;
-        }
-        void hydrateCheckViews().then((hydrated) => {
-          if (!hydrated) void runCheck();
-          void consumeDeepLink();
-        });
-      });
+      void Promise.all([resumeActiveInstall(), takePendingTrayCheck()]).then(
+        ([resumed, pendingTrayCheck]) => {
+          if (resumed) {
+            void hydrateCheckViews(true);
+            void consumeDeepLink();
+            return;
+          }
+          if (pendingTrayCheck) {
+            void runCheck();
+            void consumeDeepLink();
+            return;
+          }
+          void hydrateCheckViews().then((hydrated) => {
+            if (!hydrated) void runCheck();
+            void consumeDeepLink();
+          });
+        },
+      );
     });
   });
 
