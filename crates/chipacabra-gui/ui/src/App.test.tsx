@@ -2827,10 +2827,23 @@ describe("App (Obsidian Minimal)", () => {
     const body = () => host.querySelector(".apps-accordion-body");
     expect(body()?.querySelectorAll(".item-row").length).toBe(80);
     expect(body()?.textContent).toContain("Showing 80 of 200");
-    click(body()?.querySelector(".apps-list-footer button"));
+
+    const scrollBox = body() as HTMLDivElement;
+    Object.defineProperty(scrollBox, "scrollHeight", { value: 1000, configurable: true });
+    Object.defineProperty(scrollBox, "clientHeight", { value: 200, configurable: true });
+    scrollBox.scrollTop = 0;
+    scrollBox.dispatchEvent(new Event("scroll", { bubbles: true }));
+    await flush();
+    expect(body()?.querySelectorAll(".item-row").length).toBe(80);
+    scrollBox.scrollTop = 700;
+    scrollBox.dispatchEvent(new Event("scroll", { bubbles: true }));
     await flush();
     expect(body()?.querySelectorAll(".item-row").length).toBe(160);
-    click(body()?.querySelector(".apps-list-footer button"));
+    scrollBox.scrollTop = 900;
+    scrollBox.dispatchEvent(new Event("scroll", { bubbles: true }));
+    await flush();
+    expect(body()?.querySelectorAll(".item-row").length).toBe(200);
+    scrollBox.dispatchEvent(new Event("scroll", { bubbles: true }));
     await flush();
     expect(body()?.querySelectorAll(".item-row").length).toBe(200);
     expect(body()?.querySelector(".apps-list-footer")).toBeNull();
@@ -4808,19 +4821,207 @@ describe("App (Obsidian Minimal)", () => {
   });
 
   it("restores the last active section from view settings", async () => {
-    invokeMap.load_view_settings = () => ({
-      groupMode: "flat",
-      providerFilter: [],
-      collapsedProviders: [],
-      ignoredProviders: [],
-      activeTab: "apps",
-    });
+    const cases: Array<[string, string]> = [
+      ["updates", "Updates"],
+      ["system", "System"],
+      ["apps", "Apps"],
+      ["cleanup", "Cleanup"],
+      ["activity", "Activity"],
+      ["unknown", "Updates"],
+    ];
+    for (const [activeTab, label] of cases) {
+      dispose?.();
+      dispose = undefined;
+      host.innerHTML = "";
+      invokeMap.load_view_settings = () => ({
+        groupMode: "flat",
+        providerFilter: [],
+        collapsedProviders: [],
+        ignoredProviders: [],
+        activeTab,
+      });
+      mountApp();
+      await flush();
+      await flush();
+      expect(document.querySelector(".nav-item.active")?.textContent).toContain(label);
+    }
+  });
+
+  it("merges extra cached views and tolerates missing hydration fields", async () => {
+    const check = vi.fn();
+    invokeMap.check_updates = check;
+    invokeMap.cached_check_views = () => [
+      { checkId: 5, wslPending: false },
+      {
+        updates: [
+          {
+            package: "curl",
+            provider: "wsl",
+            name: "curl",
+            version: "1.0",
+            available: "2.0",
+            wslDistro: "Ubuntu",
+            manager: "apt",
+          },
+        ],
+        wslApps: [
+          {
+            key: "wsl:Ubuntu:apt:curl",
+            name: "curl",
+            package: "curl",
+            distro: "Ubuntu",
+            manager: "apt",
+            target: null,
+            version: "1.0",
+            available: "2.0",
+          },
+        ],
+        leftovers: [
+          {
+            id: "orphan:app",
+            kind: "orphanedApp",
+            name: "OldApp",
+            detail: "Stale",
+            path: null,
+            reason: null,
+            sizeBytes: 0,
+            risk: "safe",
+          },
+        ],
+        unmanaged: [
+          {
+            key: "unmanaged:appx:foo",
+            name: "Foo",
+            reason: "No source",
+            version: "1.0",
+            publisher: null,
+            installPath: null,
+            uninstallable: false,
+          },
+        ],
+        errors: ["provider timeout"],
+        checkId: 5,
+        wslPending: false,
+      },
+      { checkId: 5, wslPending: false },
+    ];
 
     mountApp();
     await flush();
     await flush();
 
-    expect(document.querySelector(".nav-item.active")?.textContent).toContain("Apps");
+    expect(check).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("1");
+    click(byText(host, "button.nav-item", "Apps"));
+    await flush();
+    click(byText(host, "button.segment-btn", "WSL2"));
+    await flush();
+    expect(host.querySelector(".apps-accordion-body")?.textContent).toContain("curl");
+  });
+
+  it("hydrates pending WSL checks and skips the follow-up for non-numeric ids", async () => {
+    invokeMap.cached_check_views = () => [
+      { updates: SAMPLE_UPDATES, checkId: 11, wslPending: true },
+    ];
+    invokeMap.check_wsl_updates = vi.fn(() => ({
+      updates: [],
+      skipped: [],
+      upToDate: [],
+      errors: [],
+      leftovers: [],
+      unmanaged: [],
+      wslApps: [],
+      syncError: null,
+      checkId: 11,
+      wslPending: false,
+    }));
+
+    mountApp();
+    await flush();
+    await flush();
+    await flush();
+    expect(invokeMap.check_wsl_updates).toHaveBeenCalledWith({ profilePath: null, checkId: 11 });
+
+    dispose?.();
+    dispose = undefined;
+    host.innerHTML = "";
+    const wslCheck = vi.fn();
+    invokeMap.check_wsl_updates = wslCheck;
+    invokeMap.cached_check_views = () => [
+      { updates: [], checkId: "not-a-number", wslPending: true },
+    ];
+    mountApp();
+    await flush();
+    await flush();
+    expect(wslCheck).not.toHaveBeenCalled();
+  });
+
+  it("falls back to a fresh check when the hydration cache is empty, invalid or fails", async () => {
+    const cases: Array<() => unknown> = [
+      () => null,
+      () => [],
+      () => [null],
+      () => Promise.reject(new Error("cache failed")),
+    ];
+    for (const cached of cases) {
+      dispose?.();
+      dispose = undefined;
+      host.innerHTML = "";
+      const check = vi.fn(() => ({
+        updates: [],
+        skipped: [],
+        upToDate: [],
+        errors: [],
+        leftovers: [],
+        unmanaged: [],
+        syncError: null,
+        checkId: 1,
+        wslPending: false,
+      }));
+      invokeMap.check_updates = check;
+      invokeMap.cached_check_views = cached;
+      mountApp();
+      await flush();
+      await flush();
+      expect(check).toHaveBeenCalled();
+    }
+  });
+
+  it("loads pre-checked tray settings and tolerates save and load failures", async () => {
+    invokeMap.get_window_settings = () => ({ closeToTray: true, minimizeToTray: true });
+    const saveWindowSettings = vi.fn(() => Promise.reject(new Error("save failed")));
+    invokeMap.save_window_settings = saveWindowSettings;
+
+    mountApp();
+    await flush();
+    click(host.querySelector('button[aria-label="Settings"]'));
+    await flush();
+    const closeToggle = byText(host, "label", "Close to tray")?.querySelector("input");
+    const minimizeToggle = byText(host, "label", "Minimize to tray")?.querySelector("input");
+    expect((closeToggle as HTMLInputElement).checked).toBe(true);
+    expect((minimizeToggle as HTMLInputElement).checked).toBe(true);
+    click(closeToggle);
+    await flush();
+    expect(saveWindowSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ settings: { closeToTray: false, minimizeToTray: true } }),
+    );
+    click(minimizeToggle);
+    await flush();
+    expect(saveWindowSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ settings: { closeToTray: false, minimizeToTray: false } }),
+    );
+
+    dispose?.();
+    dispose = undefined;
+    host.innerHTML = "";
+    invokeMap.get_window_settings = () => Promise.reject(new Error("load failed"));
+    mountApp();
+    await flush();
+    click(host.querySelector('button[aria-label="Settings"]'));
+    await flush();
+    expect(
+      (byText(host, "label", "Close to tray")?.querySelector("input") as HTMLInputElement).checked,
+    ).toBe(false);
   });
 
 });
