@@ -286,6 +286,7 @@ export function AppsDock(props: AppsDockProps) {
     () => ({
       subTab: props.subTab,
       provider: [...props.providerFilter].toSorted().join(","),
+      providerFilter: props.providerFilter,
       needle: props.query.trim(),
       wslVisible: showWsl(),
       unmanagedVisible: showUnmanaged(),
@@ -299,7 +300,7 @@ export function AppsDock(props: AppsDockProps) {
             : current === "unmanaged" && !state.unmanagedVisible
               ? null
               : current;
-        const next = nextOpenSection(state, props.providerFilter);
+        const next = nextOpenSection(state, state.providerFilter);
         return next === undefined ? cleaned : next;
       });
     },

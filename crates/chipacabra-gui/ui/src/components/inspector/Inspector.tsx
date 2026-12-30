@@ -1,4 +1,4 @@
-import { Show, createSignal } from "solid-js";
+import { Show, createEffect, createSignal } from "solid-js";
 import X from "lucide-solid/icons/x";
 import { t } from "../../i18n";
 import { InspectorDetail } from "./InspectorDetail";
@@ -26,12 +26,20 @@ function kickerText(item: ResolvedInspector): string {
 export function Inspector(props: InspectorProps) {
   const [copiedKey, setCopiedKey] = createSignal<string | null>(null);
 
+  createEffect(
+    () => copiedKey(),
+    (id) => {
+      if (id === null) return;
+      const timer = setTimeout(() => {
+        setCopiedKey((current) => (current === id ? null : current));
+      }, 1400);
+      return () => clearTimeout(timer);
+    },
+  );
+
   function copyValue(id: string, value: string) {
     void navigator.clipboard?.writeText(value);
     setCopiedKey(id);
-    setTimeout(() => {
-      if (copiedKey() === id) setCopiedKey(null);
-    }, 1400);
   }
 
   const copy: CopyController = { copiedKey, copyValue };

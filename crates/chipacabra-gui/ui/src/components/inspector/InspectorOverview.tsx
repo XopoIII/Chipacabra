@@ -34,10 +34,10 @@ export function InspectorOverview(props: { view: InspectorProps }) {
         <div class="meta-section">
           <span class="meta-heading">{t("inspector.activeProviders")}</span>
           <div class="inspector-chips">
-            <For each={props.view.providers}>
-              {([provider, count]) => (
-                <span class={providerChipClass(provider)}>
-                  {provider} · {count}
+            <For each={props.view.providers} keyed={([provider]) => provider}>
+              {(entry) => (
+                <span class={providerChipClass(entry()[0])}>
+                  {entry()[0]} · {entry()[1]}
                 </span>
               )}
             </For>
