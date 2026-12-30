@@ -26,21 +26,21 @@ import {
   translate,
 } from "./index";
 
-describe("i18n", () => {
-  afterEach(() => {
-    localStorage.clear();
-    resetI18nForTests("en-US");
-    vi.restoreAllMocks();
-  });
+afterEach(() => {
+  localStorage.clear();
+  resetI18nForTests("en-US");
+  vi.restoreAllMocks();
+});
 
+describe("i18n locale catalogs and resolution", () => {
   it("keeps every locale catalog in sync with the English keys", () => {
-    const keys = Object.keys(catalogFor("en")).sort();
+    const keys = Object.keys(catalogFor("en")).toSorted();
     expect(SUPPORTED_LOCALES).toEqual(["en", "ru", "zh", "es"]);
     for (const localeCode of SUPPORTED_LOCALES) {
       const catalog = catalogFor(localeCode);
-      expect(Object.keys(catalog).sort(), localeCode).toEqual(keys);
+      expect(Object.keys(catalog).toSorted()).toEqual(keys);
       for (const key of keys) {
-        expect(catalog[key]?.length ?? 0, `${localeCode} ${key}`).toBeGreaterThan(0);
+        expect(catalog[key]?.length ?? 0).toBeGreaterThan(0);
       }
     }
     expect(catalogFor("xx")).toBe(catalogFor("en"));
@@ -78,7 +78,9 @@ describe("i18n", () => {
     expect(localeDocumentAttributes("es")).toEqual({ lang: "es", dir: "ltr" });
     expect(localeDocumentAttributes("xx")).toEqual({ lang: "xx", dir: "ltr" });
   });
+});
 
+describe("i18n preferences and document language", () => {
   it("reads and validates the stored preference", () => {
     expect(readStoredLanguagePreference()).toBe("system");
     localStorage.setItem(LANGUAGE_STORAGE_KEY, "ru");
@@ -156,7 +158,9 @@ describe("i18n", () => {
     expect(languagePreference()).toBe("system");
     expect(locale()).toBe("ru");
   });
+});
 
+describe("i18n translations and plurals", () => {
   it("interpolates parameters and detects missing translations", () => {
     initI18n("en-US");
     expect(t("toolbar.providerTitle", { provider: "brew" })).toBe("Provider: brew");

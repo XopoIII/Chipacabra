@@ -1,0 +1,377 @@
+/* Source maintenance: caches, old installs and logs */
+
+.section-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.maintenance-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.maintenance-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.maintenance-card {
+  background: var(--bg-base);
+}
+
+.maintenance-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.maintenance-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 10px;
+}
+
+.maintenance-head .group-meta {
+  margin-inline-start: auto;
+}
+
+.maintenance-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  transition: background-color 100ms ease;
+}
+
+.maintenance-row:hover {
+  background: var(--bg-hover);
+}
+
+.maintenance-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.maintenance-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.maintenance-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.maintenance-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.maintenance-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.maintenance-clean {
+  flex-shrink: 0;
+}
+
+.maintenance-confirm {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.maintenance-result {
+  flex-basis: 100%;
+  font-size: 11px;
+  color: var(--fresh);
+}
+
+.maintenance-result.error {
+  color: var(--danger);
+}
+
+.maintenance-paths-toggle {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  transition: color 100ms ease;
+}
+
+.maintenance-paths-toggle:hover {
+  color: var(--text-strong);
+}
+
+.maintenance-paths {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+}
+
+.maintenance-path-hint {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.maintenance-path-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--bg-base);
+}
+
+.maintenance-path-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.maintenance-path-value {
+  min-width: 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.maintenance-path-result {
+  flex-basis: 100%;
+  font-size: 11px;
+  color: var(--fresh);
+}
+
+.maintenance-path-result.error {
+  color: var(--danger);
+}
+
+/* Context action bar at bottom of workspace */
+
+.action-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 9px 16px;
+  border-top: 1px solid var(--divider);
+  background: var(--bg-base);
+  flex-shrink: 0;
+  container-type: inline-size;
+  container-name: actionbar;
+}
+
+.action-bar-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.action-bar-status {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fresh);
+  flex-shrink: 0;
+}
+
+.status-dot.accent {
+  background: var(--accent);
+}
+
+.status-dot.busy {
+  background: var(--accent);
+  animation: pulse 1.1s ease-in-out infinite;
+}
+
+.status-dot.bad {
+  background: var(--danger);
+}
+
+.status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-install {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.status-progress {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.status-name {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.status-stage {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.install-bar-progress {
+  width: 110px;
+  flex-shrink: 0;
+}
+
+@container actionbar (max-width: 760px) {
+  .action-bar-main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .install-bar-progress {
+    width: 100%;
+  }
+}
+
+.install-action {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.install-button {
+  min-width: 0;
+}
+
+.install-stop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: var(--control-height);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 110ms ease;
+}
+
+.install-action.installing:hover .install-stop,
+.install-action.installing:focus-within .install-stop,
+.install-action.stopping .install-stop {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.install-action.stopping .install-stop:disabled {
+  opacity: 0.78;
+}
+
+.gist-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--divider);
+}
+
+.gist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.gist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-recessed);
+}
+
+.gist-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gist-id {
+  font-size: 12px;
+  color: var(--text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gist-meta {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -2,14 +2,26 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(resolve("src", "styles.css"), "utf8");
-const componentFiles = [
-  resolve("src", "App.tsx"),
-  ...readdirSync(resolve("src", "components"))
-    .filter((file) => file.endsWith(".tsx"))
-    .map((file) => resolve("src", "components", file)),
-];
-const allTsx = componentFiles.map((file) => readFileSync(file, "utf8")).join("\n");
+const cssSources = [
+  "styles.css",
+  ...readdirSync(resolve("src", "styles"))
+    .filter((file) => file.endsWith(".css"))
+    .toSorted()
+    .map((file) => `styles/${file}`),
+].map((file) => readFileSync(resolve("src", file), "utf8"));
+const css = cssSources.join("\n");
+const allTsx = sourceFiles(resolve("src"))
+  .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
+  .map((file) => readFileSync(file, "utf8"))
+  .join("\n");
+
+function sourceFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = resolve(directory, entry.name);
+    if (entry.isDirectory()) return sourceFiles(path);
+    return entry.name.endsWith(".tsx") ? [path] : [];
+  });
+}
 
 function rootBlock(source: string): string {
   const start = source.indexOf(":root {");
@@ -33,7 +45,7 @@ function darkBlock(source: string): string {
 
 function definedVariables(block: string): Set<string> {
   const names = new Set<string>();
-  for (const match of block.matchAll(/(--[a-z-]+)\s*:/g)) {
+  for (const match of block.matchAll(/(--[a-z-]+)\s*:/gu)) {
     if (match[1] !== undefined) names.add(match[1]);
   }
   return names;
@@ -68,16 +80,16 @@ describe("Obsidian Minimal visual contract", () => {
   });
 
   it("keeps the window opaque so WebView2 keeps subpixel text antialiasing", () => {
-    expect(css).toMatch(/html,\s*body\s*\{[^}]*background:\s*var\(--bg-base\)/s);
-    expect(css).toMatch(/\.window\s*\{[^}]*background:\s*var\(--bg-base\)/s);
-    expect(css).toMatch(/\.window\s*\{[^}]*overflow:\s*hidden/s);
+    expect(css).toMatch(/html,\s*body\s*\{[^}]*background:\s*var\(--bg-base\)/su);
+    expect(css).toMatch(/\.window\s*\{[^}]*background:\s*var\(--bg-base\)/su);
+    expect(css).toMatch(/\.window\s*\{[^}]*overflow:\s*hidden/su);
     expect(css).not.toContain("backdrop-filter");
     expect(css).not.toContain("font-smoothing");
   });
 
   it("uses whole-pixel, readable font sizes everywhere", () => {
-    expect(css).not.toMatch(/font-size:\s*\d+\.\d+px/);
-    const sizes = [...css.matchAll(/font-size:\s*(\d+)px/g)].map((match) => Number(match[1]));
+    expect(css).not.toMatch(/font-size:\s*\d+\.\d+px/u);
+    const sizes = [...css.matchAll(/font-size:\s*(\d+)px/gu)].map((match) => Number(match[1]));
     expect(sizes.length).toBeGreaterThan(20);
     for (const size of sizes) {
       expect(size).toBeGreaterThanOrEqual(11);
@@ -86,8 +98,8 @@ describe("Obsidian Minimal visual contract", () => {
 
   it("styles every visual class rendered by the app and its components", () => {
     const classes = new Set<string>();
-    for (const match of allTsx.matchAll(/class="([^"]+)"/g)) {
-      for (const token of (match[1] ?? "").split(/\s+/)) {
+    for (const match of allTsx.matchAll(/class="([^"]+)"/gu)) {
+      for (const token of (match[1] ?? "").split(/\s+/u)) {
         if (token) classes.add(token);
       }
     }
@@ -118,49 +130,49 @@ describe("Obsidian Minimal visual contract", () => {
   it("defines every CSS variable it uses", () => {
     const defined = definedVariables(rootBlock(css));
     const referenced = new Set<string>();
-    for (const match of css.matchAll(/var\((--[a-z-]+)/g)) {
+    for (const match of css.matchAll(/var\((--[a-z-]+)/gu)) {
       const name = match[1];
       if (name !== undefined && name !== "--tile-color") referenced.add(name);
     }
     expect(referenced.size).toBeGreaterThan(15);
     for (const token of referenced) {
-      expect(defined.has(token), token).toBe(true);
+      expect(defined.has(token), `missing ${token}`).toBe(true);
     }
   });
 
   it("includes three-pane desktop layout, responsive slide-over inspector and reduced motion", () => {
-    expect(css).toMatch(/\.window\s*\{[^}]*display:\s*grid/s);
+    expect(css).toMatch(/\.window\s*\{[^}]*display:\s*grid/su);
     expect(css).toContain("@media (max-width: 840px)");
     expect(css).toContain(".inspector.open");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
   });
 
   it("keeps stage and modal children from shrinking so cards scroll instead of clipping", () => {
-    expect(css).toMatch(/\.stage\s*\{[^}]*overflow-y:\s*auto/s);
-    expect(css).toMatch(/\.stage\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0/s);
-    expect(css).toMatch(/\.modal-body\s*\{[^}]*overflow-y:\s*auto/s);
-    expect(css).toMatch(/\.modal-body\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0/s);
+    expect(css).toMatch(/\.stage\s*\{[^}]*overflow-y:\s*auto/su);
+    expect(css).toMatch(/\.stage\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0/su);
+    expect(css).toMatch(/\.modal-body\s*\{[^}]*overflow-y:\s*auto/su);
+    expect(css).toMatch(/\.modal-body\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0/su);
   });
 
   it("keeps physical directional CSS out of layouts and mirrors the progress animation in RTL", () => {
-    expect(css).not.toMatch(/(?:^|[;{\s])(?:margin|padding)-(?:left|right)\s*:/m);
-    expect(css).not.toMatch(/(?:^|[;{\s])border-(?:left|right)(?:-[a-z-]+)?\s*:/m);
-    expect(css).not.toMatch(/(?:^|[;{\s])(?:left|right)\s*:/m);
-    expect(css).not.toMatch(/text-align\s*:\s*(?:left|right)\b/);
-    expect(css).not.toMatch(/float\s*:\s*(?:left|right)\b/);
+    expect(css).not.toMatch(/(?:^|[;{\s])(?:margin|padding)-(?:left|right)\s*:/mu);
+    expect(css).not.toMatch(/(?:^|[;{\s])border-(?:left|right)(?:-[a-z-]+)?\s*:/mu);
+    expect(css).not.toMatch(/(?:^|[;{\s])(?:left|right)\s*:/mu);
+    expect(css).not.toMatch(/text-align\s*:\s*(?:left|right)\b/u);
+    expect(css).not.toMatch(/float\s*:\s*(?:left|right)\b/u);
     expect(css).toContain("text-align: start");
     expect(css).toContain("inset-inline-start");
     expect(css).toContain(":dir(rtl)");
     expect(css).toContain("progress-indeterminate-rtl");
   });
+});
 
-  it("has balanced braces", () => {
-    let depth = 0;
-    for (const char of css) {
-      if (char === "{") depth += 1;
-      else if (char === "}") depth -= 1;
-      expect(depth).toBeGreaterThanOrEqual(0);
-    }
-    expect(depth).toBe(0);
-  });
+it("has balanced braces", () => {
+  let depth = 0;
+  for (const char of css) {
+    if (char === "{") depth += 1;
+    else if (char === "}") depth -= 1;
+    expect(depth).toBeGreaterThanOrEqual(0);
+  }
+  expect(depth).toBe(0);
 });

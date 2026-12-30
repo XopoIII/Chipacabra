@@ -44,31 +44,31 @@ export const DEFAULT_LOCALE: Locale = manifest.default;
 export const SUPPORTED_LOCALES: readonly Locale[] = definitions.map((entry) => entry.code);
 export const LANGUAGE_STORAGE_KEY = "chipacabra.language";
 
-export function localeDefinition(locale: Locale): LocaleDefinition | undefined {
-  return definitions.find((entry) => entry.code === locale);
+export function localeDefinition(code: Locale): LocaleDefinition | undefined {
+  return definitions.find((entry) => entry.code === code);
 }
 
-export function localeNativeName(locale: Locale): string {
-  return localeDefinition(locale)?.nativeName ?? locale;
+export function localeNativeName(code: Locale): string {
+  return localeDefinition(code)?.nativeName ?? code;
 }
 
-export function localeDirection(locale: Locale): LocaleDirection {
-  return localeDefinition(locale)?.direction ?? "ltr";
+export function localeDirection(code: Locale): LocaleDirection {
+  return localeDefinition(code)?.direction ?? "ltr";
 }
 
-export function localeDocumentAttributes(locale: Locale): {
+export function localeDocumentAttributes(code: Locale): {
   lang: string;
   dir: LocaleDirection;
 } {
-  const definition = localeDefinition(locale);
+  const definition = localeDefinition(code);
   return {
-    lang: definition?.htmlLang ?? definition?.code ?? locale,
-    dir: localeDirection(locale),
+    lang: definition?.htmlLang ?? definition?.code ?? code,
+    dir: localeDirection(code),
   };
 }
 
-export function catalogFor(locale: Locale): Record<string, string> {
-  return catalogs[locale] ?? en;
+export function catalogFor(code: Locale): Record<string, string> {
+  return catalogs[code] ?? en;
 }
 
 export function normalizeLocale(tag: string | null | undefined): Locale | null {
@@ -106,10 +106,10 @@ export function readStoredLanguagePreference(): LanguagePreference {
   return "system";
 }
 
-function applyDocumentLanguage(locale: Locale) {
+function applyDocumentLanguage(code: Locale) {
   try {
     if (typeof document !== "undefined") {
-      const attributes = localeDocumentAttributes(locale);
+      const attributes = localeDocumentAttributes(code);
       document.documentElement.lang = attributes.lang;
       document.documentElement.dir = attributes.dir;
     }
@@ -174,7 +174,7 @@ export function setLanguagePreference(preference: LanguagePreference): void {
 
 function interpolate(template: string, params?: MessageParams): string {
   if (!params) return template;
-  return template.replaceAll(/\{(\w+)\}/g, (match, name: string) =>
+  return template.replaceAll(/\{(\w+)\}/gu, (match, name: string) =>
     name in params ? String(params[name]) : match,
   );
 }
@@ -213,12 +213,12 @@ export function plural(count: number, base: string, params?: MessageParams): str
 }
 
 /** Translates a structured message from the backend, falling back to its English text. */
-export function tMessage(message: TextMessage | null | undefined, fallback = ""): string {
-  if (!message) return fallback;
-  if (hasTranslation(message.key)) {
-    return t(message.key as TranslationKey, message.params);
+export function tMessage(entry: TextMessage | null | undefined, fallback = ""): string {
+  if (!entry) return fallback;
+  if (hasTranslation(entry.key)) {
+    return t(entry.key as TranslationKey, entry.params);
   }
-  return message.fallback || fallback;
+  return entry.fallback || fallback;
 }
 
 /** Builds a structured frontend message that re-renders when the language changes. */

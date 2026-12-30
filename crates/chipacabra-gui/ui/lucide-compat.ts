@@ -18,7 +18,7 @@ export function lucideSolidCompat(): Plugin {
     transform(code, id) {
       if (!id.includes("/lucide-solid/") || !code.includes("splitProps")) return null;
       const rewritten = code.replaceAll(
-        /import\s*\{([^}]*)\}\s*from\s*["']solid-js["'];?/g,
+        /import\s*\{([^}]*)\}\s*from\s*["']solid-js["'];?/gu,
         (statement, names: string) => {
           const entries = names
             .split(",")

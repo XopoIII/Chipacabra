@@ -34,8 +34,7 @@ export function trapDialogFocus(container: HTMLElement): () => void {
       return;
     }
     const first = items[0];
-    const last = items.at(-1);
-    if (!first || !last) return;
+    const last = items.at(-1) as HTMLElement;
     if (
       event.shiftKey &&
       (document.activeElement === first || document.activeElement === container)

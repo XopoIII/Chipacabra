@@ -1,0 +1,164 @@
+import { Show } from "solid-js";
+import { ActivityView } from "../components/ActivityView";
+import { AppsDock, AppsView } from "../components/AppsView";
+import { CleanupView } from "../components/CleanupView";
+import { UpdatesView } from "../components/UpdatesView";
+import { keyOf, upToDateKeyOf } from "../utils";
+import type { AppContext } from "./context";
+
+function UpdatesSection(props: { app: AppContext }) {
+  const app = props.app;
+  return (
+    <Show when={app.activeTab[0]() === "updates" || app.activeTab[0]() === "system"}>
+      <UpdatesView
+        phase={app.phase[0]()}
+        checkProgress={app.checkProgress[0]()}
+        checkStages={app.checkStages[0]()}
+        wslChecking={app.wslChecking[0]()}
+        updates={app.tabUpdates()}
+        systemMode={app.activeTab[0]() === "system"}
+        onInstallAllAur={() => void app.startAurAll()}
+        sortMode={app.sortMode[0]()}
+        onSortChange={(mode) => app.sortMode[1](mode)}
+        hostFiltered={app.hostFiltered()}
+        ignoredUpdates={app.ignoredUpdates()}
+        ignoredOpen={!app.collapsedProviders[0]().has("ignored")}
+        onToggleIgnored={() => app.toggleProviderGroup("ignored")}
+        providerFilterActive={app.providerFilter[0]().size > 0}
+        onClearProviderFilter={() => app.updateProviderFilter(new Set())}
+        providerGroups={app.providerGroups()}
+        groupMode={app.groupMode[0]()}
+        collapsedProviders={app.collapsedProviders[0]()}
+        onToggleProviderGroup={app.toggleProviderGroup}
+        wslGroups={app.wslGroups()}
+        expandedDistros={app.expandedDistros[0]()}
+        onToggleDistro={app.toggleDistro}
+        onInstallWslGroup={app.installWslGroup}
+        onUninstallWslGroup={app.uninstallWslGroup}
+        skipped={app.activeTab[0]() === "system" ? [] : app.applicationSkipped()}
+        skippedOpen={app.skippedOpen[0]()}
+        onToggleSkipped={() => app.skippedOpen[1]((open) => !open)}
+        selected={app.selected[0]()}
+        inspectorTarget={app.inspectorTarget[0]()}
+        uninstalling={app.uninstalling[0]()}
+        skippingKey={app.skippingKey[0]()}
+        restoringKey={app.restoringKey[0]()}
+        busy={app.busy()}
+        allVisibleSelected={app.allVisibleSelected()}
+        query={app.query[0]()}
+        checkError={app.checkError[0]()}
+        onToggleCheck={app.toggleCheck}
+        onToggleAllVisible={app.toggleAllVisible}
+        onFocusUpdate={(update) => app.focusInspector({ kind: "update", key: keyOf(update) })}
+        onFocusSkipped={(update) => app.focusInspector({ kind: "skipped", key: keyOf(update) })}
+        onQuickUpdate={(update) => void app.installKeys([keyOf(update)])}
+        onSkip={app.requestSkip}
+        onRestoreSkipped={(update) => void app.restoreSkipped(update)}
+      />
+    </Show>
+  );
+}
+
+function AppsSection(props: { app: AppContext }) {
+  const app = props.app;
+  return (
+    <Show when={app.activeTab[0]() === "apps"}>
+      <AppsView
+        subTab={app.appsSubTab[0]()}
+        onSubTabChange={(tab) => app.appsSubTab[1](tab)}
+        upToDate={app.filteredUpToDate()}
+        unmanaged={app.filteredUnmanaged()}
+        wslApps={app.filteredWslApps()}
+        totalUpToDate={app.upToDate[0]().length}
+        totalWsl={app.wslApps[0]().length}
+        totalUnmanaged={app.unmanaged[0]().length}
+        inspectorTarget={app.inspectorTarget[0]()}
+        selectedKeys={app.uninstallSelection[0]()}
+        allSelected={app.allAppsSelected()}
+        onToggleAppCheck={app.toggleAppSelection}
+        onToggleAllApps={app.toggleAllApps}
+        onFocusUpToDate={(item) =>
+          app.focusInspector({ kind: "upToDate", key: upToDateKeyOf(item) })
+        }
+      />
+    </Show>
+  );
+}
+
+function CleanupSection(props: { app: AppContext }) {
+  const app = props.app;
+  return (
+    <Show when={app.activeTab[0]() === "cleanup"}>
+      <CleanupView
+        leftovers={app.filteredLeftovers()}
+        totalBytes={app.leftoverTotal()}
+        providers={app.cleanupProviders()}
+        inspectorTarget={app.inspectorTarget[0]()}
+        confirmId={app.confirmLeftover[0]()}
+        busy={app.cleanupBusy()}
+        isLeftoverBlocked={app.leftoverOperationBlocked}
+        isActionBlocked={app.maintenanceOperationBlocked}
+        onFocus={(item) => app.focusInspector({ kind: "leftover", id: item.id })}
+        onRequestDelete={app.confirmLeftover[1]}
+        onConfirmDelete={(item) => void app.cleanLeftover(item)}
+        onConfirmDeleteAll={(items) => void app.cleanLeftoverMany(items)}
+        onCleaned={() => void app.loadHistory()}
+        onActionFinished={() => {
+          app.cleanupProgress[1](null);
+          app.stoppingCleanup[1](false);
+        }}
+      />
+    </Show>
+  );
+}
+
+function ActivitySection(props: { app: AppContext }) {
+  const app = props.app;
+  return (
+    <Show when={app.activeTab[0]() === "activity"}>
+      <ActivityView
+        items={app.filteredActivity()}
+        logPath={app.logPath[0]()}
+        inspectorTarget={app.inspectorTarget[0]()}
+        onFocus={(item) => app.focusInspector({ kind: "activity", id: item.id })}
+        onRevealPath={(path) => void app.revealPath(path)}
+      />
+    </Show>
+  );
+}
+
+export function AppViews(props: { app: AppContext }) {
+  return (
+    <>
+      <UpdatesSection app={props.app} />
+      <AppsSection app={props.app} />
+      <CleanupSection app={props.app} />
+      <ActivitySection app={props.app} />
+    </>
+  );
+}
+
+export function AppDock(props: { app: AppContext }) {
+  const app = props.app;
+  return (
+    <Show when={app.activeTab[0]() === "apps"}>
+      <AppsDock
+        subTab={app.appsSubTab[0]()}
+        providerFilter={app.providerFilter[0]()}
+        query={app.query[0]()}
+        wslApps={app.filteredWslApps()}
+        unmanaged={app.filteredUnmanaged()}
+        inspectorTarget={app.inspectorTarget[0]()}
+        learning={app.learning[0]()}
+        busy={app.busy()}
+        selectedKeys={app.uninstallSelection[0]()}
+        allWslSelected={app.allWslSelected()}
+        onToggleWslApp={app.toggleWslAppSelection}
+        onToggleAllWslApps={app.toggleAllWslApps}
+        onFocusUnmanaged={(item) => app.focusInspector({ kind: "unmanaged", name: item.name })}
+        onFindSource={(name) => void app.openSourceDialog(name)}
+        onUninstallUnmanaged={(item) => void app.openUninstallPlan(item.key ?? "", item.name)}
+      />
+    </Show>
+  );
+}

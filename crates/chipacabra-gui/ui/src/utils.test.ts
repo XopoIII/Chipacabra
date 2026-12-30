@@ -23,14 +23,14 @@ import {
   isPendingReboot,
   keyOf,
   leftoverGroupTitle,
-  matchesNameOrPackage,
   leftoverKindLabel,
   leftoverRiskLabel,
+  matchesNameOrPackage,
+  nextUpdateSort,
+  normalizeFsPath,
   normalizeIconColor,
   packageKey,
   pathOverlaps,
-  normalizeFsPath,
-  nextUpdateSort,
   providerChipClass,
   providerFamilyClass,
   providerLabel,
@@ -40,14 +40,14 @@ import {
   sortUpdates,
   sourceLabel,
   storeIconColor,
-  updateSortLabel,
   tileColor,
+  updateSortLabel,
   upToDateEntry,
   upToDateKeyOf,
   versionBump,
   wslManagers,
 } from "./utils";
-import type { UpdateView } from "./types";
+import type { InstallStageEvent, UpdateView } from "./types";
 
 const sampleUpdate = (overrides: Partial<UpdateView> = {}): UpdateView => ({
   package: "ZedIndustries.Zed",
@@ -60,36 +60,26 @@ const sampleUpdate = (overrides: Partial<UpdateView> = {}): UpdateView => ({
   ...overrides,
 });
 
-describe("utils", () => {
-  it("detects dependency-only gem updates from requiredBy", () => {
-    expect(isDependencyOnly(sampleUpdate())).toBe(false);
-    expect(isDependencyOnly(sampleUpdate({ requiredBy: [] }))).toBe(false);
-    expect(isDependencyOnly(sampleUpdate({ requiredBy: ["sinatra"] }))).toBe(true);
-  });
+afterEach(() => {
+  localStorage.clear();
+  delete document.documentElement.dataset.theme;
+  vi.restoreAllMocks();
+});
 
-  afterEach(() => {
-    localStorage.clear();
-    delete document.documentElement.dataset.theme;
-    vi.restoreAllMocks();
-  });
-
+describe("utils theme and platform", () => {
   it("reads and applies theme modes including storage fallback", () => {
     expect(readStoredTheme()).toBe("system");
     applyTheme("dark");
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(readStoredTheme()).toBe("dark");
-
     applyTheme("light");
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(readStoredTheme()).toBe("light");
-
     applyTheme("system");
-    expect(document.documentElement.dataset.theme).toBeNull();
+    expect(document.documentElement.dataset.theme).toBeUndefined();
     expect(readStoredTheme()).toBe("system");
-
     localStorage.setItem(THEME_STORAGE_KEY, "invalid");
     expect(readStoredTheme()).toBe("system");
-
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("denied");
     });
@@ -104,17 +94,14 @@ describe("utils", () => {
     expect(readStoredIconColor()).toBe("auto");
     expect(normalizeIconColor("monochrome")).toBe("auto");
     expect(normalizeIconColor("unknown")).toBe("auto");
-
     storeIconColor("coral");
     expect(localStorage.getItem(ICON_COLOR_STORAGE_KEY)).toBe("coral");
     expect(readStoredIconColor()).toBe("coral");
-
     storeIconColor("auto");
     expect(readStoredIconColor()).toBe("auto");
     expect(isEffectiveDarkTheme("dark")).toBe(true);
     expect(isEffectiveDarkTheme("light")).toBe(false);
     expect(typeof isEffectiveDarkTheme("system")).toBe("boolean");
-
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("denied");
     });
@@ -123,7 +110,6 @@ describe("utils", () => {
     });
     expect(readStoredIconColor()).toBe("auto");
     expect(() => storeIconColor("blue")).not.toThrow();
-
     const originalMatchMedia = window.matchMedia;
     Object.defineProperty(window, "matchMedia", {
       configurable: true,
@@ -136,6 +122,26 @@ describe("utils", () => {
       configurable: true,
       value: originalMatchMedia,
     });
+  });
+
+  it("detects Linux desktops from navigator", () => {
+    const original = globalThis.navigator;
+    vi.stubGlobal("navigator", { platform: "Linux x86_64", userAgent: "" });
+    expect(isLinuxPlatform()).toBe(true);
+    vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "Macintosh" });
+    expect(isLinuxPlatform()).toBe(false);
+    vi.stubGlobal("navigator", undefined);
+    expect(isLinuxPlatform()).toBe(false);
+    vi.stubGlobal("navigator", original);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("utils metadata and paths", () => {
+  it("detects dependency-only gem updates from requiredBy", () => {
+    expect(isDependencyOnly(sampleUpdate())).toBe(false);
+    expect(isDependencyOnly(sampleUpdate({ requiredBy: [] }))).toBe(false);
+    expect(isDependencyOnly(sampleUpdate({ requiredBy: ["sinatra"] }))).toBe(true);
   });
 
   it("matches search queries by app name or package ID only", () => {
@@ -153,6 +159,11 @@ describe("utils", () => {
     expect(pathOverlaps("/Applications/Zed.app", "/Applications/Zed.app/Contents")).toBe(true);
     expect(pathOverlaps("/Applications/Zed.app", "/Applications/Zed2.app")).toBe(false);
     expect(pathOverlaps("", "/Applications/Zed.app")).toBe(false);
+    expect(compactPath("/Users/alice/Library/Caches/Foo")).toBe("~/Library/Caches/Foo");
+    expect(compactPath("C:\\Users\\alice\\AppData\\Local\\Foo")).toBe("~\\AppData\\Local\\Foo");
+    expect(compactPath("/Library/LaunchDaemons/com.foo.plist")).toBe(
+      "/Library/LaunchDaemons/com.foo.plist",
+    );
   });
 
   it("formats keys, provider labels, families and WSL managers", () => {
@@ -167,7 +178,6 @@ describe("utils", () => {
     expect(
       keyOf(sampleUpdate({ provider: "wsl", wslDistro: "Ubuntu", manager: null, package: "curl" })),
     ).toBe("wsl:Ubuntu::curl");
-
     expect(upToDateKeyOf({ name: "App", version: "1.0", provider: "brew", key: "k1" })).toBe("k1");
     expect(upToDateKeyOf({ name: "App", version: "1.0", provider: "brew", source: "app" })).toBe(
       "uptodate:brew:app",
@@ -175,7 +185,6 @@ describe("utils", () => {
     expect(upToDateKeyOf({ name: "App", version: "1.0", provider: "brew" })).toBe(
       "uptodate:brew:App",
     );
-
     expect(providerLabel(sampleUpdate())).toBe("winget");
     expect(providerLabel(sampleUpdate({ provider: "aur", source: "paru" }))).toBe("AUR · paru");
     expect(providerLabel(sampleUpdate({ target: "node22" }))).toBe("winget · node22");
@@ -187,7 +196,6 @@ describe("utils", () => {
         sampleUpdate({ provider: "wsl", wslDistro: "Ubuntu", manager: null, target: "v22" }),
       ),
     ).toBe("WSL Ubuntu · v22");
-
     expect(providerFamilyClass("wsl")).toBe("fam-wsl");
     expect(providerFamilyClass("github")).toBe("fam-github");
     expect(providerFamilyClass("drivers")).toBe("fam-driver");
@@ -196,7 +204,6 @@ describe("utils", () => {
     expect(providerFamilyClass("custom")).toBe("");
     expect(providerChipClass("brew")).toBe("chip fam-system");
     expect(providerChipClass("custom")).toBe("chip");
-
     expect(
       wslManagers({
         distro: "Ubuntu",
@@ -208,7 +215,9 @@ describe("utils", () => {
       }),
     ).toBe("apt, npm");
   });
+});
 
+describe("utils sorting and metadata", () => {
   it("maps completed updates to up-to-date entries", () => {
     const host = upToDateEntry(
       sampleUpdate({
@@ -221,7 +230,6 @@ describe("utils", () => {
     );
     expect(host.name).toBe("Node 20.2.0");
     expect(host.source).toBe("typescript");
-
     const regular = upToDateEntry(
       sampleUpdate({ name: "Zed", version: "1.2.3", available: "1.3.0" }),
     );
@@ -229,12 +237,74 @@ describe("utils", () => {
     expect(regular.source).toBeNull();
   });
 
+  it("exposes source, date and sortable update metadata", () => {
+    expect(sourceLabel(sampleUpdate({ provider: "linux", source: "pacman" }))).toBe("pacman");
+    expect(sourceLabel(sampleUpdate({ provider: "winget", source: "winget" }))).toBeNull();
+    expect(sourceLabel(sampleUpdate({ provider: "aur", source: "paru" }))).toBeNull();
+    expect(sourceLabel(sampleUpdate({ provider: "aur", source: "reboot" }))).toBeNull();
+    expect(sourceLabel(sampleUpdate({ source: "  " }))).toBeNull();
+    expect(formatDateOnly(new Date(2026, 0, 15, 12).getTime() / 1000)).toBe("2026-01-15");
+    expect(formatDateOnly(Number.NaN)).toBe("Unknown");
+    expect(nextUpdateSort("default")).toBe("name");
+    expect(nextUpdateSort("lastUpdated")).toBe("default");
+    expect(updateSortLabel("name")).toBe("name");
+    const base = sampleUpdate();
+    const alpha = sampleUpdate({
+      package: "Alpha",
+      name: "Alpha",
+      version: "1.0",
+      available: "2.0",
+      provider: "brew",
+      installDate: "2024-01-01",
+      lastUpdated: 100,
+    });
+    const beta = sampleUpdate({
+      package: "Beta",
+      name: "Beta",
+      version: null,
+      available: "1.5",
+      provider: "winget",
+      installDate: null,
+      lastUpdated: 200,
+    });
+    const gamma = sampleUpdate({
+      package: "Gamma",
+      name: "Gamma",
+      version: "3.0",
+      available: "1.0",
+      provider: "brew",
+      installDate: "2025-01-01",
+      lastUpdated: null,
+    });
+    const input = [base, gamma, alpha, beta];
+    expect(sortUpdates(input, "default")).toBe(input);
+    const names = (mode: Parameters<typeof sortUpdates>[1]) =>
+      sortUpdates(input, mode).map((update) => update.name);
+    expect(names("unknown" as never)).toEqual(["Alpha", "Beta", "Gamma", "Zed"]);
+    expect(names("name")).toEqual(["Alpha", "Beta", "Gamma", "Zed"]);
+    expect(names("installed")).toEqual(["Alpha", "Zed", "Gamma", "Beta"]);
+    expect(names("available")).toEqual(["Gamma", "Zed", "Beta", "Alpha"]);
+    expect(sortUpdates(input, "provider")[0]?.provider).toBe("brew");
+    expect(names("installDate").slice(0, 2)).toEqual(["Gamma", "Alpha"]);
+    expect(names("lastUpdated").slice(0, 2)).toEqual(["Beta", "Alpha"]);
+    expect(
+      sortUpdates(
+        [
+          sampleUpdate({ package: "NoVerA", name: "NoVerA", version: null }),
+          sampleUpdate({ package: "NoVerB", name: "NoVerB", version: null }),
+        ],
+        "installed",
+      ).map((update) => update.name),
+    ).toEqual(["NoVerA", "NoVerB"]);
+  });
+});
+
+describe("utils formatting", () => {
   it("computes versions, bumps, bytes, labels, initials, colors and CLI commands", () => {
     expect(displayVersion(null)).toBe("—");
     expect(displayVersion("1.2.3+build.9")).toBe("1.2.3");
     expect(displayVersion("1.2.3,45")).toBe("1.2.3");
     expect(displayVersion("1.2.3")).toBe("1.2.3");
-
     expect(displayPackageId("openai/codex")).toBe("openai/codex");
     expect(
       displayPackageId("https://raw.githubusercontent.com/user/status-trio/main/appcast.xml"),
@@ -243,7 +313,6 @@ describe("utils", () => {
     expect(displayPackageId("https://user.github.io/app/appcast.xml")).toBe("github");
     expect(displayPackageId("https://www.example.org/appcast.xml")).toBe("example.org");
     expect(displayPackageId("https://[invalid")).toBe("https://[invalid");
-
     expect(versionBump(null, "1.0.0")).toBeNull();
     expect(versionBump("alpha", "2.0.0")).toBeNull();
     expect(versionBump("1.0.0", "beta")).toBeNull();
@@ -252,14 +321,11 @@ describe("utils", () => {
     expect(versionBump("1", "1.0.1")).toBe("patch");
     expect(versionBump("1.2.3", "1.2.4")).toBe("patch");
     expect(versionBump("1.2.3", "1.2.3")).toBeNull();
-
     expect(formatBytes(512)).toBe("512 B");
     expect(formatBytes(2048)).toBe("2.0 KB");
     expect(formatBytes(15 * 1024 * 1024)).toBe("15 MB");
-
     expect(formatResetTime(null)).toBe("");
     expect(formatResetTime(1700000000)).toContain(", resets at ");
-
     expect(leftoverKindLabel("orphanedApp")).toBe("App");
     expect(leftoverKindLabel("brokenShortcut")).toBe("Shortcut");
     expect(leftoverKindLabel("wslResidualConfig")).toBe("WSL config");
@@ -276,17 +342,10 @@ describe("utils", () => {
     expect(leftoverKindLabel("linuxOrphanedPackage")).toBe("Linux orphan");
     expect(leftoverRiskLabel("review")).toBe("review");
     expect(leftoverRiskLabel("custom")).toBe("custom");
-    expect(compactPath("/Users/alice/Library/Caches/Foo")).toBe("~/Library/Caches/Foo");
-    expect(compactPath("C:\\Users\\alice\\AppData\\Local\\Foo")).toBe("~\\AppData\\Local\\Foo");
-    expect(compactPath("/Library/LaunchDaemons/com.foo.plist")).toBe(
-      "/Library/LaunchDaemons/com.foo.plist",
-    );
-
     expect(initials("---")).toBe("?");
     expect(initials("Zed")).toBe("ZE");
     expect(initials("Visual Studio Code")).toBe("VS");
-    expect(tileColor("Zed")).toMatch(/^#[0-9a-f]{6}$/);
-
+    expect(tileColor("Zed")).toMatch(/^#[0-9a-f]{6}$/u);
     expect(cliCommandForUpdate(sampleUpdate())).toBe('cpc update "ZedIndustries.Zed"');
     expect(cliCommandForUpdate(sampleUpdate({ wslDistro: "Ubuntu", package: "curl" }))).toBe(
       'cpc update "curl" --distro "Ubuntu"',
@@ -324,7 +383,6 @@ describe("utils", () => {
       formatUninstallTooltip,
       formatInstallResultDetail,
     } = await import("./utils");
-
     expect(plural(1, "item")).toBe("1 item");
     expect(plural(3, "item")).toBe("3 items");
     expect(formatWarningDetail("Cleaned up", [])).toBe("Cleaned up");
@@ -348,12 +406,43 @@ describe("utils", () => {
       tooltip: "err",
     });
   });
+});
 
-  it("formats install stages, download speeds and overall install progress", () => {
+describe("utils install formatting", () => {
+  it("formats install stages and download speeds", () => {
     expect(formatSpeed(-5)).toBe("0 B/s");
     expect(formatSpeed(1536)).toBe("1.5 KB/s");
-
     expect(formatInstallStage(null)).toBe("");
+    const base: InstallStageEvent = {
+      done: 0,
+      total: 2,
+      name: "App",
+      package: "App.App",
+      key: "winget:App.App",
+      stage: "preparing",
+      downloaded: null,
+      totalBytes: null,
+      bytesPerSecond: null,
+    };
+    const stage = (overrides: Partial<InstallStageEvent> & { stage: string }) =>
+      formatInstallStage({ ...base, ...overrides });
+    expect(stage({ stage: "preparing" })).toBe("Preparing");
+    expect(stage({ stage: "verifying" })).toBe("Verifying");
+    expect(stage({ stage: "installing" })).toBe("Installing");
+    expect(stage({ stage: "custom" })).toBe("custom");
+    expect(stage({ stage: "downloading" })).toBe("Downloading…");
+    expect(
+      stage({ stage: "downloading", downloaded: 2048, totalBytes: 4096, bytesPerSecond: 1024 }),
+    ).toBe("Downloading 2.0 KB / 4.0 KB · 1.0 KB/s");
+    expect(
+      stage({ stage: "downloading", downloaded: 2048, totalBytes: null, bytesPerSecond: 0 }),
+    ).toBe("Downloading 2.0 KB");
+    expect(stage({ stage: "downloading", detail: "Retrying" })).toBe("Downloading · Retrying");
+    expect(stage({ stage: "verifying", detail: "Hash" })).toBe("Verifying · Hash");
+  });
+
+  it("formats install progress, errors and elapsed time", () => {
+    const progress = { done: 0, total: 2, name: "App", package: "App.App", key: "winget:App.App" };
     const base = {
       done: 0,
       total: 2,
@@ -364,37 +453,6 @@ describe("utils", () => {
       totalBytes: null,
       bytesPerSecond: null,
     };
-    expect(formatInstallStage({ ...base, stage: "preparing" })).toBe("Preparing");
-    expect(formatInstallStage({ ...base, stage: "verifying" })).toBe("Verifying");
-    expect(formatInstallStage({ ...base, stage: "installing" })).toBe("Installing");
-    expect(formatInstallStage({ ...base, stage: "custom" })).toBe("custom");
-    expect(formatInstallStage({ ...base, stage: "downloading" })).toBe("Downloading…");
-    expect(
-      formatInstallStage({
-        ...base,
-        stage: "downloading",
-        downloaded: 2048,
-        totalBytes: 4096,
-        bytesPerSecond: 1024,
-      }),
-    ).toBe("Downloading 2.0 KB / 4.0 KB · 1.0 KB/s");
-    expect(
-      formatInstallStage({
-        ...base,
-        stage: "downloading",
-        downloaded: 2048,
-        totalBytes: null,
-        bytesPerSecond: 0,
-      }),
-    ).toBe("Downloading 2.0 KB");
-    expect(formatInstallStage({ ...base, stage: "downloading", detail: "Retrying" })).toBe(
-      "Downloading · Retrying",
-    );
-    expect(formatInstallStage({ ...base, stage: "verifying", detail: "Hash" })).toBe(
-      "Verifying · Hash",
-    );
-
-    const progress = { done: 0, total: 2, name: "App", package: "App.App", key: "winget:App.App" };
     expect(installProgressFraction(null, null)).toBe(0);
     expect(installProgressFraction({ ...progress, total: 0 }, null)).toBe(0);
     expect(installProgressFraction(progress, null)).toBe(0);
@@ -422,11 +480,9 @@ describe("utils", () => {
       }),
     ).toBeCloseTo(0.5);
     expect(installProgressFraction({ ...progress, done: 2 }, null)).toBe(1);
-
     expect(isElevationCancelled("elevation cancelled: administrator")).toBe(true);
     expect(isElevationCancelled("Error: elevation cancelled")).toBe(true);
     expect(isElevationCancelled("disk full")).toBe(false);
-
     expect(firstErrorLine("first line\nsecond line")).toBe("first line");
     expect(firstErrorLine("\n\n  second line  ")).toBe("second line");
     expect(firstErrorLine("")).toBe("");
@@ -434,115 +490,11 @@ describe("utils", () => {
     expect(formatElapsed(-5)).toBe("0:00");
     expect(formatElapsed(65)).toBe("1:05");
     expect(formatElapsed(3661)).toBe("1:01:01");
-
     expect(isPendingReboot(sampleUpdate({ source: "reboot-pending" }))).toBe(true);
     expect(isPendingReboot(sampleUpdate({ source: "reboot" }))).toBe(false);
     expect(isPendingReboot(sampleUpdate({ source: null }))).toBe(false);
     expect(requiresRestart(sampleUpdate({ source: "reboot" }))).toBe(true);
     expect(requiresRestart(sampleUpdate({ source: "reboot-pending" }))).toBe(false);
     expect(requiresRestart(sampleUpdate({ source: null }))).toBe(false);
-  });
-
-  it("exposes source, date and sortable update metadata", () => {
-    expect(sourceLabel(sampleUpdate({ provider: "linux", source: "pacman" }))).toBe("pacman");
-    expect(sourceLabel(sampleUpdate({ provider: "winget", source: "winget" }))).toBeNull();
-    expect(sourceLabel(sampleUpdate({ provider: "aur", source: "paru" }))).toBeNull();
-    expect(sourceLabel(sampleUpdate({ provider: "aur", source: "reboot" }))).toBeNull();
-    expect(sourceLabel(sampleUpdate({ source: "  " }))).toBeNull();
-    expect(formatDateOnly(new Date(2026, 0, 15, 12).getTime() / 1000)).toBe("2026-01-15");
-    expect(formatDateOnly(Number.NaN)).toBe("Unknown");
-
-    expect(nextUpdateSort("default")).toBe("name");
-    expect(nextUpdateSort("lastUpdated")).toBe("default");
-    expect(updateSortLabel("name")).toBe("name");
-
-    const base = sampleUpdate();
-    const alpha = sampleUpdate({
-      package: "Alpha",
-      name: "Alpha",
-      version: "1.0",
-      available: "2.0",
-      provider: "brew",
-      installDate: "2024-01-01",
-      lastUpdated: 100,
-    });
-    const beta = sampleUpdate({
-      package: "Beta",
-      name: "Beta",
-      version: null,
-      available: "1.5",
-      provider: "winget",
-      installDate: null,
-      lastUpdated: 200,
-    });
-    const gamma = sampleUpdate({
-      package: "Gamma",
-      name: "Gamma",
-      version: "3.0",
-      available: "1.0",
-      provider: "brew",
-      installDate: "2025-01-01",
-      lastUpdated: null,
-    });
-    const input = [base, gamma, alpha, beta];
-    expect(sortUpdates(input, "default")).toBe(input);
-    expect(sortUpdates(input, "unknown" as never).map((update) => update.name)).toEqual([
-      "Alpha",
-      "Beta",
-      "Gamma",
-      "Zed",
-    ]);
-    expect(sortUpdates(input, "name").map((update) => update.name)).toEqual([
-      "Alpha",
-      "Beta",
-      "Gamma",
-      "Zed",
-    ]);
-    expect(sortUpdates(input, "installed").map((update) => update.name)).toEqual([
-      "Alpha",
-      "Zed",
-      "Gamma",
-      "Beta",
-    ]);
-    expect(sortUpdates(input, "available").map((update) => update.name)).toEqual([
-      "Gamma",
-      "Zed",
-      "Beta",
-      "Alpha",
-    ]);
-    expect(sortUpdates(input, "provider")[0]?.provider).toBe("brew");
-    expect(
-      sortUpdates(input, "installDate")
-        .map((update) => update.name)
-        .slice(0, 2),
-    ).toEqual(["Gamma", "Alpha"]);
-    expect(
-      sortUpdates(input, "lastUpdated")
-        .map((update) => update.name)
-        .slice(0, 2),
-    ).toEqual(["Beta", "Alpha"]);
-    expect(
-      sortUpdates(
-        [
-          sampleUpdate({ package: "NoVerA", name: "NoVerA", version: null }),
-          sampleUpdate({ package: "NoVerB", name: "NoVerB", version: null }),
-        ],
-        "installed",
-      ).map((update) => update.name),
-    ).toEqual(["NoVerA", "NoVerB"]);
-  });
-});
-
-describe("platform detection", () => {
-  it("detects Linux desktops from navigator", () => {
-    const original = globalThis.navigator;
-    vi.stubGlobal("navigator", { platform: "Linux x86_64", userAgent: "" });
-    expect(isLinuxPlatform()).toBe(true);
-    vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "Macintosh" });
-    expect(isLinuxPlatform()).toBe(false);
-    vi.stubGlobal("navigator", undefined);
-    expect(isLinuxPlatform()).toBe(false);
-    vi.stubGlobal("navigator", original);
-    vi.unstubAllGlobals();
   });
 });

@@ -1,0 +1,228 @@
+/* One Dark & One Light minimal design system for chipacabra */
+
+:root {
+  color-scheme: light dark;
+  --font-sans:
+    "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont,
+    system-ui, sans-serif;
+  --font-mono:
+    "JetBrains Mono", "SF Mono", "Cascadia Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+
+  /* Atom One Light palette */
+  --bg-base: #efeef0;
+  --bg-surface: #fafafa;
+  --bg-elevated: #e5e5e8;
+  --bg-recessed: #e8e8ec;
+  --bg-hover: rgba(56, 58, 66, 0.055);
+  --bg-active: rgba(64, 120, 242, 0.1);
+  --bg-selected: rgba(64, 120, 242, 0.14);
+
+  --text-strong: #23252c;
+  --text: #383a42;
+  --text-secondary: #696c77;
+  --text-tertiary: #8f93a2;
+
+  --border: rgba(56, 58, 66, 0.11);
+  --border-strong: rgba(56, 58, 66, 0.2);
+  --divider: rgba(56, 58, 66, 0.09);
+
+  --accent: #4078f2;
+  --accent-hover: #3266d6;
+  --accent-soft: rgba(64, 120, 242, 0.12);
+  --on-accent: #ffffff;
+
+  --fresh: #50a14f;
+  --fresh-soft: rgba(80, 161, 79, 0.12);
+  --warn: #c18401;
+  --warn-soft: rgba(193, 132, 1, 0.11);
+  --warn-border: rgba(193, 132, 1, 0.26);
+  --danger: #e45649;
+  --danger-soft: rgba(228, 86, 73, 0.11);
+  --danger-border: rgba(228, 86, 73, 0.28);
+  --on-danger: #ffffff;
+
+  --fam-system: #4078f2;
+  --fam-system-soft: rgba(64, 120, 242, 0.11);
+  --fam-ecosystem: #a626a4;
+  --fam-ecosystem-soft: rgba(166, 38, 164, 0.1);
+  --fam-github: #696c77;
+  --fam-github-soft: rgba(105, 108, 119, 0.12);
+  --fam-wsl: #0184bc;
+  --fam-wsl-soft: rgba(1, 132, 188, 0.11);
+  --fam-driver: #986801;
+  --fam-driver-soft: rgba(152, 104, 1, 0.11);
+
+  --shadow-popover: 0 10px 28px rgba(35, 37, 44, 0.12), 0 2px 6px rgba(35, 37, 44, 0.06);
+  --shadow-modal: 0 20px 52px rgba(35, 37, 44, 0.2), 0 4px 14px rgba(35, 37, 44, 0.1);
+  --overlay: rgba(35, 37, 44, 0.36);
+
+  --control-height: 32px;
+  --control-height-sm: 28px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    /* Atom One Dark palette */
+    --bg-base: #21252b;
+    --bg-surface: #282c34;
+    --bg-elevated: #2c313a;
+    --bg-recessed: #1e2228;
+    --bg-hover: rgba(171, 178, 191, 0.065);
+    --bg-active: rgba(97, 175, 239, 0.11);
+    --bg-selected: rgba(97, 175, 239, 0.16);
+
+    --text-strong: #d7dae0;
+    --text: #abb2bf;
+    --text-secondary: #848b98;
+    --text-tertiary: #636b78;
+
+    --border: rgba(171, 178, 191, 0.11);
+    --border-strong: rgba(171, 178, 191, 0.2);
+    --divider: rgba(171, 178, 191, 0.08);
+
+    --accent: #61afef;
+    --accent-hover: #74baf2;
+    --accent-soft: rgba(97, 175, 239, 0.14);
+    --on-accent: #181a1f;
+
+    --fresh: #98c379;
+    --fresh-soft: rgba(152, 195, 121, 0.14);
+    --warn: #e5c07b;
+    --warn-soft: rgba(229, 192, 123, 0.12);
+    --warn-border: rgba(229, 192, 123, 0.28);
+    --danger: #e06c75;
+    --danger-soft: rgba(224, 108, 117, 0.13);
+    --danger-border: rgba(224, 108, 117, 0.28);
+    --on-danger: #1e1416;
+
+    --fam-system: #61afef;
+    --fam-system-soft: rgba(97, 175, 239, 0.13);
+    --fam-ecosystem: #c678dd;
+    --fam-ecosystem-soft: rgba(198, 120, 221, 0.14);
+    --fam-github: #abb2bf;
+    --fam-github-soft: rgba(171, 178, 191, 0.12);
+    --fam-wsl: #56b6c2;
+    --fam-wsl-soft: rgba(86, 182, 194, 0.14);
+    --fam-driver: #d19a66;
+    --fam-driver-soft: rgba(209, 154, 102, 0.14);
+
+    --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.36), 0 2px 8px rgba(0, 0, 0, 0.24);
+    --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.5), 0 4px 16px rgba(0, 0, 0, 0.32);
+    --overlay: rgba(18, 20, 24, 0.58);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-base: #21252b;
+  --bg-surface: #282c34;
+  --bg-elevated: #2c313a;
+  --bg-recessed: #1e2228;
+  --bg-hover: rgba(171, 178, 191, 0.065);
+  --bg-active: rgba(97, 175, 239, 0.11);
+  --bg-selected: rgba(97, 175, 239, 0.16);
+
+  --text-strong: #d7dae0;
+  --text: #abb2bf;
+  --text-secondary: #848b98;
+  --text-tertiary: #636b78;
+
+  --border: rgba(171, 178, 191, 0.11);
+  --border-strong: rgba(171, 178, 191, 0.2);
+  --divider: rgba(171, 178, 191, 0.08);
+
+  --accent: #61afef;
+  --accent-hover: #74baf2;
+  --accent-soft: rgba(97, 175, 239, 0.14);
+  --on-accent: #181a1f;
+
+  --fresh: #98c379;
+  --fresh-soft: rgba(152, 195, 121, 0.14);
+  --warn: #e5c07b;
+  --warn-soft: rgba(229, 192, 123, 0.12);
+  --warn-border: rgba(229, 192, 123, 0.28);
+  --danger: #e06c75;
+  --danger-soft: rgba(224, 108, 117, 0.13);
+  --danger-border: rgba(224, 108, 117, 0.28);
+  --on-danger: #1e1416;
+
+  --fam-system: #61afef;
+  --fam-system-soft: rgba(97, 175, 239, 0.13);
+  --fam-ecosystem: #c678dd;
+  --fam-ecosystem-soft: rgba(198, 120, 221, 0.14);
+  --fam-github: #abb2bf;
+  --fam-github-soft: rgba(171, 178, 191, 0.12);
+  --fam-wsl: #56b6c2;
+  --fam-wsl-soft: rgba(86, 182, 194, 0.14);
+  --fam-driver: #d19a66;
+  --fam-driver-soft: rgba(209, 154, 102, 0.14);
+
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.36), 0 2px 8px rgba(0, 0, 0, 0.24);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.5), 0 4px 16px rgba(0, 0, 0, 0.32);
+  --overlay: rgba(18, 20, 24, 0.58);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg-base);
+  color: var(--text);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#root {
+  width: 100vw;
+  height: 100vh;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.icon-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

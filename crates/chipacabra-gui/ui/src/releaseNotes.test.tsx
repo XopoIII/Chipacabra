@@ -1,22 +1,25 @@
+import type { JSX } from "@solidjs/web";
 import { render } from "@solidjs/web";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReleaseNotes } from "./components/ReleaseNotes";
 import { decodeHtmlEntities, parseInlineMarkdown, parseReleaseNotes } from "./releaseNotes";
 
 let dispose: (() => void) | null = null;
-function mount(view: () => any): HTMLDivElement {
+function mount(view: () => JSX.Element): HTMLDivElement {
   const host = document.createElement("div");
   document.body.append(host);
   dispose = render(view, host);
   return host;
 }
 
-describe("releaseNotes", () => {
-  afterEach(() => {
-    dispose?.();
-    dispose = null;
-    document.body.innerHTML = "";
-  });
+function cleanup() {
+  dispose?.();
+  dispose = null;
+  document.body.innerHTML = "";
+}
+
+describe("releaseNotes HTML rendering", () => {
+  afterEach(cleanup);
 
   it("renders Sparkle HTML headings, nested lists, inline styles and strips unsafe tags", () => {
     const html =
@@ -90,6 +93,10 @@ describe("releaseNotes", () => {
       "A — B 'C' &unknown; &#99999999; &#x99999999;",
     );
   });
+});
+
+describe("releaseNotes Markdown and edge cases", () => {
+  afterEach(cleanup);
 
   it("parses GitHub Markdown headings, lists, tasks, code blocks, quotes, dividers and inline styles", () => {
     const md = [
