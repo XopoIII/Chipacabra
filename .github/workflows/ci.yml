@@ -178,7 +178,12 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           npm ci --prefix crates/chipacabra-gui/ui
-          npm run build --prefix crates/chipacabra-gui/ui
+      - name: Lint and format check GUI frontend (macOS)
+        if: runner.os == 'macOS'
+        run: npm run check --prefix crates/chipacabra-gui/ui
+      - name: Build GUI frontend (macOS)
+        if: runner.os == 'macOS'
+        run: npm run build --prefix crates/chipacabra-gui/ui
       - name: Test GUI frontend (macOS)
         if: runner.os == 'macOS'
         run: npm run test:coverage --prefix crates/chipacabra-gui/ui

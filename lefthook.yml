@@ -41,7 +41,7 @@ pre-commit:
       run: sh -c 'RUSTFLAGS="-D warnings" cargo nextest run --locked'
 
     gui-frontend:
-      run: sh -c 'cd crates/chipacabra-gui/ui && npm ci --no-audit --no-fund && npm run build && npm run test:coverage'
+      run: sh -c 'cd crates/chipacabra-gui/ui && npm ci --no-audit --no-fund && npm run check && npm run build && npm run test:coverage'
 
     gui-rust:
       run: sh -c 'RUSTFLAGS="-D warnings" cargo clippy --manifest-path crates/chipacabra-gui/Cargo.toml --all-targets --locked -- -D warnings && RUSTFLAGS="-D warnings" cargo test --manifest-path crates/chipacabra-gui/Cargo.toml --locked && RUSTFLAGS="-D warnings" cargo build --manifest-path crates/chipacabra-gui/Cargo.toml --locked'
