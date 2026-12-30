@@ -2,14 +2,14 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
-## Chipacabra v0.28.0
+## Chipacabra v0.29.0
 
-Cuts desktop GUI memory usage on Windows and other platforms by exiting cleanly by default, destroying the WebView2 window instead of hiding it when tray mode is enabled, running background self-update checks without a webview, paging long application lists, and adding optional CLI-only installation to the install scripts.
+Hardens frontend and release quality with strict Oxc lint and formatting gates, a modular GUI codebase, accessibility improvements for dialogs and status announcements, and refreshed dependencies.
 
 ### Highlights
 
-- **Clean close & zero-WebView tray mode:** Adds **Close to tray** and **Minimize to tray** settings (both off by default so closing the window exits completely). When enabled, closing or minimizing destroys the WebView2 window and releases its processes/memory while the lightweight Rust tray process stays alive and hydrates cached results when reopened.
-- **Headless tray self-update checks:** Daily Chipacabra desktop and `cpc` CLI update checks run directly in Rust while in the tray and send localized native notifications without spawning a webview.
-- **Paged long application lists:** **Up to date** and **WSL2** lists in Apps render 80 rows per page (with **Show more** and scroll-to-bottom auto-loading for WSL2) to keep DOM and WebView renderer memory low even with thousands of packages.
-- **Tray lifecycle & cache fixes:** Queues tray **Check for updates** across window recreation, reattaches to live in-process install progress with cached views hydrated behind it, invalidates cached views after quarantine undo and source-rule removal, and preserves the active light/dark window icon theme.
-- **Optional CLI-only install mode:** `install.ps1` and `install.sh` now support `CHIPACABRA_CLI_ONLY=1` for installing only `cpc` (CLI and TUI) without the desktop app.
+- **Strict frontend quality gates:** Oxlint and Oxfmt are enforced with all correctness, suspicious, pedantic and perf rules as errors, clippy-style limits (cognitive complexity 15, depth 5, params 4, 500 lines per file, 120 lines per function, no `any` or non-null assertions). The 500-line file cap now covers `.rs`, `.ts`, `.tsx` and `.css`.
+- **Modular GUI architecture:** `App.tsx` is reduced from ~3,800 lines to ~34, with hooks and controllers under `src/app/`, dialogs, inspector, cleanup, updates and list views split into focused modules, CSS split into `src/styles/*.css`, and tests split per feature while preserving behavior.
+- **Accessibility:** dialogs share a focus trap that focuses the first control, cycles Tab/Shift+Tab inside the dialog and restores focus on close; the status bar is a live `<output>` region, error notices use `role="alert"`, and `:focus-visible` styles cover links, textareas and focusable elements.
+- **Build and CI hardening:** shellcheck, a `CHIPACABRA_CLI_ONLY=1` installer smoke test and PowerShell syntax checks for install and deployment scripts run in CI and pre-commit; Vitest coverage thresholds are 99% statements, 98% functions, 90% branches and 99% lines; frontend builds split vendor, xterm and lucide chunks without size warnings.
+- **Dependency refresh and fixes:** Rust workspace and GUI lockfiles, frontend (`lucide-solid` 1.97) and docs site (Astro 7.5.5, Starlight 0.43.4) dependencies are updated; ureq 3.6.1 plain-HTTP proxy forwarding is covered by tests; Solid dev reactivity warnings in inspector copy feedback, the active-sources list and the apps dock filter are fixed, and jsdom canvas warnings are silenced in tests.

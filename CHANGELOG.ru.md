@@ -6,6 +6,20 @@ English · Русский · [简体中文](CHANGELOG.zh.md)
 git; последние заметки к релизу также доступны на [английском](RELEASE_NOTES.md),
 [русском](RELEASE_NOTES.ru.md) и [китайском](RELEASE_NOTES.zh.md).
 
+## v0.29.0 - 2026-12-30
+
+### Возможности
+- Строгие правила качества фронтенда: Oxlint и Oxfmt со всеми правилами correctness, suspicious, pedantic и perf как ошибками, лимитами в стиле clippy (когнитивная сложность 15, max-depth 5, max-params 4, max-lines 500, max-lines-per-function 120, без `any` и non-null assertions), `npm run check` в CI и lefthook, а лимит в 500 строк расширен на отслеживаемые `.ts`, `.tsx` и `.css` файлы.
+- Модульная архитектура GUI: `App.tsx` разбит с ~3800 строк на хуки, контроллеры и view-компоненты в `src/app/`; Dialogs, Inspector, CleanupView, UpdatesView, Sidebar, Toolbar, AppsView, utils/types и releaseNotes разделены на модули с сохранением публичных экспортов; CSS разбит на `src/styles/*.css`; тесты разделены по функциям с общими хелперами.
+- Доступность: общий focus trap диалогов (`trapDialogFocus` в `ModalBackdrop`) с фокусом на первом элементе, циклом Tab/Shift+Tab и возвратом фокуса; статус-бар переведён на живую область `<output>`, ошибки используют `role="alert"`, а `:focus-visible` покрывает ссылки, textarea и фокусируемые элементы.
+- Усиление CI и сборки: shellcheck, smoke-тест `scripts/test-install-scripts.sh` для `CHIPACABRA_CLI_ONLY=1` и проверка синтаксиса PowerShell для скриптов установки и развёртывания в CI и pre-commit; пороги покрытия Vitest — 99% statements, 98% functions, 90% branches и 99% lines; сборка фронтенда разделяет vendor, xterm и lucide чанки и проходит без предупреждений о размере.
+- Обновление зависимостей: lock-файлы Rust workspace и GUI (ureq 3.6.1, thiserror 2.0.27, plist 1.11.1, flate2 1.2.0 и другие совместимые обновления), фронтенд (`lucide-solid` 1.97.0) и сайт документации (Astro 7.5.5, Starlight 0.43.4, `@astrojs/sitemap` 3.7.8).
+
+### Исправления
+- Тест plain-HTTP через прокси приведён к поведению ureq 3.6.1 с absolute-form forwarding и проверкой заголовка Host.
+- Устранены предупреждения реактивности Solid в dev-режиме: сброс состояния копирования в инспекторе выполняется в отслеживаемом эффекте, список активных источников ключуется по имени провайдера, а effect фильтра вкладки приложений читает provider filter из compute-фазы.
+- Предупреждения jsdom о canvas в тестах фронтенда подавлены общим `vitest.setup.ts`; документация и руководство по разработке обновлены под новые проверки качества и пороги покрытия.
+
 ## v0.28.0 - 2026-12-30
 
 ### Возможности

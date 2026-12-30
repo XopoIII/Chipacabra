@@ -6,6 +6,20 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.29.0 - 2026-12-30
+
+### 新功能
+- 严格的前端质量门禁：Oxlint 与 Oxfmt 启用全部 correctness、suspicious、pedantic 和 perf 规则为错误，并采用 clippy 风格限制（认知复杂度 15、max-depth 5、max-params 4、max-lines 500、max-lines-per-function 120、禁止 `any` 与非空断言）；`npm run check` 接入 CI 和 lefthook；500 行文件上限扩展到被跟踪的 `.ts`、`.tsx` 和 `.css` 文件。
+- 模块化 GUI 架构：`App.tsx` 从约 3800 行拆分为 `src/app/` 下的 hook、控制器与视图组件；Dialogs、Inspector、CleanupView、UpdatesView、Sidebar、Toolbar、AppsView、utils/types 与 releaseNotes 拆分为专注模块并保持公共导出不变；CSS 拆分为 `src/styles/*.css`；测试按功能拆分并共享测试夹具。
+- 无障碍：对话框共享焦点陷阱（`ModalBackdrop` 中的 `trapDialogFocus`），自动聚焦首个控件、循环 Tab/Shift+Tab 并在关闭时恢复焦点；状态栏改为实时 `<output>` 区域，错误通知使用 `role="alert"`，`:focus-visible` 覆盖链接、textarea 和可聚焦元素。
+- CI 与构建加固：CI 和 pre-commit 新增 shellcheck、针对 `CHIPACABRA_CLI_ONLY=1` 的 `scripts/test-install-scripts.sh` smoke 测试以及安装/部署脚本的 PowerShell 语法解析；Vitest 覆盖率阈值设为语句 99%、函数 98%、分支 90%、行 99%；前端构建将 vendor、xterm 与 lucide 拆分为独立 chunk，构建无体积警告。
+- 依赖更新：Rust workspace 与 GUI 锁文件（ureq 3.6.1、thiserror 2.0.27、plist 1.11.1、flate2 1.2.0 等兼容更新）、前端（`lucide-solid` 1.97.0）和文档站点（Astro 7.5.5、Starlight 0.43.4、`@astrojs/sitemap` 3.7.8）。
+
+### 修复
+- 将 plain-HTTP 代理测试调整为 ureq 3.6.1 的 HTTP 代理 absolute-form 转发行为，并增加 Host 请求头断言。
+- 移除 Solid 开发期响应式警告：检查器复制反馈改由受跟踪的 effect 重置，活动来源列表按提供方名称设置 key，应用坞筛选 effect 从计算阶段读取 provider filter。
+- 通过共享的 `vitest.setup.ts` 屏蔽前端测试中的 jsdom canvas 警告；文档与开发指南同步更新新的质量门禁和覆盖率阈值。
+
 ## v0.28.0 - 2026-12-30
 
 ### 新功能

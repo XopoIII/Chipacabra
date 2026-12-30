@@ -6,6 +6,20 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.29.0 - 2026-12-30
+
+### Features
+- Strict frontend quality gates: Oxlint and Oxfmt with all correctness, suspicious, pedantic and perf rules as errors, clippy-style limits (cognitive complexity 15, max-depth 5, max-params 4, max-lines 500, max-lines-per-function 120, no `any` or non-null assertions), `npm run check` wired into CI and lefthook, and the 500-line file cap extended to tracked `.ts`, `.tsx` and `.css` files.
+- Modular GUI architecture: `App.tsx` split from ~3,800 lines into `src/app/` hooks, controllers and view components; Dialogs, Inspector, CleanupView, UpdatesView, Sidebar, Toolbar, AppsView, utils/types and releaseNotes split into focused modules with unchanged public exports; CSS split into `src/styles/*.css`; tests split into per-feature files with shared harness helpers.
+- Accessibility: shared dialog focus trap (`trapDialogFocus` in `ModalBackdrop`) focusing the first control, cycling Tab/Shift+Tab and restoring previous focus; status bar converted to a live `<output>` region, error notices use `role="alert"`, and `:focus-visible` covers links, textareas and focusable elements.
+- CI and build hardening: shellcheck, `scripts/test-install-scripts.sh` smoke test for `CHIPACABRA_CLI_ONLY=1` and PowerShell syntax parsing of install/deployment scripts in CI and pre-commit; Vitest coverage thresholds set to 99% statements, 98% functions, 90% branches and 99% lines; frontend build splits vendor, xterm and lucide chunks and builds without size warnings.
+- Dependency refresh: Rust workspace and GUI lockfiles (ureq 3.6.1, thiserror 2.0.27, plist 1.11.1, flate2 1.2.0 and other compatible updates), frontend (`lucide-solid` 1.97.0) and docs site (Astro 7.5.5, Starlight 0.43.4, `@astrojs/sitemap` 3.7.8).
+
+### Bug fixes
+- Aligned the plain-HTTP proxy test with ureq 3.6.1 absolute-form forwarding through HTTP proxies and added Host header assertions.
+- Removed Solid development reactivity warnings: inspector copy feedback now resets in a tracked effect, the active-sources list is keyed by provider name, and the apps dock filter effect reads its provider filter from the compute phase.
+- Silenced jsdom canvas warnings in frontend tests with a shared `vitest.setup.ts`; docs and development guidance updated for the new quality gates and coverage thresholds.
+
 ## v0.28.0 - 2026-12-30
 
 ### Features

@@ -2,14 +2,14 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
-## Chipacabra v0.28.0
+## Chipacabra v0.29.0
 
-大幅降低桌面 GUI 在 Windows 及其他平台上的内存占用：默认关闭窗口即完全退出，启用托盘模式时销毁而非隐藏 WebView2 窗口，在无 webview 的情况下执行后台自更新检查，对长应用列表进行分页渲染，并在安装脚本中新增仅安装 CLI/TUI 的选项。
+通过严格的 Oxc 检查与格式化规则、模块化 GUI 代码结构、对话框与状态播报的无障碍改进以及依赖更新，全面提升前端与发布质量。
 
 ### 亮点
 
-- **默认完全退出与无 WebView 托盘模式：** 新增**关闭到托盘**和**最小化到托盘**设置（默认均关闭，关闭窗口直接退出进程）。启用后，关闭或最小化会销毁 WebView2 窗口并释放其进程与内存，仅保留轻量的 Rust 托盘进程，重新打开时从缓存恢复视图。
-- **无 WebView 后台自更新检查：** 托盘驻留期间的每日桌面端和 `cpc` CLI 更新检查直接在 Rust 中运行，并发送本地化系统通知，无需启动 webview。
-- **长应用列表分页：** Apps 中的**已是最新**与 **WSL2** 列表每次渲染 80 行（支持**显示更多**以及 WSL2 滚动自动加载），即使面对数千个软件包也能保持较低的 DOM 与渲染进程内存占用。
-- **托盘生命周期与缓存修复：** 修复窗口关闭到托盘后点击 **Check for updates** 丢失触发的问题，重建窗口时无缝接管进行中的安装进度并恢复缓存视图，撤销隔离区和删除来源规则后正确失效缓存，并保持浅色/深色窗口图标一致。
-- **可选仅 CLI/TUI 安装：** `install.ps1` 和 `install.sh` 现支持 `CHIPACABRA_CLI_ONLY=1`，可跳过桌面应用仅安装 `cpc`。
+- **严格的前端质量门禁：** Oxlint 与 Oxfmt 启用全部 correctness、suspicious、pedantic 和 perf 规则为错误，并采用 clippy 风格限制（认知复杂度 15、嵌套深度 5、参数 4、单文件 500 行、单函数 120 行、禁止 `any` 和非空断言）。500 行上限现已覆盖 `.rs`、`.ts`、`.tsx` 和 `.css`。
+- **模块化 GUI 架构：** `App.tsx` 从约 3800 行缩减至约 34 行，hook 与控制器移入 `src/app/`，对话框、检查器、清理、更新和列表视图拆分为专注模块，CSS 拆分为 `src/styles/*.css`，测试按功能拆分，行为保持不变。
+- **无障碍：** 所有对话框共享焦点陷阱：自动聚焦首个控件、在对话框内循环 Tab/Shift+Tab，并在关闭时恢复原焦点；状态栏改为实时 `<output>` 区域，错误通知使用 `role="alert"`，`:focus-visible` 样式覆盖链接、textarea 和可聚焦元素。
+- **构建与 CI 加固：** CI 与 pre-commit 新增 shellcheck、`CHIPACABRA_CLI_ONLY=1` 安装脚本 smoke 测试以及安装/部署脚本的 PowerShell 语法检查；Vitest 覆盖率阈值为语句 99%、函数 98%、分支 90%、行 99%；前端构建将 vendor、xterm 和 lucide 拆分为独立 chunk，构建不再有体积警告。
+- **依赖更新与修复：** 更新了 Rust workspace 与 GUI 锁文件、前端（`lucide-solid` 1.97）和文档站点（Astro 7.5.5、Starlight 0.43.4）依赖；为 ureq 3.6.1 的 plain-HTTP 代理转发行为补充测试；修复了检查器复制反馈、活动来源列表和应用坞筛选器中的 Solid 开发期响应式警告，并在测试中屏蔽了 jsdom canvas 警告。

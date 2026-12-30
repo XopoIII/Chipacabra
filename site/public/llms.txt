@@ -14,7 +14,7 @@
 > applications with their leftovers and cleans orphaned uninstall entries and broken
 > shortcuts.
 
-Version: 0.28.0. Last verified: 2026-12-28.
+Version: 0.29.0. Last verified: 2026-12-30.
 
 Key facts:
 
