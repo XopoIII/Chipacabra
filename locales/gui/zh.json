@@ -776,6 +776,8 @@
   "apps.selectAria": "选择 {name}",
   "apps.selectAll": "全选",
   "apps.clearSelection": "清除选择",
+  "apps.shownCount": "已显示 {shown} / {total}",
+  "apps.showMore": "显示更多（{count}）",
   "action.uninstallCount": "卸载 {count}",
   "action.uninstallSelected": "卸载所选",
   "action.uninstalling": "正在卸载…",

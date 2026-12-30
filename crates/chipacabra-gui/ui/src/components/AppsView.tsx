@@ -21,6 +21,8 @@ import {
 } from "../utils";
 import { AppTile } from "./AppTile";
 
+const APP_LIST_PAGE_SIZE = 80;
+
 export function AppsView(props: {
   subTab: AppsSubTab;
   onSubTabChange: (tab: AppsSubTab) => void;
@@ -37,6 +39,25 @@ export function AppsView(props: {
   onToggleAllApps: () => void;
   onFocusUpToDate: (app: UpToDateView) => void;
 }) {
+  const [visibleUpToDateCount, setVisibleUpToDateCount] = createSignal(APP_LIST_PAGE_SIZE);
+  const visibleUpToDateList = createMemo(() =>
+    props.upToDate.slice(0, visibleUpToDateCount()),
+  );
+  const remainingUpToDateCount = createMemo(() =>
+    Math.max(0, props.upToDate.length - visibleUpToDateList().length),
+  );
+  const showMoreUpToDate = () =>
+    setVisibleUpToDateCount((current) =>
+      Math.min(props.upToDate.length, current + APP_LIST_PAGE_SIZE),
+    );
+  createEffect(
+    () => props.upToDate,
+    () => {
+      // Reset paging when the filtered list is recomputed.
+      setVisibleUpToDateCount(APP_LIST_PAGE_SIZE);
+    },
+  );
+
   const showUpToDate = () => props.subTab === "all" || props.subTab === "upToDate";
   const showWsl = () => props.subTab === "all" || props.subTab === "wsl";
   const showUnmanaged = () => props.subTab === "all" || props.subTab === "unmanaged";
@@ -108,7 +129,7 @@ export function AppsView(props: {
           </button>
         </div>
         <div class="list-stack">
-          <For each={props.upToDate}>
+          <For each={visibleUpToDateList()}>
             {(app) => {
               const key = upToDateKeyOf(app);
               const focused = () =>
@@ -161,6 +182,19 @@ export function AppsView(props: {
               );
             }}
           </For>
+          <Show when={remainingUpToDateCount() > 0}>
+            <div class="apps-list-footer">
+              <span class="row-sub-text">
+                {t("apps.shownCount", {
+                  shown: visibleUpToDateList().length,
+                  total: props.upToDate.length,
+                })}
+              </span>
+              <button class="btn btn-sm" type="button" onClick={showMoreUpToDate}>
+                {t("apps.showMore", { count: remainingUpToDateCount() })}
+              </button>
+            </div>
+          </Show>
         </div>
       </Show>
 
@@ -195,6 +229,7 @@ export function AppsDock(props: {
   onUninstallUnmanaged: (app: UnmanagedView) => void;
 }) {
   const [openSection, setOpenSection] = createSignal<"wsl" | "unmanaged" | null>(null);
+  const [visibleWslCount, setVisibleWslCount] = createSignal(APP_LIST_PAGE_SIZE);
 
   const showWsl = () =>
     (props.subTab === "all" || props.subTab === "wsl") && props.wslApps.length > 0;
@@ -207,6 +242,23 @@ export function AppsDock(props: {
         left.distro.localeCompare(right.distro) || left.name.localeCompare(right.name),
     ),
   );
+  const visibleWslList = createMemo(() => wslList().slice(0, visibleWslCount()));
+  const remainingWslCount = createMemo(() =>
+    Math.max(0, wslList().length - visibleWslList().length),
+  );
+  const showMoreWsl = () =>
+    setVisibleWslCount((current) =>
+      Math.min(wslList().length, current + APP_LIST_PAGE_SIZE),
+    );
+  const handleWslScroll = (event: Event & { currentTarget: HTMLDivElement }) => {
+    const el = event.currentTarget;
+    if (
+      remainingWslCount() > 0 &&
+      el.scrollTop + el.clientHeight >= el.scrollHeight - 160
+    ) {
+      showMoreWsl();
+    }
+  };
 
   createEffect(
     () => ({
@@ -218,6 +270,7 @@ export function AppsDock(props: {
     }),
     (state) => {
       const { subTab, needle, wslVisible, unmanagedVisible } = state;
+      setVisibleWslCount(APP_LIST_PAGE_SIZE);
       const wslSelected = props.providerFilter.has("wsl");
       const unmanagedSelected = props.providerFilter.has(NO_SOURCE_FILTER);
       const onlyWsl = wslSelected && props.providerFilter.size === 1;
@@ -273,8 +326,8 @@ export function AppsDock(props: {
               </button>
             </div>
             <Show when={openSection() === "wsl"}>
-              <div class="apps-accordion-body">
-                <For each={wslList()}>
+              <div class="apps-accordion-body" onScroll={handleWslScroll}>
+                <For each={visibleWslList()}>
                   {(app) => {
                     const checked = () => props.selectedKeys.has(app.key);
                     return (
@@ -326,6 +379,19 @@ export function AppsDock(props: {
                     );
                   }}
                 </For>
+                <Show when={remainingWslCount() > 0}>
+                  <div class="apps-list-footer">
+                    <span class="row-sub-text">
+                      {t("apps.shownCount", {
+                        shown: visibleWslList().length,
+                        total: wslList().length,
+                      })}
+                    </span>
+                    <button class="btn btn-sm" type="button" onClick={showMoreWsl}>
+                      {t("apps.showMore", { count: remainingWslCount() })}
+                    </button>
+                  </div>
+                </Show>
               </div>
             </Show>
           </div>

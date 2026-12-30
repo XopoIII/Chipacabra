@@ -776,6 +776,8 @@
   "apps.selectAria": "Выбрать {name}",
   "apps.selectAll": "Выбрать все",
   "apps.clearSelection": "Снять выбор",
+  "apps.shownCount": "Показано {shown} из {total}",
+  "apps.showMore": "Показать ещё ({count})",
   "action.uninstallCount": "Удалить {count}",
   "action.uninstallSelected": "Удалить выбранные",
   "action.uninstalling": "Удаление…",

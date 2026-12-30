@@ -1307,6 +1307,14 @@ select:focus-visible {
   gap: 8px;
 }
 
+.apps-list-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 2px 2px;
+}
+
 .apps-accordion-body::-webkit-scrollbar {
   width: 7px;
 }

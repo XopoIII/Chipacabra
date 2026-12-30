@@ -776,6 +776,8 @@
   "apps.selectAria": "Select {name}",
   "apps.selectAll": "Select all",
   "apps.clearSelection": "Clear selection",
+  "apps.shownCount": "Showing {shown} of {total}",
+  "apps.showMore": "Show more ({count})",
   "action.uninstallCount": "Uninstall {count}",
   "action.uninstallSelected": "Uninstall selected",
   "action.uninstalling": "Uninstalling…",

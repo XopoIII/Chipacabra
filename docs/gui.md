@@ -181,10 +181,14 @@ npm run test:coverage
   window; its menu has **Open Chipacabra**, **Check for updates** and **Quit Chipacabra**.
   With **Close to tray** disabled (the default), closing the window exits the app;
   with it enabled, closing or minimizing destroys the WebView2 window while the tray
-  process stays alive (~40 MB instead of hundreds of MB), and opening the window again
-  recreates the webview and restores the cached update list. Use **Quit Chipacabra** in
-  the tray menu to exit completely. The same menu items and counter behaviour are used
-  on Windows, macOS and Linux.
+  process stays alive (about 50 MB working set instead of several hundred MB with
+  WebView2), and opening the window again recreates the webview and restores the cached
+  update list. Use **Quit Chipacabra** in the tray menu to exit completely. The same menu
+  items and counter behaviour are used on Windows, macOS and Linux.
+- Long **Up to date** and **WSL2** application lists render in pages of 80 rows with
+  **Show more** (the docked WSL2 list also loads the next page when scrolled to the
+  bottom), so a distribution with thousands of packages does not keep the whole list in
+  the DOM.
 - Deep links: `chipacabra://check` opens **Updates** and runs a check; `chipacabra://update/<provider>/<package>` focuses a specific offered update (running a check first if it is not in the current results). Links open or focus the existing window through the single-instance plugin, are registered per user (Windows registry, macOS bundle URL types, Linux desktop handler; no administrator rights) and can be produced or opened from scripts with `cpc open`. See [Integrations and automation](integrations.md).
 - The profile follows the same discovery order as the CLI: explicit path, an existing
   local `apps.toml`, then `$XDG_CONFIG_HOME/chipacabra/apps.toml` or

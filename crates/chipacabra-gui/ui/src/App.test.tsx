@@ -2767,6 +2767,75 @@ describe("App (Obsidian Minimal)", () => {
     await flush();
   });
 
+  it("pages the WSL2 and up-to-date lists instead of rendering every row", async () => {
+    const wslApps = Array.from({ length: 200 }, (_, index) => ({
+      key: `wsl:Ubuntu:apt:pkg${index}`,
+      name: `pkg${String(index).padStart(3, "0")}`,
+      package: `pkg${index}`,
+      distro: "Ubuntu",
+      manager: "apt",
+      target: null,
+      version: "1.0.0",
+      available: null,
+    }));
+    const upToDate = Array.from({ length: 165 }, (_, index) => ({
+      key: `uptodate:winget:app${index}`,
+      name: `App ${index}`,
+      publisher: null,
+      version: "1.0.0",
+      provider: "winget",
+      category: "application" as const,
+      source: `app${index}`,
+      icon: null,
+      installPath: null,
+      executablePath: null,
+      bundleId: null,
+      installSource: "Windows Registry",
+      versionSource: null,
+    }));
+    invokeMap.check_updates = (): CheckView => ({
+      updates: [],
+      skipped: [],
+      upToDate,
+      errors: [],
+      leftovers: [],
+      unmanaged: [],
+      wslApps,
+      checkId: 9,
+      wslPending: false,
+    });
+
+    mountApp();
+    await flush();
+    await flush();
+    click(byText(host, "button.nav-item", "Apps"));
+    await flush();
+
+    const upToDateList = () => host.querySelector(".list-stack");
+    expect(upToDateList()?.querySelectorAll(".item-row").length).toBe(80);
+    expect(upToDateList()?.textContent).toContain("Showing 80 of 165");
+    click(upToDateList()?.querySelector(".apps-list-footer button"));
+    await flush();
+    expect(upToDateList()?.querySelectorAll(".item-row").length).toBe(160);
+    click(upToDateList()?.querySelector(".apps-list-footer button"));
+    await flush();
+    expect(upToDateList()?.querySelectorAll(".item-row").length).toBe(165);
+    expect(upToDateList()?.querySelector(".apps-list-footer")).toBeNull();
+
+    click(byText(host, "button.segment-btn", "WSL2"));
+    await flush();
+    const body = () => host.querySelector(".apps-accordion-body");
+    expect(body()?.querySelectorAll(".item-row").length).toBe(80);
+    expect(body()?.textContent).toContain("Showing 80 of 200");
+    click(body()?.querySelector(".apps-list-footer button"));
+    await flush();
+    expect(body()?.querySelectorAll(".item-row").length).toBe(160);
+    click(body()?.querySelector(".apps-list-footer button"));
+    await flush();
+    expect(body()?.querySelectorAll(".item-row").length).toBe(200);
+    expect(body()?.querySelector(".apps-list-footer")).toBeNull();
+  });
+
   it("filters Apps by WSL2 and no source from the toolbar provider filter", async () => {
     invokeMap.check_updates = (): CheckView => ({
       updates: [],
