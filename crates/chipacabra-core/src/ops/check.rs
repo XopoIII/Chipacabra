@@ -177,19 +177,16 @@ where
 
 /// Whether the host inventory contains an application covered by a built-in GitHub source.
 fn has_known_github_source(apps: &[InstalledApp]) -> bool {
-    if apps
+    let cli = apps
         .iter()
-        .any(|app| crate::cli::known_repo_for_app(app).is_some())
-    {
-        return true;
-    }
+        .any(|app| crate::cli::known_repo_for_app(app).is_some());
     #[cfg(target_os = "macos")]
     {
-        crate::macos_apps::has_github_source(apps)
+        cli || crate::macos_apps::has_github_source(apps)
     }
     #[cfg(not(target_os = "macos"))]
     {
-        false
+        cli
     }
 }
 
