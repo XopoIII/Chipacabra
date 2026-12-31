@@ -27,6 +27,30 @@ fn resolves_and_removes_unmanaged_uninstall_targets() {
 }
 
 #[test]
+fn ignores_local_profile_beside_the_gui_executable() {
+    let root = std::env::temp_dir().join(format!("chipacabra-gui-profile-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let install = root.join("install");
+    let project = root.join("project");
+    std::fs::create_dir_all(&install).expect("install dir");
+    std::fs::create_dir_all(&project).expect("project dir");
+    let exe = install.join("chipacabra-gui.exe");
+    assert!(crate::local_profile_is_beside_executable(
+        &install.join("apps.toml"),
+        Some(&exe)
+    ));
+    assert!(!crate::local_profile_is_beside_executable(
+        &project.join("apps.toml"),
+        Some(&exe)
+    ));
+    assert!(!crate::local_profile_is_beside_executable(
+        &install.join("apps.toml"),
+        None
+    ));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn validates_external_urls_strictly() {
     assert_eq!(
         crate::shell::validate_external_url("https://github.com/zed-industries/zed/releases"),

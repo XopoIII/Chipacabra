@@ -70,6 +70,33 @@ pub fn resolve_profile(requested: Option<&Path>) -> ResolvedProfile {
     resolve_profile_with(requested, &cwd, &|name| std::env::var_os(name))
 }
 
+/// Resolves the user configuration profile path in the XDG location.
+#[must_use]
+pub fn resolve_xdg_profile() -> ResolvedProfile {
+    resolve_xdg_profile_with(&|name| std::env::var_os(name))
+}
+
+/// Pure XDG profile resolution used by callers that must ignore `./apps.toml`.
+///
+/// This is used by the desktop GUI when its working directory is the
+/// installation directory, so a profile sitting next to the executable does
+/// not take precedence over the user's configuration.
+#[must_use]
+pub fn resolve_xdg_profile_with<E: Fn(&str) -> Option<OsString> + ?Sized>(
+    env: &E,
+) -> ResolvedProfile {
+    let config_home = env("XDG_CONFIG_HOME")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| home_dir(env).map(|home| home.join(".config")))
+        .unwrap_or_else(|| PathBuf::from(".config"));
+    ResolvedProfile {
+        path: config_home.join("chipacabra").join("apps.toml"),
+        origin: ProfileOrigin::Xdg,
+    }
+}
+
 /// Pure profile resolution used by tests.
 #[must_use]
 pub fn resolve_profile_with<E: Fn(&str) -> Option<OsString> + ?Sized>(
@@ -90,16 +117,7 @@ pub fn resolve_profile_with<E: Fn(&str) -> Option<OsString> + ?Sized>(
             origin: ProfileOrigin::Local,
         };
     }
-    let config_home = env("XDG_CONFIG_HOME")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .or_else(|| home_dir(env).map(|home| home.join(".config")))
-        .unwrap_or_else(|| PathBuf::from(".config"));
-    ResolvedProfile {
-        path: config_home.join("chipacabra").join("apps.toml"),
-        origin: ProfileOrigin::Xdg,
-    }
+    resolve_xdg_profile_with(env)
 }
 
 /// Home directory from `HOME`, falling back to `USERPROFILE` on Windows.

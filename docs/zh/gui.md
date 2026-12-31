@@ -59,7 +59,7 @@ npm run test:coverage
 - 应用驻留在系统托盘/菜单栏中并显示实时更新计数：macOS/Linux 面板在图标标题中显示数字，Windows 在工具提示中显示，所有平台的菜单项为 **Check for updates (N)**。左键单击图标会打开并聚焦窗口；菜单包含 **Open Chipacabra**、**Check for updates** 和 **Quit Chipacabra**。默认关闭 **Close to tray** 时，关闭窗口会退出应用；启用后，关闭或最小化会销毁 WebView2 窗口，托盘进程继续运行（约 50 MB 工作集，而不是带 WebView2 时的数百 MB），再次打开窗口会重新创建 webview 并恢复缓存的更新列表。要完全退出，请使用托盘菜单中的 **Quit Chipacabra**。较长的**已是最新**和 **WSL2** 应用列表每次显示 80 行并提供**显示更多**按钮（停靠的 WSL2 列表滚动到底部时也会自动加载下一页），因此包含数千个软件包的发行版不会把整个列表保留在 DOM 中。在 Windows 上，WebView2 默认启用硬件合成；如果更在意降低提交内存（commit）而非 GPU 加速，可使用 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--disable-gpu` 启动应用（软件渲染会在滚动时增加 CPU 占用，且属于 WebView2 的非生产测试参数）。
 - 托盘/菜单栏行为在 Windows、macOS 和 Linux 上保持一致：相同的左键单击、**Open Chipacabra**、**Check for updates (N)** 和 **Quit Chipacabra** 菜单项，以及菜单/提示/标题中的计数。
 - Deep link：`chipacabra://check` 打开 **Updates** 并运行检查；`chipacabra://update/<provider>/<package>` 聚焦指定的可用更新（若当前结果中尚无该更新，会先运行检查）。链接通过 single-instance 打开或聚焦已有窗口，仅按当前用户注册（Windows 注册表、macOS 应用包 URL types、Linux desktop handler；不需要管理员权限），并可通过 `cpc open` 从脚本使用。见[集成与自动化](integrations.md)。
-- 配置文件采用与 CLI 相同的查找顺序：显式路径、已存在的本地 `apps.toml`，然后是 `$XDG_CONFIG_HOME/chipacabra/apps.toml` 或 `~/.config/chipacabra/apps.toml`；旁边的 `apps.d/*.toml` 片段会被合并。在 macOS 和 Windows 上升级后首次启动时，若 XDG 路径尚无配置文件，会自动复制旧版 GUI 的 `apps.toml`。
+- 配置文件采用与 CLI 相同的查找顺序：显式路径、已存在的本地 `apps.toml`，然后是 `$XDG_CONFIG_HOME/chipacabra/apps.toml` 或 `~/.config/chipacabra/apps.toml`；旁边的 `apps.d/*.toml` 片段会被合并。与运行中的 GUI 可执行文件位于同一目录的本地 `apps.toml`（例如 Windows 安装目录中的文件）会被忽略，改用 XDG 配置文件。在 macOS 和 Windows 上升级后首次启动时，若 XDG 路径尚无配置文件，会自动复制旧版 GUI 的 `apps.toml`。
 
 ## 更新元数据与排序
 

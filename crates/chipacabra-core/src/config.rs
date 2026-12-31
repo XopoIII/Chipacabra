@@ -63,6 +63,7 @@ mod rule;
 pub use discovery::{
     DROPIN_DIR_NAME, IgnoredEntry, MergeConflict, ProfileDiagnostics, ProfileOrigin,
     ResolvedProfile, dropin_dir, inspect_profile, resolve_profile, resolve_profile_with,
+    resolve_xdg_profile, resolve_xdg_profile_with,
 };
 pub use rule::{AppRule, ExecutionContext, platform_arch, platform_key, platform_os};
 

@@ -198,9 +198,11 @@ npm run test:coverage
 - Deep links: `chipacabra://check` opens **Updates** and runs a check; `chipacabra://update/<provider>/<package>` focuses a specific offered update (running a check first if it is not in the current results). Links open or focus the existing window through the single-instance plugin, are registered per user (Windows registry, macOS bundle URL types, Linux desktop handler; no administrator rights) and can be produced or opened from scripts with `cpc open`. See [Integrations and automation](integrations.md).
 - The profile follows the same discovery order as the CLI: explicit path, an existing
   local `apps.toml`, then `$XDG_CONFIG_HOME/chipacabra/apps.toml` or
-  `~/.config/chipacabra/apps.toml`; `apps.d/*.toml` drop-ins next to it are merged. On
-  first run after upgrading on macOS or Windows, an existing legacy GUI `apps.toml` is
-  copied into the XDG path automatically when no XDG profile exists yet.
+  `~/.config/chipacabra/apps.toml`; `apps.d/*.toml` drop-ins next to it are merged. A
+  local `apps.toml` next to the running GUI executable (for example in the Windows
+  installation directory) is ignored in favor of the XDG profile. On first run after
+  upgrading on macOS or Windows, an existing legacy GUI `apps.toml` is copied into the
+  XDG path automatically when no XDG profile exists yet.
 
 ## Update metadata and sorting
 

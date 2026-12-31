@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use super::{ProfileOrigin, resolve_profile_with};
+use super::{ProfileOrigin, resolve_profile_with, resolve_xdg_profile_with};
 use crate::config::{AppRule, Profile, ProfileError, inspect_profile};
 
 fn temp_dir(name: &str) -> PathBuf {
@@ -125,6 +125,17 @@ fn userprofile_is_used_when_home_is_missing() {
         resolved.path,
         profile.join(".config").join("chipacabra").join("apps.toml")
     );
+    std::fs::remove_dir_all(root).expect("temp cleans");
+}
+
+#[test]
+fn xdg_profile_resolution_ignores_local_apps_toml() {
+    let root = temp_dir("resolve-xdg-only");
+    let xdg = root.join("xdg");
+    let env = env_map(&[("XDG_CONFIG_HOME", xdg.to_str().expect("utf8 path"))]);
+    let resolved = resolve_xdg_profile_with(&env);
+    assert_eq!(resolved.path, xdg.join("chipacabra").join("apps.toml"));
+    assert_eq!(resolved.origin, ProfileOrigin::Xdg);
     std::fs::remove_dir_all(root).expect("temp cleans");
 }
 

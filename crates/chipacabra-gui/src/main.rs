@@ -83,10 +83,19 @@ pub(crate) struct AppState {
 /// An explicit path always wins. Otherwise an existing `./apps.toml` in the
 /// current directory is preferred, then the XDG default
 /// `$XDG_CONFIG_HOME/chipacabra/apps.toml` or `~/.config/chipacabra/apps.toml`.
+/// A local `./apps.toml` sitting next to the running executable is ignored:
+/// installed Windows builds start with the installation directory as their
+/// working directory, and a profile placed there is not the user's config.
 /// When the XDG file does not exist yet, a legacy GUI profile from macOS
 /// Application Support or Windows cache storage is copied over once.
 pub(crate) fn resolve_profile(requested: Option<String>) -> PathBuf {
-    let resolved = chipacabra_core::config::resolve_profile(requested.as_deref().map(Path::new));
+    let requested_path = requested.as_deref().map(Path::new);
+    let mut resolved = chipacabra_core::config::resolve_profile(requested_path);
+    if resolved.origin == chipacabra_core::config::ProfileOrigin::Local
+        && local_profile_beside_executable(&resolved.path)
+    {
+        resolved = chipacabra_core::config::resolve_xdg_profile();
+    }
     if resolved.origin == chipacabra_core::config::ProfileOrigin::Xdg {
         if let Some(parent) = resolved.path.parent() {
             let _ = std::fs::create_dir_all(parent);
@@ -96,6 +105,32 @@ pub(crate) fn resolve_profile(requested: Option<String>) -> PathBuf {
         }
     }
     resolved.path
+}
+
+/// Whether the local profile sits in the same directory as this executable.
+fn local_profile_beside_executable(profile: &Path) -> bool {
+    let exe = std::env::current_exe().ok();
+    local_profile_is_beside_executable(profile, exe.as_deref())
+}
+
+/// Pure check used by tests: compares the profile directory with the executable directory.
+fn local_profile_is_beside_executable(profile: &Path, exe: Option<&Path>) -> bool {
+    let Some(exe_dir) = exe.and_then(Path::parent) else {
+        return false;
+    };
+    let Some(profile_dir) = profile.parent() else {
+        return false;
+    };
+    if profile_dir == exe_dir {
+        return true;
+    }
+    match (
+        std::fs::canonicalize(profile_dir),
+        std::fs::canonicalize(exe_dir),
+    ) {
+        (Ok(left), Ok(right)) => left == right,
+        _ => false,
+    }
 }
 
 /// Copies a pre-XDG GUI `apps.toml` into `target` once without deleting the
