@@ -29,6 +29,7 @@ export type RunningAction = {
 };
 
 export type CleanupViewProps = {
+  loading?: boolean;
   leftovers: LeftoverView[];
   totalBytes: number;
   providers: { provider: string; count: number }[];

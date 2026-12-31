@@ -12,6 +12,7 @@ import type {
 
 export type UpdatesViewProps = {
   phase: Phase;
+  loading: boolean;
   checkProgress: CheckProgress;
   checkStages: CheckProgress[];
   wslChecking: boolean;

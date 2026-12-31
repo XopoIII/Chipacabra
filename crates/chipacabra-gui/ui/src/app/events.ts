@@ -53,6 +53,11 @@ function handleCheckProgress(ctx: AppContext, next: CheckProgress): void {
   ctx.checkStages[1]((previous) => appendStage(previous, next));
 }
 
+function handleSystemCheckProgress(ctx: AppContext, next: CheckProgress): void {
+  ctx.systemProgress[1](next);
+  ctx.systemStages[1]((previous) => appendStage(previous, next));
+}
+
 function handleWslCheckProgress(ctx: AppContext, payload: WslCheckProgress): void {
   if (payload.checkId !== ctx.wslCheckId[0]()) return;
   const next: CheckProgress = {
@@ -198,6 +203,11 @@ function setupCheckEvents(ctx: AppContext, track: ListenerTracker): void {
   track(
     listen<CheckProgress>("check-progress", (event) => {
       handleCheckProgress(ctx, event.payload);
+    }),
+  );
+  track(
+    listen<CheckProgress>("system-check-progress", (event) => {
+      handleSystemCheckProgress(ctx, event.payload);
     }),
   );
   track(

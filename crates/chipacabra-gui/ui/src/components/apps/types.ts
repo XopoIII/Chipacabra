@@ -9,6 +9,7 @@ import type {
 export const APP_LIST_PAGE_SIZE = 80;
 
 export type AppsViewProps = {
+  loading?: boolean;
   subTab: AppsSubTab;
   onSubTabChange: (tab: AppsSubTab) => void;
   upToDate: UpToDateView[];

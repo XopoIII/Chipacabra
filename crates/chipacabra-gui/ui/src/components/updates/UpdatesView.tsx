@@ -8,13 +8,20 @@ import { UpdatesEmptyStates } from "./UpdatesEmptyStates";
 import { WslGroupsSection } from "./WslGroupsSection";
 
 export function UpdatesView(props: UpdatesViewProps) {
+  const hasCachedContent = () =>
+    props.updates.length > 0 ||
+    props.skipped.length > 0 ||
+    props.ignoredUpdates.length > 0 ||
+    props.wslGroups.length > 0 ||
+    props.hostFiltered.length > 0;
+
   return (
     <>
-      <Show when={props.phase === "checking"}>
+      <Show when={props.loading}>
         <CheckProgressCard progress={props.checkProgress} stages={props.checkStages} />
       </Show>
 
-      <Show when={props.phase !== "checking"}>
+      <Show when={!props.loading || hasCachedContent()}>
         <HostUpdatesSection view={props} />
         <WslGroupsSection view={props} />
         <SkippedSection view={props} />

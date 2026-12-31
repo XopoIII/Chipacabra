@@ -24,6 +24,7 @@ async function initializeApp(ctx: AppContext): Promise<void> {
   }
   const hydrated = await ctx.hydrateCheckViews();
   if (!hydrated) void ctx.runCheck();
+  else if (ctx.checkFromCacheStale[0]()) void ctx.runCheck(false, true);
   void ctx.consumeDeepLink();
 }
 

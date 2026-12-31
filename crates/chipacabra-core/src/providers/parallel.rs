@@ -8,8 +8,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex};
 
-/// Maximum worker threads used for network-bound provider lookups.
-pub(crate) const MAX_WORKERS: usize = 4;
+/// Maximum worker threads used for I/O-bound provider lookups.
+///
+/// Provider checks mostly wait on subprocesses and network responses, so this
+/// is a concurrency cap rather than a CPU-core count. Six keeps package
+/// managers busy without oversubscribing CPU or triggering lock contention.
+pub(crate) const MAX_WORKERS: usize = 6;
 
 /// Managers currently locked by one operation.
 static ACTIVE_MANAGERS: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());

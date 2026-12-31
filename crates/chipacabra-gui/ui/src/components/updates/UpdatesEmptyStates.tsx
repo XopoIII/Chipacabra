@@ -29,6 +29,7 @@ function AllClearEmptyState(props: { view: UpdatesViewProps }) {
   return (
     <Show
       when={
+        !props.view.loading &&
         props.view.phase !== "installing" &&
         props.view.updates.length === 0 &&
         props.view.skipped.length === 0 &&

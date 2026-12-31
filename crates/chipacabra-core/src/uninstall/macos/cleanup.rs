@@ -9,6 +9,9 @@ use crate::model::InstalledApp;
 use crate::providers::process::run;
 use crate::uninstall::UninstallError;
 
+mod brew;
+use self::brew::remove_native;
+
 /// Executes an uninstall against a specific environment.
 #[cfg(test)]
 pub(super) fn execute_in(
@@ -61,21 +64,6 @@ impl AdminBatch {
         self.commands.push(format!("rm -rf {}", shell_quote(path)));
         self.paths.push(path.to_path_buf());
     }
-}
-
-/// Runs Homebrew's native uninstall when the app came from a formula/cask.
-fn remove_native(app: &InstalledApp, outcome: &mut CleanupOutcome) -> Result<(), UninstallError> {
-    // Native package-manager removal first. Casks are removed without `--zap`
-    // so unchecked preview items are not deleted behind the user's back; zap
-    // paths were already added to the preview and are removed below.
-    if let Some(formula) = app.meta.formula.as_deref() {
-        outcome.command = Some(format!("brew uninstall {formula}"));
-        run_brew(&["uninstall", formula])?;
-    } else if let Some(token) = app.meta.cask_token.as_deref() {
-        outcome.command = Some(format!("brew uninstall --cask {token}"));
-        run_brew(&["uninstall", "--cask", token])?;
-    }
-    Ok(())
 }
 
 /// Removes the application bundle, falling back to admin rights if needed.
@@ -391,34 +379,6 @@ fn quit_app(app: &InstalledApp) {
     std::thread::sleep(Duration::from_millis(300));
 }
 
-/// Runs `brew` with the usual quiet environment.
-fn run_brew(args: &[&str]) -> Result<(), UninstallError> {
-    let mut command = Command::new("brew");
-    command
-        .args(args)
-        .env("HOMEBREW_NO_AUTO_UPDATE", "1")
-        .env("HOMEBREW_NO_ENV_HINTS", "1")
-        .env("HOMEBREW_NO_ANALYTICS", "1")
-        .env("NONINTERACTIVE", "1");
-    let output = run(command, UNINSTALL_TIMEOUT).map_err(to_uninstall_error)?;
-    if output.status.success() {
-        Ok(())
-    } else {
-        let stderr = crate::text::decode_console(&output.stderr)
-            .trim()
-            .to_owned();
-        Err(UninstallError::CommandFailed {
-            program: "brew".to_owned(),
-            status: output.status.to_string(),
-            detail: if stderr.is_empty() {
-                String::new()
-            } else {
-                format!(": {stderr}")
-            },
-        })
-    }
-}
-
 /// Runs one command with a timeout, mapping provider errors.
 fn run_command(
     program: &str,
@@ -429,7 +389,7 @@ fn run_command(
 }
 
 /// Converts a provider error into an uninstall error.
-fn to_uninstall_error(error: crate::providers::ProviderError) -> UninstallError {
+pub(super) fn to_uninstall_error(error: crate::providers::ProviderError) -> UninstallError {
     match error {
         crate::providers::ProviderError::Timeout { .. } => UninstallError::Timeout,
         crate::providers::ProviderError::CommandFailed {

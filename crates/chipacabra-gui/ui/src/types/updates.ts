@@ -114,7 +114,13 @@ export type CheckView = {
   syncError?: string | TextMessage | null;
   checkId?: number;
   wslPending?: boolean;
+  /** Marks an independently cached system-update view when hydrating. */
+  section?: "system";
+  /** Marks views restored from disk that are being refreshed in the background. */
+  stale?: boolean;
 };
+
+export type SectionStatus = "loading" | "ready";
 
 export type CheckProgress = {
   label: string;

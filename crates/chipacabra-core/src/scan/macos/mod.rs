@@ -18,7 +18,8 @@ use crate::version::AppVersion;
 mod inventory;
 
 use inventory::{
-    apply_brew, attach_receipts, fill_adam_ids, spotlight_bundles, system_profiler_inventory,
+    apply_brew_inventory, attach_receipts, brew_inventory, fill_adam_ids, spotlight_bundles,
+    system_profiler_inventory,
 };
 
 /// Prefix of every [`EntryId`] produced by this scanner.
@@ -50,19 +51,29 @@ pub fn installed_apps() -> Vec<InstalledApp> {
         roots.push(home.join("Applications/Setapp"));
     }
 
-    let profiler = system_profiler_inventory();
-    let mut found = BTreeSet::new();
-    for root in &roots {
-        collect_bundles(root, MAX_DEPTH, &mut found);
-    }
+    let (profiler, spotlight, brew, macports, mut found) = std::thread::scope(|scope| {
+        let profiler = scope.spawn(system_profiler_inventory);
+        let spotlight = scope.spawn(spotlight_bundles);
+        let brew = scope.spawn(brew_inventory);
+        let macports = scope.spawn(crate::providers::macports::installed_app_packages);
+        let mut found = BTreeSet::new();
+        for root in &roots {
+            collect_bundles(root, MAX_DEPTH, &mut found);
+        }
+        (
+            profiler.join().unwrap_or_default(),
+            spotlight.join().unwrap_or_default(),
+            brew.join().unwrap_or_default(),
+            macports.join().unwrap_or_default(),
+            found,
+        )
+    });
     for path in &profiler {
         if path.is_dir() {
             found.insert(path.clone());
         }
     }
-    for path in spotlight_bundles() {
-        found.insert(path);
-    }
+    found.extend(spotlight);
     // Resolve Finder symlinks such as `/Applications/Safari.app` so a real
     // system bundle is filtered out and a vendored app is removed at its
     // actual location.
@@ -78,16 +89,16 @@ pub fn installed_apps() -> Vec<InstalledApp> {
         .collect();
     prefer_application_copies(&mut apps);
 
-    apply_brew(&mut apps);
-    apply_macports(&mut apps);
+    apply_brew_inventory(&mut apps, &brew);
+    apply_macports_packages(&mut apps, macports);
     attach_receipts(&mut apps);
     fill_adam_ids(&mut apps);
     apps
 }
 
 /// Attaches `MacPorts` provenance to scanned apps and adds port-only packages.
-fn apply_macports(apps: &mut Vec<InstalledApp>) {
-    for package in crate::providers::macports::installed_app_packages() {
+fn apply_macports_packages(apps: &mut Vec<InstalledApp>, packages: Vec<InstalledApp>) {
+    for package in packages {
         let name = normalize::name(&package.name);
         if let Some(existing) = apps
             .iter_mut()

@@ -882,5 +882,6 @@
   "updateDialog.retry": "重试",
   "updateDialog.done": "更新已安装。",
   "inspector.blockers": "阻塞进程",
-  "inspector.blockersHint": "请在更新前关闭阻塞进程，或在关闭后重试。"
+  "inspector.blockersHint": "请在更新前关闭阻塞进程，或在关闭后重试。",
+  "progress.stage.checkingSystemUpdates": "正在检查系统更新"
 }

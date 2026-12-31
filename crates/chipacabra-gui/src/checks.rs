@@ -86,6 +86,53 @@ impl AppState {
         Ok(*generation)
     }
 
+    /// Reserves the next system-check identifier independently of app checks.
+    pub(crate) fn next_system_check_id(&self) -> Result<u64, String> {
+        let mut generation = self
+            .system_generation
+            .lock()
+            .map_err(|_| "system check generation is poisoned".to_owned())?;
+        *generation = generation.wrapping_add(1);
+        if *generation == 0 {
+            *generation = 1;
+        }
+        Ok(*generation)
+    }
+
+    /// Total active updates cached across app and system sections.
+    pub(crate) fn total_update_count(&self) -> usize {
+        let apps = self.updates.lock().map_or(0, |cached| cached.len());
+        let system = self.system_updates.lock().map_or(0, |cached| cached.len());
+        apps + system
+    }
+
+    /// Replaces cached system results when `check_id` is still current.
+    pub(crate) fn replace_system_results(
+        &self,
+        check_id: u64,
+        updates: Vec<AppUpdate>,
+        skipped: Vec<AppUpdate>,
+    ) -> Result<Option<usize>, String> {
+        let generation = self
+            .system_generation
+            .lock()
+            .map_err(|_| "system check generation is poisoned".to_owned())?;
+        if *generation != check_id {
+            return Ok(None);
+        }
+        let mut cached = self
+            .system_updates
+            .lock()
+            .map_err(|_| "system update cache is poisoned".to_owned())?;
+        let mut skipped_cache = self
+            .system_skipped
+            .lock()
+            .map_err(|_| "system skipped cache is poisoned".to_owned())?;
+        *cached = updates;
+        *skipped_cache = skipped;
+        Ok(Some(cached.len()))
+    }
+
     /// Replaces cached host results when `check_id` is still the current check.
     pub(crate) fn replace_results(
         &self,
@@ -284,8 +331,15 @@ impl AppState {
             unmanaged
                 .retain(|app| chipacabra_app::keys::unmanaged_key(app.entry_id.as_str()) != key);
         }
+        if let Ok(mut system) = self.system_updates.lock() {
+            system.retain(|update| update_key(update) != key);
+        }
+        if let Ok(mut system_skipped) = self.system_skipped.lock() {
+            system_skipped.retain(|update| update_key(update) != key);
+        }
         crate::check_cache::remove_application(self, key);
-        Ok(cached.len())
+        drop(cached);
+        Ok(self.total_update_count())
     }
 
     /// Stores a newly learned up-to-date app so it can be inspected or uninstalled.

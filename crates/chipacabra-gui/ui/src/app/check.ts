@@ -6,6 +6,7 @@ import type {
   Activity,
   CheckView,
   HistoryEntry,
+  LocalizedText,
   QuarantineEntry,
   UndoReport,
   UpdateView,
@@ -122,12 +123,23 @@ function clearActionErrorsState(ctx: AppContext): void {
 
 function resetCheckUi(ctx: AppContext): void {
   ctx.phase[1]("checking");
+  ctx.updatesStatus[1]("loading");
+  ctx.systemStatus[1]("loading");
+  ctx.checkFromCacheStale[1](false);
+  ctx.refs.lastAppErrors = [];
+  ctx.refs.lastSystemErrors = [];
   ctx.checkProgress[1]({
     label: "Preparing check",
     percent: 0,
     message: uiMessage("progress.preparingCheck"),
   });
   ctx.checkStages[1]([]);
+  ctx.systemProgress[1]({
+    label: "Checking system updates",
+    percent: 0,
+    message: uiMessage("progress.preparingCheck"),
+  });
+  ctx.systemStages[1]([]);
   ctx.wslChecking[1](false);
   ctx.wslCheckId[1](null);
   ctx.wslProgress[1]({
@@ -145,15 +157,45 @@ function resetCheckUi(ctx: AppContext): void {
   ctx.closeUninstallPlan();
 }
 
+function mergeErrors(
+  ctx: AppContext,
+  appErrors: LocalizedText[],
+  systemErrors: LocalizedText[],
+): LocalizedText[] {
+  return [...appErrors, ...systemErrors];
+}
+
 function applyCheckView(ctx: AppContext, result: CheckView): void {
-  ctx.updates[1](result.updates);
-  ctx.skipped[1](result.skipped ?? []);
+  // The app scan owns non-system updates; keep previously loaded system
+  // updates unless the incoming view already carries them (older backends/tests).
+  const incomingKeys = new Set(result.updates.map((update) => keyOf(update)));
+  const systemUpdates = ctx.updates[0]().filter(
+    (update) => isSystemUpdate(update) && !incomingKeys.has(keyOf(update)),
+  );
+  ctx.updates[1]([...result.updates, ...systemUpdates]);
+  const incomingSkipped = new Set((result.skipped ?? []).map((update) => keyOf(update)));
+  const systemSkipped = ctx.skipped[0]().filter(
+    (update) => isSystemUpdate(update) && !incomingSkipped.has(keyOf(update)),
+  );
+  ctx.skipped[1]([...(result.skipped ?? []), ...systemSkipped]);
   ctx.upToDate[1](result.upToDate ?? []);
   ctx.wslApps[1](result.wslApps ?? []);
-  ctx.errors[1](result.errors);
+  ctx.refs.lastAppErrors = result.errors ?? [];
+  ctx.errors[1](mergeErrors(ctx, ctx.refs.lastAppErrors, ctx.refs.lastSystemErrors));
   ctx.leftovers[1](result.leftovers ?? []);
   ctx.unmanaged[1](result.unmanaged ?? []);
   ctx.syncError[1](result.syncError ?? null);
+  ctx.updatesStatus[1]("ready");
+}
+
+function applySystemView(ctx: AppContext, result: CheckView): void {
+  const appUpdates = ctx.updates[0]().filter((update) => !isSystemUpdate(update));
+  ctx.updates[1]([...appUpdates, ...(result.updates ?? [])]);
+  const appSkipped = ctx.skipped[0]().filter((update) => !isSystemUpdate(update));
+  ctx.skipped[1]([...appSkipped, ...(result.skipped ?? [])]);
+  ctx.refs.lastSystemErrors = result.errors ?? [];
+  ctx.errors[1](mergeErrors(ctx, ctx.refs.lastAppErrors, ctx.refs.lastSystemErrors));
+  ctx.systemStatus[1]("ready");
 }
 
 function applyHydratedView(ctx: AppContext, view: CheckView): void {
@@ -161,7 +203,8 @@ function applyHydratedView(ctx: AppContext, view: CheckView): void {
   ctx.skipped[1](view.skipped ?? []);
   ctx.upToDate[1](view.upToDate ?? []);
   ctx.wslApps[1](view.wslApps ?? []);
-  ctx.errors[1](view.errors ?? []);
+  ctx.refs.lastAppErrors = view.errors ?? [];
+  ctx.errors[1](mergeErrors(ctx, ctx.refs.lastAppErrors, ctx.refs.lastSystemErrors));
   ctx.leftovers[1](view.leftovers ?? []);
   ctx.unmanaged[1](view.unmanaged ?? []);
   ctx.syncError[1](view.syncError ?? null);
@@ -171,7 +214,7 @@ function handleCheckSuccess(ctx: AppContext, result: CheckView, token: number): 
   if (token !== ctx.refs.activeCheck) return;
   applyCheckView(ctx, result);
   const available = new Set(
-    result.updates
+    ctx.updates[0]()
       .filter((update) => !isPendingReboot(update) && !ctx.providerIsIgnored(update.provider))
       .map((update) => keyOf(update)),
   );
@@ -182,17 +225,46 @@ function handleCheckSuccess(ctx: AppContext, result: CheckView, token: number): 
   }
 }
 
+function handleSystemSuccess(ctx: AppContext, result: CheckView, token: number): void {
+  if (token !== ctx.refs.activeCheck) return;
+  applySystemView(ctx, result);
+}
+
+async function runSystemCheckImpl(ctx: AppContext, token: number): Promise<void> {
+  try {
+    const result = await invoke<CheckView | null>("check_system_updates", {
+      profilePath: null,
+    });
+    if (token !== ctx.refs.activeCheck) return;
+    if (result) handleSystemSuccess(ctx, result, token);
+    else ctx.systemStatus[1]("ready");
+  } catch (error) {
+    if (token !== ctx.refs.activeCheck) return;
+    ctx.refs.lastSystemErrors = [String(error)];
+    ctx.errors[1](mergeErrors(ctx, ctx.refs.lastAppErrors, ctx.refs.lastSystemErrors));
+    ctx.systemStatus[1]("ready");
+    pushActivityImpl(ctx, {
+      name: t("nav.system"),
+      ok: false,
+      detail: String(error),
+      tooltip: String(error),
+    });
+  }
+}
+
 function clearCheckData(ctx: AppContext, message: string): void {
-  ctx.updates[1]([]);
-  ctx.skipped[1]([]);
+  ctx.updates[1](ctx.updates[0]().filter((update) => isSystemUpdate(update)));
+  ctx.skipped[1](ctx.skipped[0]().filter((update) => isSystemUpdate(update)));
   ctx.upToDate[1]([]);
   ctx.wslApps[1]([]);
-  ctx.errors[1]([]);
+  ctx.refs.lastAppErrors = [];
+  ctx.errors[1]([...ctx.refs.lastSystemErrors]);
   ctx.leftovers[1]([]);
   ctx.unmanaged[1]([]);
   ctx.syncError[1](null);
   ctx.wslChecking[1](false);
   ctx.checkError[1](message);
+  ctx.updatesStatus[1]("ready");
 }
 
 function handleCheckFailure(
@@ -203,6 +275,7 @@ function handleCheckFailure(
 ): void {
   if (token !== ctx.refs.activeCheck) return;
   if (background) {
+    ctx.updatesStatus[1]("ready");
     pushActivityImpl(ctx, {
       name: t("nav.updates"),
       ok: false,
@@ -221,7 +294,13 @@ async function runCheckImpl(
 ): Promise<void> {
   const token = ++ctx.refs.activeCheck;
   if (clearActionErrors) clearActionErrorsState(ctx);
-  if (!background) resetCheckUi(ctx);
+  if (background) {
+    ctx.updatesStatus[1]("loading");
+    ctx.systemStatus[1]("loading");
+  } else {
+    resetCheckUi(ctx);
+  }
+  const systemTask = runSystemCheckImpl(ctx, token);
   try {
     const result = await invoke<CheckView>("check_updates", { profilePath: null });
     handleCheckSuccess(ctx, result, token);
@@ -230,6 +309,7 @@ async function runCheckImpl(
   } finally {
     if (!background && token === ctx.refs.activeCheck) ctx.phase[1]("ready");
   }
+  void systemTask;
 }
 
 function mergeCachedView(ctx: AppContext, extra: CheckView): void {
@@ -241,7 +321,8 @@ function mergeCachedView(ctx: AppContext, extra: CheckView): void {
   ctx.unmanaged[1]((previous) => mergeBy(previous, extra.unmanaged ?? [], (item) => item.name));
   const extraErrors = extra.errors ?? [];
   if (extraErrors.length > 0) {
-    ctx.errors[1]((previous) => [...previous, ...extraErrors]);
+    ctx.refs.lastAppErrors = [...ctx.refs.lastAppErrors, ...extraErrors];
+    ctx.errors[1](mergeErrors(ctx, ctx.refs.lastAppErrors, ctx.refs.lastSystemErrors));
   }
 }
 
@@ -257,13 +338,28 @@ async function hydrateCheckViewsImpl(ctx: AppContext, keepPhase: boolean): Promi
     return false;
   }
   if (!Array.isArray(cached) || cached.length === 0) return false;
-  const first = cached[0];
-  if (!first) return false;
+  const stale = cached.some((view) => view?.stale === true);
+  ctx.checkFromCacheStale[1](stale);
+  const systemViews = cached.filter((view) => view?.section === "system");
+  const mainViews = cached.filter((view) => view?.section !== "system");
+  const first = mainViews[0];
+  if (!first) {
+    // Only the system section was cached; show it and let bootstrap run the app scan.
+    for (const view of systemViews) applySystemView(ctx, view);
+    ctx.systemStatus[1]("ready");
+    return false;
+  }
   const token = ++ctx.refs.activeCheck;
   applyHydratedView(ctx, first);
-  for (const extra of cached.slice(1)) mergeCachedView(ctx, extra);
+  for (const extra of mainViews.slice(1)) mergeCachedView(ctx, extra);
+  ctx.updatesStatus[1]("ready");
   if (!keepPhase) ctx.phase[1]("ready");
-  if (cached.length === 1 && first.wslPending && typeof first.checkId === "number") {
+  for (const view of systemViews) applySystemView(ctx, view);
+  if (systemViews.length === 0) {
+    // Older caches embedded system rows in the main view.
+    ctx.systemStatus[1]("ready");
+  }
+  if (first.wslPending && typeof first.checkId === "number") {
     ctx.wslChecking[1](true);
     void loadWslCheckImpl(ctx, first.checkId, token);
   }

@@ -95,6 +95,7 @@ pub fn progress_message(label: &str) -> TextMessage {
     let fallback = label.to_owned();
     let static_key = match label {
         "Scanning installed applications" => Some("progress.stage.scanInstalled"),
+        "Checking system updates" => Some("progress.stage.checkingSystemUpdates"),
         "Looking for leftover files" => Some("progress.stage.lookingLeftovers"),
         "Combining results" => Some("progress.stage.combining"),
         "Finishing up" => Some("progress.stage.finishing"),

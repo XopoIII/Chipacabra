@@ -115,6 +115,39 @@ pub(crate) struct InstallSummary {
     pub(crate) cancelled: bool,
 }
 
+/// Selects requested updates from both the app and system caches.
+fn selected_updates(
+    state: &State<'_, AppState>,
+    keys: &[String],
+) -> Result<Vec<AppUpdate>, String> {
+    let mut selected = Vec::new();
+    {
+        let cached = state
+            .updates
+            .lock()
+            .map_err(|_| "update cache is poisoned".to_owned())?;
+        selected.extend(
+            cached
+                .iter()
+                .filter(|update| keys.contains(&update_key(update)))
+                .cloned(),
+        );
+    }
+    {
+        let system = state
+            .system_updates
+            .lock()
+            .map_err(|_| "system update cache is poisoned".to_owned())?;
+        selected.extend(
+            system
+                .iter()
+                .filter(|update| keys.contains(&update_key(update)))
+                .cloned(),
+        );
+    }
+    Ok(selected)
+}
+
 /// Installs the selected updates and reports progress through events.
 #[tauri::command]
 pub(crate) async fn install_updates(
@@ -124,17 +157,7 @@ pub(crate) async fn install_updates(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<InstallSummary, String> {
-    let selected: Vec<AppUpdate> = {
-        let cached = state
-            .updates
-            .lock()
-            .map_err(|_| "update cache is poisoned".to_owned())?;
-        cached
-            .iter()
-            .filter(|update| keys.contains(&update_key(update)))
-            .cloned()
-            .collect()
-    };
+    let selected = selected_updates(&state, &keys)?;
     if selected.is_empty() {
         return Err("no updates selected; run a check first".to_owned());
     }

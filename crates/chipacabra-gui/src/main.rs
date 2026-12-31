@@ -61,16 +61,21 @@ pub(crate) use views::{
 pub(crate) struct AppState {
     updates: Mutex<Vec<AppUpdate>>,
     skipped: Mutex<Vec<AppUpdate>>,
+    system_updates: Mutex<Vec<AppUpdate>>,
+    system_skipped: Mutex<Vec<AppUpdate>>,
     up_to_date: Mutex<Vec<ops::UpToDateApp>>,
     unmanaged: Mutex<Vec<InstalledApp>>,
     wsl_packages: Mutex<Vec<AppUpdate>>,
     check_generation: Mutex<u64>,
+    system_generation: Mutex<u64>,
     self_update_checked_at: AtomicU64,
     operations: operations::OperationRegistry,
     deep_link: Mutex<Option<chipacabra_core::deep_link::DeepLink>>,
     /// Serialized check views from the current process, used to hydrate a
     /// recreated webview window without scanning providers again.
     cached_views: Mutex<Vec<String>>,
+    /// Serialized system-update view from the current process.
+    cached_system_view: Mutex<Option<String>>,
     /// True when the user clicked "Check for updates" in the tray while the
     /// main webview was destroyed, so the recreated webview runs a fresh check.
     pending_tray_check: AtomicBool,
@@ -191,7 +196,7 @@ async fn check_updates(
                 Err(error) => Some(messages::gist_sync_error_message(&error)),
             };
             let profile = load_profile(&path)?;
-            let report = ops::check_host_with_progress(&profile, |label, percent| {
+            let report = ops::check_host_apps_with_progress(&profile, |label, percent| {
                 let _ = app.emit(
                     "check-progress",
                     CheckProgress {
@@ -201,7 +206,15 @@ async fn check_updates(
                     },
                 );
             });
-            let _ = chipacabra_core::state::CheckSnapshot::from_report(&report).save();
+            let mut snapshot = chipacabra_core::state::CheckSnapshot::from_report(&report);
+            if let Some(previous) = chipacabra_core::state::CheckSnapshot::load() {
+                snapshot
+                    .updates
+                    .extend(previous.updates.into_iter().filter(|update| {
+                        update.origin() == chipacabra_core::model::UpdateOrigin::System
+                    }));
+            }
+            let _ = snapshot.save();
             let view = checks::check_view(&profile, &report, sync_error, check_id, wsl_pending);
             let packages = if cfg!(target_os = "linux") {
                 report.system_packages.clone()
@@ -219,17 +232,62 @@ async fn check_updates(
         })
         .await
         .map_err(|error| format!("check task failed: {error}"))??;
-    if let Some(count) = state.replace_results(
+    if let Some(_count) = state.replace_results(
         check_id,
         updates,
         skipped_updates,
         up_to_date_apps,
         unmanaged_apps,
     )? {
-        tray::set_count(&tray_app, count);
+        tray::set_count(&tray_app, state.total_update_count());
         check_cache::store_main_view(&state, &view)?;
     }
     state.cache_wsl_packages(check_id, &packages)?;
+    Ok(view)
+}
+
+/// Checks operating-system updates independently from application scans.
+#[tauri::command]
+async fn check_system_updates(
+    profile_path: Option<String>,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<CheckView, String> {
+    let path = resolve_profile(profile_path);
+    let check_id = state.next_system_check_id()?;
+    let tray_app = app.clone();
+    let (updates, skipped, view) = tauri::async_runtime::spawn_blocking(move || {
+        let profile = load_profile(&path)?;
+        let report = ops::check_system_with_progress(&profile, |label, percent| {
+            let _ = app.emit(
+                "system-check-progress",
+                CheckProgress {
+                    label: label.to_owned(),
+                    percent,
+                    message: messages::progress_message(label),
+                },
+            );
+        });
+        if let Some(mut snapshot) = chipacabra_core::state::CheckSnapshot::load() {
+            snapshot
+                .updates
+                .retain(|update| update.origin() != chipacabra_core::model::UpdateOrigin::System);
+            snapshot.updates.extend(report.updates.iter().cloned());
+            snapshot.checked_at = chipacabra_core::state::now_unix();
+            let _ = snapshot.save();
+        }
+        let view = checks::check_view(&profile, &report, None, check_id, false);
+        Ok::<_, String>((report.updates, report.skipped, view))
+    })
+    .await
+    .map_err(|error| format!("system check task failed: {error}"))??;
+    if state
+        .replace_system_results(check_id, updates, skipped)?
+        .is_some()
+    {
+        tray::set_count(&tray_app, state.total_update_count());
+        check_cache::store_system_view(&state, &view)?;
+    }
     Ok(view)
 }
 
@@ -273,6 +331,10 @@ fn record_gui_startup() {
 }
 
 /// Builds and runs the Tauri application.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one builder lists every plugin, managed state and Tauri command"
+)]
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
@@ -297,9 +359,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .on_window_event(window::handle_window_event)
         .invoke_handler(tauri::generate_handler![
             check_updates,
+            check_system_updates,
             checks::check_wsl_updates,
-            commands::skip_update,
-            commands::unskip_update,
+            commands::skip::skip_update,
+            commands::skip::unskip_update,
             sources_cmd::search_sources,
             sources_cmd::search_package_sources,
             sources_cmd::preview_source,

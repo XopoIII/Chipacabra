@@ -193,7 +193,7 @@ pub(super) fn run_command_action(
 
 /// Builds a non-interactive Homebrew command.
 fn brew_command(args: &[&str]) -> Command {
-    let mut command = Command::new("brew");
+    let mut command = Command::new(crate::providers::brew::program());
     command.args(args);
     command
         .env("HOMEBREW_NO_AUTO_UPDATE", "1")

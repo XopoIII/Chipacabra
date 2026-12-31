@@ -13,19 +13,6 @@ pub(super) struct StageRunner<'a, F: FnMut(&str, u8)> {
 }
 
 impl<F: FnMut(&str, u8)> StageRunner<'_, F> {
-    /// Runs one provider stage with its label and approximate percentage.
-    pub(super) fn check<P: Provider + ?Sized>(
-        &mut self,
-        label: &str,
-        provider: &P,
-        apps: &[InstalledApp],
-        report: &mut CheckReport,
-    ) {
-        let percent = self.next_percent();
-        (self.progress)(label, percent);
-        collect(provider, apps, report);
-    }
-
     /// Runs several independent providers through the bounded worker pool.
     ///
     /// Results are merged in the same order as `tasks`. Progress labels are
@@ -90,6 +77,7 @@ pub(super) fn extend(report: &mut CheckReport, found: ProviderCheck) {
 }
 
 /// Runs one provider check, recording both its updates and its partial errors.
+#[cfg(test)]
 pub(super) fn collect<P: Provider + ?Sized>(
     provider: &P,
     apps: &[InstalledApp],

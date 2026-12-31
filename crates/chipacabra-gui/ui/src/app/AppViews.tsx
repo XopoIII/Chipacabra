@@ -8,12 +8,14 @@ import type { AppContext } from "./context";
 
 function UpdatesSection(props: { app: AppContext }) {
   const app = props.app;
+  const systemMode = () => app.activeTab[0]() === "system";
   return (
     <Show when={app.activeTab[0]() === "updates" || app.activeTab[0]() === "system"}>
       <UpdatesView
         phase={app.phase[0]()}
-        checkProgress={app.checkProgress[0]()}
-        checkStages={app.checkStages[0]()}
+        loading={(systemMode() ? app.systemStatus[0]() : app.updatesStatus[0]()) === "loading"}
+        checkProgress={systemMode() ? app.systemProgress[0]() : app.checkProgress[0]()}
+        checkStages={systemMode() ? app.systemStages[0]() : app.checkStages[0]()}
         wslChecking={app.wslChecking[0]()}
         updates={app.tabUpdates()}
         systemMode={app.activeTab[0]() === "system"}
@@ -64,6 +66,7 @@ function AppsSection(props: { app: AppContext }) {
   return (
     <Show when={app.activeTab[0]() === "apps"}>
       <AppsView
+        loading={app.updatesStatus[0]() === "loading"}
         subTab={app.appsSubTab[0]()}
         onSubTabChange={(tab) => app.appsSubTab[1](tab)}
         upToDate={app.filteredUpToDate()}
@@ -90,6 +93,7 @@ function CleanupSection(props: { app: AppContext }) {
   return (
     <Show when={app.activeTab[0]() === "cleanup"}>
       <CleanupView
+        loading={app.updatesStatus[0]() === "loading"}
         leftovers={app.filteredLeftovers()}
         totalBytes={app.leftoverTotal()}
         providers={app.cleanupProviders()}

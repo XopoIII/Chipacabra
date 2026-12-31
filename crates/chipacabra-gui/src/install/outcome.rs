@@ -74,13 +74,13 @@ fn success_detail(update: Option<&AppUpdate>, result: &InstallResult) -> (String
 /// Drops an updated package from the cache and refreshes the tray counter.
 fn forget_cached_update(app: &AppHandle, key: &str) {
     let state = app.state::<AppState>();
-    let count = state.updates.lock().map(|mut cached| {
+    if let Ok(mut cached) = state.updates.lock() {
         cached.retain(|update| update_key(update) != key);
-        cached.len()
-    });
-    if let Ok(count) = count {
-        tray::set_count(app, count);
     }
+    if let Ok(mut system) = state.system_updates.lock() {
+        system.retain(|update| update_key(update) != key);
+    }
+    tray::set_count(app, state.total_update_count());
     crate::check_cache::remove_update(&state, key);
 }
 

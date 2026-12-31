@@ -25,7 +25,9 @@ const MAX_RECEIPTS: usize = 150;
 
 /// Runs a prepared helper tool and returns its stdout when it succeeds.
 fn tool_output(mut command: std::process::Command, timeout: Duration) -> Option<String> {
-    if command.get_program() == "brew" {
+    let program = command.get_program().to_string_lossy();
+    let is_brew = program == "brew" || program.ends_with("/brew");
+    if is_brew {
         command
             .env("HOMEBREW_NO_AUTO_UPDATE", "1")
             .env("HOMEBREW_NO_ENV_HINTS", "1")
@@ -111,6 +113,8 @@ pub(super) fn spotlight_bundles() -> BTreeSet<PathBuf> {
 /// Homebrew casks and formulae installed on the machine.
 #[derive(Debug, Default)]
 pub(super) struct BrewInventory {
+    /// Exact Homebrew executable that produced this inventory.
+    pub(super) program: Option<PathBuf>,
     /// Cask token, version and application names the cask installs.
     pub(super) casks: Vec<BrewCask>,
     /// Installed formulae.
@@ -146,17 +150,20 @@ pub(super) struct BrewFormula {
 }
 
 /// Queries Homebrew for installed casks and formulae; missing brew is fine.
-fn brew_inventory() -> BrewInventory {
+pub(super) fn brew_inventory() -> BrewInventory {
+    let program = crate::providers::brew::program();
+    let program_text = program.to_string_lossy();
     let Some(text) = tool(
-        "brew",
+        &program_text,
         &["info", "--json=v2", "--installed", "--cask"],
         Duration::from_secs(60),
     ) else {
         return BrewInventory::default();
     };
     let mut inventory = parse_brew_casks(&text);
+    inventory.program = Some(program.clone());
     if let Some(formulae_text) = tool(
-        "brew",
+        &program_text,
         &["info", "--json=v2", "--installed"],
         Duration::from_secs(60),
     ) {
@@ -208,6 +215,7 @@ pub(super) fn parse_brew_casks(text: &str) -> BrewInventory {
         }
     }
     BrewInventory {
+        program: None,
         casks,
         formulae: Vec::new(),
     }
@@ -285,11 +293,6 @@ pub(super) fn parse_brew_formulae(text: &str) -> Vec<BrewFormula> {
         .collect()
 }
 
-/// Applies Homebrew provenance to scanned apps and adds brew-only packages.
-pub(super) fn apply_brew(apps: &mut Vec<InstalledApp>) {
-    apply_brew_inventory(apps, &brew_inventory());
-}
-
 /// Applies a parsed Homebrew inventory to scanned apps (fixture-testable).
 pub(super) fn apply_brew_inventory(apps: &mut Vec<InstalledApp>, inventory: &BrewInventory) {
     let mut matched_tokens = BTreeSet::new();
@@ -308,6 +311,7 @@ pub(super) fn apply_brew_inventory(apps: &mut Vec<InstalledApp>, inventory: &Bre
             app.source = InstallSource::HomebrewCask;
             app.meta.cask_token = Some(cask.token.clone());
             app.meta.brew_tap.clone_from(&cask.tap);
+            app.meta.brew_path.clone_from(&inventory.program);
             if cask.install_date.is_some() {
                 app.meta.install_date.clone_from(&cask.install_date);
             }
@@ -337,6 +341,7 @@ pub(super) fn apply_brew_inventory(apps: &mut Vec<InstalledApp>, inventory: &Bre
             meta: AppMeta {
                 cask_token: Some(cask.token.clone()),
                 brew_tap: cask.tap.clone(),
+                brew_path: inventory.program.clone(),
                 version_source: Some(VersionSource::ManagerJson),
                 install_date: cask.install_date.clone(),
                 ..AppMeta::default()
@@ -359,6 +364,7 @@ pub(super) fn apply_brew_inventory(apps: &mut Vec<InstalledApp>, inventory: &Bre
             meta: AppMeta {
                 formula: Some(formula.name.clone()),
                 brew_tap: formula.tap.clone(),
+                brew_path: inventory.program.clone(),
                 version_source: Some(VersionSource::ManagerJson),
                 install_date: formula.install_date.clone(),
                 ..AppMeta::default()
@@ -385,18 +391,15 @@ pub(super) fn attach_receipts(apps: &mut [InstalledApp]) {
         return;
     }
 
-    let mut owners: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for receipt in receipts {
-        if let Some(files) = tool(
+    let files = crate::providers::parallel::map(&receipts, |_, receipt| {
+        tool(
             "/usr/sbin/pkgutil",
-            &["--files", &receipt],
+            &["--files", receipt],
             Duration::from_secs(10),
-        ) {
-            owners.insert(receipt, files.lines().map(str::to_owned).collect());
-        } else {
-            owners.insert(receipt, Vec::new());
-        }
-    }
+        )
+        .map_or_default(|files| files.lines().map(str::to_owned).collect::<Vec<_>>())
+    });
+    let owners: BTreeMap<String, Vec<String>> = receipts.into_iter().zip(files).collect();
 
     for app in apps.iter_mut() {
         let Some(bundle) = app.meta.bundle_path.clone() else {
@@ -424,25 +427,30 @@ pub(super) fn attach_receipts(apps: &mut [InstalledApp]) {
 
 /// Fills Mac App Store ADAM ids for receipt-bearing applications.
 pub(super) fn fill_adam_ids(apps: &mut [InstalledApp]) {
-    for app in apps.iter_mut() {
-        if app.source != InstallSource::MacAppStore || app.meta.adam_id.is_some() {
-            continue;
-        }
-        let Some(bundle) = app.meta.bundle_path.as_deref() else {
-            continue;
-        };
-        let Some(path) = bundle.to_str() else {
-            continue;
-        };
-        let Some(id_text) = tool(
+    let pending: Vec<(usize, String)> = apps
+        .iter()
+        .enumerate()
+        .filter(|(_, app)| app.source == InstallSource::MacAppStore && app.meta.adam_id.is_none())
+        .filter_map(|(index, app)| {
+            app.meta
+                .bundle_path
+                .as_deref()
+                .and_then(Path::to_str)
+                .map(|path| (index, path.to_owned()))
+        })
+        .collect();
+    let ids = crate::providers::parallel::map(&pending, |_, (_, path)| {
+        tool(
             "/usr/bin/mdls",
             &["-name", "kMDItemAppStoreAdamID", "-raw", path],
             Duration::from_secs(5),
-        ) else {
-            continue;
-        };
-        if let Ok(id) = id_text.trim().parse::<u64>()
-            && id > 0
+        )
+        .and_then(|text| text.trim().parse::<u64>().ok())
+        .filter(|id| *id > 0)
+    });
+    for ((index, _), id) in pending.into_iter().zip(ids) {
+        if let Some(id) = id
+            && let Some(app) = apps.get_mut(index)
         {
             app.meta.adam_id = Some(id);
         }

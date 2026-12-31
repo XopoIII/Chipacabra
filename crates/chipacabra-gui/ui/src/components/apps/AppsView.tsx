@@ -195,7 +195,16 @@ export function AppsView(props: AppsViewProps) {
         </div>
       </Show>
 
-      <Show when={isEmpty()}>
+      <Show when={props.loading && isEmpty()}>
+        <div class="scan-card">
+          <div class="scan-head">
+            <span class="scan-title">{t("updates.scanning")}</span>
+          </div>
+          <span class="scan-stage-label">{t("progress.preparingCheck")}…</span>
+        </div>
+      </Show>
+
+      <Show when={!props.loading && isEmpty()}>
         <div class="empty-state">
           <span class="empty-badge neutral">
             <Box class="icon-svg" aria-hidden="true" />

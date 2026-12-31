@@ -105,14 +105,13 @@ fn installed_for(ecosystem: &str) -> Vec<InstalledPackage> {
 
 /// Host applications discovered from all ecosystems.
 pub(crate) fn installed_host_apps() -> Vec<InstalledApp> {
-    let mut apps: Vec<InstalledApp> = HOST_ECOSYSTEMS
-        .iter()
-        .flat_map(|ecosystem| {
-            installed_for(ecosystem)
-                .into_iter()
-                .map(|item| installed_app(ecosystem, item))
-        })
-        .collect();
+    let per_ecosystem = crate::providers::parallel::map(&HOST_ECOSYSTEMS, |_, ecosystem| {
+        installed_for(ecosystem)
+            .into_iter()
+            .map(|item| installed_app(ecosystem, item))
+            .collect::<Vec<_>>()
+    });
+    let mut apps: Vec<InstalledApp> = per_ecosystem.into_iter().flatten().collect();
     apps.sort_by(|left, right| left.entry_id.cmp(&right.entry_id));
     apps
 }

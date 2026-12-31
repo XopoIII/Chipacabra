@@ -882,5 +882,6 @@
   "updateDialog.retry": "Reintentar",
   "updateDialog.done": "Actualización instalada.",
   "inspector.blockers": "Procesos bloqueantes",
-  "inspector.blockersHint": "Cierre los procesos bloqueantes antes de actualizar o reintente tras cerrarlos."
+  "inspector.blockersHint": "Cierre los procesos bloqueantes antes de actualizar o reintente tras cerrarlos.",
+  "progress.stage.checkingSystemUpdates": "Comprobando actualizaciones del sistema"
 }

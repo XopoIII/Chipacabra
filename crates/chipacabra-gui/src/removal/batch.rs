@@ -104,7 +104,7 @@ pub(crate) async fn uninstall_apps(
     for key in removed_keys {
         remaining = Some(state.remove_uninstalled(&key)?);
     }
-    let count = remaining.unwrap_or_else(|| state.updates.lock().map_or(0, |cached| cached.len()));
+    let count = remaining.unwrap_or_else(|| state.total_update_count());
     tray::set_count(&app, count);
     drop(handle);
     Ok(summary)

@@ -4,8 +4,8 @@
 //! call. Casks are matched to scanned `.app` bundles by compact name, so an
 //! update points at the installed application when one is known.
 
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::path::Path;
+use std::process::Command;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
@@ -17,6 +17,12 @@ use crate::progress::{DownloadSample, InstallStage, ProgressEvent, ProgressSink,
 use crate::providers::process::{ProcessEvent, run, run_observed};
 use crate::providers::{Provider, ProviderCheck, ProviderError};
 use crate::version::AppVersion;
+
+mod brew_env;
+use brew_env::{
+    contains_any, directory_size, failed_output, homebrew_cache_dir, prepare_env, program_for,
+};
+pub use brew_env::{prefix, program};
 
 /// Timeout for read-only queries, including Homebrew's own auto-update.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(180);
@@ -64,7 +70,7 @@ pub fn custom_taps_from(taps: &[String]) -> Vec<String> {
 /// A missing or failing `brew` command reports an empty list.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub fn installed_taps() -> Vec<String> {
-    let mut command = Command::new("brew");
+    let mut command = Command::new(program());
     command.arg("tap");
     prepare_env(&mut command, false);
     let Ok(output) = run(command, Duration::from_secs(10)) else {
@@ -99,7 +105,8 @@ impl Provider for Brew {
     }
 
     fn check(&self, apps: &[InstalledApp]) -> ProviderCheck {
-        let mut command = Command::new("brew");
+        let brew = program();
+        let mut command = Command::new(&brew);
         command.args(["outdated", "--json=v2", "--greedy"]);
         prepare_env(&mut command, true);
         let output = match run(command, CHECK_TIMEOUT) {
@@ -112,7 +119,7 @@ impl Provider for Brew {
         let text = crate::text::decode_console(&output.stdout);
         match parse_outdated(&text) {
             Ok(outdated) => ProviderCheck {
-                updates: build_updates(outdated, apps),
+                updates: build_updates_for(outdated, apps, Some(&brew)),
                 errors: Vec::new(),
                 leftovers: Vec::new(),
                 hints: std::collections::BTreeMap::new(),
@@ -143,7 +150,7 @@ fn upgrade_with_progress(
     progress: ProgressSink<'_>,
 ) -> Result<(), ProviderError> {
     let args = upgrade_args(&update.package, update.source.as_deref())?;
-    let mut command = Command::new("brew");
+    let mut command = Command::new(program_for(update));
     command.args(&args);
     prepare_env(&mut command, false);
     progress(ProgressEvent::stage(InstallStage::Installing));
@@ -207,70 +214,6 @@ fn upgrade_with_progress(
         Ok(())
     } else {
         Err(failed_output("brew upgrade", &output))
-    }
-}
-
-/// Whether any of `needles` occurs in `haystack`.
-fn contains_any(haystack: &str, needles: &[&str]) -> bool {
-    needles.iter().any(|needle| haystack.contains(needle))
-}
-
-/// Homebrew's cache directory, honoring `HOMEBREW_CACHE`.
-fn homebrew_cache_dir() -> Option<PathBuf> {
-    if let Some(cache) = std::env::var_os("HOMEBREW_CACHE")
-        && !cache.is_empty()
-    {
-        return Some(PathBuf::from(cache));
-    }
-    std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Caches/Homebrew"))
-}
-
-/// Total size of regular files under `root`; missing paths count as zero.
-fn directory_size(root: &Path) -> u64 {
-    let mut total = 0_u64;
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(path) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&path) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let Ok(metadata) = entry.metadata() else {
-                continue;
-            };
-            if metadata.is_dir() {
-                stack.push(entry.path());
-            } else if metadata.is_file() {
-                total = total.saturating_add(metadata.len());
-            }
-        }
-    }
-    total
-}
-
-/// Keeps Homebrew quiet and non-interactive.
-///
-/// `brew outdated` keeps Homebrew's own auto-update enabled so its formula
-/// metadata and the Homebrew installation refresh on brew's daily schedule.
-/// Explicit upgrades leave it off to avoid extra network work.
-fn prepare_env(command: &mut Command, allow_auto_update: bool) {
-    if allow_auto_update {
-        command.env_remove("HOMEBREW_NO_AUTO_UPDATE");
-    } else {
-        command.env("HOMEBREW_NO_AUTO_UPDATE", "1");
-    }
-    command
-        .env("HOMEBREW_NO_ENV_HINTS", "1")
-        .env("HOMEBREW_NO_INSTALL_CLEANUP", "1")
-        .env("HOMEBREW_NO_ANALYTICS", "1")
-        .env("NONINTERACTIVE", "1");
-}
-
-/// Turns a non-zero command result into a provider error.
-fn failed_output(program: &str, output: &Output) -> ProviderError {
-    ProviderError::CommandFailed {
-        program: program.to_owned(),
-        status: output.status.to_string(),
-        stderr: failure_detail(&output.stdout, &output.stderr),
     }
 }
 
@@ -355,23 +298,38 @@ impl Kind {
 }
 
 /// Turns outdated packages into updates, skipping pinned ones.
+#[cfg(test)]
 fn build_updates(outdated: Outdated, apps: &[InstalledApp]) -> Vec<AppUpdate> {
+    build_updates_for(outdated, apps, None)
+}
+
+/// Turns outdated packages into updates, recording the Homebrew executable.
+fn build_updates_for(
+    outdated: Outdated,
+    apps: &[InstalledApp],
+    program: Option<&Path>,
+) -> Vec<AppUpdate> {
     let casks = outdated
         .casks
         .into_iter()
         .filter(|item| !item.pinned)
-        .map(|item| update_for(Kind::Cask, item, apps));
+        .map(|item| update_for(Kind::Cask, item, apps, program));
     let formulae = outdated
         .formulae
         .into_iter()
         .filter(|item| !item.pinned)
-        .map(|item| update_for(Kind::Formula, item, apps));
+        .map(|item| update_for(Kind::Formula, item, apps, program));
     casks.chain(formulae).collect()
 }
 
 /// Builds one update, attaching the scanned app when a cask or formula matches it.
-fn update_for(kind: Kind, item: OutdatedItem, apps: &[InstalledApp]) -> AppUpdate {
-    let app = match kind {
+fn update_for(
+    kind: Kind,
+    item: OutdatedItem,
+    apps: &[InstalledApp],
+    program: Option<&Path>,
+) -> AppUpdate {
+    let mut app = match kind {
         Kind::Cask => match_cask(&item.name, apps)
             .cloned()
             .unwrap_or_else(|| synthesized(kind, &item)),
@@ -379,6 +337,9 @@ fn update_for(kind: Kind, item: OutdatedItem, apps: &[InstalledApp]) -> AppUpdat
             .cloned()
             .unwrap_or_else(|| synthesized(kind, &item)),
     };
+    if app.meta.brew_path.is_none() {
+        app.meta.brew_path = program.map(Path::to_path_buf);
+    }
     AppUpdate {
         app,
         package: item.name,

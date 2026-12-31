@@ -107,7 +107,12 @@ pub(super) fn collect_cask_zap(
     let Some(token) = app.meta.cask_token.as_deref() else {
         return;
     };
-    let mut command = Command::new("brew");
+    let program = app
+        .meta
+        .brew_path
+        .clone()
+        .unwrap_or_else(crate::providers::brew::program);
+    let mut command = Command::new(program);
     command
         .args(["info", "--json=v2", "--cask", token])
         .env("HOMEBREW_NO_AUTO_UPDATE", "1")

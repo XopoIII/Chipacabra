@@ -882,5 +882,6 @@
   "updateDialog.retry": "Повторить",
   "updateDialog.done": "Обновление установлено.",
   "inspector.blockers": "Блокирующие процессы",
-  "inspector.blockersHint": "Закройте блокирующие процессы перед обновлением или повторите после их закрытия."
+  "inspector.blockersHint": "Закройте блокирующие процессы перед обновлением или повторите после их закрытия.",
+  "progress.stage.checkingSystemUpdates": "Проверка системных обновлений"
 }

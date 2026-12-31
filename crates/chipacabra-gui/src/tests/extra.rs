@@ -106,3 +106,49 @@ fn migrates_legacy_gui_profile_without_overwriting_existing_xdg() {
     );
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn app_state_tracks_system_results_with_independent_generation() {
+    let state = AppState::default();
+    let app_check = state.next_check_id().expect("app check id");
+    let system_check = state.next_system_check_id().expect("system check id");
+    state
+        .replace_results(
+            app_check,
+            vec![update("7-Zip", "7zip.7zip", Some("1"), "2")],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )
+        .expect("app results replace");
+    let mut system = update("Security Update", "KB1", Some("1"), "2");
+    system.provider = "windows-update".to_owned();
+    assert_eq!(
+        state
+            .replace_system_results(system_check, vec![system.clone()], Vec::new())
+            .expect("system results replace"),
+        Some(1)
+    );
+    assert_eq!(state.total_update_count(), 2);
+    let stale_system = state.next_system_check_id().expect("new system check id");
+    assert_ne!(system_check, stale_system);
+    assert_eq!(
+        state
+            .replace_system_results(system_check, Vec::new(), Vec::new())
+            .expect("stale system results ignored"),
+        None
+    );
+    assert_eq!(
+        state
+            .replace_system_results(stale_system, Vec::new(), Vec::new())
+            .expect("current system results clear"),
+        Some(0)
+    );
+    assert_eq!(state.total_update_count(), 1);
+    assert_eq!(
+        state
+            .remove_uninstalled("windows-update:KB1")
+            .expect("remove counts remaining"),
+        1
+    );
+}

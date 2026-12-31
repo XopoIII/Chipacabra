@@ -8,7 +8,7 @@ use crate::scan;
 use crate::scan::normalize;
 
 use super::CheckReport;
-use super::check_providers::run_provider_stages;
+use super::check_providers::{ProviderFilter, run_provider_stages};
 #[cfg(windows)]
 pub(super) use super::check_stages::extend;
 #[cfg(windows)]
@@ -68,6 +68,7 @@ where
             github,
             direct_cli,
             true,
+            ProviderFilter::All,
             &mut report,
             &mut progress,
         );
@@ -123,12 +124,81 @@ where
             github,
             direct_cli,
             false,
+            ProviderFilter::All,
             &mut report,
             &mut progress,
         );
         populate_system_packages(&mut report);
         progress("Combining results", 96);
         finalize_report(profile, &apps, &orphan_names, &mut report);
+        enrich_osv(profile, &mut report);
+        progress("Finishing up", 100);
+        report
+    })
+}
+
+/// Checks host application providers, excluding operating-system updates.
+///
+/// Used by the GUI so the Updates tab and system section finish independently.
+pub fn check_host_apps_with_progress<F>(profile: &Profile, mut progress: F) -> CheckReport
+where
+    F: FnMut(&str, u8),
+{
+    crate::timeouts::scope_check(&profile.timeouts, || {
+        progress("Scanning installed applications", 4);
+        let scanned = scan::installed_apps();
+        progress("Looking for leftover files", 12);
+        let leftovers = crate::leftovers::scan(&scanned);
+        let (apps, orphan_names) = split_inventory(scanned);
+        let github = profile
+            .apps
+            .iter()
+            .any(|rule| rule.provider == "github" && rule.distro.is_none())
+            || has_known_github_source(&apps);
+        let direct_cli = has_direct_cli(&apps);
+        let mut report = CheckReport {
+            leftovers,
+            ..CheckReport::default()
+        };
+        run_provider_stages(
+            profile,
+            &apps,
+            github,
+            direct_cli,
+            false,
+            ProviderFilter::Application,
+            &mut report,
+            &mut progress,
+        );
+        populate_system_packages(&mut report);
+        progress("Combining results", 96);
+        finalize_report(profile, &apps, &orphan_names, &mut report);
+        enrich_osv(profile, &mut report);
+        progress("Finishing up", 100);
+        report
+    })
+}
+
+/// Checks operating-system update providers without scanning user apps.
+pub fn check_system_with_progress<F>(profile: &Profile, mut progress: F) -> CheckReport
+where
+    F: FnMut(&str, u8),
+{
+    crate::timeouts::scope_check(&profile.timeouts, || {
+        progress("Checking system updates", 10);
+        let mut report = CheckReport::default();
+        run_provider_stages(
+            profile,
+            &[],
+            false,
+            false,
+            false,
+            ProviderFilter::System,
+            &mut report,
+            &mut progress,
+        );
+        progress("Combining results", 96);
+        combine_report(profile, &BTreeSet::new(), &mut report);
         enrich_osv(profile, &mut report);
         progress("Finishing up", 100);
         report

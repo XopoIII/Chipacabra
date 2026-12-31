@@ -45,7 +45,8 @@ mod remove;
 mod up_to_date;
 
 pub use check::{
-    check, check_host_with_progress, check_with_progress, check_wsl, check_wsl_with_progress,
+    check, check_host_apps_with_progress, check_host_with_progress, check_system_with_progress,
+    check_with_progress, check_wsl, check_wsl_with_progress,
 };
 #[cfg(test)]
 use check::{split_inventory, split_skipped};

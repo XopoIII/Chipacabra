@@ -882,5 +882,6 @@
   "updateDialog.retry": "Try again",
   "updateDialog.done": "Update installed.",
   "inspector.blockers": "Blocking processes",
-  "inspector.blockersHint": "Close the blocking processes before updating, or retry after closing them."
+  "inspector.blockersHint": "Close the blocking processes before updating, or retry after closing them.",
+  "progress.stage.checkingSystemUpdates": "Checking system updates"
 }

@@ -16,6 +16,13 @@ pub struct AppMeta {
     /// Homebrew tap that owns the installed cask or formula (`homebrew/core`, `owner/repo`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brew_tap: Option<String>,
+    /// Exact Homebrew executable that owns the installed cask or formula.
+    ///
+    /// Keeps checks, upgrades and uninstalls on the same Homebrew prefix even
+    /// when several installations exist (for example Apple Silicon
+    /// `/opt/homebrew` and an old Intel `/usr/local`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brew_path: Option<PathBuf>,
     /// Scoop bucket that provided the installed package (`main`, `extras`, custom bucket).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scoop_bucket: Option<String>,

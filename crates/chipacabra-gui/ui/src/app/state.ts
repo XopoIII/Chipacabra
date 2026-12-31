@@ -59,6 +59,8 @@ export type AppRefs = {
   lastStageMarker: string | null;
   installInFlight: boolean;
   blockerRequest: number;
+  lastAppErrors: LocalizedText[];
+  lastSystemErrors: LocalizedText[];
 };
 
 /** Non-reactive mutable bookkeeping for long-lived async operations. */
@@ -69,6 +71,8 @@ function createRefs(): AppRefs {
     lastStageMarker: null,
     installInFlight: false,
     blockerRequest: 0,
+    lastAppErrors: [],
+    lastSystemErrors: [],
   };
 }
 
@@ -107,12 +111,21 @@ function createOperationSignals() {
   return {
     activeOperations: createSignal<ActiveOperation[]>([]),
     phase: createSignal<Phase>("checking"),
+    updatesStatus: createSignal<"loading" | "ready">("loading"),
+    systemStatus: createSignal<"loading" | "ready">("loading"),
+    checkFromCacheStale: createSignal(false),
     checkProgress: createSignal<CheckProgress>({
       label: "Preparing check",
       percent: 0,
       message: uiMessage("progress.preparingCheck"),
     }),
     checkStages: createSignal<CheckProgress[]>([]),
+    systemProgress: createSignal<CheckProgress>({
+      label: "Checking system updates",
+      percent: 0,
+      message: uiMessage("progress.preparingCheck"),
+    }),
+    systemStages: createSignal<CheckProgress[]>([]),
     wslChecking: createSignal(false),
     wslCheckId: createSignal<number | null>(null),
     wslProgress: createSignal<CheckProgress>({
