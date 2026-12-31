@@ -6,6 +6,14 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.30.0 - 2026-12-31
+
+### Features
+- Built-in macOS application source registry keyed by bundle identifier (with display-name fallback) and Google `KSUpdateURL` plist detection; `macos_apps` maps Zed and Happ to built-in GitHub Releases rules, VLC and Blender to the new `firstparty` official release index provider, and Chrome/Chrome Beta/Canary, Roblox Player/Studio and Chipacabra to self-managed coverage so they leave **No source**.
+- First-party macOS release provider (`firstparty`): parses VLC (`get.videolan.org/vlc/last/macosx/`) and Blender (`download.blender.org/release/`) indexes, picks the newest stable asset for the CPU architecture, downloads the `.dmg`, verifies the vendor SHA-256 file and installs through codesign/Gatekeeper and publisher continuity.
+- GitHub provider registers built-in macOS app rules (Zed, Happ), matches them by bundle id and enables the GitHub stage without profile rules; up-to-date entries show built-in source labels.
+- Scanner records `KSUpdateURL`; docs (en/ru/zh) and tests cover the new registry, index parsers, checksum handling, asset selection and coverage.
+
 ## v0.29.0 - 2026-12-30
 
 ### Features

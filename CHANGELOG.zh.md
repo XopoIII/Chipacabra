@@ -6,6 +6,14 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.30.0 - 2026-12-31
+
+### 新功能
+- 新增按 bundle id（并提供显示名称回退）索引的 macOS 内置应用来源注册表及 Google `KSUpdateURL` plist 检测；`macos_apps` 将 Zed 和 Happ 映射到内置 GitHub Releases 规则，将 VLC 和 Blender 映射到新的 `firstparty` 官方发布索引提供方，并将 Chrome/Chrome Beta/Canary、Roblox Player/Studio 与 Chipacabra 归类为自管理，从而不再出现在**无来源**中。
+- 第一方 macOS 发布提供方（`firstparty`）：解析 VLC（`get.videolan.org/vlc/last/macosx/`）和 Blender（`download.blender.org/release/`）索引，为 CPU 架构选择最新稳定资源，下载 `.dmg`，校验厂商 SHA-256 文件，并通过 codesign/Gatekeeper 与发布者连续性检查安装。
+- GitHub 提供方注册内置 macOS 应用规则（Zed、Happ），按 bundle id 匹配，并在没有配置文件规则时也启用 GitHub 阶段；已是最新条目显示内置来源标签。
+- 扫描器记录 `KSUpdateURL`；文档（英/俄/中）与测试覆盖新注册表、索引解析器、校验和、资源选择和覆盖范围。
+
 ## v0.29.0 - 2026-12-30
 
 ### 新功能
