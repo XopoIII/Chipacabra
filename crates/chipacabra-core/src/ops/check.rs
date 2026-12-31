@@ -56,7 +56,7 @@ where
         let leftovers = crate::leftovers::scan(&scanned);
         let (apps, orphan_names) = split_inventory(scanned);
         let github = profile.apps.iter().any(|rule| rule.provider == "github")
-            || has_known_github_cli(&apps);
+            || has_known_github_source(&apps);
         let direct_cli = has_direct_cli(&apps);
         let mut report = CheckReport {
             leftovers,
@@ -111,7 +111,7 @@ where
             .apps
             .iter()
             .any(|rule| rule.provider == "github" && rule.distro.is_none())
-            || has_known_github_cli(&apps);
+            || has_known_github_source(&apps);
         let direct_cli = has_direct_cli(&apps);
         let mut report = CheckReport {
             leftovers,
@@ -175,10 +175,22 @@ where
     })
 }
 
-/// Whether the host inventory contains a standalone CLI covered by a built-in GitHub repo.
-fn has_known_github_cli(apps: &[InstalledApp]) -> bool {
-    apps.iter()
+/// Whether the host inventory contains an application covered by a built-in GitHub source.
+fn has_known_github_source(apps: &[InstalledApp]) -> bool {
+    if apps
+        .iter()
         .any(|app| crate::cli::known_repo_for_app(app).is_some())
+    {
+        return true;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        crate::macos_apps::has_github_source(apps)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        false
+    }
 }
 
 /// Whether the host inventory contains a standalone CLI covered by a direct manifest.

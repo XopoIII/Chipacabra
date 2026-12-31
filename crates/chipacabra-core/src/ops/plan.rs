@@ -12,6 +12,8 @@ use crate::i18n::TextMessage;
 use crate::model::AppUpdate;
 use crate::providers::{brew, winget};
 use crate::scan::normalize;
+#[path = "plan_firstparty.rs"]
+mod plan_firstparty;
 
 /// Execution and verification plan for installing one update.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,6 +71,7 @@ pub fn upgrade_plan(profile: &Profile, update: &AppUpdate) -> UpgradePlan {
             ],
             requires_admin: false,
         },
+        "firstparty" => plan_firstparty::plan_firstparty(update),
         "roblox" => UpgradePlan {
             command: None,
             mechanism: mechanism_direct("Roblox CDN"),

@@ -305,3 +305,82 @@ fn known_cli_tools_are_managed_and_appear_up_to_date_with_empty_profile() {
         ]
     );
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_builtin_sources_cover_known_apps_and_generic_google_updaters() {
+    let app = |name: &str, bundle_id: Option<&str>| {
+        let mut app = scanned(InstallSource::MacApplication, name);
+        app.meta.bundle_id = bundle_id.map(str::to_owned);
+        app
+    };
+    let mut apps = vec![
+        app("Zed", Some("dev.zed.Zed")),
+        app("Happ", Some("com.happ.www")),
+        app("VLC", Some("org.videolan.vlc")),
+        app("Blender", Some("org.blenderfoundation.blender")),
+        app("Google Chrome", Some("com.google.Chrome")),
+        app("Roblox", Some("com.roblox.RobloxPlayer")),
+        app("Roblox Studio", Some("com.Roblox.RobloxStudio")),
+        app("Chipacabra", Some("dev.chipacabra.gui")),
+    ];
+    let mut chrome_beta = app("Google Chrome Beta", Some("com.google.Chrome.beta"));
+    chrome_beta.meta.ks_update_url = Some("https://tools.google.com/service/update2".to_owned());
+    apps.push(chrome_beta);
+    let loose = app("Loose App", Some("dev.example.loose"));
+    apps.push(loose.clone());
+
+    let profile = Profile::default();
+    let unmanaged = unmanaged_apps(&profile, &apps);
+    assert_eq!(
+        unmanaged
+            .iter()
+            .map(|app| app.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Loose App"]
+    );
+    let up_to_date = up_to_date_apps(&profile, &apps, &[], &[], &unmanaged);
+    let source_for = |name: &str| {
+        up_to_date
+            .iter()
+            .find(|entry| entry.app.name == name)
+            .map(|entry| (entry.provider.clone(), entry.source.clone()))
+            .expect("managed app listed")
+    };
+    assert_eq!(
+        source_for("Zed"),
+        ("github".to_owned(), Some("zed-industries/zed".to_owned()))
+    );
+    assert_eq!(
+        source_for("Happ"),
+        (
+            "github".to_owned(),
+            Some("Happ-proxy/happ-desktop".to_owned())
+        )
+    );
+    assert_eq!(
+        source_for("VLC"),
+        ("firstparty".to_owned(), Some("vlc".to_owned()))
+    );
+    assert_eq!(
+        source_for("Blender"),
+        ("firstparty".to_owned(), Some("blender".to_owned()))
+    );
+    assert_eq!(
+        source_for("Google Chrome"),
+        ("google-update".to_owned(), None)
+    );
+    assert_eq!(
+        source_for("Google Chrome Beta"),
+        ("google-update".to_owned(), None)
+    );
+    assert_eq!(
+        source_for("Roblox"),
+        ("roblox".to_owned(), Some("roblox-player".to_owned()))
+    );
+    assert_eq!(
+        source_for("Roblox Studio"),
+        ("roblox".to_owned(), Some("roblox-studio".to_owned()))
+    );
+    assert_eq!(source_for("Chipacabra"), ("self-update".to_owned(), None));
+}

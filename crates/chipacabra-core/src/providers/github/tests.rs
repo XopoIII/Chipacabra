@@ -390,3 +390,55 @@ fn selects_linux_assets_for_wsl() {
         Some("app-portable.bin")
     );
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn registers_builtin_macos_application_rules() {
+    let cache =
+        std::env::temp_dir().join(format!("chipacabra-github-builtin-{}", std::process::id()));
+    let provider = super::Github::new(Vec::new(), cache.clone(), None);
+    let zed = provider
+        .rules
+        .iter()
+        .find(|rule| rule.name == "Zed")
+        .expect("Zed rule");
+    assert_eq!(zed.provider, "github");
+    assert_eq!(zed.id, "zed-industries/zed");
+    let happ = provider
+        .rules
+        .iter()
+        .find(|rule| rule.name == "Happ")
+        .expect("Happ rule");
+    assert_eq!(happ.id, "Happ-proxy/happ-desktop");
+    assert!(provider.builtins.macos_apps.contains_key("zed"));
+    assert!(provider.builtins.macos_apps.contains_key("happ"));
+    let _ = std::fs::remove_dir_all(cache);
+
+    let zed_release = Release {
+        tag_name: "v1.33.0".to_owned(),
+        assets: vec![
+            Asset {
+                name: "Zed-aarch64.dmg".to_owned(),
+                browser_download_url: "https://example.invalid/Zed-aarch64.dmg".to_owned(),
+                digest: None,
+            },
+            Asset {
+                name: "Zed-x86_64.dmg".to_owned(),
+                browser_download_url: "https://example.invalid/Zed-x86_64.dmg".to_owned(),
+                digest: None,
+            },
+        ],
+        published_at: None,
+        body: None,
+        prerelease: false,
+        html_url: None,
+    };
+    assert_eq!(
+        select_asset(&zed_release, None).map(|asset| asset.name.as_str()),
+        Some(if cfg!(target_arch = "aarch64") {
+            "Zed-aarch64.dmg"
+        } else {
+            "Zed-x86_64.dmg"
+        })
+    );
+}

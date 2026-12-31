@@ -222,7 +222,7 @@ fn system_appx(app: &InstalledApp) -> bool {
     })
 }
 
-/// Whether macOS provenance says a provider can update this application.
+/// Whether macOS provenance or a built-in source says a provider can update this application.
 #[cfg(target_os = "macos")]
 fn macos_managed(app: &InstalledApp) -> bool {
     use crate::model::InstallSource;
@@ -234,4 +234,5 @@ fn macos_managed(app: &InstalledApp) -> bool {
         || app.meta.macports_port.is_some()
         || app.meta.adam_id.is_some()
         || (app.meta.sparkle_feed.is_some() && app.meta.sparkle_public_key.is_some())
+        || crate::macos_apps::source_for(app).is_some()
 }

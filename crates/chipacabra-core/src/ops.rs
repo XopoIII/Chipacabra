@@ -14,6 +14,8 @@ use crate::providers::brew::Brew;
 use crate::providers::chocolatey::Chocolatey;
 #[cfg(windows)]
 use crate::providers::drivers::Drivers;
+#[cfg(target_os = "macos")]
+use crate::providers::first_party::FirstParty;
 use crate::providers::github::Github;
 #[cfg(target_os = "macos")]
 use crate::providers::macports::MacPorts;
@@ -146,6 +148,8 @@ fn install_with_progress_inner(
         "appstore" => AppStore::new(cache::cache_dir()).update_with_progress(update, progress),
         #[cfg(target_os = "macos")]
         "sparkle" => Sparkle::new(cache::cache_dir()).update_with_progress(update, progress),
+        #[cfg(target_os = "macos")]
+        "firstparty" => FirstParty::new().update_with_progress(update, progress),
         "github" => github_provider(profile)?.update_with_progress(update, progress),
         "cli" => crate::providers::cli_direct::CliDirect::new(cache::cache_dir())
             .update_with_progress(update, progress),

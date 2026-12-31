@@ -5,6 +5,7 @@
 //! verify and run the installer asset.
 
 mod assets;
+mod builtin;
 mod cli_assets;
 pub(crate) mod cli_install;
 pub mod client;
@@ -13,12 +14,13 @@ mod tags;
 mod update;
 
 use assets::{is_installer, select_asset};
+use builtin::BuiltinRules;
 use tags::{
     installed_version_for_release, release_date, release_tag_candidates, release_version,
     tag_prefix,
 };
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::Serialize;
@@ -35,7 +37,7 @@ use client::{GithubClient, Release, RepoInfo};
 pub struct Github {
     client: GithubClient,
     rules: Vec<AppRule>,
-    builtin_cli_names: BTreeSet<String>,
+    builtins: BuiltinRules,
 }
 
 /// Validated repository information shown when adding a source.
@@ -95,22 +97,11 @@ impl Github {
             .into_iter()
             .filter(|rule| rule.provider == "github")
             .collect();
-        let mut builtin_cli_names = BTreeSet::new();
-        for known in crate::cli::known_repos() {
-            let normalized = normalize::name(known.name);
-            if rules
-                .iter()
-                .any(|rule| normalize::name(&rule.name) == normalized)
-            {
-                continue;
-            }
-            builtin_cli_names.insert(normalized);
-            rules.push(known_cli_rule(known.name, known.repo, known.tag_prefix));
-        }
+        let builtins = BuiltinRules::new(&mut rules);
         Self {
             client,
             rules,
-            builtin_cli_names,
+            builtins,
         }
     }
 
@@ -180,28 +171,6 @@ fn latest_release_for_prefix(releases: Vec<Release>, prefix: &str) -> Option<Rel
                 .cmp_deterministic(&release_version(&right.tag_name))
                 .then_with(|| left.tag_name.cmp(&right.tag_name))
         })
-}
-
-/// Built-in rule for a well-known standalone CLI tool.
-fn known_cli_rule(name: &str, repo: &str, tag_prefix: Option<&str>) -> AppRule {
-    AppRule {
-        name: name.to_owned(),
-        provider: "github".to_owned(),
-        id: repo.to_owned(),
-        source: None,
-        context: None,
-        tag_prefix: tag_prefix.map(str::to_owned),
-        pin: None,
-        asset: None,
-        silent_args: None,
-        sha256: None,
-        skip: Vec::new(),
-        skip_until: BTreeMap::new(),
-        major_only: None,
-        auto: false,
-        assets: BTreeMap::new(),
-        distro: None,
-    }
 }
 
 /// Builds the repository preview from metadata and an optional release.
@@ -360,8 +329,9 @@ impl Github {
                 .push(app);
         }
         let active: Vec<&AppRule> = rules.iter().filter(|rule| rule.pin.is_none()).collect();
-        let parts =
-            super::parallel::map(&active, |_, rule| self.check_rule(rule, &inventory, distro));
+        let parts = super::parallel::map(&active, |_, rule| {
+            self.check_rule(rule, apps, &inventory, distro)
+        });
         for part in parts {
             found.updates.extend(part.updates);
             found.errors.extend(part.errors);
@@ -374,21 +344,40 @@ impl Github {
     fn check_rule(
         &self,
         rule: &AppRule,
+        apps: &[InstalledApp],
         inventory: &BTreeMap<String, Vec<&InstalledApp>>,
         distro: Option<&str>,
     ) -> ProviderCheck {
         let mut found = ProviderCheck::default();
         let key = normalize::name(&rule.name);
-        let Some(matches) = inventory.get(&key) else {
-            return found;
-        };
-        let app = if self.builtin_cli_names.contains(&key) {
-            matches
-                .iter()
-                .copied()
-                .find(|app| crate::cli::known_repo_for_app(app) == Some(rule.id.as_str()))
+        #[cfg(target_os = "macos")]
+        let builtin_app = self
+            .builtins
+            .macos_apps
+            .get(&key)
+            .filter(|(_, repo)| *repo == rule.id)
+            .copied();
+        #[cfg(not(target_os = "macos"))]
+        let builtin_app: Option<(&str, &str)> = None;
+        let app = if let Some((bundle_id, _)) = builtin_app {
+            apps.iter().find(|app| {
+                app.meta
+                    .bundle_id
+                    .as_deref()
+                    .is_some_and(|id| id.eq_ignore_ascii_case(bundle_id))
+            })
         } else {
-            matches.first().copied()
+            let Some(matches) = inventory.get(&key) else {
+                return found;
+            };
+            if self.builtins.cli_names.contains(&key) {
+                matches
+                    .iter()
+                    .copied()
+                    .find(|app| crate::cli::known_repo_for_app(app) == Some(rule.id.as_str()))
+            } else {
+                matches.first().copied()
+            }
         };
         let Some(app) = app else {
             return found;

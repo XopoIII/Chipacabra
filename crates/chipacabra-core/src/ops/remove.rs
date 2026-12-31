@@ -33,7 +33,7 @@ pub(super) fn provider_priority(provider: &str) -> u8 {
         "roblox" | "brew" | "winget" => 0,
         "scoop" | "chocolatey" | "macports" | "msstore" | "appstore" | "linux" | "aur"
         | "flatpak" | "snap" => 1,
-        "sparkle" => 2,
+        "sparkle" | "firstparty" => 2,
         "github" | "cli" => 3,
         "wsl" => 4,
         "drivers" | "windows-update" | "macos-update" | "firmware" | "flatpak-runtime" => 5,

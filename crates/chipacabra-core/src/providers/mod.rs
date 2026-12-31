@@ -11,6 +11,8 @@ pub mod drivers;
 #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 pub(crate) mod ecosystem;
 pub mod firmware;
+#[cfg(target_os = "macos")]
+pub mod first_party;
 #[cfg(target_os = "linux")]
 pub mod flatpak;
 pub mod flatpak_runtime;

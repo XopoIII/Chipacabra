@@ -320,6 +320,7 @@ fn offered_version_source(provider: &str) -> &'static str {
     match provider {
         "appstore" => "app-store-lookup",
         "sparkle" => "appcast",
+        "firstparty" => "vendor-index",
         "brew" | "npm" | "nvm" | "cargo" | "pip" | "pipx" | "gem" | "go" => "manager-json",
         "winget" => "winget-list",
         "msstore" => "store-catalog",

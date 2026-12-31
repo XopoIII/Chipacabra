@@ -40,6 +40,9 @@ pub struct AppMeta {
     /// Sparkle `EdDSA` public key from `SUPublicEDKey`, in `base64`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sparkle_public_key: Option<String>,
+    /// Google updater endpoint from `KSUpdateURL` in `Info.plist`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ks_update_url: Option<String>,
     /// `CFBundleVersion` (build number) when it differs from the short version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bundle_version: Option<String>,

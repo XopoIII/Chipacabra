@@ -13,6 +13,7 @@ export const SYSTEM_PROVIDERS = new Set([
   "macports",
   "appstore",
   "sparkle",
+  "firstparty",
   "steam",
   "office",
   "visual-studio",

@@ -18,6 +18,8 @@ Chipacabra 把工作分成两部分：扫描器构建已安装应用的清单，
 - 包元数据来自 `Info.plist`（XML 或二进制）；辅助包、更新器和组件会被过滤掉，系统副本让位于用户应用副本。
 - Homebrew cask 和 formula、`pkgutil` 安装收据以及 App Store 收据为条目补充来源、cask token、App Store id 和 bundle id。Tap（`homebrew/core`、`homebrew/cask` 或自定义 `owner/repo`）记录为 `brew_tap`；自定义 tap 与官方 tap 一样通过 `brew outdated` 检查并由 `brew upgrade` 更新。
 - 在代码中选择 Sparkle feed 而不使用 `SUFeedURL` 的应用，在存在 `SUPublicEDKey` 时按 bundle id 匹配；Ghostty（`com.mitchellh.ghostty`）使用官方稳定 appcast `https://release.files.ghostty.org/appcast.xml`。
+- 从 `Info.plist` 读取 `KSUpdateURL`，因此 Chrome、Chrome Beta、Canary 及其他 Google Keystone 应用无需单独条目即可识别为自更新应用。
+- 没有包内更新元数据的已知应用包通过 bundle id 注册表解析：Zed（`dev.zed.Zed`）和 Happ（`com.happ.www`）使用内置 GitHub Releases 规则；VLC（`org.videolan.vlc`）和 Blender（`org.blenderfoundation.blender`）使用 `firstparty` 官方发布索引；Roblox Player/Studio 和 Chipacabra 归类为自管理（`roblox`、`self-update`）。其他 Google 更新器应用匹配通用 `KSUpdateURL` 规则。
 - 条目身份为 `macos-app:<小写包路径>`。
 
 ## 语言生态
@@ -65,6 +67,7 @@ Chipacabra 把工作分成两部分：扫描器构建已安装应用的清单，
 | `appstore` | macOS | 按 bundle id 查询公开的 iTunes Lookup API，使用 ETag 缓存并遵守最低 macOS 版本要求。 | `mas update <adam-id>` 并请求管理员权限；当 `mas` 下载后卡住时，保留已下载的包，以 root 安装并验证包版本。 |
 | `macports` | macOS | 通过 `port -q installed` 发现已安装端口，并用 `port -q outdated` 检查（`名称 已安装 < 可用`）；未安装 MacPorts 时返回空结果。 | 验证端口名后通过 `osascript`（`with administrator privileges`）以管理员身份运行 `port upgrade <名称>` 和 `port uninstall <名称>`。 |
 | `sparkle` | macOS | 从 `Info.plist` 读取 `SUFeedURL` 和 `SUPublicEDKey`（以及 Ghostty 等由 delegate 提供的已知 feed），获取 appcast（ETag 缓存、重试和过期缓存回退），选择与本机 OS 版本、通道和硬件兼容的最新条目。 | 下载归档、验证 EdDSA 签名并安装归档。 |
+| `firstparty` | macOS | 读取 VLC（`get.videolan.org/vlc/last/macosx/`）和 Blender（`download.blender.org/release/`）的官方发布索引，选择当前架构最新的稳定 macOS 磁盘映像并与已安装应用包比较。 | 下载 `.dmg`，验证厂商发布的 SHA-256 校验和，然后通过 macOS codesign/Gatekeeper 和发布者连续性检查安装。 |
 | `macos-update` | macOS | 在 C 区域设置下运行 `/usr/sbin/softwareupdate --list`；解析标题、版本、推荐和需要重启标志。 | 通过一次 `osascript` 管理员提示运行 `softwareupdate --install <label>`。不会自动重启 Mac。 |
 | `linux` | Linux | 检测 `apt`、`dnf`、`pacman`、`zypper` 和 `apk`；检查 `apt-get --just-print upgrade`、`dnf check-update`、`pacman -Qu`、`zypper list-updates` 或 `apk version -l '<'`。已安装的包列在 **系统软件包** 分类中，升级显示在 **System** 分区。在 Arch 上，清单行带有来源（发行版仓库、AUR、本地构建或未知外部包）。 | 通过发行版管理器非交互升级，一次运行一条特权命令。 |
 | `aur` | Linux (Arch) | 检测已安装的 `paru`、`yay` 和 `pikaur` 辅助工具，并通过所选辅助工具查询过期的 AUR 包（使用保存的选择或唯一已安装的工具；存在多个时显示选择器）。行显示来源 `AUR/<工具>`、已安装与可用版本；VCS 包（`*-git`、`*-svn`、`*-hg`、`*-bzr`、`*-cvs`）在报告更新时标记为 devel（“新提交”），即使版本字符串未变。更新只来自辅助工具输出，因此不会列出本地构建；遵守 pacman/辅助工具的忽略配置。 | 从不以非交互方式运行：一次交互式辅助工具会话通过单个调用更新所有选中的 AUR 包（`helper -S <名称...>`），单独的“更新全部 AUR”操作运行 `helper -Sua`。构建以普通用户身份运行，辅助工具保留自己的 PKGBUILD 审查、密钥导入和 sudo 提示，Chipacabra 从不传递跳过审查的标志。会话结束后重新查询辅助工具，报告已更新、仍待处理、失败或已取消的包。AUR 永远不会被纳入无人值守或计划运行。 |
@@ -116,12 +119,13 @@ Chipacabra 验证的构建脚本，因此 Chipacabra 会把选中的一批或单
 ## 结果合并
 
 - 自更新或由系统/厂商管理的 Windows 组件（Steam 内容、Office Click-to-Run、Visual Studio Installer/SDK 组件、Windows Update 组件、NVIDIA/Intel/Realtek 驱动和 HP 打印机软件）被视为已管理（`steam`、`office`、`visual-studio`、`windows-update`、`nvidia`、`intel`、`realtek`、`hp`），显示在 **已是最新** 而不是 **无来源**。
+- 自更新 macOS 应用（通过 `KSUpdateURL` 的 Google Chrome 及其他 Keystone 应用、Roblox Player/Studio、通过 `self-update` 的 Chipacabra）显示在 **已是最新** 并带有各自更新器标签；内置 GitHub 来源覆盖 Zed 和 Happ，`firstparty` 索引覆盖 VLC 和 Blender。
 - 没有自动来源的厂商应用（CryptoPro、Rostelecom）仍留在 **无来源**，并给出具体说明。
 - 更新行在容易收集时带有可选来源信息：Windows 注册表的 `InstallDate`（规范化为
   `YYYY-MM-DD`）以及 `history.json` 中最近一次成功 Chipacabra 更新的时间戳。两者都是
   可选快照字段，旧快照加载时为空，缺失日期显示为未知而绝不猜测。
 - 已安装版本携带证据来源（`version_source`：`bundle`、`bundle-build`、`registry`、`executable-metadata`、`manager-json`、`winget-list`、`package-manifest`、`system-manager`）。`cpc show` 和桌面 Inspector 显示已安装与可用版本的依据（例如已安装 `bundle`、可用 `appcast`）。已安装版本来自应用包元数据、管理器 JSON 或注册表记录，绝不来自安装程序；macOS App Store 更新在安装后验证已安装包版本，并在更新前探测 `mas version`。
-- 排序是确定性的：来源优先级（`roblox`/`brew`/`winget`，然后 `scoop`/`chocolatey`/`macports`/`msstore`/`appstore`/`linux`/`aur`/`flatpak`/`snap`，然后 `sparkle`、`github`/`cli`、`wsl`、`drivers`/`windows-update`/`macos-update`/`firmware`/`flatpak-runtime`，然后是语言生态 `npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem` 和 `go`），然后按规范化应用名称、包 id、来源和条目标识排序。
+- 排序是确定性的：来源优先级（`roblox`/`brew`/`winget`，然后 `scoop`/`chocolatey`/`macports`/`msstore`/`appstore`/`linux`/`aur`/`flatpak`/`snap`，然后 `sparkle`/`firstparty`、`github`/`cli`、`wsl`、`drivers`/`windows-update`/`macos-update`/`firmware`/`flatpak-runtime`，然后是语言生态 `npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem` 和 `go`），然后按规范化应用名称、包 id、来源和条目标识排序。
 - 每个已安装应用（`entry_id`）只保留一个更新；优先级更高的来源获胜。相同优先级按规范化名称、包 id、来源和条目标识排序；不同 `entry_id` 的独立安装绝不会合并。
 - 来源检查会同时返回更新和部分错误。失败的 GitHub 规则或失败的 WSL 发行版会被记录，其余检查继续。
 - 为孤立清单条目报告的更新会被丢弃。

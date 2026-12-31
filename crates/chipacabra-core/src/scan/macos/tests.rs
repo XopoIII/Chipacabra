@@ -24,6 +24,8 @@ const INFO: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <string>Example</string>
 <key>SUFeedURL</key>
 <string>https://example.invalid/appcast.xml</string>
+<key>KSUpdateURL</key>
+<string>https://tools.google.com/service/update2</string>
 </dict>
 </plist>"#;
 
@@ -59,6 +61,10 @@ fn reads_fields_from_an_info_plist() {
     assert_eq!(
         info.sparkle_feed.as_deref(),
         Some("https://example.invalid/appcast.xml")
+    );
+    assert_eq!(
+        info.ks_update_url.as_deref(),
+        Some("https://tools.google.com/service/update2")
     );
     std::fs::remove_dir_all(root).expect("temp cleans up");
 }

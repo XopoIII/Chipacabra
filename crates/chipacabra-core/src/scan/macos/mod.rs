@@ -194,6 +194,7 @@ fn read_bundle(bundle: &Path) -> Option<InstalledApp> {
             bundle_id: info.bundle_id,
             sparkle_feed,
             sparkle_public_key: info.sparkle_public_key,
+            ks_update_url: info.ks_update_url,
             bundle_version: info.bundle_version,
             bundle_path: Some(bundle.to_path_buf()),
             version_source,
@@ -326,6 +327,8 @@ struct PlistInfo {
     sparkle_feed: Option<String>,
     /// `SUPublicEDKey` for Sparkle signature verification.
     sparkle_public_key: Option<String>,
+    /// `KSUpdateURL` for Google Keystone updater applications.
+    ks_update_url: Option<String>,
 }
 
 /// Reads the name, version, identifiers and updater fields from an `Info.plist`.
@@ -362,6 +365,7 @@ fn read_info_plist(path: &Path) -> PlistInfo {
         executable: text("CFBundleExecutable"),
         sparkle_feed: text("SUFeedURL"),
         sparkle_public_key: text("SUPublicEDKey"),
+        ks_update_url: text("KSUpdateURL"),
     }
 }
 /// Drops duplicate bundles with the same bundle id, keeping the copy in a

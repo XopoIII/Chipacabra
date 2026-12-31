@@ -112,6 +112,9 @@ fn platform_app_source(app: &InstalledApp) -> (String, Option<String>) {
     if app.meta.sparkle_feed.is_some() {
         return ("sparkle".to_owned(), app.meta.bundle_id.clone());
     }
+    if let Some(source) = crate::macos_apps::source_for(app) {
+        return source.provider_source();
+    }
     ("managed".to_owned(), None)
 }
 

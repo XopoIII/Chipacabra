@@ -29,6 +29,8 @@ pub mod journal;
 pub mod leftovers;
 #[cfg(target_os = "linux")]
 pub mod linux_privilege;
+#[cfg(target_os = "macos")]
+pub(crate) mod macos_apps;
 pub mod maintenance;
 pub mod matching;
 pub mod model;

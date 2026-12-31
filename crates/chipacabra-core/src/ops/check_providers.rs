@@ -18,6 +18,8 @@ use crate::providers::drivers::Drivers;
 use crate::providers::ecosystem::EcosystemProvider;
 #[cfg(target_os = "linux")]
 use crate::providers::firmware::Firmware;
+#[cfg(target_os = "macos")]
+use crate::providers::first_party::FirstParty;
 #[cfg(target_os = "linux")]
 use crate::providers::flatpak::Flatpak;
 #[cfg(target_os = "linux")]
@@ -74,7 +76,7 @@ pub(super) fn run_provider_stages<F>(
         + usize::from(github)
         + usize::from(direct_cli);
     #[cfg(target_os = "macos")]
-    let provider_count = 5 + ecosystem_count + usize::from(github) + usize::from(direct_cli);
+    let provider_count = 6 + ecosystem_count + usize::from(github) + usize::from(direct_cli);
     #[cfg(target_os = "linux")]
     let provider_count = 6 + ecosystem_count + usize::from(github) + usize::from(direct_cli);
     #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
@@ -175,6 +177,7 @@ pub(super) fn run_provider_stages<F>(
         let cache_dir = cache::cache_dir();
         let appstore = AppStore::new(cache_dir.clone());
         let sparkle = Sparkle::new(cache_dir);
+        let firstparty = FirstParty::new();
         let macos_update = MacOsUpdate;
         let tasks = [
             StageTask {
@@ -192,6 +195,10 @@ pub(super) fn run_provider_stages<F>(
             StageTask {
                 label: "Checking Sparkle updates",
                 provider: &sparkle,
+            },
+            StageTask {
+                label: "Checking official app releases",
+                provider: &firstparty,
             },
             StageTask {
                 label: "Checking macOS software updates",

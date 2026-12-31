@@ -39,6 +39,14 @@ several providers are merged into one deterministic list.
 - Apps that select their Sparkle feed in code instead of `SUFeedURL` are matched by bundle
   id when `SUPublicEDKey` is present; Ghostty (`com.mitchellh.ghostty`) uses its official
   stable appcast at `https://release.files.ghostty.org/appcast.xml`.
+- `KSUpdateURL` is recorded from `Info.plist` so Chrome, Chrome Beta, Canary and other
+  Google Keystone applications are recognized as self-updating without separate entries.
+- Well-known bundles without in-bundle update metadata resolve through a bundle-id
+  registry: Zed (`dev.zed.Zed`) and Happ (`com.happ.www`) use built-in GitHub Releases
+  rules; VLC (`org.videolan.vlc`) and Blender (`org.blenderfoundation.blender`) use the
+  `firstparty` official release index; Roblox Player/Studio and Chipacabra are
+  classified as self-managed (`roblox`, `self-update`). Other Google updater apps match
+  the generic `KSUpdateURL` rule.
 - Entry identity is `macos-app:<lowercased bundle path>`.
 
 ## Linux inventory
@@ -163,6 +171,7 @@ profile rules (use pacman/helper ignore configuration) and never run unattended.
 | `appstore` | macOS | Public iTunes Lookup API by bundle id, with ETag caching and the minimum macOS version respected. | `mas update <adam-id>` with an administrator prompt; when `mas` hangs after downloading, the downloaded package is kept, installed as root and the bundle version verified. |
 | `macports` | macOS | Discovers installed ports with `port -q installed` and checks `port -q outdated` (`name installed < available`). Missing MacPorts yields no packages. | `port upgrade <name>` and `port uninstall <name>` as administrator through `osascript` (`with administrator privileges`), after validating the port name. |
 | `sparkle` | macOS | Reads `SUFeedURL` and `SUPublicEDKey` from `Info.plist` (plus known delegate-supplied feeds such as Ghostty's), fetches the appcast (ETag cache, retries and stale-cache fallback) and picks the latest item compatible with this Mac's OS version, channel and hardware. | Downloads the enclosure, verifies its EdDSA signature and installs the archive. |
+| `firstparty` | macOS | Reads the official release indexes for VLC (`get.videolan.org/vlc/last/macosx/`) and Blender (`download.blender.org/release/`), picks the newest stable macOS disk image for the current architecture and compares it with the installed bundle. | Downloads the `.dmg`, verifies the vendor-published SHA-256 checksum, then installs through macOS codesign/Gatekeeper verification and publisher continuity. |
 | `linux` | Linux | Detects `apt`, `dnf`, `pacman`, `zypper` and `apk`; checks `apt-get --just-print upgrade`, `dnf check-update`, `pacman -Qu`, `zypper list-updates` or `apk version -l '<'`. Installed packages are listed in the **System packages** category and upgrades appear in the **System** section. On Arch, inventory rows carry their origin (repository, AUR, local or unknown foreign). | Non-interactive upgrade through the distribution manager, one privileged command at a time. |
 | `aur` | Linux (Arch) | Detects installed `paru`, `yay` and `pikaur` helpers and queries outdated AUR packages through the selected helper (saved preference, or the only installed helper; a chooser appears when several are installed). Rows show source `AUR/<helper>`, installed and available versions; VCS packages (`*-git`, `*-svn`, `*-hg`, `*-bzr`, `*-cvs`) are marked as devel ("new commit") when reported, even if the version string is unchanged. Local builds are never listed because updates come only from helper output; pacman/helper ignore configuration is respected. | Never runs non-interactively: one interactive helper session updates all selected AUR packages in one invocation (`helper -S <names...>`), and the separate "Update all AUR" action runs `helper -Sua`. Builds run as the regular user, the helper keeps its own PKGBUILD review, key import and sudo prompts, and Chipacabra never passes review-skipping flags. After the session the helper is re-queried to report updated, still pending, failed or cancelled packages. AUR is never eligible for unattended or scheduled runs. |
 | `flatpak` | Linux | `flatpak list --app` and `flatpak remote-ls --app --updates`. | `flatpak update --noninteractive -y <id>`; uninstalls with `flatpak uninstall`. |
@@ -210,6 +219,10 @@ profile rules (use pacman/helper ignore configuration) and never run unattended.
   NVIDIA/Intel/Realtek drivers and HP printer software) are classified as managed
   (`steam`, `office`, `visual-studio`, `windows-update`, `nvidia`, `intel`,
   `realtek`, `hp`) and shown under **Up to date** instead of **No source**.
+- Self-updating macOS applications (Google Chrome and other Keystone apps via
+  `KSUpdateURL`, Roblox Player/Studio, Chipacabra via `self-update`) are shown under
+  **Up to date** with their own updater label; built-in GitHub sources cover Zed and
+  Happ, and the `firstparty` index covers VLC and Blender.
 - Vendor-only applications without an automated source (CryptoPro, Rostelecom)
   remain in **No source** with a specific explanation.
 - Update rows carry optional provenance where it is cheap to collect: Windows registry
@@ -233,9 +246,9 @@ profile rules (use pacman/helper ignore configuration) and never run unattended.
   reported like any other provider error while its updates are kept.
 - One update is kept per installed application (`entry_id`); the higher-priority
   provider wins (`roblox`/`brew`/`winget`, then `scoop`/`chocolatey`/`macports`/`msstore`/
-  `appstore`/`linux`/`flatpak`/`snap`, then `sparkle`, `github`/`cli`, `wsl`, system
-  providers and language ecosystems). Ties are resolved by normalized name, package id,
-  provider and entry id; separate physical installs with different entry ids are never
+  `appstore`/`linux`/`flatpak`/`snap`, then `sparkle`/`firstparty`, `github`/`cli`, `wsl`,
+  system providers and language ecosystems). Ties are resolved by normalized name, package
+  id, provider and entry id; separate physical installs with different entry ids are never
   merged.
 - A provider check returns both updates and partial errors. A failed GitHub rule or a
   failed WSL distribution is recorded while the rest of the check continues.
