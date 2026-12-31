@@ -29,6 +29,7 @@ mod notify;
 mod operations;
 mod removal;
 mod self_update_cmd;
+mod self_update_restart;
 mod self_update_watch;
 mod shell;
 mod shortcut_icon;

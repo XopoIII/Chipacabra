@@ -51,6 +51,23 @@ fn ignores_local_profile_beside_the_gui_executable() {
 }
 
 #[test]
+fn restart_command_relaunches_appimage_without_the_first_argument() {
+    let command = crate::self_update_restart::restart_command(
+        std::path::Path::new("/opt/chipacabra/Chipacabra-x86_64.AppImage"),
+        &[
+            std::ffi::OsString::from("chipacabra"),
+            std::ffi::OsString::from("--background"),
+        ],
+    );
+    assert_eq!(
+        command.get_program(),
+        "/opt/chipacabra/Chipacabra-x86_64.AppImage"
+    );
+    let args: Vec<_> = command.get_args().collect();
+    assert_eq!(args, [std::ffi::OsStr::new("--background")]);
+}
+
+#[test]
 fn validates_external_urls_strictly() {
     assert_eq!(
         crate::shell::validate_external_url("https://github.com/zed-industries/zed/releases"),

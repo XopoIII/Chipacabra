@@ -11,6 +11,11 @@
 //!   causes dynamic-linker symbol errors and Python startup failures, so host
 //!   child commands have `AppImage`-scoped entries stripped while the GUI
 //!   process keeps its own environment untouched.
+//! - An in-app update restarts the `AppImage` from the old process, so the new
+//!   `AppRun` prepends its mount to inherited `AppImage` paths from the
+//!   previous mount. Stripping only the active `$APPDIR` would leave those
+//!   stale mount entries in host commands, so every `AppImage` mount or
+//!   extraction path is removed as well.
 
 #[cfg(any(target_os = "linux", all(unix, test)))]
 use std::ffi::OsStr;
@@ -50,6 +55,10 @@ const APPIMAGE_SINGLE_PATH_VARS: [&str; 7] = [
 /// not leak into unrelated host tools.
 #[cfg(any(target_os = "linux", all(unix, test)))]
 const APPIMAGE_RUNTIME_VARS: [&str; 4] = ["APPDIR", "APPIMAGE", "ARGV0", "OWD"];
+
+/// Directory name prefixes used by `AppImage` for mounted bundles
+/// (`$TMPDIR/.mount_<name>`) and extracted ones (`appimage_extracted_<hash>`).
+const APPIMAGE_DIR_PREFIXES: [&str; 2] = [".mount_", "appimage_extracted_"];
 
 /// Standard user and package-manager directories to add to `PATH`.
 fn extra_dirs() -> Vec<PathBuf> {
@@ -110,17 +119,32 @@ fn active_appdir() -> Option<PathBuf> {
     None
 }
 
-/// Whether `path` equals or lies inside `appdir` (ignoring redundant slashes).
-#[cfg(any(target_os = "linux", all(unix, test)))]
-fn is_within_appdir(path: &Path, appdir: &Path) -> bool {
-    !path.as_os_str().is_empty() && path.starts_with(appdir)
+/// Whether `path` belongs to the active `AppImage` mount or to any `AppImage`
+/// mount/extraction directory, including stale mounts inherited from a
+/// previous launch (for example after an in-app update restarts the `AppImage`).
+fn is_appimage_bundle_path(path: &Path, appdir: Option<&Path>) -> bool {
+    if path.as_os_str().is_empty() {
+        return false;
+    }
+    if appdir.is_some_and(|root| path.starts_with(root)) {
+        return true;
+    }
+    path.components().any(|component| match component {
+        std::path::Component::Normal(name) => {
+            let name = name.to_string_lossy();
+            APPIMAGE_DIR_PREFIXES
+                .iter()
+                .any(|prefix| name.starts_with(prefix))
+        }
+        _ => false,
+    })
 }
 
-/// Removes empty entries and entries pointing into `appdir` from a path-list value.
+/// Removes empty entries and `AppImage` bundle entries from a path-list value.
 #[cfg(any(target_os = "linux", all(unix, test)))]
-fn strip_appdir_from_path_list(value: &OsStr, appdir: &Path) -> Option<OsString> {
+fn strip_appimage_entries_from_path_list(value: &OsStr, appdir: Option<&Path>) -> Option<OsString> {
     let kept: Vec<PathBuf> = std::env::split_paths(value)
-        .filter(|entry| !entry.as_os_str().is_empty() && !is_within_appdir(entry, appdir))
+        .filter(|entry| !entry.as_os_str().is_empty() && !is_appimage_bundle_path(entry, appdir))
         .collect();
     (!kept.is_empty())
         .then(|| std::env::join_paths(kept).ok())
@@ -142,8 +166,7 @@ pub(crate) fn path_dirs() -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH").map_or_else(Vec::new, |path| {
         std::env::split_paths(&path)
             .filter(|dir| {
-                !dir.as_os_str().is_empty()
-                    && appdir.as_deref().is_none_or(|root| !dir.starts_with(root))
+                !dir.as_os_str().is_empty() && !is_appimage_bundle_path(dir, appdir.as_deref())
             })
             .collect()
     });
@@ -174,7 +197,7 @@ fn xdg_data_dirs_from(raw: Option<&OsStr>, appdir: Option<&Path>) -> Vec<PathBuf
             if dir.as_os_str().is_empty() {
                 continue;
             }
-            if appdir.is_some_and(|root| is_within_appdir(&dir, root)) {
+            if is_appimage_bundle_path(&dir, appdir) {
                 continue;
             }
             if !dirs.contains(&dir) {
@@ -227,7 +250,7 @@ pub(crate) fn apply_path(command: &mut Command) {
 /// Sanitizes `AppImage`-injected variables on `command` using `lookup` for tests
 /// and runtime execution.
 #[cfg(any(target_os = "linux", all(unix, test)))]
-fn sanitize_appimage_env_with<F>(command: &mut Command, appdir: &Path, lookup: F)
+fn sanitize_appimage_env_with<F>(command: &mut Command, appdir: Option<&Path>, lookup: F)
 where
     F: Fn(&str) -> Option<OsString>,
 {
@@ -238,7 +261,7 @@ where
         let Some(value) = lookup(var) else {
             continue;
         };
-        match strip_appdir_from_path_list(&value, appdir) {
+        match strip_appimage_entries_from_path_list(&value, appdir) {
             Some(cleaned) if cleaned != value => {
                 command.env(var, cleaned);
             }
@@ -258,7 +281,7 @@ where
         let Some(value) = lookup(var) else {
             continue;
         };
-        if is_within_appdir(Path::new(&value), appdir) {
+        if is_appimage_bundle_path(Path::new(&value), appdir) {
             command.env_remove(var);
             if var == "PYTHONHOME" {
                 cleared_pythonhome = true;
@@ -297,15 +320,14 @@ fn read_env(name: &str) -> Option<OsString> {
     std::env::var_os(name)
 }
 
-/// Prepares an external host command with merged `PATH` and, when running from
-/// a Linux `AppImage`, strips `AppImage`-scoped library, Python, GTK and XDG
-/// environment variables so host binaries load host libraries.
+/// Prepares an external host command with merged `PATH` and, on Linux, strips
+/// `AppImage`-scoped library, Python, GTK and XDG environment variables so host
+/// binaries load host libraries. Stale entries left by a previous `AppImage`
+/// mount (for example after an in-app update relaunch) are stripped too.
 pub fn apply_host_env(command: &mut Command) {
     apply_path(command);
     #[cfg(target_os = "linux")]
-    if let Some(appdir) = active_appdir() {
-        sanitize_appimage_env_with(command, &appdir, read_env);
-    }
+    sanitize_appimage_env_with(command, active_appdir().as_deref(), read_env);
 }
 
 /// Returns the environment overrides (`Some`) and removals (`None`) that
@@ -336,150 +358,4 @@ pub fn find_program(name: &str) -> Option<PathBuf> {
 }
 
 #[cfg(test)]
-mod tests {
-    #[cfg(unix)]
-    use std::collections::BTreeMap;
-    #[cfg(unix)]
-    use std::ffi::{OsStr, OsString};
-    #[cfg(unix)]
-    use std::path::Path;
-    use std::path::PathBuf;
-    #[cfg(unix)]
-    use std::process::Command;
-
-    use super::path_dirs;
-    #[cfg(unix)]
-    use super::{sanitize_appimage_env_with, strip_appdir_from_path_list, xdg_data_dirs_from};
-
-    #[test]
-    fn path_dirs_are_stable_and_include_user_bin() {
-        let first = path_dirs();
-        let second = path_dirs();
-        assert_eq!(first, second);
-        let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
-        if let Some(home) = home {
-            let expected = PathBuf::from(home).join(".local/bin");
-            assert!(first.contains(&expected));
-        }
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn strips_appdir_and_empty_entries_from_path_lists() {
-        let appdir = Path::new("/tmp/.mount_chipacgpnAGo");
-        let only_appdir =
-            OsStr::new("/tmp/.mount_chipacgpnAGo/usr/lib/:/tmp/.mount_chipacgpnAGo//usr/lib64/:");
-        assert_eq!(strip_appdir_from_path_list(only_appdir, appdir), None);
-
-        let mixed = OsStr::new(
-            "/tmp/.mount_chipacgpnAGo/usr/lib/:/usr/local/lib:/tmp/.mount_chipacgpnAGo/lib/:",
-        );
-        assert_eq!(
-            strip_appdir_from_path_list(mixed, appdir),
-            Some(OsString::from("/usr/local/lib"))
-        );
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn sanitizes_appimage_env_without_clobbering_explicit_overrides() {
-        let appdir = Path::new("/tmp/.mount_chipacgpnAGo");
-        let mut fake_env: BTreeMap<&str, OsString> = BTreeMap::new();
-        fake_env.insert("APPDIR", OsString::from("/tmp/.mount_chipacgpnAGo"));
-        fake_env.insert(
-            "APPIMAGE",
-            OsString::from("/home/user/Chipacabra-x86_64.AppImage"),
-        );
-        fake_env.insert("ARGV0", OsString::from("./Chipacabra-x86_64.AppImage"));
-        fake_env.insert("OWD", OsString::from("/home/user"));
-        fake_env.insert(
-            "LD_LIBRARY_PATH",
-            OsString::from("/tmp/.mount_chipacgpnAGo/usr/lib/:/tmp/.mount_chipacgpnAGo/lib/:"),
-        );
-        fake_env.insert(
-            "PYTHONHOME",
-            OsString::from("/tmp/.mount_chipacgpnAGo/usr/"),
-        );
-        fake_env.insert(
-            "PYTHONPATH",
-            OsString::from("/tmp/.mount_chipacgpnAGo/usr/share/pyshared/:"),
-        );
-        fake_env.insert("PYTHONDONTWRITEBYTECODE", OsString::from("1"));
-        fake_env.insert(
-            "GTK_DATA_PREFIX",
-            OsString::from("/tmp/.mount_chipacgpnAGo"),
-        );
-        fake_env.insert("GTK_THEME", OsString::from("Adwaita:dark"));
-        fake_env.insert(
-            "GIO_MODULE_DIR",
-            OsString::from("/tmp/.mount_chipacgpnAGo//usr/lib/gio/modules"),
-        );
-        fake_env.insert(
-            "XDG_DATA_DIRS",
-            OsString::from("/tmp/.mount_chipacgpnAGo/usr/share:/usr/share:/usr/local/share"),
-        );
-
-        let mut command = Command::new("pacman");
-        command.env("PYTHONPATH", "/custom/site");
-        sanitize_appimage_env_with(&mut command, appdir, |key| fake_env.get(key).cloned());
-
-        let envs: BTreeMap<String, Option<String>> = command
-            .get_envs()
-            .map(|(k, v)| {
-                (
-                    k.to_string_lossy().into_owned(),
-                    v.map(|val| val.to_string_lossy().into_owned()),
-                )
-            })
-            .collect();
-
-        assert_eq!(envs.get("LD_LIBRARY_PATH"), Some(&None));
-        assert_eq!(envs.get("PYTHONHOME"), Some(&None));
-        assert_eq!(envs.get("PYTHONDONTWRITEBYTECODE"), Some(&None));
-        assert_eq!(envs.get("GTK_DATA_PREFIX"), Some(&None));
-        assert_eq!(envs.get("GTK_THEME"), Some(&None));
-        assert_eq!(envs.get("GIO_MODULE_DIR"), Some(&None));
-        assert_eq!(envs.get("APPDIR"), Some(&None));
-        assert_eq!(envs.get("APPIMAGE"), Some(&None));
-        assert_eq!(envs.get("ARGV0"), Some(&None));
-        assert_eq!(envs.get("OWD"), Some(&None));
-        assert_eq!(
-            envs.get("PYTHONPATH"),
-            Some(&Some("/custom/site".to_owned()))
-        );
-        assert_eq!(
-            envs.get("XDG_DATA_DIRS"),
-            Some(&Some("/usr/share:/usr/local/share".to_owned()))
-        );
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn xdg_data_dirs_strips_appdir_and_falls_back_to_defaults() {
-        let appdir = Path::new("/tmp/.mount_chipac");
-        let dirs = xdg_data_dirs_from(
-            Some(OsStr::new(
-                "/tmp/.mount_chipac/usr/share:/usr/share:/usr/share:/usr/local/share",
-            )),
-            Some(appdir),
-        );
-        assert_eq!(
-            dirs,
-            vec![
-                PathBuf::from("/usr/share"),
-                PathBuf::from("/usr/local/share")
-            ]
-        );
-        let fallback = xdg_data_dirs_from(
-            Some(OsStr::new("/tmp/.mount_chipac/usr/share:")),
-            Some(appdir),
-        );
-        assert_eq!(
-            fallback,
-            vec![
-                PathBuf::from("/usr/local/share"),
-                PathBuf::from("/usr/share")
-            ]
-        );
-    }
-}
+mod tests;

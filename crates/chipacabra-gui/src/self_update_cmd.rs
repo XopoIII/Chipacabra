@@ -285,7 +285,7 @@ async fn install_desktop_linux(app: AppHandle) -> Result<(), String> {
     })
     .await
     .map_err(|error| format!("self-update task failed: {error}"))??;
-    app.restart();
+    crate::self_update_restart::restart_desktop_app(&app);
 }
 
 /// Picks localized release notes from the updater JSON for the system locale.
@@ -359,7 +359,7 @@ async fn install_desktop_plugin(app: AppHandle) -> Result<(), String> {
         )
         .await
         .map_err(|error| error.to_string())?;
-    app.restart();
+    crate::self_update_restart::restart_desktop_app(&app);
 }
 
 /// Checks the installed `cpc` CLI for an available update.
