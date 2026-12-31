@@ -84,7 +84,7 @@ function SidebarBrand(
       </span>
       <span class="brand-text">
         <span class="brand-name">Chipacabra</span>
-        <span class="brand-sub">v0.30.0</span>
+        <span class="brand-sub">v0.30.1</span>
       </span>
       <Show when={(props.updateAvailableVersion || props.updateBusy) && props.onOpenUpdate}>
         <button

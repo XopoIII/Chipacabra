@@ -2,13 +2,11 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
-## Chipacabra v0.30.0
+## Chipacabra v0.30.1
 
-新增内置 macOS 应用来源，使常见的自更新应用和第一方应用不再出现在**无来源**中。
+修复应用内更新 Linux `AppImage` 后首次启动时的宿主命令错误。
 
-### 亮点
+### 修复
 
-- **macOS 内置来源注册表：**按 `CFBundleIdentifier` 匹配应用（并提供显示名称回退）。Zed（`dev.zed.Zed`）和 Happ（`com.happ.www`）使用内置 GitHub Releases 规则；VLC（`org.videolan.vlc`）和 Blender（`org.blenderfoundation.blender`）使用新的 `firstparty` 提供方，读取官方发布索引，为当前架构选择最新稳定 macOS 镜像，校验厂商发布的 SHA-256 校验和，并通过 macOS codesign/Gatekeeper 和发布者连续性检查安装。
-- **自更新应用：**通过 `Info.plist` 中的 `KSUpdateURL` 通用识别 Google Chrome、Chrome Beta、Canary 及其他 Keystone 应用；Roblox Player/Studio（`roblox`）和 Chipacabra（`self-update`）在 macOS 上归类为自管理而非无来源。
-- **真实更新检查：**提供 VLC 3.0.21 → 3.0.24 和 Happ 4.4.8 → 4.8.17 更新，而 Zed 1.33.0 与 Blender 5.3.1 显示为已是最新并带有内置来源标签。
-- **测试与文档：**单元测试覆盖 macOS 注册表、索引解析、架构资源选择、校验和提取、GitHub 内置规则、`KSUpdateURL` 扫描元数据和管理覆盖范围；提供方文档已更新英语、俄语和中文版本。
+- **干净的 `AppImage` 重启：**自更新重启现在会在启动新的 `AppImage` 前清除从旧挂载继承的 `APPDIR`、`APPIMAGE`、`LD_LIBRARY_PATH`、`PATH`、`PYTHONPATH`、`XDG_DATA_DIRS` 及其他 `AppImage` 变量。
+- **旧挂载清理：**宿主命令（`pacman`、`paru`、`flatpak`、`fwupdmgr`、`pip`、`pipx` 等）现在会移除任何 `.mount_*` 或 `appimage_extracted_*` 目录中的路径，而不仅仅是当前的 `$APPDIR`，避免旧内置库导致 `symbol lookup error` 失败（#12）。
