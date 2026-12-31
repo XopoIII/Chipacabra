@@ -9,6 +9,8 @@
 //! variables before the new `AppImage` starts.
 
 use tauri::AppHandle;
+#[cfg(target_os = "linux")]
+use tauri::Manager as _;
 
 /// Restarts the desktop app with an `AppImage`-safe environment.
 pub(crate) fn restart_desktop_app(app: &AppHandle) -> ! {
