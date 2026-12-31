@@ -6,7 +6,7 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
-## v0.30.1 - 2027-01-01
+## v0.30.2 - 2027-01-01
 
 ### Bug fixes
 - Fixed Linux `AppImage` self-update handing the old mount environment to the restarted app: the relaunch now strips `AppImage` runtime variables and stale mount paths before starting the new `AppImage`, and host-command sanitization removes paths from any `AppImage` mount or extraction directory (not only the active `$APPDIR`). This prevents `pacman`, `paru`, `flatpak` and `fwupdmgr` from loading old bundled libraries and failing with `symbol lookup error` on the first launch after an in-app update (#12).

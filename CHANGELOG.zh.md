@@ -6,7 +6,7 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
-## v0.30.1 - 2027-01-01
+## v0.30.2 - 2027-01-01
 
 ### 修复
 - 修复 Linux `AppImage` 自更新后将旧挂载环境传给重启应用的问题：重新启动前会清除 `AppImage` 运行时变量和旧挂载路径，宿主命令环境清理会移除任何 `AppImage` 挂载或解压目录中的路径（不限于当前 `$APPDIR`）。这解决了应用内更新后首次启动时 `pacman`、`paru`、`flatpak` 和 `fwupdmgr` 加载旧内置库并报 `symbol lookup error` 的问题（#12）。

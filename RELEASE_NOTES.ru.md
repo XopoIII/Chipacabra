@@ -2,7 +2,7 @@
 
 [English](RELEASE_NOTES.md) · Русский · [简体中文](RELEASE_NOTES.zh.md)
 
-## Chipacabra v0.30.1
+## Chipacabra v0.30.2
 
 Исправляет ошибки хостовых команд при первом запуске после встроенного обновления Linux `AppImage`.
 

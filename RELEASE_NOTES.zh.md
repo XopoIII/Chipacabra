@@ -2,7 +2,7 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
-## Chipacabra v0.30.1
+## Chipacabra v0.30.2
 
 修复应用内更新 Linux `AppImage` 后首次启动时的宿主命令错误。
 

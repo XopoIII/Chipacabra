@@ -2,7 +2,7 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
-## Chipacabra v0.30.1
+## Chipacabra v0.30.2
 
 Fixes host-command errors on the first launch after an in-app Linux `AppImage` update.
 
