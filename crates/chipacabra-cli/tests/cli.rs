@@ -13,12 +13,20 @@ fn cpc(args: &[&str]) -> std::process::Output {
 #[test]
 fn version_and_help_succeed() {
     let version = cpc(&["--version"]);
-    assert!(version.status.success());
+    assert!(
+        version.status.success(),
+        "version succeeds: {}",
+        String::from_utf8_lossy(&version.stderr)
+    );
     let text = String::from_utf8_lossy(&version.stdout);
     assert!(text.contains("cpc"));
 
     let help = cpc(&["--help"]);
-    assert!(help.status.success());
+    assert!(
+        help.status.success(),
+        "help succeeds: {}",
+        String::from_utf8_lossy(&help.stderr)
+    );
     let text = String::from_utf8_lossy(&help.stdout);
     for command in [
         "clean",
@@ -36,7 +44,12 @@ fn version_and_help_succeed() {
 fn help_describes_new_cleanup_commands() {
     for command in ["clean", "maintenance", "uninstall"] {
         let help = cpc(&[command, "--help"]);
-        assert!(help.status.success(), "{command} --help succeeds");
+        assert!(
+            help.status.success(),
+            "{command} --help succeeds: {}{}",
+            String::from_utf8_lossy(&help.stdout),
+            String::from_utf8_lossy(&help.stderr)
+        );
         let text = String::from_utf8_lossy(&help.stdout);
         assert!(text.contains("--dry-run"), "{command} documents --dry-run");
         assert!(text.contains("--yes"), "{command} documents --yes");
@@ -48,7 +61,12 @@ fn help_describes_new_cleanup_commands() {
 fn help_documents_filters_batch_flags_and_output_commands() {
     for command in ["check", "upgrade", "maintenance"] {
         let help = cpc(&[command, "--help"]);
-        assert!(help.status.success(), "{command} --help succeeds");
+        assert!(
+            help.status.success(),
+            "{command} --help succeeds: {}{}",
+            String::from_utf8_lossy(&help.stdout),
+            String::from_utf8_lossy(&help.stderr)
+        );
         let text = String::from_utf8_lossy(&help.stdout);
         for flag in ["--provider", "--only", "--exclude"] {
             assert!(text.contains(flag), "{command} documents {flag}");
@@ -75,7 +93,12 @@ fn completions_and_man_succeed() {
         ("powershell", "Register-ArgumentCompleter"),
     ] {
         let output = cpc(&["completions", shell]);
-        assert!(output.status.success(), "completions {shell} succeeds");
+        assert!(
+            output.status.success(),
+            "completions {shell} succeeds: {}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
         let text = String::from_utf8_lossy(&output.stdout);
         assert!(
             text.contains(marker),
@@ -92,13 +115,23 @@ fn completions_and_man_succeed() {
 #[test]
 fn export_and_import_help_documents_formats_and_flags() {
     let export = cpc(&["export", "--help"]);
-    assert!(export.status.success(), "export --help succeeds");
+    assert!(
+        export.status.success(),
+        "export --help succeeds: {}{}",
+        String::from_utf8_lossy(&export.stdout),
+        String::from_utf8_lossy(&export.stderr)
+    );
     let text = String::from_utf8_lossy(&export.stdout);
     for needle in ["--format", "json", "brewfile", "winget", "--output"] {
         assert!(text.contains(needle), "export help mentions {needle}");
     }
     let import = cpc(&["import", "--help"]);
-    assert!(import.status.success(), "import --help succeeds");
+    assert!(
+        import.status.success(),
+        "import --help succeeds: {}{}",
+        String::from_utf8_lossy(&import.stdout),
+        String::from_utf8_lossy(&import.stderr)
+    );
     let text = String::from_utf8_lossy(&import.stdout);
     for needle in ["--format", "--dry-run", "--yes", "--json"] {
         assert!(text.contains(needle), "import help mentions {needle}");
