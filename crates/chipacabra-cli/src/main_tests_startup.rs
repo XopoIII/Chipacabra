@@ -9,9 +9,11 @@ fn parses_startup_commands_and_actions() {
         cli.command,
         Some(Command::Startup {
             action: None,
+            id: None,
             advanced: true,
             detailed: true,
-            json: true
+            json: true,
+            ..
         })
     ));
 
@@ -27,12 +29,22 @@ fn parses_startup_commands_and_actions() {
     assert!(matches!(
         cli.command,
         Some(Command::Startup {
-            action: Some(crate::cli::StartupSubcommand::Delete {
-                id,
-                clean_related: true
-            }),
+            action: Some(ref action),
+            id: Some(ref id),
+            clean_related: true,
             json: true,
             ..
-        }) if id == "entry-id"
+        }) if action == "delete" && id == "entry-id"
+    ));
+
+    let cli = Cli::try_parse_from(["cpc", "startup", "disable", "entry-id"])
+        .expect("startup disable parses");
+    assert!(matches!(
+        cli.command,
+        Some(Command::Startup {
+            action: Some(ref action),
+            id: Some(ref id),
+            ..
+        }) if action == "disable" && id == "entry-id"
     ));
 }

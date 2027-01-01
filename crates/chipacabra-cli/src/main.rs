@@ -22,7 +22,7 @@ mod upgrade_batch;
 mod upgrade_cmd;
 mod upgrade_plan;
 
-pub(crate) use cli::{AuthAction, Cli, Command, ScheduleAction, StartupSubcommand};
+pub(crate) use cli::{AuthAction, Cli, Command, ScheduleAction};
 
 use anyhow::Result;
 use chipacabra_core::config::Profile;
@@ -146,11 +146,18 @@ fn main() -> Result<()> {
         }
         Some(Command::Startup {
             action,
+            id,
+            clean_related,
             advanced,
             detailed,
             json,
         }) => match action {
-            Some(action) => startup_cmd::action(action, json)?,
+            Some(action) => {
+                let id = id.ok_or_else(|| {
+                    anyhow::anyhow!("an entry id is required for startup {action}")
+                })?;
+                startup_cmd::action(&action, &id, clean_related, json)?;
+            }
             None => startup_cmd::run(advanced, detailed, json)?,
         },
         Some(Command::Leftovers { json }) => tools::list_leftovers(json)?,

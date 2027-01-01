@@ -1,6 +1,5 @@
 //! Read-only autostart inventory command.
 
-use crate::StartupSubcommand;
 use anyhow::Result;
 use chipacabra_core::autostart::{
     StartupAction, StartupDeleteOptions, StartupReport, perform_action, scan_with,
@@ -67,27 +66,19 @@ pub(crate) fn run(advanced: bool, detailed: bool, json: bool) -> Result<()> {
 }
 
 /// Performs one stop/start/enable/disable/delete action and prints the result.
-pub(crate) fn action(action: StartupSubcommand, json: bool) -> Result<()> {
-    let (core_action, id, options) = match action {
-        StartupSubcommand::Stop { id } => {
-            (StartupAction::Stop, id, StartupDeleteOptions::default())
-        }
-        StartupSubcommand::Start { id } => {
-            (StartupAction::Start, id, StartupDeleteOptions::default())
-        }
-        StartupSubcommand::Disable { id } => {
-            (StartupAction::Disable, id, StartupDeleteOptions::default())
-        }
-        StartupSubcommand::Enable { id } => {
-            (StartupAction::Enable, id, StartupDeleteOptions::default())
-        }
-        StartupSubcommand::Delete { id, clean_related } => (
+pub(crate) fn action(action: &str, id: &str, clean_related: bool, json: bool) -> Result<()> {
+    let (core_action, options) = match action {
+        "stop" => (StartupAction::Stop, StartupDeleteOptions::default()),
+        "start" => (StartupAction::Start, StartupDeleteOptions::default()),
+        "disable" => (StartupAction::Disable, StartupDeleteOptions::default()),
+        "enable" => (StartupAction::Enable, StartupDeleteOptions::default()),
+        "delete" => (
             StartupAction::Delete,
-            id,
             StartupDeleteOptions { clean_related },
         ),
+        other => anyhow::bail!("unknown startup action: {other}"),
     };
-    let result = perform_action(&id, core_action, &options).map_err(anyhow::Error::msg)?;
+    let result = perform_action(id, core_action, &options).map_err(anyhow::Error::msg)?;
     if json {
         crate::json_output::print_json("startup-action", &result)?;
         return Ok(());
