@@ -61,7 +61,7 @@ pub fn scan_with(detailed: bool) -> StartupReport {
 }
 
 /// Parses `@reboot` lines from a crontab document.
-#[cfg(any(target_os = "macos", target_os = "linux", test))]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) fn parse_crontab(text: &str, location: &str, scope: StartupScope) -> Vec<StartupEntry> {
     let mut entries = Vec::new();
     for (index, line) in text.lines().enumerate() {
@@ -96,7 +96,7 @@ pub(crate) fn parse_crontab(text: &str, location: &str, scope: StartupScope) -> 
 }
 
 /// Shortens a string for a display name.
-#[cfg(any(target_os = "macos", target_os = "linux", test))]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) fn truncate(text: &str, max: usize) -> String {
     if text.chars().count() <= max {
         text.to_owned()

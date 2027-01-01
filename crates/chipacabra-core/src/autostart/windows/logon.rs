@@ -20,7 +20,8 @@ use crate::providers::process::run_command;
 /// Scans `Run`, `RunOnce` and policy Run registry values.
 #[expect(
     clippy::too_many_lines,
-    reason = "handles every Run/RunOnce hive and approval key"
+    clippy::type_complexity,
+    reason = "handles every Run/RunOnce hive and approval key from one registry table"
 )]
 pub(super) fn scan_run_keys(entries: &mut Vec<StartupEntry>) {
     let policies = r"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run";
