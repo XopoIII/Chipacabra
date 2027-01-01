@@ -54,6 +54,7 @@ export type SourcePreview = {
   confidenceSource: string;
   installedVersion?: string | null;
   offeredVersion?: string | null;
+  installedNewerThanOffered?: boolean;
   repo?: RepoPreview | null;
   plan: UpgradePlanView;
 };

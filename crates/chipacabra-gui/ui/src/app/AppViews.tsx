@@ -49,6 +49,8 @@ function UpdatesSection(props: { app: AppContext }) {
         allVisibleSelected={app.allVisibleSelected()}
         query={app.query[0]()}
         checkError={app.checkError[0]()}
+        providerErrorCount={systemMode() ? app.systemErrors[0]().length : app.appErrors[0]().length}
+        onRetryCheck={() => void app.runCheck(true)}
         onToggleCheck={app.toggleCheck}
         onToggleAllVisible={app.toggleAllVisible}
         onFocusUpdate={(update) => app.focusInspector({ kind: "update", key: keyOf(update) })}

@@ -10,6 +10,7 @@ import type {
   SelfUpdateProgress,
   SyncConflict,
   SyncInfo,
+  TextSize,
   ThemeMode,
   TouchIdStatus,
 } from "../../types";
@@ -18,6 +19,8 @@ export type SettingsDialogProps = {
   open: boolean;
   theme: ThemeMode;
   onThemeChange: (mode: ThemeMode) => void;
+  textSize: TextSize;
+  onTextSizeChange: (size: TextSize) => void;
   iconColor: IconColor;
   onIconColorChange: (color: IconColor) => void;
   closeToTray: boolean;

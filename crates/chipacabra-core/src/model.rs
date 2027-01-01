@@ -421,6 +421,17 @@ impl AppUpdate {
     pub fn requires_restart(&self) -> bool {
         self.is_system() && self.source.as_deref() == Some(SOURCE_REBOOT_REQUIRED)
     }
+
+    /// Whether installing this offer would downgrade the installed application.
+    #[must_use]
+    pub fn would_downgrade(&self) -> bool {
+        !self.is_system()
+            && !self.devel
+            && self.app.version.as_ref().is_some_and(|installed| {
+                installed.numeric_cmp(&AppVersion::parse(&self.available))
+                    == Some(std::cmp::Ordering::Greater)
+            })
+    }
 }
 
 /// Stable key identifying one offered update in check reports.

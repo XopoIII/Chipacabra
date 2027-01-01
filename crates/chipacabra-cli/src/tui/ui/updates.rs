@@ -193,12 +193,14 @@ fn draw_table(
 
     if visible.is_empty() {
         let message = empty_update_message(app, locale, system);
-        let paragraph = Paragraph::new(Line::from(Span::styled(
-            message,
-            Style::new().fg(theme.fresh),
-        )))
-        .alignment(Alignment::Center)
-        .block(block);
+        let color = if app.errors().is_empty() {
+            theme.fresh
+        } else {
+            theme.warn
+        };
+        let paragraph = Paragraph::new(Line::from(Span::styled(message, Style::new().fg(color))))
+            .alignment(Alignment::Center)
+            .block(block);
         frame.render_widget(paragraph, area);
         return;
     }
@@ -284,7 +286,7 @@ fn update_meta(app: &App, locale: Locale, visible: &[UpdateRow], system: bool) -
 }
 
 /// Picks the localized empty-table message for the active origin.
-fn empty_update_message(app: &App, locale: Locale, system: bool) -> &'static str {
+fn empty_update_message(app: &App, locale: Locale, system: bool) -> String {
     let has_any = app
         .results()
         .updates
@@ -292,11 +294,21 @@ fn empty_update_message(app: &App, locale: Locale, system: bool) -> &'static str
         .chain(&app.results().skipped)
         .any(|update| update.is_system() == system);
     if has_any {
-        t(locale, "updates.emptyFilter")
-    } else if system {
-        t(locale, "system.emptyAll")
+        return t(locale, "updates.emptyFilter").to_owned();
+    }
+    if !app.errors().is_empty() {
+        let n = app.errors().len().to_string();
+        let key = if system {
+            "system.emptyIncomplete"
+        } else {
+            "updates.emptyIncomplete"
+        };
+        return t_fmt(locale, key, &[("n", &n)]);
+    }
+    if system {
+        t(locale, "system.emptyAll").to_owned()
     } else {
-        t(locale, "updates.emptyAll")
+        t(locale, "updates.emptyAll").to_owned()
     }
 }
 

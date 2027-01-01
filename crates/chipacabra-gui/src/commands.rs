@@ -165,6 +165,7 @@ pub(crate) async fn learn_app(
                             app: app.clone(),
                             provider,
                             source,
+                            newer_than_source: None,
                         }
                     })
                 } else {
@@ -297,6 +298,7 @@ pub(crate) async fn learn_package_app(
                             app: app.clone(),
                             provider,
                             source,
+                            newer_than_source: None,
                         }
                     })
             } else {

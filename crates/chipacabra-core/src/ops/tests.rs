@@ -118,6 +118,63 @@ fn scanned(source: InstallSource, name: &str) -> InstalledApp {
 }
 
 #[test]
+fn up_to_date_records_offered_version_when_installed_is_newer() {
+    let mut app = scanned(InstallSource::PackageManager, "Stremio");
+    app.version = Some(crate::version::AppVersion::parse("5.1.33"));
+    let downgrade = AppUpdate {
+        app: app.clone(),
+        package: "stremio".to_owned(),
+        available: "5.1.26".to_owned(),
+        provider: "brew".to_owned(),
+        source: Some("cask".to_owned()),
+        current_released: None,
+        available_released: None,
+        release_notes: None,
+        release_url: None,
+        scope: crate::model::Scope::Host,
+        devel: false,
+    };
+    let up_to_date = up_to_date_apps(
+        &Profile::default(),
+        std::slice::from_ref(&app),
+        &[],
+        &[],
+        std::slice::from_ref(&downgrade),
+        &[],
+    );
+    assert_eq!(up_to_date.len(), 1);
+    assert_eq!(up_to_date[0].newer_than_source.as_deref(), Some("5.1.26"));
+}
+
+#[test]
+fn rejects_installing_an_offer_that_downgrades_the_installed_version() {
+    let mut app = scanned(InstallSource::PackageManager, "Stremio");
+    app.version = Some(crate::version::AppVersion::parse("5.1.33"));
+    let downgrade = AppUpdate {
+        app,
+        package: "stremio".to_owned(),
+        available: "5.1.26".to_owned(),
+        provider: "brew".to_owned(),
+        source: Some("cask".to_owned()),
+        current_released: None,
+        available_released: None,
+        release_notes: None,
+        release_url: None,
+        scope: crate::model::Scope::Host,
+        devel: false,
+    };
+    let error = super::install(&Profile::default(), &downgrade)
+        .expect_err("downgrade must be refused before invoking a provider");
+    assert!(matches!(
+        error,
+        ProviderError::Downgrade {
+            installed,
+            offered
+        } if installed == "5.1.33" && offered == "5.1.26"
+    ));
+}
+
+#[test]
 fn lists_managed_apps_without_updates_as_up_to_date() {
     let profile = Profile {
         schema: crate::config::PROFILE_SCHEMA_VERSION,
@@ -148,6 +205,7 @@ fn lists_managed_apps_without_updates_as_up_to_date() {
     let up_to_date = up_to_date_apps(
         &profile,
         &[loose.clone(), tracked],
+        &[],
         &[],
         &[],
         std::slice::from_ref(&loose),
@@ -206,6 +264,7 @@ fn treats_self_managed_windows_components_as_covered() {
     let up_to_date = up_to_date_apps(
         &profile,
         &[office, loose.clone()],
+        &[],
         &[],
         &[],
         std::slice::from_ref(&loose),
@@ -285,7 +344,7 @@ fn known_cli_tools_are_managed_and_appear_up_to_date_with_empty_profile() {
         "reason.cliDefault"
     );
 
-    let up_to_date = up_to_date_apps(&profile, &apps, &[], &[], &unmanaged);
+    let up_to_date = up_to_date_apps(&profile, &apps, &[], &[], &[], &unmanaged);
     let pairs: Vec<_> = up_to_date
         .iter()
         .map(|item| {
@@ -339,7 +398,7 @@ fn macos_builtin_sources_cover_known_apps_and_generic_google_updaters() {
             .collect::<Vec<_>>(),
         ["Loose App"]
     );
-    let up_to_date = up_to_date_apps(&profile, &apps, &[], &[], &unmanaged);
+    let up_to_date = up_to_date_apps(&profile, &apps, &[], &[], &[], &unmanaged);
     let source_for = |name: &str| {
         up_to_date
             .iter()

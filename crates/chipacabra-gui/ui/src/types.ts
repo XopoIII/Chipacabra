@@ -8,6 +8,7 @@ export type {
   LocalizedText,
   NavTab,
   Phase,
+  TextSize,
   ThemeMode,
   UpdateCategory,
   UpdateOrigin,

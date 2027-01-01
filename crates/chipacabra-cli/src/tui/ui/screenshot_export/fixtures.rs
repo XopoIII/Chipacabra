@@ -89,6 +89,7 @@ fn demo_up_to_date(
         },
         provider: provider.to_owned(),
         source: Some(source_id.to_owned()),
+        newer_than_source: None,
     }
 }
 

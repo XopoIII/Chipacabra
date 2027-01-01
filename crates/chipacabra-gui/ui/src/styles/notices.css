@@ -5,7 +5,7 @@
   max-width: 100%;
   padding: 10px 12px;
   border-radius: 9px;
-  font-size: 12px;
+  font-size: var(--fs-12);
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -50,7 +50,7 @@
 }
 
 .self-update-section-label {
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -73,7 +73,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 13px;
+  font-size: var(--fs-13);
 }
 
 .self-update-component-info {
@@ -88,7 +88,7 @@
 }
 
 .self-update-component-path {
-  font-size: 11px;
+  font-size: var(--fs-11);
   color: var(--text-tertiary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -97,7 +97,7 @@
 
 .self-update-component-ver {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--fs-12);
   color: var(--fresh);
   font-weight: 600;
 }
@@ -111,7 +111,7 @@
   border-radius: 9px;
   background: var(--bg-recessed);
   border: 1px solid var(--divider);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 .self-update-progress-box {
@@ -166,7 +166,7 @@
   background: var(--warn-soft);
   border: 1px solid var(--warn-border);
   padding: 9px 12px;
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 .notice-details details {
@@ -266,14 +266,19 @@
   color: var(--text-tertiary);
 }
 
+.empty-badge.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
 .empty-title {
-  font-size: 14px;
+  font-size: var(--fs-14);
   font-weight: 600;
   color: var(--text-strong);
 }
 
 .empty-desc {
-  font-size: 12px;
+  font-size: var(--fs-12);
   color: var(--text-secondary);
   max-width: 280px;
 }

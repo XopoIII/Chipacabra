@@ -304,6 +304,7 @@ fn apps_uninstall_opens_preview_modal() {
         },
         provider: "brew".to_owned(),
         source: Some("krita".to_owned()),
+        newer_than_source: None,
     });
     app.on_key(key(KeyCode::Char('3')));
     assert_eq!(app.apps_visible().len(), 1);

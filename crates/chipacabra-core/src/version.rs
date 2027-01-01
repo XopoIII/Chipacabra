@@ -104,6 +104,15 @@ impl AppVersion {
     pub fn cmp_deterministic(&self, other: &Self) -> Ordering {
         self.cmp(other).then_with(|| self.raw.cmp(&other.raw))
     }
+
+    /// Compares two versions only when both start with a numeric component.
+    ///
+    /// Used for downgrade protection, where an unreliable comparison between
+    /// text labels must not hide an offered update.
+    #[must_use]
+    pub fn numeric_cmp(&self, other: &Self) -> Option<Ordering> {
+        (self.major().is_some() && other.major().is_some()).then(|| self.cmp(other))
+    }
 }
 
 impl fmt::Display for AppVersion {
@@ -240,6 +249,28 @@ mod tests {
         assert_eq!(
             prefixed.cmp_deterministic(&bare),
             prefixed.raw.cmp(&bare.raw)
+        );
+    }
+
+    #[test]
+    fn numeric_cmp_compares_only_numeric_versions() {
+        use std::cmp::Ordering;
+
+        assert_eq!(
+            AppVersion::parse("5.1.33").numeric_cmp(&AppVersion::parse("5.1.26")),
+            Some(Ordering::Greater)
+        );
+        assert_eq!(
+            AppVersion::parse("1.2.7+12").numeric_cmp(&AppVersion::parse("1.2.9+2")),
+            Some(Ordering::Less)
+        );
+        assert_eq!(
+            AppVersion::parse("nightly").numeric_cmp(&AppVersion::parse("1.0")),
+            None
+        );
+        assert_eq!(
+            AppVersion::parse("v2.0").numeric_cmp(&AppVersion::parse("2.0.0")),
+            Some(Ordering::Equal)
         );
     }
 

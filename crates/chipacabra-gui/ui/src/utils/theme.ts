@@ -1,7 +1,8 @@
-import type { IconColor, ThemeMode } from "../types";
+import type { IconColor, TextSize, ThemeMode } from "../types";
 
 export const THEME_STORAGE_KEY = "chipacabra.theme";
 export const ICON_COLOR_STORAGE_KEY = "chipacabra.iconColor";
+export const TEXT_SIZE_STORAGE_KEY = "chipacabra.textSize";
 
 export function readStoredTheme(): ThemeMode {
   try {
@@ -22,6 +23,33 @@ export function applyTheme(mode: ThemeMode) {
   }
   try {
     localStorage.setItem(THEME_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage write failures.
+  }
+}
+
+export function normalizeTextSize(value: string | null | undefined): TextSize {
+  if (value === "large" || value === "extra-large") return value;
+  return "standard";
+}
+
+export function readStoredTextSize(): TextSize {
+  try {
+    return normalizeTextSize(localStorage.getItem(TEXT_SIZE_STORAGE_KEY));
+  } catch {
+    return "standard";
+  }
+}
+
+export function applyTextSize(size: TextSize) {
+  const root = document.documentElement;
+  if (size === "standard") {
+    delete root.dataset.textSize;
+  } else {
+    root.dataset.textSize = size;
+  }
+  try {
+    localStorage.setItem(TEXT_SIZE_STORAGE_KEY, size);
   } catch {
     // Ignore storage write failures.
   }

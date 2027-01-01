@@ -62,6 +62,7 @@ function learnSourcePreviews() {
     confidenceSource: "heuristic",
     installedVersion: "1.0",
     offeredVersion: "v2.0",
+    installedNewerThanOffered: true,
     repo: {
       fullName: "org/app",
       description: "App repo",
@@ -204,6 +205,9 @@ async function previewLearnDialog(): Promise<void> {
   expect(host.textContent).toContain("Existing github rule: org/app");
   expect(host.textContent).toContain("Installed: 1.0");
   expect(host.textContent).toContain("Source offers: v2.0");
+  expect(host.textContent).toContain(
+    "Installed 1.0 is newer than the source offers (v2.0). Chipacabra will not offer a downgrade.",
+  );
   expect(host.textContent).toContain("Verification plan");
   expect(host.textContent).toContain("SHA-256 checksum (when published by source)");
   expect(host.textContent).toContain("unsigned");

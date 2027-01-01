@@ -78,6 +78,7 @@ export type UpToDateView = {
   bundleId?: string | null;
   installSource?: string | null;
   versionSource?: string | null;
+  newerThanSource?: string | null;
   profileRule?: ProfileRule | null;
 };
 

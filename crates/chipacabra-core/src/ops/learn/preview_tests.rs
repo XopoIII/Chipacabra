@@ -51,6 +51,7 @@ fn github_preview_reports_confidence_existing_rule_and_verification_plan() {
     assert!(first.confidence_level.is_some());
     assert_eq!(first.installed_version.as_deref(), Some("5.2.0"));
     assert_eq!(first.offered_version.as_deref(), Some("v5.3.0"));
+    assert!(!first.installed_newer_than_offered);
     assert_eq!(
         first.repo.as_ref().map(|repo| repo.full_name.as_str()),
         Some("KDE/krita")
@@ -66,6 +67,22 @@ fn github_preview_reports_confidence_existing_rule_and_verification_plan() {
     assert_eq!(existing.existing_rule_id.as_deref(), Some("KDE/krita"));
     assert!(profile.remove_rule("Krita", "github"));
     assert!(!profile.remove_rule("Krita", "github"));
+}
+
+#[test]
+fn github_preview_warns_when_installed_version_is_newer_than_latest_release() {
+    let mut preview = repo_preview();
+    preview.latest_tag = Some("v5.1.26".to_owned());
+    let apps = vec![installed("Stremio", "5.1.33")];
+    let built = build_github_preview(&Profile::default(), &apps, "Stremio", preview);
+    assert_eq!(built.installed_version.as_deref(), Some("5.1.33"));
+    assert_eq!(built.offered_version.as_deref(), Some("v5.1.26"));
+    assert!(built.installed_newer_than_offered);
+
+    let mut non_numeric = repo_preview();
+    non_numeric.latest_tag = Some("nightly".to_owned());
+    let built = build_github_preview(&Profile::default(), &apps, "Stremio", non_numeric);
+    assert!(!built.installed_newer_than_offered);
 }
 
 #[test]

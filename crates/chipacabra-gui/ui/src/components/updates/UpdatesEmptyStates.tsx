@@ -1,5 +1,6 @@
 import { Show } from "solid-js";
 import Check from "lucide-solid/icons/check";
+import TriangleAlert from "lucide-solid/icons/triangle-exclamation-point";
 import { t } from "../../i18n";
 import type { UpdatesViewProps } from "./types";
 
@@ -37,17 +38,39 @@ function AllClearEmptyState(props: { view: UpdatesViewProps }) {
         !props.view.checkError
       }
     >
-      <div class="empty-state">
-        <span class="empty-badge">
-          <Check class="icon-svg" aria-hidden="true" />
-        </span>
-        <span class="empty-title">
-          {t(props.view.systemMode ? "system.emptyAll" : "updates.emptyTitle")}
-        </span>
-        <span class="empty-desc">
-          {t(props.view.systemMode ? "system.emptyDesc" : "updates.emptyDesc")}
-        </span>
-      </div>
+      <Show
+        when={props.view.providerErrorCount > 0}
+        fallback={
+          <div class="empty-state">
+            <span class="empty-badge">
+              <Check class="icon-svg" aria-hidden="true" />
+            </span>
+            <span class="empty-title">
+              {t(props.view.systemMode ? "system.emptyAll" : "updates.emptyTitle")}
+            </span>
+            <span class="empty-desc">
+              {t(props.view.systemMode ? "system.emptyDesc" : "updates.emptyDesc")}
+            </span>
+          </div>
+        }
+      >
+        <div class="empty-state">
+          <span class="empty-badge warn">
+            <TriangleAlert class="icon-svg" aria-hidden="true" />
+          </span>
+          <span class="empty-title">
+            {t(props.view.systemMode ? "system.incompleteTitle" : "updates.incompleteTitle")}
+          </span>
+          <span class="empty-desc">
+            {t(props.view.systemMode ? "system.incompleteDesc" : "updates.incompleteDesc", {
+              count: props.view.providerErrorCount,
+            })}
+          </span>
+          <button class="btn btn-sm" type="button" onClick={props.view.onRetryCheck}>
+            {t("banner.retryCheck")}
+          </button>
+        </div>
+      </Show>
     </Show>
   );
 }

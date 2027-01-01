@@ -29,6 +29,7 @@ impl UpToDateView {
             bundle_id: app.meta.bundle_id.clone(),
             install_source: install_source_label(app.source).to_owned(),
             version_source: app.meta.version_source,
+            newer_than_source: None,
             profile_rule: None,
         }
     }
@@ -36,6 +37,7 @@ impl UpToDateView {
     /// Builds a view including the profile rule covering the application.
     pub fn from_with_profile(item: &ops::UpToDateApp, profile: &Profile) -> Self {
         let mut view = Self::from_parts(&item.app, item.provider.clone(), item.source.clone());
+        view.newer_than_source.clone_from(&item.newer_than_source);
         view.profile_rule =
             profile_rule::rule_for_app(profile, &item.app, &item.provider, item.source.as_deref());
         view
@@ -44,6 +46,8 @@ impl UpToDateView {
 
 impl From<&ops::UpToDateApp> for UpToDateView {
     fn from(item: &ops::UpToDateApp) -> Self {
-        Self::from_parts(&item.app, item.provider.clone(), item.source.clone())
+        let mut view = Self::from_parts(&item.app, item.provider.clone(), item.source.clone());
+        view.newer_than_source.clone_from(&item.newer_than_source);
+        view
     }
 }

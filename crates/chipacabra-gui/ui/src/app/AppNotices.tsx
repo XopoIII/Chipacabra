@@ -171,7 +171,7 @@ function ProviderErrorsNotice(props: { app: AppContext }) {
   return (
     <Show when={app.errors[0]().length > 0}>
       <div class="notice-details">
-        <details>
+        <details open>
           <summary>
             <span class="notice-icon">
               <TriangleAlert class="icon-svg" aria-hidden="true" />

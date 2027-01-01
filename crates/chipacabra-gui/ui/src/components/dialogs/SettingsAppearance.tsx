@@ -3,6 +3,7 @@ import Monitor from "lucide-solid/icons/monitor";
 import Moon from "lucide-solid/icons/moon";
 import Sun from "lucide-solid/icons/sun";
 import { t } from "../../i18n";
+import type { TextSize } from "../../types";
 import { BrandMark } from "../BrandMark";
 import type { SettingsDialogProps } from "./settingsTypes";
 
@@ -34,6 +35,32 @@ function ThemePicker(props: Pick<SettingsDialogProps, "theme" | "onThemeChange">
                 <Sun class="icon-svg" aria-hidden="true" />
               )}
             </span>
+            {entry.label}
+          </button>
+        )}
+      </For>
+    </div>
+  );
+}
+
+function TextSizePicker(props: Pick<SettingsDialogProps, "textSize" | "onTextSizeChange">) {
+  const options: { size: TextSize; label: string }[] = [
+    { size: "standard", label: t("settings.textSizeStandard") },
+    { size: "large", label: t("settings.textSizeLarge") },
+    { size: "extra-large", label: t("settings.textSizeExtraLarge") },
+  ];
+  return (
+    <div class="segmented" role="radiogroup" aria-label={t("settings.textSizeAria")}>
+      <For each={options}>
+        {(entry) => (
+          <button
+            class={`segment-btn${props.textSize === entry.size ? " active" : ""}`}
+            type="button"
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Segmented buttons are styled as radios; native inputs would alter markup
+            role="radio"
+            aria-checked={props.textSize === entry.size ? "true" : "false"}
+            onClick={() => props.onTextSizeChange(entry.size)}
+          >
             {entry.label}
           </button>
         )}
@@ -101,12 +128,18 @@ function IconColorPicker(props: Pick<SettingsDialogProps, "iconColor" | "onIconC
 }
 
 export function SettingsAppearance(
-  props: Pick<SettingsDialogProps, "theme" | "onThemeChange" | "iconColor" | "onIconColorChange">,
+  props: Pick<
+    SettingsDialogProps,
+    "theme" | "onThemeChange" | "textSize" | "onTextSizeChange" | "iconColor" | "onIconColorChange"
+  >,
 ) {
   return (
     <section class="settings-card">
       <div class="settings-title">{t("settings.appearance")}</div>
       <ThemePicker theme={props.theme} onThemeChange={props.onThemeChange} />
+      <div class="settings-subtitle">{t("settings.textSize")}</div>
+      <TextSizePicker textSize={props.textSize} onTextSizeChange={props.onTextSizeChange} />
+      <p class="settings-line muted">{t("settings.textSizeHint")}</p>
       <div class="settings-subtitle">{t("settings.iconColor")}</div>
       <IconColorPicker iconColor={props.iconColor} onIconColorChange={props.onIconColorChange} />
     </section>

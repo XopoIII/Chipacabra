@@ -259,6 +259,9 @@ pub struct UpToDateView {
     pub install_source: String,
     /// Source of the installed version, when known.
     pub version_source: Option<VersionSource>,
+    /// Version offered by the source when it is older than the installed app.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub newer_than_source: Option<String>,
     /// Profile rule that manages this application, when one exists.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile_rule: Option<ProfileRuleView>,

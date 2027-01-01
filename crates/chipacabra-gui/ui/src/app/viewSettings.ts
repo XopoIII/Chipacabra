@@ -4,11 +4,13 @@ import type {
   IconColor,
   InspectorTarget,
   NavTab,
+  TextSize,
   ThemeMode,
   ViewSettings,
   WindowSettings,
 } from "../types";
 import {
+  applyTextSize,
   applyTheme,
   isEffectiveDarkTheme,
   keyOf,
@@ -19,6 +21,7 @@ import type { AppContext } from "./context";
 
 export interface ViewSettingsApi {
   updateTheme: (mode: ThemeMode) => void;
+  updateTextSize: (size: TextSize) => void;
   updateIconColor: (color: IconColor) => void;
   persistWindowSettings: (next: WindowSettings) => void;
   loadViewSettings: () => Promise<void>;
@@ -104,6 +107,11 @@ function updateThemeImpl(ctx: AppContext, mode: ThemeMode): void {
     color: ctx.iconColor[0](),
     darkTheme: isEffectiveDarkTheme(mode),
   }).catch(() => {});
+}
+
+function updateTextSizeImpl(ctx: AppContext, size: TextSize): void {
+  ctx.textSize[1](size);
+  applyTextSize(size);
 }
 
 function updateIconColorImpl(ctx: AppContext, color: IconColor): void {
@@ -206,6 +214,7 @@ export function createViewSettings(ctx: AppContext): ViewSettingsApi {
   initializeIconColor(ctx);
   return {
     updateTheme: (mode) => updateThemeImpl(ctx, mode),
+    updateTextSize: (size) => updateTextSizeImpl(ctx, size),
     updateIconColor: (color) => updateIconColorImpl(ctx, color),
     persistWindowSettings: (next) => persistWindowSettingsImpl(ctx, next),
     loadViewSettings: () => loadViewSettingsImpl(ctx),

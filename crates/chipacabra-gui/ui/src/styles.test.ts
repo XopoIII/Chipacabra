@@ -29,6 +29,21 @@ function rootBlock(source: string): string {
   return source.slice(start, end);
 }
 
+function balancedBlock(source: string, selector: string): string {
+  const start = source.indexOf(selector);
+  if (start < 0) return "";
+  const open = source.indexOf("{", start);
+  let depth = 0;
+  for (let index = open; index < source.length; index += 1) {
+    if (source[index] === "{") depth += 1;
+    else if (source[index] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(open, index);
+    }
+  }
+  return "";
+}
+
 function darkBlock(source: string): string {
   const media = source.indexOf("@media (prefers-color-scheme: dark)");
   const start = source.indexOf("{", media);
@@ -45,10 +60,19 @@ function darkBlock(source: string): string {
 
 function definedVariables(block: string): Set<string> {
   const names = new Set<string>();
-  for (const match of block.matchAll(/(--[a-z-]+)\s*:/gu)) {
+  for (const match of block.matchAll(/(--[a-z0-9-]+)\s*:/gu)) {
     if (match[1] !== undefined) names.add(match[1]);
   }
   return names;
+}
+
+function tokenSizes(block: string): Map<number, number> {
+  return new Map(
+    [...block.matchAll(/--fs-(\d+):\s*(\d+)px/gu)].map((match) => [
+      Number(match[1]),
+      Number(match[2]),
+    ]),
+  );
 }
 
 describe("Obsidian Minimal visual contract", () => {
@@ -87,15 +111,6 @@ describe("Obsidian Minimal visual contract", () => {
     expect(css).not.toContain("font-smoothing");
   });
 
-  it("uses whole-pixel, readable font sizes everywhere", () => {
-    expect(css).not.toMatch(/font-size:\s*\d+\.\d+px/u);
-    const sizes = [...css.matchAll(/font-size:\s*(\d+)px/gu)].map((match) => Number(match[1]));
-    expect(sizes.length).toBeGreaterThan(20);
-    for (const size of sizes) {
-      expect(size).toBeGreaterThanOrEqual(11);
-    }
-  });
-
   it("styles every visual class rendered by the app and its components", () => {
     const classes = new Set<string>();
     for (const match of allTsx.matchAll(/class="([^"]+)"/gu)) {
@@ -130,7 +145,7 @@ describe("Obsidian Minimal visual contract", () => {
   it("defines every CSS variable it uses", () => {
     const defined = definedVariables(rootBlock(css));
     const referenced = new Set<string>();
-    for (const match of css.matchAll(/var\((--[a-z-]+)/gu)) {
+    for (const match of css.matchAll(/var\((--[a-z0-9-]+)/gu)) {
       const name = match[1];
       if (name !== undefined && name !== "--tile-color") referenced.add(name);
     }
@@ -164,6 +179,35 @@ describe("Obsidian Minimal visual contract", () => {
     expect(css).toContain("inset-inline-start");
     expect(css).toContain(":dir(rtl)");
     expect(css).toContain("progress-indeterminate-rtl");
+  });
+});
+
+describe("Text size token presets", () => {
+  it("uses whole-pixel, readable font sizes through token presets", () => {
+    expect(css).not.toMatch(/font-size:\s*\d+\.\d+px/u);
+    // No raw pixel font sizes remain; all sizes come from --fs-* tokens.
+    expect(css).not.toMatch(/font-size:\s*\d+px/u);
+    expect(css).toMatch(/font-size:\s*var\(--fs-13\)/u);
+    const standard = tokenSizes(rootBlock(css));
+    const large = tokenSizes(balancedBlock(css, ':root[data-text-size="large"]'));
+    const extraLarge = tokenSizes(balancedBlock(css, ':root[data-text-size="extra-large"]'));
+    expect(standard.size).toBeGreaterThanOrEqual(7);
+    expect(large.size).toBe(standard.size);
+    expect(extraLarge.size).toBe(standard.size);
+    for (const [size, value] of standard) {
+      expect(value).toBeGreaterThanOrEqual(11);
+      expect(Number.isInteger(value)).toBe(true);
+      expect(large.get(size), `large --fs-${size}`).toBeGreaterThan(value);
+      expect(extraLarge.get(size), `extra-large --fs-${size}`).toBeGreaterThan(
+        large.get(size) ?? 0,
+      );
+    }
+    const usedTokens = new Set(
+      [...css.matchAll(/var\(--fs-(\d+)\)/gu)].map((match) => Number(match[1])),
+    );
+    for (const size of usedTokens) {
+      expect(standard.has(size), `--fs-${size} defined`).toBe(true);
+    }
   });
 });
 

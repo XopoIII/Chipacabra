@@ -126,6 +126,16 @@ fn install_with_progress_inner(
     update: &AppUpdate,
     progress: crate::progress::ProgressSink<'_>,
 ) -> Result<(), ProviderError> {
+    if update.would_downgrade() {
+        return Err(ProviderError::Downgrade {
+            installed: update
+                .app
+                .version
+                .as_ref()
+                .map_or_default(ToString::to_string),
+            offered: update.available.clone(),
+        });
+    }
     progress(crate::progress::ProgressEvent::stage(
         crate::progress::InstallStage::Preparing,
     ));

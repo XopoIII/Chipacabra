@@ -290,19 +290,25 @@ fn finalize_report(
     orphan_names: &BTreeSet<String>,
     report: &mut CheckReport,
 ) {
-    combine_report(profile, orphan_names, report);
+    let newer_than_source = combine_report(profile, orphan_names, report);
     report.unmanaged = unmanaged_apps_with_updates(profile, apps, &report.updates, &report.skipped);
     report.up_to_date = up_to_date_apps(
         profile,
         apps,
         &report.updates,
         &report.skipped,
+        &newer_than_source,
         &report.unmanaged,
     );
 }
 
-/// Sorts leftovers and updates, then splits skipped versions from offered ones.
-fn combine_report(profile: &Profile, orphan_names: &BTreeSet<String>, report: &mut CheckReport) {
+/// Sorts leftovers and updates, splits skipped versions from offered ones and
+/// returns offered updates that would downgrade the installed application.
+fn combine_report(
+    profile: &Profile,
+    orphan_names: &BTreeSet<String>,
+    report: &mut CheckReport,
+) -> Vec<AppUpdate> {
     report.leftovers.sort_by(|left, right| {
         left.kind
             .cmp(&right.kind)
@@ -314,6 +320,17 @@ fn combine_report(profile: &Profile, orphan_names: &BTreeSet<String>, report: &m
         update.is_system()
             || !update.scope.is_host()
             || !orphan_names.contains(&normalize::name(&update.app.name))
+    });
+    // Never offer a downgrade when the source reports an older version than
+    // the installed application (for example stale cask metadata).
+    let mut newer_than_source = Vec::new();
+    report.updates.retain(|update| {
+        if update.would_downgrade() {
+            newer_than_source.push(update.clone());
+            false
+        } else {
+            true
+        }
     });
     // One update per installed application: provider priority decides which
     // source wins when two of them see the same newer version.
@@ -340,6 +357,7 @@ fn combine_report(profile: &Profile, orphan_names: &BTreeSet<String>, report: &m
     let history = crate::state::load_history();
     crate::state::apply_last_updated(&mut report.updates, &history);
     crate::state::apply_last_updated(&mut report.skipped, &history);
+    newer_than_source
 }
 
 /// Partitions offered updates into skipped/filtered and active lists,

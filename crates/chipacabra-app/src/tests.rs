@@ -58,6 +58,7 @@ fn check_results_find_and_remove_targets() {
         app: update("brew", "krita", "Krita").app,
         provider: "brew".to_owned(),
         source: Some("krita".to_owned()),
+        newer_than_source: None,
     };
     results.updates.push(target.clone());
     results.skipped.push(skipped.clone());
@@ -98,6 +99,24 @@ fn check_results_find_and_remove_targets() {
     results.upsert_up_to_date(up_to_date.clone());
     results.upsert_up_to_date(up_to_date);
     assert_eq!(results.up_to_date.len(), 1);
+}
+
+#[test]
+fn up_to_date_deserializes_without_newer_than_source_for_backward_compatibility() {
+    let mut json = serde_json::to_value(UpToDateApp {
+        app: update("brew", "krita", "Krita").app,
+        provider: "brew".to_owned(),
+        source: Some("krita".to_owned()),
+        newer_than_source: Some("5.1.26".to_owned()),
+    })
+    .expect("serializes");
+    assert_eq!(json["newerThanSource"], "5.1.26");
+    assert!(json.get("newer_than_source").is_none());
+    json.as_object_mut()
+        .expect("object")
+        .remove("newerThanSource");
+    let parsed: UpToDateApp = serde_json::from_value(json).expect("old JSON parses");
+    assert_eq!(parsed.newer_than_source, None);
 }
 
 #[test]
@@ -189,6 +208,7 @@ fn removal_finds_targets_and_builds_provider_plans() {
         app: update("brew", "krita", "Krita").app,
         provider: "brew".to_owned(),
         source: Some("krita".to_owned()),
+        newer_than_source: None,
     });
 
     let found = crate::removal::find_uninstall_target(&results, "ripgrep").expect("finds by name");

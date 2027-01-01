@@ -14,6 +14,8 @@ function SettingsDialogBody(props: { settings: SettingsDialogProps }) {
       <SettingsAppearance
         theme={props.settings.theme}
         onThemeChange={props.settings.onThemeChange}
+        textSize={props.settings.textSize}
+        onTextSizeChange={props.settings.onTextSizeChange}
         iconColor={props.settings.iconColor}
         onIconColorChange={props.settings.onIconColorChange}
       />

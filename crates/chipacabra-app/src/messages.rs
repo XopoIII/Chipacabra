@@ -87,6 +87,11 @@ pub fn provider_error_message(error: &ProviderError) -> TextMessage {
                 .with_param("package", package)
                 .with_param("missing", missing)
         }
+        ProviderError::Downgrade { installed, offered } => {
+            TextMessage::new("provider.error.downgrade", fallback)
+                .with_param("installed", installed)
+                .with_param("offered", offered)
+        }
     }
 }
 

@@ -70,14 +70,14 @@
 }
 
 .modal-title {
-  font-size: 15px;
+  font-size: var(--fs-15);
   font-weight: 650;
   color: var(--text-strong);
 }
 
 .modal-subtitle {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--fs-12);
   color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
@@ -129,7 +129,7 @@
   border: 1px solid var(--border);
   background: var(--bg-recessed);
   color: var(--text-strong);
-  font-size: 12px;
+  font-size: var(--fs-12);
   outline: none;
   user-select: text;
   -webkit-user-select: text;
@@ -143,7 +143,7 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--fs-12);
   color: var(--text-secondary);
 }
 
@@ -196,7 +196,7 @@
 }
 
 .plan-item-label {
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
   color: var(--text-strong);
 }
@@ -204,13 +204,13 @@
 .plan-item-size {
   margin-inline-start: auto;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-11);
   color: var(--text-tertiary);
 }
 
 .plan-item-path {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-11);
   color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -219,7 +219,7 @@
 
 .plan-note {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-12);
   color: var(--text-secondary);
 }
 
@@ -268,7 +268,7 @@
 }
 
 .candidate-name {
-  font-size: 13px;
+  font-size: var(--fs-13);
   font-weight: 600;
   color: var(--text-strong);
 }
@@ -278,7 +278,7 @@
   align-items: center;
   gap: 4px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-11);
   color: var(--text-secondary);
 }
 
@@ -289,7 +289,7 @@
 
 .candidate-desc,
 .candidate-meta {
-  font-size: 12px;
+  font-size: var(--fs-12);
   color: var(--text-secondary);
 }
 

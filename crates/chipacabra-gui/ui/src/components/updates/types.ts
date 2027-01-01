@@ -45,6 +45,8 @@ export type UpdatesViewProps = {
   allVisibleSelected: boolean;
   query: string;
   checkError: string | null;
+  providerErrorCount: number;
+  onRetryCheck: () => void;
   onToggleCheck: (update: UpdateView) => void;
   onToggleAllVisible: () => void;
   onFocusUpdate: (update: UpdateView) => void;

@@ -7,6 +7,8 @@ export type LocalizedText = string | TextMessage;
 
 export type ThemeMode = "system" | "dark" | "light";
 
+export type TextSize = "standard" | "large" | "extra-large";
+
 export type IconColor = "auto" | "mint" | "coral" | "blue";
 
 export type NavTab = "updates" | "system" | "apps" | "cleanup" | "activity";

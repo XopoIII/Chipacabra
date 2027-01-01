@@ -1,11 +1,15 @@
 export { NO_SOURCE_FILTER } from "./utils/constants";
 export {
   ICON_COLOR_STORAGE_KEY,
+  TEXT_SIZE_STORAGE_KEY,
   THEME_STORAGE_KEY,
+  applyTextSize,
   applyTheme,
   isEffectiveDarkTheme,
   normalizeIconColor,
+  normalizeTextSize,
   readStoredIconColor,
+  readStoredTextSize,
   readStoredTheme,
   storeIconColor,
 } from "./utils/theme";

@@ -22,6 +22,16 @@ export function UpToDateInspector(props: { view: InspectorProps; app: UpToDateVi
         <UninstallButton view={props.view} name={props.app.name} appKey={key()} />
       </div>
 
+      <Show when={props.app.newerThanSource}>
+        {(version) => (
+          <div class="notes-card warn">
+            <span class="notes-content">
+              {t("inspector.newerThanSourceNote", { version: version() })}
+            </span>
+          </div>
+        )}
+      </Show>
+
       <div class="meta-section">
         <span class="meta-heading">{t("inspector.details")}</span>
         <div class="meta-table">
@@ -34,6 +44,14 @@ export function UpToDateInspector(props: { view: InspectorProps; app: UpToDateVi
               <div class="meta-row">
                 <span class="meta-key">{t("inspector.versionSource")}</span>
                 <span class="meta-val mono">{source()}</span>
+              </div>
+            )}
+          </Show>
+          <Show when={props.app.newerThanSource}>
+            {(version) => (
+              <div class="meta-row">
+                <span class="meta-key">{t("inspector.sourceOffers")}</span>
+                <span class="meta-val mono">{version()}</span>
               </div>
             )}
           </Show>

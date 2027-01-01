@@ -265,6 +265,16 @@ pub enum ProviderError {
         /// Evidence dimensions that disappeared.
         missing: String,
     },
+    /// Installing the offered version would downgrade the installed application.
+    #[error(
+        "installed version {installed} is newer than offered version {offered}; refusing to downgrade"
+    )]
+    Downgrade {
+        /// Installed version.
+        installed: String,
+        /// Version the source offered.
+        offered: String,
+    },
 }
 
 /// Version of the running macOS, used to filter updates by minimum OS.

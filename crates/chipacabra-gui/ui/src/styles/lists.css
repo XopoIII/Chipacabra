@@ -88,7 +88,7 @@
 }
 
 .section-label {
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -98,7 +98,7 @@
 .sort-select {
   height: 26px;
   padding-inline: 8px;
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-weight: 500;
   border-radius: 6px;
   border: 1px solid var(--border);

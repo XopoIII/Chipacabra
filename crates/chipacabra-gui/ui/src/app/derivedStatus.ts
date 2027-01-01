@@ -79,6 +79,10 @@ function statusEmptyText(state: AppState): string {
   if (stale > 0) return tPlural(stale, "status.leftoversCanClean");
   const skipped = state.skipped[0]().length;
   if (skipped > 0) return tPlural(skipped, "status.skippedCount");
+  const failedSources = state.appErrors[0]().length + state.systemErrors[0]().length;
+  if (failedSources > 0) {
+    return t("status.incompleteCheck", { count: failedSources });
+  }
   return t("status.upToDate");
 }
 

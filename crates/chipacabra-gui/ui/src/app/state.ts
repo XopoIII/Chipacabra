@@ -32,6 +32,7 @@ import type {
   SourceDialogState,
   SyncConflict,
   SyncInfo,
+  TextSize,
   ThemeMode,
   IconColor,
   TouchIdStatus,
@@ -46,7 +47,14 @@ import type {
   LeftoverView,
   WslAppView,
 } from "../types";
-import { CLOSED_SOURCE_DIALOG, applyTheme, readStoredIconColor, readStoredTheme } from "../utils";
+import {
+  CLOSED_SOURCE_DIALOG,
+  applyTextSize,
+  applyTheme,
+  readStoredIconColor,
+  readStoredTextSize,
+  readStoredTheme,
+} from "../utils";
 
 export type AurConfirmPending = AurConfirmState & {
   keys: string[];
@@ -59,8 +67,6 @@ export type AppRefs = {
   lastStageMarker: string | null;
   installInFlight: boolean;
   blockerRequest: number;
-  lastAppErrors: LocalizedText[];
-  lastSystemErrors: LocalizedText[];
 };
 
 /** Non-reactive mutable bookkeeping for long-lived async operations. */
@@ -71,8 +77,6 @@ function createRefs(): AppRefs {
     lastStageMarker: null,
     installInFlight: false,
     blockerRequest: 0,
-    lastAppErrors: [],
-    lastSystemErrors: [],
   };
 }
 
@@ -80,8 +84,12 @@ function createShellSignals() {
   const initialTheme = readStoredTheme();
   const theme = createSignal<ThemeMode>(initialTheme);
   applyTheme(initialTheme);
+  const initialTextSize = readStoredTextSize();
+  const textSize = createSignal<TextSize>(initialTextSize);
+  applyTextSize(initialTextSize);
   return {
     theme,
+    textSize,
     iconColor: createSignal<IconColor>(readStoredIconColor()),
     activeTab: createSignal<NavTab>("updates"),
     appsSubTab: createSignal<AppsSubTab>("all"),
@@ -98,6 +106,8 @@ function createShellSignals() {
     wslApps: createSignal<WslAppView[]>([]),
     leftovers: createSignal<LeftoverView[]>([]),
     errors: createSignal<LocalizedText[]>([]),
+    appErrors: createSignal<LocalizedText[]>([]),
+    systemErrors: createSignal<LocalizedText[]>([]),
     selected: createSignal<Set<string>>(new Set()),
     inspectorTarget: createSignal<InspectorTarget | null>(null),
     inspectorMobileOpen: createSignal(false),

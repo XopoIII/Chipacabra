@@ -6,7 +6,6 @@ import type {
   Activity,
   CheckView,
   HistoryEntry,
-  LocalizedText,
   QuarantineEntry,
   UndoReport,
   UpdateView,
@@ -82,6 +81,7 @@ async function loadWslCheckImpl(ctx: AppContext, checkId: number, token: number)
         mergeBy(previous, result.unmanaged ?? [], (item) => item.name),
       );
       if (result.errors.length > 0) {
+        ctx.appErrors[1]((previous) => [...previous, ...result.errors]);
         ctx.errors[1]((previous) => [...previous, ...result.errors]);
       }
     }
@@ -95,10 +95,9 @@ async function loadWslCheckImpl(ctx: AppContext, checkId: number, token: number)
       percent: 100,
       message: uiMessage("progress.wslFailed"),
     });
-    ctx.errors[1]((previous) => [
-      ...previous,
-      uiMessage("activity.checkWslFailed", { error: message }),
-    ]);
+    const wslError = uiMessage("activity.checkWslFailed", { error: message });
+    ctx.appErrors[1]((previous) => [...previous, wslError]);
+    ctx.errors[1]((previous) => [...previous, wslError]);
   } finally {
     if (token === ctx.refs.activeCheck) {
       ctx.wslCheckId[1](null);
@@ -126,8 +125,8 @@ function resetCheckUi(ctx: AppContext): void {
   ctx.updatesStatus[1]("loading");
   ctx.systemStatus[1]("loading");
   ctx.checkFromCacheStale[1](false);
-  ctx.refs.lastAppErrors = [];
-  ctx.refs.lastSystemErrors = [];
+  ctx.appErrors[1]([]);
+  ctx.systemErrors[1]([]);
   ctx.checkProgress[1]({
     label: "Preparing check",
     percent: 0,
@@ -157,14 +156,6 @@ function resetCheckUi(ctx: AppContext): void {
   ctx.closeUninstallPlan();
 }
 
-function mergeErrors(
-  ctx: AppContext,
-  appErrors: LocalizedText[],
-  systemErrors: LocalizedText[],
-): LocalizedText[] {
-  return [...appErrors, ...systemErrors];
-}
-
 function applyCheckView(ctx: AppContext, result: CheckView): void {
   // The app scan owns non-system updates; keep previously loaded system
   // updates unless the incoming view already carries them (older backends/tests).
@@ -180,8 +171,9 @@ function applyCheckView(ctx: AppContext, result: CheckView): void {
   ctx.skipped[1]([...(result.skipped ?? []), ...systemSkipped]);
   ctx.upToDate[1](result.upToDate ?? []);
   ctx.wslApps[1](result.wslApps ?? []);
-  ctx.refs.lastAppErrors = result.errors ?? [];
-  ctx.errors[1](mergeErrors(ctx, ctx.refs.lastAppErrors, ctx.refs.lastSystemErrors));
+  const appErrors = result.errors ?? [];
+  ctx.appErrors[1](appErrors);
+  ctx.errors[1]([...appErrors, ...ctx.systemErrors[0]()]);
   ctx.leftovers[1](result.leftovers ?? []);
   ctx.unmanaged[1](result.unmanaged ?? []);
   ctx.syncError[1](result.syncError ?? null);
@@ -193,8 +185,9 @@ function applySystemView(ctx: AppContext, result: CheckView): void {
   ctx.updates[1]([...appUpdates, ...(result.updates ?? [])]);
   const appSkipped = ctx.skipped[0]().filter((update) => !isSystemUpdate(update));
   ctx.skipped[1]([...appSkipped, ...(result.skipped ?? [])]);
-  ctx.refs.lastSystemErrors = result.errors ?? [];
-  ctx.errors[1](mergeErrors(ctx, ctx.refs.lastAppErrors, ctx.refs.lastSystemErrors));
+  const systemErrors = result.errors ?? [];
+  ctx.systemErrors[1](systemErrors);
+  ctx.errors[1]([...ctx.appErrors[0](), ...systemErrors]);
   ctx.systemStatus[1]("ready");
 }
 
@@ -203,8 +196,9 @@ function applyHydratedView(ctx: AppContext, view: CheckView): void {
   ctx.skipped[1](view.skipped ?? []);
   ctx.upToDate[1](view.upToDate ?? []);
   ctx.wslApps[1](view.wslApps ?? []);
-  ctx.refs.lastAppErrors = view.errors ?? [];
-  ctx.errors[1](mergeErrors(ctx, ctx.refs.lastAppErrors, ctx.refs.lastSystemErrors));
+  const viewErrors = view.errors ?? [];
+  ctx.appErrors[1](viewErrors);
+  ctx.errors[1]([...viewErrors, ...ctx.systemErrors[0]()]);
   ctx.leftovers[1](view.leftovers ?? []);
   ctx.unmanaged[1](view.unmanaged ?? []);
   ctx.syncError[1](view.syncError ?? null);
@@ -240,8 +234,9 @@ async function runSystemCheckImpl(ctx: AppContext, token: number): Promise<void>
     else ctx.systemStatus[1]("ready");
   } catch (error) {
     if (token !== ctx.refs.activeCheck) return;
-    ctx.refs.lastSystemErrors = [String(error)];
-    ctx.errors[1](mergeErrors(ctx, ctx.refs.lastAppErrors, ctx.refs.lastSystemErrors));
+    const message = String(error);
+    ctx.systemErrors[1]([message]);
+    ctx.errors[1]([...ctx.appErrors[0](), message]);
     ctx.systemStatus[1]("ready");
     pushActivityImpl(ctx, {
       name: t("nav.system"),
@@ -257,8 +252,8 @@ function clearCheckData(ctx: AppContext, message: string): void {
   ctx.skipped[1](ctx.skipped[0]().filter((update) => isSystemUpdate(update)));
   ctx.upToDate[1]([]);
   ctx.wslApps[1]([]);
-  ctx.refs.lastAppErrors = [];
-  ctx.errors[1]([...ctx.refs.lastSystemErrors]);
+  ctx.appErrors[1]([]);
+  ctx.errors[1]([...ctx.systemErrors[0]()]);
   ctx.leftovers[1]([]);
   ctx.unmanaged[1]([]);
   ctx.syncError[1](null);
@@ -321,8 +316,9 @@ function mergeCachedView(ctx: AppContext, extra: CheckView): void {
   ctx.unmanaged[1]((previous) => mergeBy(previous, extra.unmanaged ?? [], (item) => item.name));
   const extraErrors = extra.errors ?? [];
   if (extraErrors.length > 0) {
-    ctx.refs.lastAppErrors = [...ctx.refs.lastAppErrors, ...extraErrors];
-    ctx.errors[1](mergeErrors(ctx, ctx.refs.lastAppErrors, ctx.refs.lastSystemErrors));
+    const next = [...ctx.appErrors[0](), ...extraErrors];
+    ctx.appErrors[1](next);
+    ctx.errors[1]([...next, ...ctx.systemErrors[0]()]);
   }
 }
 

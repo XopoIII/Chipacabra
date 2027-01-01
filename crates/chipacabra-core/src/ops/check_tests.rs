@@ -83,6 +83,42 @@ fn dedupes_one_physical_app_by_deterministic_provider_priority() {
 }
 
 #[test]
+fn demotes_downgrade_offers_and_keeps_real_updates() {
+    let app = app(
+        "macos-app:/applications/stremio.app",
+        "Stremio",
+        "5.1.33",
+        VersionSource::Bundle,
+    );
+    let mut report = CheckReport {
+        updates: vec![
+            update(&app, "brew", "5.1.26"),
+            update(&app, "github", "5.2.0"),
+        ],
+        ..CheckReport::default()
+    };
+    let newer = combine_report(&Profile::default(), &BTreeSet::new(), &mut report);
+    assert_eq!(newer.len(), 1);
+    assert_eq!(newer[0].available, "5.1.26");
+    assert_eq!(report.updates.len(), 1);
+    assert_eq!(report.updates[0].provider, "github");
+
+    // Devel offers and system updates may legitimately carry lower versions.
+    let mut devel = update(&app, "aur", "5.1.26");
+    devel.devel = true;
+    let mut system_app = app.clone();
+    system_app.entry_id = EntryId::new("system:update");
+    let system = update(&system_app, "windows-update", "5.1.26");
+    let mut report = CheckReport {
+        updates: vec![devel, system],
+        ..CheckReport::default()
+    };
+    let newer = combine_report(&Profile::default(), &BTreeSet::new(), &mut report);
+    assert!(newer.is_empty());
+    assert_eq!(report.updates.len(), 2);
+}
+
+#[test]
 fn dedupes_non_adjacent_duplicate_entries_across_multiple_apps() {
     let first = app(
         "macos-app:/applications/alpha.app",

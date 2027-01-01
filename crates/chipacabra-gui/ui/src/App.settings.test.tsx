@@ -104,6 +104,21 @@ it("handles Settings dialog: theme switching, GitHub auth and Gist sync", async 
   click(byText(host, 'button[role="radio"]', "System"));
   expect(document.documentElement.dataset.theme).toBeUndefined();
 
+  // Switch text size presets
+  const largeTextBtn = byText(host, 'button[role="radio"]', "Large");
+  click(largeTextBtn);
+  await flush();
+  expect(document.documentElement.dataset.textSize).toBe("large");
+  expect(localStorage.getItem("chipacabra.textSize")).toBe("large");
+  expect(largeTextBtn?.getAttribute("aria-checked")).toBe("true");
+  const extraLargeTextBtn = byText(host, 'button[role="radio"]', "Extra large");
+  click(extraLargeTextBtn);
+  await flush();
+  expect(document.documentElement.dataset.textSize).toBe("extra-large");
+  click(byText(host, 'button[role="radio"]', "Standard"));
+  await flush();
+  expect(document.documentElement.dataset.textSize).toBeUndefined();
+
   // Switch mascot icon color presets
   const coralBtn = byText(host, 'button[role="radio"]', "Coral");
   click(coralBtn);

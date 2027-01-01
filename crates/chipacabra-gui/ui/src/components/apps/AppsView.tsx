@@ -116,6 +116,16 @@ function UpToDateRow(props: {
         </span>
         <span class="ver-col">
           <span class="chip fresh">{displayVersion(props.app.version)}</span>
+          <Show when={props.app.newerThanSource}>
+            {(version) => (
+              <span
+                class="chip warn"
+                title={t("apps.newerThanSourceTitle", { version: version() })}
+              >
+                {t("apps.newerThanSourceChip", { version: version() })}
+              </span>
+            )}
+          </Show>
         </span>
       </button>
     </div>

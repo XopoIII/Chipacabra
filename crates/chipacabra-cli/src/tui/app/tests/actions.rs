@@ -88,10 +88,33 @@ fn app_rows_use_localizable_kind_keys() {
         },
         provider: "brew".to_owned(),
         source: Some("krita".to_owned()),
+        newer_than_source: None,
+    });
+    app.results.up_to_date.push(UpToDateApp {
+        app: InstalledApp {
+            entry_id: EntryId::new("test:stremio"),
+            name: "Stremio".to_owned(),
+            publisher: None,
+            version: Some(chipacabra_core::version::AppVersion::parse("5.1.33")),
+            reported_versions: ReportedVersions::default(),
+            source: InstallSource::MacApplication,
+            install: InstallInfo::default(),
+            uninstall: None,
+            meta: AppMeta::default(),
+        },
+        provider: "brew".to_owned(),
+        source: Some("stremio".to_owned()),
+        newer_than_source: Some("5.1.26".to_owned()),
     });
     app.on_key(key(KeyCode::Char('3')));
     let rows = app.apps_visible();
     assert_eq!(rows[0].kind, "apps.kindUpToDate");
+    assert_eq!(
+        rows.iter()
+            .find(|row| row.app.name == "Stremio")
+            .map(|row| row.kind),
+        Some("apps.kindNewerThanSource")
+    );
 }
 
 #[test]

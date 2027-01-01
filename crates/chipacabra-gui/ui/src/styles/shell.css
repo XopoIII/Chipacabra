@@ -7,11 +7,11 @@
   overflow: hidden;
   background: var(--bg-base);
   display: grid;
-  grid-template-columns: 176px minmax(0, 1fr) 292px;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr) 292px;
 }
 
 .window.no-inspector {
-  grid-template-columns: 176px minmax(0, 1fr);
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
 }
 
 /* Left navigation rail */
@@ -72,7 +72,7 @@
 }
 
 .brand-name {
-  font-size: 13px;
+  font-size: var(--fs-13);
   font-weight: 650;
   color: var(--text-strong);
   letter-spacing: -0.01em;
@@ -81,7 +81,7 @@
 
 .brand-sub {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-11);
   color: var(--text-tertiary);
   line-height: 1.1;
 }
@@ -144,13 +144,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
+  height: var(--nav-item-height);
   padding: 0 9px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--fs-13);
   font-weight: 500;
   text-align: start;
   transition:
@@ -193,13 +193,13 @@
 .nav-badge {
   flex-shrink: 0;
   min-width: 20px;
-  height: 18px;
+  height: var(--badge-height);
   padding: 0 6px;
   border-radius: 999px;
   background: var(--bg-elevated);
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -235,13 +235,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
+  height: var(--rail-action-height);
   padding: 0 8px;
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--fs-12);
   text-align: start;
   transition:
     background-color 110ms ease,
@@ -275,7 +275,7 @@
 
 .rail-action-meta {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-11);
   color: var(--text-tertiary);
   flex-shrink: 0;
 }

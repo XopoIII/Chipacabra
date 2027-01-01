@@ -56,7 +56,11 @@ fn push_up_to_date_rows(
             || item.provider.clone(),
             |source| format!("{} · {source}", item.provider),
         );
-        let kind = "apps.kindUpToDate";
+        let kind = if item.newer_than_source.is_some() {
+            "apps.kindNewerThanSource"
+        } else {
+            "apps.kindUpToDate"
+        };
         if matches_name_or_package(
             needle,
             &item.app.name,

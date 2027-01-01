@@ -310,6 +310,39 @@ it("pages the WSL2 and up-to-date lists instead of rendering every row", async (
   expect(appsAccordionBody()?.querySelector(".apps-list-footer")).toBeNull();
 });
 
+it("marks up-to-date apps whose installed version is newer than the source", async () => {
+  invokeMap.check_updates = (): CheckView => ({
+    updates: [],
+    skipped: [],
+    upToDate: [
+      {
+        key: "uptodate:brew:stremio",
+        name: "Stremio",
+        version: "5.1.33",
+        provider: "brew",
+        source: "stremio",
+        newerThanSource: "5.1.26",
+      },
+    ],
+    errors: [],
+    leftovers: [],
+    unmanaged: [],
+    checkId: 77,
+    wslPending: false,
+  });
+
+  mountApp();
+  await flush();
+  await flush();
+  click(byText(host, "button.nav-item", "Apps"));
+  await flush();
+  expect(host.textContent).toContain("source 5.1.26");
+  click(byText(host, "button.row-body", "Stremio"));
+  await flush();
+  expect(host.textContent).toContain("Source offers");
+  expect(host.textContent).toContain("will not offer an update to avoid a downgrade");
+});
+
 it("filters Apps by WSL2 and no source from the toolbar provider filter", async () => {
   invokeMap.check_updates = (): CheckView => ({
     updates: [],

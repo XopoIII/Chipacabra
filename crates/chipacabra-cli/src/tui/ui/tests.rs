@@ -80,6 +80,7 @@ fn ready_app_with_updates(extra_updates: Vec<AppUpdate>) -> App {
         },
         provider: "brew".to_owned(),
         source: Some("krita".to_owned()),
+        newer_than_source: None,
     });
     let mut app = App::new(Profile::default(), std::path::PathBuf::from("apps.toml"));
     app.workers_enabled = false;
@@ -147,6 +148,20 @@ fn renders_wide_three_zone_layout_with_rail_and_inspector() {
     assert!(text.contains("winget"));
     assert!(text.contains("New brushes"));
     assert_ne!(hits.targets.len(), 0);
+}
+
+#[test]
+fn empty_updates_with_provider_errors_do_not_claim_everything_is_current() {
+    let mut results = CheckResults::default();
+    results.errors.push("brew timed out".to_owned());
+    let mut app = App::new(Profile::default(), std::path::PathBuf::from("apps.toml"));
+    app.workers_enabled = false;
+    app.set_test_locale_en();
+    app.apply_event(WorkerEvent::Checked(Ok(results)));
+    let (text, _) = draw_text_sized(&app, 140, 36);
+    assert!(text.contains("No updates found"), "{text}");
+    assert!(text.contains("1 provider(s) failed"), "{text}");
+    assert!(!text.contains("Everything is up to date"), "{text}");
 }
 
 #[test]

@@ -453,6 +453,7 @@ fn resolves_and_removes_up_to_date_and_skipped_uninstall_targets() {
         app: current.app,
         provider: "brew".to_owned(),
         source: Some("ghostty".to_owned()),
+        newer_than_source: None,
     };
     state
         .replace_results(

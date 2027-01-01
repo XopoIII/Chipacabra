@@ -8,6 +8,7 @@ use crate::scan::normalize;
 
 /// Installed application covered by a source, with no newer version offered.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct UpToDateApp {
     /// Installed application as discovered.
     pub app: InstalledApp,
@@ -15,6 +16,11 @@ pub struct UpToDateApp {
     pub provider: String,
     /// Provider-specific package id or repository, when known.
     pub source: Option<String>,
+    /// Version offered by the source when it is older than the installed app.
+    ///
+    /// Such offers are withheld to avoid a downgrade.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub newer_than_source: Option<String>,
 }
 
 /// Builds the up-to-date list from managed applications without offered updates.
@@ -23,6 +29,7 @@ pub(super) fn up_to_date_apps(
     apps: &[InstalledApp],
     updates: &[AppUpdate],
     skipped: &[AppUpdate],
+    newer_than_source: &[AppUpdate],
     unmanaged: &[InstalledApp],
 ) -> Vec<UpToDateApp> {
     let unmanaged_names: BTreeSet<String> = unmanaged
@@ -32,6 +39,18 @@ pub(super) fn up_to_date_apps(
     let mut with_updates: BTreeSet<&str> = BTreeSet::new();
     for update in updates.iter().chain(skipped) {
         with_updates.insert(update.app.entry_id.as_str());
+    }
+    let mut newer_by_entry: std::collections::BTreeMap<&str, &str> =
+        std::collections::BTreeMap::new();
+    for update in newer_than_source {
+        let entry = update.app.entry_id.as_str();
+        let offered = update.available.as_str();
+        let replace = newer_by_entry.get(entry).is_none_or(|existing| {
+            crate::version::AppVersion::parse(existing) < crate::version::AppVersion::parse(offered)
+        });
+        if replace {
+            newer_by_entry.insert(entry, offered);
+        }
     }
     let mut result: Vec<UpToDateApp> = apps
         .iter()
@@ -45,6 +64,9 @@ pub(super) fn up_to_date_apps(
                 app: app.clone(),
                 provider,
                 source,
+                newer_than_source: newer_by_entry
+                    .get(app.entry_id.as_str())
+                    .map(|version| (*version).to_owned()),
             }
         })
         .collect();

@@ -28,7 +28,7 @@
 }
 
 .toolbar-title {
-  font-size: 15px;
+  font-size: var(--fs-15);
   font-weight: 650;
   color: var(--text-strong);
   letter-spacing: -0.01em;
@@ -36,7 +36,7 @@
 }
 
 .toolbar-meta {
-  font-size: 11px;
+  font-size: var(--fs-11);
   color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -74,7 +74,7 @@
   border-radius: 7px;
   background: var(--bg-recessed);
   color: var(--text-strong);
-  font-size: 12px;
+  font-size: var(--fs-12);
   outline: none;
   user-select: text;
   -webkit-user-select: text;
@@ -95,7 +95,7 @@
   position: absolute;
   inset-inline-end: 7px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-11);
   color: var(--text-tertiary);
   pointer-events: none;
 }
@@ -177,13 +177,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: 28px;
+  height: var(--control-height-sm);
   padding: 0 9px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-12);
   text-align: start;
 }
 
@@ -200,7 +200,7 @@
 
 .filter-count {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-11);
   color: var(--text-tertiary);
 }
 
@@ -218,13 +218,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: 24px;
+  height: var(--segment-height);
   padding: 0 9px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -245,7 +245,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: var(--fs-11);
   color: var(--text-secondary);
 }
 
@@ -260,7 +260,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--fs-12);
   color: var(--text);
   cursor: pointer;
 }
@@ -284,13 +284,13 @@
 }
 
 .segment-btn {
-  height: 24px;
+  height: var(--segment-height);
   padding: 0 9px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 500;
   display: inline-flex;
   align-items: center;
@@ -314,7 +314,7 @@
 
 .segment-count {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-11);
   color: var(--text-tertiary);
 }
 
@@ -325,7 +325,7 @@
   border: 1px solid var(--border);
   background: var(--bg-elevated);
   color: var(--text-strong);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 500;
   display: inline-flex;
   align-items: center;
@@ -400,7 +400,7 @@
 .btn-sm {
   height: 26px;
   padding: 0 9px;
-  font-size: 11px;
+  font-size: var(--fs-11);
   border-radius: 6px;
 }
 

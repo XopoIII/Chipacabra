@@ -34,6 +34,8 @@ pub struct LearnPreview {
     pub installed_version: Option<String>,
     /// Version or release tag the source currently offers, when known.
     pub offered_version: Option<String>,
+    /// Whether the installed version is newer than the source's offered version.
+    pub installed_newer_than_offered: bool,
     /// GitHub repository preview, for GitHub sources.
     pub repo: Option<RepoPreview>,
     /// Deterministic execution and verification plan for the new rule.
@@ -108,6 +110,16 @@ pub fn build_github_preview(
         &preview.full_name,
         preview.latest_tag.clone().unwrap_or_default(),
     );
+    let installed_version = installed_version(installed);
+    let offered_version = preview.latest_tag.clone();
+    let installed_newer_than_offered = installed_version
+        .as_deref()
+        .zip(offered_version.as_deref())
+        .is_some_and(|(installed, offered)| {
+            let installed = crate::version::AppVersion::parse(installed);
+            let offered = crate::version::AppVersion::parse(offered);
+            installed.numeric_cmp(&offered) == Some(std::cmp::Ordering::Greater)
+        });
     LearnPreview {
         provider: "github".to_owned(),
         id: preview.full_name.clone(),
@@ -118,8 +130,9 @@ pub fn build_github_preview(
             .map(matching::confidence_level)
             .map(str::to_owned),
         confidence_source: confidence_source.to_owned(),
-        installed_version: installed_version(installed),
-        offered_version: preview.latest_tag.clone(),
+        installed_version,
+        offered_version,
+        installed_newer_than_offered,
         plan: crate::ops::upgrade_plan(profile, &update),
         repo: Some(preview),
     }
@@ -152,6 +165,7 @@ fn build_package_preview(
         confidence_source: "package".to_owned(),
         installed_version: installed_version(installed),
         offered_version: None,
+        installed_newer_than_offered: false,
         repo: None,
         plan: crate::ops::upgrade_plan(profile, &update),
     }

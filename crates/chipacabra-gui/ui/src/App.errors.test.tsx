@@ -59,8 +59,12 @@ it("handles errors, tray-check, empty states and check progress stages", async (
     wslPending: false,
   });
   await flush();
-  expect(host.textContent).toContain("Everything is up to date");
+  expect(host.textContent).not.toContain("Everything is up to date");
+  expect(host.textContent).toContain("No updates found — some sources were not checked");
+  expect(host.textContent).toContain("1 provider(s) failed during the check");
   expect(host.textContent).toContain("One provider reported an error");
+  expect(host.textContent).toContain("brew timed out");
+  expect(host.querySelector(".notice-details details")?.hasAttribute("open")).toBe(true);
   expect(host.textContent).toContain("Profile sync failed");
 
   // Tray check triggers a refresh that fails
@@ -71,6 +75,31 @@ it("handles errors, tray-check, empty states and check progress stages", async (
   await flush();
   expect(host.textContent).toContain("Could not check for updates");
   expect(host.textContent).toContain("network down");
+});
+
+it("shows the all-clear state when no provider errors occurred and retries from it", async () => {
+  let checks = 0;
+  invokeMap.check_updates = () => {
+    checks += 1;
+    return {
+      updates: [],
+      skipped: [],
+      upToDate: [],
+      errors: [],
+      leftovers: [],
+      unmanaged: [],
+      syncError: null,
+      checkId: checks,
+      wslPending: false,
+    } satisfies CheckView;
+  };
+  mountApp();
+  await flush();
+  await flush();
+  const emptyState = host.querySelector(".empty-state");
+  expect(emptyState?.textContent).toContain("Everything is up to date");
+  expect(emptyState?.textContent).not.toContain("No updates found");
+  expect(host.querySelector(".empty-state button")).toBeNull();
 });
 
 it("retries a failed provider check from the banner", async () => {

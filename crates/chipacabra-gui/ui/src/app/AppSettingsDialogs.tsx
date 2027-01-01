@@ -63,6 +63,8 @@ function SettingsSection(props: { app: AppContext }) {
       open={app.settingsOpen[0]()}
       theme={app.theme[0]()}
       onThemeChange={app.updateTheme}
+      textSize={app.textSize[0]()}
+      onTextSizeChange={app.updateTextSize}
       iconColor={app.iconColor[0]()}
       onIconColorChange={app.updateIconColor}
       closeToTray={app.closeToTray[0]()}

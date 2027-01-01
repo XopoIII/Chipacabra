@@ -289,6 +289,14 @@ function SourcePreviewPanel(props: {
         installedVersion={props.preview.installedVersion}
         offeredVersion={props.preview.offeredVersion}
       />
+      <Show when={props.preview.installedNewerThanOffered}>
+        <p class="plan-note warn">
+          {t("source.downgradeWarning", {
+            installed: props.preview.installedVersion ?? "",
+            offered: props.preview.offeredVersion ?? "",
+          })}
+        </p>
+      </Show>
       <SourcePlanPreview plan={props.preview.plan} />
     </div>
   );

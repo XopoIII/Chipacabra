@@ -83,6 +83,7 @@ fn provider_code(error: &ProviderError) -> &'static str {
         ProviderError::NoRelease(_) => "provider.noRelease",
         ProviderError::PublisherChanged { .. } => "provider.publisherChanged",
         ProviderError::WeakerEvidence { .. } => "provider.weakerEvidence",
+        ProviderError::Downgrade { .. } => "provider.downgrade",
     }
 }
 
