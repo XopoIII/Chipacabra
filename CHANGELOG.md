@@ -6,6 +6,18 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.31.0 - 2027-01-01
+
+### Features
+- Independent application and system scans: core `check_host_apps_with_progress` and `check_system_with_progress` split provider families, and the GUI runs `check_updates` and `check_system_updates` concurrently with separate progress events, generations, caches, skip/install handling and tray counts. The System tab no longer waits for app checks, and Apps/Cleanup show their own scanning card.
+- Persisted GUI check cache (`gui-cache.json`): app, system and WSL views hydrate immediately on a cold start and trigger a background refresh instead of showing empty tabs. Cached rows stay visible while refreshing.
+- Parallelized scanning: macOS inventory runs `system_profiler`, Spotlight, Homebrew, MacPorts and filesystem collection concurrently; `pkgutil --files` and `mdls` probes use the bounded worker pool; platform, ecosystem and CLI inventory stages run together; provider and ecosystem checks share one flattened pool of six I/O workers.
+- New localized progress stage (`progress.stage.checkingSystemUpdates`) in all GUI catalogs.
+
+### Bug fixes
+- Verified Homebrew uninstalls: `AppMeta.brew_path` records the owning brew executable; scan, provider check, upgrade, uninstall, cask zap lookup and maintenance use it consistently (preferring the native prefix over PATH ambiguity). After `brew uninstall`, Chipacabra verifies that the `Cellar`/`Caskroom` keg and `opt` link are gone, retries with `brew uninstall --force`, and returns an explicit error if the package remains instead of silently reporting success.
+- Homebrew inventory commands keep `HOMEBREW_NO_AUTO_UPDATE` and related quiet flags even when invoked by absolute executable path.
+
 ## v0.30.2 - 2027-01-01
 
 ### Bug fixes

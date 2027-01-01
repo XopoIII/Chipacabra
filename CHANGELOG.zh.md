@@ -6,6 +6,18 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.31.0 - 2027-01-01
+
+### 新功能
+- 应用与系统独立扫描：内核新增 `check_host_apps_with_progress` 和 `check_system_with_progress`，GUI 并发调用 `check_updates` 与 `check_system_updates`，各自拥有进度事件、版本代次、缓存、跳过/安装处理和托盘计数。“系统”标签页不再等待应用检查，“应用程序”和“清理”会显示各自的扫描卡片。
+- 持久化 GUI 检查缓存（`gui-cache.json`）：冷启动时立即恢复应用、系统和 WSL 视图并触发后台刷新，不再显示空标签页；刷新期间缓存行保持可见。
+- 并行扫描：macOS 清单同时运行 `system_profiler`、Spotlight、Homebrew、MacPorts 和文件系统遍历；`pkgutil --files` 与 `mdls` 探测使用有界工作池；平台、生态和 CLI 清单阶段并行执行；提供方与生态检查合并到同一个六 I/O 工作线程池。
+- 所有 GUI 语言目录新增本地化进度阶段（`progress.stage.checkingSystemUpdates`）。
+
+### 修复
+- 可验证的 Homebrew 卸载：`AppMeta.brew_path` 记录拥有软件包的 brew 可执行文件；扫描、检查、升级、卸载、cask zap 查询和维护统一使用该路径（优先本机原生前缀，避免 PATH 歧义）。执行 `brew uninstall` 后检查 `Cellar`/`Caskroom` keg 与 `opt` 链接是否已消失，若仍残留则用 `brew uninstall --force` 重试，若软件包仍存在则返回明确错误，不再静默报告成功。
+- 即使通过绝对可执行文件路径调用，Homebrew 清单命令仍会保留 `HOMEBREW_NO_AUTO_UPDATE` 等静默标志。
+
 ## v0.30.2 - 2027-01-01
 
 ### 修复

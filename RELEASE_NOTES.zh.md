@@ -2,11 +2,18 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
-## Chipacabra v0.30.2
+## Chipacabra v0.31.0
 
-修复应用内更新 Linux `AppImage` 后首次启动时的宿主命令错误。
+加快启动和扫描速度，新增分区独立进度，并验证 Homebrew 卸载结果。
+
+### 新功能
+
+- **应用与系统独立扫描：**系统更新现在在独立的后台流程中检查，拥有单独的进度、缓存、版本代次和托盘计数，因此“更新”和“系统”标签页不再互相等待。“应用程序”和“清理”在首批结果就绪前也会显示各自的扫描状态。
+- **缓存即时启动：**最近一次应用、系统和 WSL 检查视图会保存到磁盘，冷启动时立即显示，同时后台刷新最新检查结果。
+- **更快的并行扫描：**macOS 清单助手（`system_profiler`、Spotlight、Homebrew、MacPorts）、语言生态和独立 CLI 探测同时运行，`pkgutil` 与 `mdls` 查询并行化，所有提供方检查共享一个上限为六个工作线程的池，而不是分阶段串行执行。
+- **独立进度界面：**“系统”标签页显示自己的实时进度事件和阶段，后台刷新期间缓存结果保持可见。
 
 ### 修复
 
-- **干净的 `AppImage` 重启：**自更新重启现在会在启动新的 `AppImage` 前清除从旧挂载继承的 `APPDIR`、`APPIMAGE`、`LD_LIBRARY_PATH`、`PATH`、`PYTHONPATH`、`XDG_DATA_DIRS` 及其他 `AppImage` 变量。
-- **旧挂载清理：**宿主命令（`pacman`、`paru`、`flatpak`、`fwupdmgr`、`pip`、`pipx` 等）现在会移除任何 `.mount_*` 或 `appimage_extracted_*` 目录中的路径，而不仅仅是当前的 `$APPDIR`，避免旧内置库导致 `symbol lookup error` 失败（#12）。
+- **可验证的 Homebrew 卸载：**Chipacabra 现在会记录拥有每个软件包的精确 Homebrew 可执行文件，验证 keg 确实被删除；如果仍残留未链接的 keg，则使用 `brew uninstall --force` 重试；若软件包仍存在则明确报错，而不再静默成功并在下次检查中出现“幽灵”更新。
+- **可靠的 Homebrew 来源定位：**即使同时安装了 Apple Silicon 和旧版 Intel Homebrew，公式与 cask 元数据、检查、升级、zap 清理和维护命令也会使用相同的 Homebrew 前缀。
