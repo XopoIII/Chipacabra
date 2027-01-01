@@ -40,7 +40,7 @@ pub(super) fn run_checked(program: &str, args: &[&str]) -> Result<String, String
     let output = run_command(program, args, Duration::from_secs(60))
         .map_err(|error| format!("{program} failed: {error}"))?;
     if output.status.success() {
-        Ok(crate::text::decode_console(&output.stdout))
+        Ok(crate::text::decode_console(&output.stdout).into_owned())
     } else {
         let stderr = crate::text::decode_console(&output.stderr)
             .trim()
