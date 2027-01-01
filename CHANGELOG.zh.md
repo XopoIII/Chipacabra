@@ -6,6 +6,17 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.32.0 - 2027-01-01
+
+### 新功能
+- 可配置的桌面文字大小：“设置 → 外观”新增“标准”、“大”和“超大”预设并保存在本地存储中；所有 GUI 字体大小改为 `--fs-*` 整像素令牌，侧边栏、导航、控件、标签、行和分段使用布局令牌；视觉契约测试校验这些预设。
+- 降级保护：`AppVersion::numeric_cmp` 和 `AppUpdate::would_downgrade` 在提供方去重前屏蔽早于已安装应用的更新，为 `UpToDateApp`/`UpToDateView` 添加 `newer_than_source` 标注，在界面显示警告标签和检查器卡片，新增 `ProviderError::Downgrade` 安装拒绝及“查找来源”预览警告，TUI 也会标记此类行。
+- 诚实的部分检查状态：GUI 分别跟踪应用和系统提供方错误，用带失败数量和重试按钮的检查不完整警告替代“一切均为最新”空状态，默认展开提供方错误，在状态栏报告失败来源；TUI 的空 Updates/System 屏幕显示失败数量；en/es/ru/zh 新增本地化字符串。
+- 更新 GUI 的 `zbus` 锁文件至 5.19.3 以修复 RUSTSEC-2026-0752。
+
+### 修复
+- 提供方失败后 GUI 和 TUI 不再声称一切均为最新，过时的 cask/来源元数据也不再覆盖较新的已安装应用。
+
 ## v0.31.0 - 2027-01-01
 
 ### 新功能

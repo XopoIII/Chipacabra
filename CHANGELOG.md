@@ -6,6 +6,17 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.32.0 - 2027-01-01
+
+### Features
+- Configurable desktop text size: Settings → Appearance adds Standard, Large and Extra large presets persisted in local storage; all GUI font sizes moved to `--fs-*` whole-pixel tokens with layout tokens for the sidebar, navigation, controls, chips, rows and segments, and the visual contract tests enforce the presets.
+- Downgrade protection: `AppVersion::numeric_cmp` and `AppUpdate::would_downgrade` withhold offers older than the installed app before provider deduplication, annotate `UpToDateApp`/`UpToDateView` with `newer_than_source`, show a warning chip and Inspector card, add `ProviderError::Downgrade` install refusal and a Find source preview warning, and label such rows in the TUI.
+- Honest partial-check status: GUI tracks application and system provider errors separately, replaces the all-clear empty state with an incomplete-check warning and retry button, expands provider errors by default, reports failed sources in the status bar, and the TUI empty Updates/System screens show the failure count; new locale strings in en/es/ru/zh.
+- Updated the GUI `zbus` lockfile to 5.19.3 to address RUSTSEC-2026-0752.
+
+### Bug fixes
+- GUI and TUI no longer claim everything is up to date after a provider failure, and stale cask/source metadata can no longer offer a downgrade over a newer installed application.
+
 ## v0.31.0 - 2027-01-01
 
 ### Features
