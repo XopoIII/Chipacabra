@@ -217,29 +217,32 @@ mod tests {
 
     #[test]
     fn detects_missing_absolute_programs() {
-        let present = StartupEntry::new(
+        let present_path = std::env::current_exe().expect("current exe");
+        let present = present_path.display().to_string();
+        let mut present_entry = StartupEntry::new(
             "id",
             "present",
             StartupSource::Other,
             StartupScope::User,
             StartupTrigger::Login,
             "test",
-            "/bin/sh",
+            &present,
         );
-        let mut present = present;
-        present.program = Some("/bin/sh".to_owned());
-        assert!(!present.detect_orphan().orphaned);
+        present_entry.program = Some(present);
+        assert!(!present_entry.detect_orphan().orphaned);
 
-        let mut missing = StartupEntry::new(
+        let missing_path = std::env::temp_dir().join("chipacabra-definitely-missing-program");
+        let missing = missing_path.display().to_string();
+        let mut missing_entry = StartupEntry::new(
             "id2",
             "missing",
             StartupSource::Other,
             StartupScope::User,
             StartupTrigger::Login,
             "test",
-            "/definitely/missing/program",
+            &missing,
         );
-        missing.program = Some("/definitely/missing/program".to_owned());
-        assert!(missing.detect_orphan().orphaned);
+        missing_entry.program = Some(missing);
+        assert!(missing_entry.detect_orphan().orphaned);
     }
 }
