@@ -36,6 +36,12 @@ function InspectorSection(props: { app: AppContext }) {
       onFindSource={(name) => void app.openSourceDialog(name)}
       onRemoveRule={(rule) => void app.removeSourceRule(rule.name, rule.provider, false)}
       onCleanLeftover={(item) => void app.cleanLeftover(item)}
+      startupBusyId={app.startupBusyId[0]()}
+      startupError={app.startupError[0]()}
+      startupLinkedApp={app.linkedStartupApp}
+      onStartupAction={(entry, action) => void app.startupAction(entry, action)}
+      onStartupDelete={app.openStartupDeleteDialog}
+      onStartupOpenApp={app.openStartupApp}
       onRevealPath={(path) => void app.revealPath(path)}
       onOpenUrl={(url) => void app.openExternalUrl(url)}
     />

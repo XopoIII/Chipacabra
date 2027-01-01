@@ -139,4 +139,5 @@ export type InspectorTarget =
   | { kind: "upToDate"; key: string }
   | { kind: "unmanaged"; name: string }
   | { kind: "leftover"; id: string }
+  | { kind: "startup"; id: string }
   | { kind: "activity"; id: number };

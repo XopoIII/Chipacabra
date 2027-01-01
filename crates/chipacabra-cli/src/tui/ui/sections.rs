@@ -6,7 +6,7 @@ use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Paragraph, TableState};
 
-use super::{activity, apps, cleanup};
+use super::{activity, apps, cleanup, startup};
 use crate::tui::app::App;
 use crate::tui::model::{HitMap, HitTarget, Section};
 
@@ -21,6 +21,7 @@ pub(super) fn draw_body(
 ) {
     match section {
         Section::Apps => apps::draw_apps(frame, area, app, table_state, hits),
+        Section::Startup => startup::draw_startup(frame, area, app, table_state, hits),
         Section::Cleanup => cleanup::draw_cleanup(frame, area, app, table_state, hits),
         Section::Activity => activity::draw_activity(frame, area, app, table_state, hits),
         Section::Updates | Section::System => {}

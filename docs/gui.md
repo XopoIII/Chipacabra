@@ -68,7 +68,7 @@ npm run test:coverage
   antialiasing. On macOS the window uses a native overlay titlebar with a draggable
   strip.
 - Three-pane layout: a left **Navigation rail** with live counters for **Updates**,
-  **System**, **Apps**, **Cleanup** and **Activity** (plus WSL2 background scan status,
+  **System**, **Apps**, **Startup**, **Cleanup** and **Activity** (plus WSL2 background scan status,
   **Undo cleanup**, **Doctor** and **Settings**), a central workspace with a unified
   toolbar (live filter, multi-select source filter grouped into Applications / Language
   ecosystems / System, flat/provider grouping and refresh) and bottom
@@ -77,14 +77,25 @@ npm run test:coverage
   and shared between Updates, System and Apps; an active filter shows visible/total and
   ignored counts, an explicit empty state with **Clear filter**, and is never silently
   reset on refresh.
+- **Startup** is a separate autostart inventory. The basic scan starts automatically
+  after the main check finishes (the tab opens already populated; the counter shows a
+  loading indicator until ready). The **Advanced** checkbox includes extension points
+  and OS/vendor-managed entries, and the **Detailed scan** button re-runs the scan with
+  administrator rights (for example macOS BTM login/background items). Selecting a row
+  opens the Inspector with action buttons: **Stop/Start**, **Disable/Enable**,
+  **Application** (jumps to the linked app in Apps) and **Delete**. Delete opens a modal
+  with checkboxes: remove the entry, clean related leftovers (default on), and uninstall
+  the linked application (default off). Service/driver deletion shows an extra warning;
+  deleted items go to quarantine and can be undone. Disabled and stopped entries remain
+  visible with their state.
 - **System** is a separate top-level tab for operating-system updates: Windows Update
   and drivers, macOS `softwareupdate`, Linux distribution packages and firmware, and
   Flatpak runtimes. System rows can be installed from the tab (or in a batch) and
   inspected, but they cannot be skipped or uninstalled and ignore profile skip rules.
   Updates that are already installed/staged and only waiting for a system reboot are
   badged **Restart pending** with selection and re-install disabled.
-- Keyboard shortcuts: `/` or `⌘K`/`Ctrl+K` focuses search, `1`–`5` switches sections
-  (Updates, System, Apps, Cleanup, Activity), `⌘R`/`Ctrl+R` refreshes, and `Esc` closes
+- Keyboard shortcuts: `/` or `⌘K`/`Ctrl+K` focuses search, `1`–`6` switches sections
+  (Updates, System, Apps, Startup, Cleanup, Activity), `⌘R`/`Ctrl+R` refreshes, and `Esc` closes
   open dialogs, popovers or the slide-over inspector.
 - A self-update check runs automatically on start and again once every 24 hours while
   the app stays open (the background watcher wakes hourly and never scans installed

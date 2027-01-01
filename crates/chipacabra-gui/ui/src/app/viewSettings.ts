@@ -64,6 +64,7 @@ function isSavedNavTab(value: NavTab | undefined): boolean {
     value === "updates" ||
     value === "system" ||
     value === "apps" ||
+    value === "startup" ||
     value === "cleanup" ||
     value === "activity"
   );
@@ -83,6 +84,7 @@ async function loadViewSettingsImpl(ctx: AppContext): Promise<void> {
     );
     if (isSavedNavTab(saved.activeTab)) {
       ctx.activeTab[1](saved.activeTab);
+      if (saved.activeTab === "startup") void ctx.ensureStartupLoaded();
     }
   } catch {
     // Missing persisted settings fall back to defaults.
@@ -170,6 +172,7 @@ function selectTabImpl(ctx: AppContext, tab: NavTab): void {
   // Keep the overview visible instead of selecting the first row automatically.
   ctx.inspectorTarget[1](null);
   persistViewSettings(ctx, { activeTab: tab });
+  if (tab === "startup") void ctx.ensureStartupLoaded();
 }
 
 function focusInspectorImpl(ctx: AppContext, target: InspectorTarget): void {

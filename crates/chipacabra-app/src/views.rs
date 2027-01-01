@@ -348,6 +348,8 @@ pub struct UnmanagedView {
     pub publisher: Option<String>,
     /// Install folder or application bundle path, when known.
     pub install_path: Option<String>,
+    /// macOS bundle identifier, when known.
+    pub bundle_id: Option<String>,
     /// Whether an uninstall action is available for this application.
     pub uninstallable: bool,
     /// PNG application icon as a data URL, when one could be extracted.
@@ -365,6 +367,7 @@ impl UnmanagedView {
             version: app.version.as_ref().map(ToString::to_string),
             publisher: app.publisher.clone(),
             install_path: install_path(app),
+            bundle_id: app.meta.bundle_id.clone(),
             uninstallable: chipacabra_core::uninstall::plan::can_uninstall(app),
             icon: chipacabra_core::icon::icon_data_url(app),
         }

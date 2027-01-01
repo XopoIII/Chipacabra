@@ -166,6 +166,21 @@ pub(crate) enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Lists or controls autostart entries (Run keys, tasks, services, launchd, systemd, ...).
+    Startup {
+        /// Action to perform on one entry; omit to list entries.
+        #[command(subcommand)]
+        action: Option<StartupSubcommand>,
+        /// Include advanced extension points and OS/vendor-managed entries.
+        #[arg(long, global = true)]
+        advanced: bool,
+        /// Run the detailed scan, which may ask for administrator rights.
+        #[arg(long, global = true)]
+        detailed: bool,
+        /// Print the report as JSON.
+        #[arg(long, global = true)]
+        json: bool,
+    },
     /// Lists cleanup leftovers without running provider checks.
     Leftovers {
         /// Print leftovers as JSON.
@@ -356,6 +371,39 @@ pub(crate) enum Command {
         /// Print a versioned JSON envelope instead of opening the URL.
         #[arg(long)]
         json: bool,
+    },
+}
+
+/// Actions on one autostart entry.
+#[derive(Debug, Subcommand)]
+pub(crate) enum StartupSubcommand {
+    /// Start the stopped entry now.
+    Start {
+        /// Entry id printed by `cpc startup`.
+        id: String,
+    },
+    /// Stop the running entry now.
+    Stop {
+        /// Entry id printed by `cpc startup`.
+        id: String,
+    },
+    /// Disable autostart with the native OS switch.
+    Disable {
+        /// Entry id printed by `cpc startup`.
+        id: String,
+    },
+    /// Enable autostart with the native OS switch.
+    Enable {
+        /// Entry id printed by `cpc startup`.
+        id: String,
+    },
+    /// Delete the registration (and optionally related leftovers) with a backup.
+    Delete {
+        /// Entry id printed by `cpc startup`.
+        id: String,
+        /// Also quarantine leftover files related to the entry.
+        #[arg(long)]
+        clean_related: bool,
     },
 }
 

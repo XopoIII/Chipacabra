@@ -108,6 +108,7 @@ export type UnmanagedView = {
   version?: string | null;
   publisher?: string | null;
   installPath?: string | null;
+  bundleId?: string | null;
   uninstallable?: boolean;
   icon?: string | null;
 };

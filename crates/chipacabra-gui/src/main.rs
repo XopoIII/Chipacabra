@@ -398,6 +398,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::active_operations,
             commands::cancel_operation,
             commands::operation_history,
+            commands::autostart_scan,
+            commands::startup_action,
             commands::quarantine_list,
             commands::undo_quarantine,
             commands::doctor_checks,

@@ -25,6 +25,7 @@ mod screenshot_export;
 mod sections;
 mod self_update;
 mod settings;
+mod startup;
 #[cfg(test)]
 mod tests;
 mod toolbar;
@@ -85,6 +86,9 @@ pub(super) fn draw(frame: &mut Frame, app: &App, table_state: &mut TableState, h
     }
     if let Some(modal) = app.doctor_modal() {
         overlays::draw_doctor(frame, area, app, modal, hits);
+    }
+    if let Some(modal) = app.startup_delete_modal() {
+        startup::draw_startup_delete_modal(frame, area, app, modal, hits);
     }
     if let Some(modal) = app.settings_modal() {
         settings::draw_settings(frame, area, app, modal, hits);

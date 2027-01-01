@@ -68,6 +68,7 @@ it("shows system-origin updates in the System section only", async () => {
     "Updates",
     "System",
     "Apps",
+    "Startup",
     "Cleanup",
     "Activity",
   ]);

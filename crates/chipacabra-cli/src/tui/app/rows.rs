@@ -138,7 +138,7 @@ pub(in crate::tui) fn provider_counts(
                     results.unmanaged.len();
             }
         }
-        Section::Cleanup | Section::Activity => {
+        Section::Startup | Section::Cleanup | Section::Activity => {
             for update in &results.updates {
                 *counts.entry(update.provider.clone()).or_insert(0) += 1;
             }

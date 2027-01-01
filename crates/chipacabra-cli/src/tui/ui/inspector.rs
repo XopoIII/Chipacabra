@@ -14,6 +14,7 @@ use crate::tui::model::{CleanupSubTab, HitMap, Section};
 mod maintenance;
 mod meta;
 mod plan;
+mod startup;
 
 /// Draws the right Inspector panel for the currently highlighted item (or System Overview).
 pub(super) fn draw_inspector(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
@@ -80,6 +81,15 @@ fn build_inspector_content(app: &App) -> (&'static str, Vec<Line<'static>>) {
                 }
             }
         },
+        Section::Startup => {
+            let visible = app.startup_entries_visible();
+            if let Some(entry) = visible.get(app.cursor()).copied() {
+                return (
+                    t(locale, "inspector.title"),
+                    startup::startup_lines(app, entry),
+                );
+            }
+        }
         Section::Activity => {
             let visible = app.history_visible();
             if let Some(entry) = visible.get(app.cursor()).copied() {

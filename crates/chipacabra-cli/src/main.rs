@@ -14,6 +14,7 @@ mod open_cmd;
 mod portability_cmds;
 mod profile_cmds;
 mod self_update_cmd;
+mod startup_cmd;
 mod tools;
 mod tui;
 mod upgrade_aur;
@@ -21,7 +22,7 @@ mod upgrade_batch;
 mod upgrade_cmd;
 mod upgrade_plan;
 
-pub(crate) use cli::{AuthAction, Cli, Command, ScheduleAction};
+pub(crate) use cli::{AuthAction, Cli, Command, ScheduleAction, StartupSubcommand};
 
 use anyhow::Result;
 use chipacabra_core::config::Profile;
@@ -143,6 +144,15 @@ fn main() -> Result<()> {
                 tools::run_doctor(&profile, json)?;
             }
         }
+        Some(Command::Startup {
+            action,
+            advanced,
+            detailed,
+            json,
+        }) => match action {
+            Some(action) => startup_cmd::action(action, json)?,
+            None => startup_cmd::run(advanced, detailed, json)?,
+        },
         Some(Command::Leftovers { json }) => tools::list_leftovers(json)?,
         Some(Command::Associations { json }) => tools::list_associations(json)?,
         Some(Command::Clean {

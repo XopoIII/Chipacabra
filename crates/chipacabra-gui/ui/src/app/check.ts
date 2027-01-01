@@ -302,9 +302,18 @@ async function runCheckImpl(
   } catch (error) {
     handleCheckFailure(ctx, error, background, token);
   } finally {
-    if (!background && token === ctx.refs.activeCheck) ctx.phase[1]("ready");
+    if (!background && token === ctx.refs.activeCheck) {
+      ctx.phase[1]("ready");
+      startInitialStartupScan(ctx);
+    }
   }
   void systemTask;
+}
+
+function startInitialStartupScan(ctx: AppContext): void {
+  if (ctx.startupReport[0]() === null && !ctx.startupLoading[0]()) {
+    void ctx.scanStartup(false);
+  }
 }
 
 function mergeCachedView(ctx: AppContext, extra: CheckView): void {
@@ -359,6 +368,7 @@ async function hydrateCheckViewsImpl(ctx: AppContext, keepPhase: boolean): Promi
     ctx.wslChecking[1](true);
     void loadWslCheckImpl(ctx, first.checkId, token);
   }
+  startInitialStartupScan(ctx);
   return true;
 }
 

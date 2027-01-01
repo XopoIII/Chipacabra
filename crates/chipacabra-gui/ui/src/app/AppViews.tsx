@@ -2,6 +2,7 @@ import { Show } from "solid-js";
 import { ActivityView } from "../components/ActivityView";
 import { AppsDock, AppsView } from "../components/AppsView";
 import { CleanupView } from "../components/CleanupView";
+import { StartupView } from "../components/StartupView";
 import { UpdatesView } from "../components/UpdatesView";
 import { keyOf, upToDateKeyOf } from "../utils";
 import type { AppContext } from "./context";
@@ -90,6 +91,30 @@ function AppsSection(props: { app: AppContext }) {
   );
 }
 
+function StartupSection(props: { app: AppContext }) {
+  const app = props.app;
+  return (
+    <Show when={app.activeTab[0]() === "startup"}>
+      <StartupView
+        report={app.startupReport[0]()}
+        loading={app.startupLoading[0]()}
+        error={app.startupError[0]()}
+        query={app.query[0]()}
+        advanced={app.startupAdvanced[0]()}
+        focusedId={
+          app.inspectorTarget[0]()?.kind === "startup"
+            ? (app.inspectorTarget[0]() as { kind: "startup"; id: string }).id
+            : null
+        }
+        onFocus={(entry) => app.focusInspector({ kind: "startup", id: entry.id })}
+        onToggleAdvanced={() => app.toggleStartupAdvanced()}
+        onDetailedScan={() => void app.scanStartup(true)}
+        onRetry={() => void app.scanStartup(false)}
+      />
+    </Show>
+  );
+}
+
 function CleanupSection(props: { app: AppContext }) {
   const app = props.app;
   return (
@@ -138,6 +163,7 @@ export function AppViews(props: { app: AppContext }) {
     <>
       <UpdatesSection app={props.app} />
       <AppsSection app={props.app} />
+      <StartupSection app={props.app} />
       <CleanupSection app={props.app} />
       <ActivitySection app={props.app} />
     </>

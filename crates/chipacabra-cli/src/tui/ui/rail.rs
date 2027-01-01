@@ -51,7 +51,7 @@ pub(super) fn draw_rail(frame: &mut Frame, area: Rect, app: &App, hits: &mut Hit
     };
     let [brand_area, nav_area, _, footer_area] = Layout::vertical([
         Constraint::Length(brand_height),
-        Constraint::Length(5),
+        Constraint::Length(6),
         Constraint::Min(0),
         Constraint::Length(footer_height),
     ])
@@ -189,6 +189,16 @@ fn draw_nav_items(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
             false,
         ),
         (Section::Apps, apps_count.to_string(), false, false),
+        (
+            Section::Startup,
+            if app.startup_report().is_some() {
+                app.startup_visible_count().to_string()
+            } else {
+                "…".to_owned()
+            },
+            false,
+            false,
+        ),
         (
             Section::Cleanup,
             cleanup_badge,

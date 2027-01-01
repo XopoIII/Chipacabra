@@ -261,7 +261,7 @@ fn section_switching_loads_apps_and_cleanup() {
     assert_eq!(app.apps_sub_tab(), AppsSubTab::UpToDate);
     assert!(app.apps_visible().is_empty());
 
-    app.on_key(key(KeyCode::Char('4')));
+    app.on_key(key(KeyCode::Char('5')));
     assert_eq!(app.section(), Section::Cleanup);
     assert_eq!(app.cleanup_sub_tab(), CleanupSubTab::Leftovers);
     assert_eq!(app.leftovers_visible().len(), 1);
@@ -276,7 +276,7 @@ fn section_switching_loads_apps_and_cleanup() {
 #[test]
 fn cleanup_maintenance_subtab_loads_and_confirms() {
     let mut app = ready_app();
-    app.on_key(key(KeyCode::Char('4')));
+    app.on_key(key(KeyCode::Char('5')));
     app.on_key(key(KeyCode::Right));
     assert_eq!(app.cleanup_sub_tab(), CleanupSubTab::Maintenance);
     assert_ne!(app.maintenance_actions.len(), 0);
@@ -372,9 +372,9 @@ fn settings_modal_cycles_theme_language_and_mouse() {
 }
 
 #[test]
-fn activity_section_opens_on_key_5() {
+fn activity_section_opens_on_key_6() {
     let mut app = ready_app();
-    app.on_key(key(KeyCode::Char('5')));
+    app.on_key(key(KeyCode::Char('6')));
     assert_eq!(app.section(), Section::Activity);
 }
 

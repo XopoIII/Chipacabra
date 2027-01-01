@@ -63,6 +63,8 @@ impl App {
             self.on_settings_key(key);
         } else if self.self_update.modal.is_some() {
             self.on_self_update_key(key);
+        } else if self.startup_delete_modal.is_some() {
+            self.on_startup_delete_modal_key(key);
         } else if self.doctor_modal.is_some() {
             self.on_doctor_modal_key(key);
         } else if self.quarantine_modal.is_some() {
@@ -86,7 +88,7 @@ impl App {
             KeyCode::Char('U') => self.open_self_update_modal(),
             KeyCode::Char('z') => self.open_quarantine_modal(),
             KeyCode::Char('I') => self.inspector.visible = !self.inspector.visible,
-            KeyCode::Char(character @ '1'..='5') => {
+            KeyCode::Char(character @ '1'..='6') => {
                 if let Some(number) = character.to_digit(10)
                     && let Some(section) = Section::from_number(number as usize)
                 {

@@ -136,6 +136,7 @@ fn maps_updates_to_camel_case_views() {
             version: Some("1.0".to_owned()),
             publisher: Some("Loose Corp".to_owned()),
             install_path: Some("/Applications/Loose.app".to_owned()),
+            bundle_id: None,
             uninstallable: true,
             icon: None,
         }],

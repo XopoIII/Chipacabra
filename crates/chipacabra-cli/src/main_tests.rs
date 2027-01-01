@@ -4,6 +4,8 @@ use clap::Parser;
 
 #[path = "main_tests_open.rs"]
 mod open;
+#[path = "main_tests_startup.rs"]
+mod startup;
 
 #[test]
 fn parses_planned_cli_commands() {

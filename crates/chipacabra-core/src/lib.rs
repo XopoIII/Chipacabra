@@ -7,6 +7,7 @@
 pub mod associations;
 pub mod aur;
 pub mod automation;
+pub mod autostart;
 pub mod blockers;
 pub mod brand;
 pub mod cache;

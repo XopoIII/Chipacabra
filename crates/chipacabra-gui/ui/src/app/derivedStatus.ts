@@ -98,37 +98,45 @@ function createInspectorDerived(deps: StatusDeps) {
   const [inspectorTarget] = state.inspectorTarget;
   const [pendingPlan] = state.pendingPlan;
   const [pendingBatchPlan] = state.pendingBatchPlan;
+  const [startupReport] = state.startupReport;
 
-  const resolvedInspector = createMemo<ResolvedInspector>(() => {
-    const target = inspectorTarget();
-    if (!target) return null;
-    switch (target.kind) {
-      case "update": {
-        const found = updatesSignal().find((item) => keyOf(item) === target.key);
-        return found ? { kind: "update", item: found } : null;
+  const resolvedInspector = createMemo<ResolvedInspector>(
+    // oxlint-disable-next-line complexity -- resolves every inspector target kind in one switch
+    () => {
+      const target = inspectorTarget();
+      if (!target) return null;
+      switch (target.kind) {
+        case "update": {
+          const found = updatesSignal().find((item) => keyOf(item) === target.key);
+          return found ? { kind: "update", item: found } : null;
+        }
+        case "skipped": {
+          const found = skipped().find((item) => keyOf(item) === target.key);
+          return found ? { kind: "skipped", item: found } : null;
+        }
+        case "upToDate": {
+          const found = upToDate().find((item) => upToDateKeyOf(item) === target.key);
+          return found ? { kind: "upToDate", item: found } : null;
+        }
+        case "unmanaged": {
+          const found = unmanaged().find((item) => item.name === target.name);
+          return found ? { kind: "unmanaged", item: found } : null;
+        }
+        case "leftover": {
+          const found = leftovers().find((item) => item.id === target.id);
+          return found ? { kind: "leftover", item: found } : null;
+        }
+        case "startup": {
+          const found = startupReport()?.entries.find((entry) => entry.id === target.id);
+          return found ? { kind: "startup", item: found } : null;
+        }
+        case "activity": {
+          const found = activity().find((item) => item.id === target.id);
+          return found ? { kind: "activity", item: found } : null;
+        }
       }
-      case "skipped": {
-        const found = skipped().find((item) => keyOf(item) === target.key);
-        return found ? { kind: "skipped", item: found } : null;
-      }
-      case "upToDate": {
-        const found = upToDate().find((item) => upToDateKeyOf(item) === target.key);
-        return found ? { kind: "upToDate", item: found } : null;
-      }
-      case "unmanaged": {
-        const found = unmanaged().find((item) => item.name === target.name);
-        return found ? { kind: "unmanaged", item: found } : null;
-      }
-      case "leftover": {
-        const found = leftovers().find((item) => item.id === target.id);
-        return found ? { kind: "leftover", item: found } : null;
-      }
-      case "activity": {
-        const found = activity().find((item) => item.id === target.id);
-        return found ? { kind: "activity", item: found } : null;
-      }
-    }
-  });
+    },
+  );
 
   const selectedAppsUninstallBlocked = createMemo(() => {
     if (busy.hardBusy()) return true;
@@ -203,6 +211,7 @@ function createStatusMemos(deps: StatusDeps) {
   const [clockTick] = state.clockTick;
   const [activeTab] = state.activeTab;
   const [wslChecking] = state.wslChecking;
+  const [startupReport] = state.startupReport;
 
   const toolbarInfo = createMemo(() => {
     switch (activeTab()) {
@@ -222,6 +231,17 @@ function createStatusMemos(deps: StatusDeps) {
           title: t("tab.system"),
           meta: tPlural(updates.systemUpdates().length, "status.updatesAvailable"),
         };
+      case "startup": {
+        const report = startupReport();
+        const total = report?.entries.length ?? 0;
+        const enabled = report?.entries.filter((entry) => entry.state === "enabled").length ?? 0;
+        return {
+          title: t("tab.startup"),
+          meta: report
+            ? t("toolbar.startupMeta", { total, enabled })
+            : t("toolbar.startupScanning"),
+        };
+      }
       case "apps":
         return {
           title: t("tab.apps"),

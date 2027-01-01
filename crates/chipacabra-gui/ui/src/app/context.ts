@@ -11,6 +11,7 @@ import type { LinkApi } from "./linkActions";
 import type { SelfUpdateApi } from "./selfUpdate";
 import type { SkipApi } from "./skip";
 import type { SourceLearningApi } from "./sourceLearning";
+import type { StartupApi } from "./startup";
 import type { AppState } from "./state";
 import type { UninstallApi } from "./uninstall";
 import type { ViewSettingsApi } from "./viewSettings";
@@ -30,4 +31,5 @@ export type AppContext = AppState &
   DeepLinkApi &
   InspectorApi &
   LinkApi &
-  KeyboardApi;
+  KeyboardApi &
+  StartupApi;

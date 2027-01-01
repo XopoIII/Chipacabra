@@ -55,7 +55,7 @@ impl App {
                 }
                 keys
             }
-            Section::System | Section::Cleanup | Section::Activity => return,
+            Section::System | Section::Startup | Section::Cleanup | Section::Activity => return,
         };
         self.request_uninstall_preview(keys);
     }

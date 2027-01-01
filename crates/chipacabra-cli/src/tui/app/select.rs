@@ -17,6 +17,7 @@ impl App {
         match self.section {
             Section::Updates | Section::System => self.updates_visible().len(),
             Section::Apps => self.apps_visible().len(),
+            Section::Startup => self.startup_visible_count(),
             Section::Cleanup => match self.cleanup_sub_tab {
                 CleanupSubTab::Leftovers => self.leftovers_visible().len(),
                 CleanupSubTab::Maintenance => self.actions_visible().len(),
@@ -34,7 +35,7 @@ impl App {
                 CleanupSubTab::Leftovers => self.leftover_selected.len(),
                 CleanupSubTab::Maintenance => self.action_selected.len(),
             },
-            Section::Activity => 0,
+            Section::Startup | Section::Activity => 0,
         }
     }
 
@@ -61,7 +62,7 @@ impl App {
                 CleanupSubTab::Leftovers => self.leftover_selected.contains(key),
                 CleanupSubTab::Maintenance => self.action_selected.contains(key),
             },
-            Section::Activity => false,
+            Section::Startup | Section::Activity => false,
         }
     }
 
@@ -143,7 +144,7 @@ impl App {
                     self.action_selected.retain(|key| visible.contains(key));
                 }
             },
-            Section::Activity => {}
+            Section::Startup | Section::Activity => {}
         }
     }
 
@@ -313,7 +314,7 @@ impl App {
                     }
                 }
             },
-            Section::Activity => {}
+            Section::Startup | Section::Activity => {}
         }
     }
 
@@ -403,7 +404,7 @@ impl App {
                     }
                 }
             },
-            Section::Activity => {}
+            Section::Startup | Section::Activity => {}
         }
     }
 

@@ -47,6 +47,10 @@ impl App {
                     }
                 }
             }
+            WorkerEvent::StartupLoaded(result) => self.apply_startup_report(result),
+            WorkerEvent::StartupActionDone { action, result } => {
+                self.apply_startup_action_result(action, result);
+            }
             WorkerEvent::DoctorLoaded(checks) => {
                 self.doctor_checks = checks;
             }
@@ -143,6 +147,9 @@ impl App {
         self.filter.text.clear();
         self.quarantine = chipacabra_app::cleanup::quarantine_list();
         self.clamp_cursor();
+        if self.startup_report.is_none() && !self.startup_loading {
+            self.start_autostart_scan(false);
+        }
         let notes = [
             (skipped > 0).then(|| format!("; {skipped} skipped")),
             (unmanaged > 0).then(|| format!("; {unmanaged} without an update source")),

@@ -78,8 +78,10 @@ function handleNavigationKey(ctx: AppContext, event: KeyboardEvent, focusSearch:
   } else if (event.key === "3") {
     ctx.selectTab("apps");
   } else if (event.key === "4") {
-    ctx.selectTab("cleanup");
+    ctx.selectTab("startup");
   } else if (event.key === "5") {
+    ctx.selectTab("cleanup");
+  } else if (event.key === "6") {
     ctx.selectTab("activity");
   }
 }

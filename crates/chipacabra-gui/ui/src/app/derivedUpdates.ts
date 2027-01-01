@@ -266,6 +266,30 @@ function createVisibilityCountMemos(deps: {
   const ignoredUpdateCount = createMemo(() => updateLists.ignoredUpdates().length);
 
   const filteredVisibleCount = createMemo(() => {
+    if (activeTab() === "startup") {
+      const report = deps.state.startupReport[0]();
+      if (!report) return 0;
+      const advanced = deps.state.startupAdvanced[0]();
+      const needle = deps.state.query[0]().trim().toLowerCase();
+      return report.entries.filter(
+        (entry) =>
+          (advanced || (!entry.advanced && !entry.system)) &&
+          (!needle ||
+            [
+              entry.name,
+              entry.source,
+              entry.state,
+              entry.trigger,
+              entry.program ?? "",
+              entry.command,
+              entry.location,
+              entry.publisher ?? "",
+            ]
+              .join(" ")
+              .toLowerCase()
+              .includes(needle)),
+      ).length;
+    }
     if (activeTab() === "apps") {
       return (
         appLists.filteredUpToDate().length +
@@ -280,6 +304,9 @@ function createVisibilityCountMemos(deps: {
   });
 
   const tabTotalCount = createMemo(() => {
+    if (activeTab() === "startup") {
+      return deps.state.startupReport[0]()?.entries.length ?? 0;
+    }
     if (activeTab() === "apps") {
       return upToDate().length + wslApps().length + unmanaged().length;
     }

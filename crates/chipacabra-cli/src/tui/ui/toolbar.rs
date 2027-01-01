@@ -12,6 +12,11 @@ use crate::tui::i18n::{t, t_fmt};
 use crate::tui::model::{GroupMode, HitMap, HitTarget, Section};
 
 /// Draws the 1-line workspace toolbar with search, provider filter and grouping pills.
+#[expect(
+    clippy::too_many_lines,
+    clippy::cognitive_complexity,
+    reason = "draws every contextual toolbar pill in one pass"
+)]
 pub(super) fn draw_toolbar(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
     let theme = app.theme();
     let locale = app.locale();
@@ -102,6 +107,34 @@ pub(super) fn draw_toolbar(frame: &mut Frame, area: Rect, app: &App, hits: &mut 
         );
         x = x.saturating_add(crate::tui::format::display_width(&label) + 1);
         spans.push(Span::styled(label, theme.pill_muted()));
+        spans.push(Span::raw(" "));
+    }
+
+    // Startup section toggles: advanced list and detailed scan.
+    if app.section() == Section::Startup {
+        let advanced_label = format!(
+            " [v] {} {} ",
+            t(locale, "startup.advanced"),
+            if app.startup_advanced() { "on" } else { "off" }
+        );
+        let width = crate::tui::format::display_width(&advanced_label);
+        hits.push(Rect::new(x, area.y, width, 1), HitTarget::StartupAdvanced);
+        x = x.saturating_add(width + 1);
+        spans.push(Span::styled(
+            advanced_label,
+            if app.startup_advanced() {
+                theme.pill_active()
+            } else {
+                theme.pill_muted()
+            },
+        ));
+        spans.push(Span::raw(" "));
+
+        let detailed_label = format!(" [D] {} ", t(locale, "startup.detailed"));
+        let width = crate::tui::format::display_width(&detailed_label);
+        hits.push(Rect::new(x, area.y, width, 1), HitTarget::StartupDetailed);
+        x = x.saturating_add(width + 1);
+        spans.push(Span::styled(detailed_label, theme.pill_muted()));
         spans.push(Span::raw(" "));
     }
 

@@ -227,7 +227,7 @@ fn renders_apps_cleanup_doctor_settings_and_help_modals() {
     let (text, _) = draw_text_sized(&app, 130, 32);
     assert!(text.contains("Krita Stable"));
 
-    app.on_key(key(KeyCode::Char('4')));
+    app.on_key(key(KeyCode::Char('5')));
     let (text, _) = draw_text_sized(&app, 130, 32);
     assert!(text.contains("Orphan"));
 

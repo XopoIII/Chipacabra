@@ -20,6 +20,7 @@ export function SidebarSection(props: { app: AppContext }) {
       updatesCount={app.applicationUpdates().length}
       systemCount={app.systemUpdates().length}
       appsCount={app.upToDate[0]().length + app.unmanaged[0]().length}
+      startupCount={app.startupReport[0]()?.entries.length ?? "…"}
       leftoversCount={app.leftovers[0]().length}
       leftoverBytes={app.leftoverTotal()}
       activityCount={app.activity[0]().length}
@@ -68,7 +69,9 @@ export function ToolbarSection(props: { app: AppContext }) {
         app.updateGroupMode(app.groupMode[0]() === "flat" ? "provider" : "flat")
       }
       busy={app.busy()}
-      onRefresh={() => void app.runCheck(true)}
+      onRefresh={() =>
+        app.activeTab[0]() === "startup" ? void app.scanStartup(false) : void app.runCheck(true)
+      }
     />
   );
 }

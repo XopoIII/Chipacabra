@@ -18,6 +18,8 @@ function kickerText(item: ResolvedInspector): string {
       return t("inspector.kicker.unmanaged");
     case "leftover":
       return t("inspector.kicker.leftover");
+    case "startup":
+      return t("inspector.kicker.startup");
     case "activity":
       return t("inspector.kicker.activity");
   }

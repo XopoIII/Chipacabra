@@ -4,6 +4,7 @@ import ActivityIcon from "lucide-solid/icons/activity";
 import CircleArrowUp from "lucide-solid/icons/circle-arrow-up";
 import Box from "lucide-solid/icons/box";
 import Cpu from "lucide-solid/icons/cpu";
+import ListStart from "lucide-solid/icons/list-start";
 import LoaderCircle from "lucide-solid/icons/loader-circle";
 import Settings from "lucide-solid/icons/settings";
 import Sparkles from "lucide-solid/icons/sparkles";
@@ -20,6 +21,7 @@ type SidebarProps = {
   updatesCount: number;
   systemCount: number;
   appsCount: number;
+  startupCount: string | number;
   leftoversCount: number;
   leftoverBytes: number;
   activityCount: number;
@@ -149,6 +151,7 @@ function SidebarNav(
     | "updatesCount"
     | "systemCount"
     | "appsCount"
+    | "startupCount"
     | "leftoversCount"
     | "leftoverBytes"
     | "activityCount"
@@ -178,6 +181,13 @@ function SidebarNav(
         labelKey="nav.apps"
         badge={props.appsCount}
         onSelect={() => props.onSelectTab("apps")}
+      />
+      <NavItem
+        active={props.activeTab === "startup"}
+        icon={ListStart}
+        labelKey="nav.startup"
+        badge={props.startupCount}
+        onSelect={() => props.onSelectTab("startup")}
       />
       <NavItem
         active={props.activeTab === "cleanup"}
@@ -307,6 +317,7 @@ export function Sidebar(props: SidebarProps) {
         updatesCount={props.updatesCount}
         systemCount={props.systemCount}
         appsCount={props.appsCount}
+        startupCount={props.startupCount}
         leftoversCount={props.leftoversCount}
         leftoverBytes={props.leftoverBytes}
         activityCount={props.activityCount}

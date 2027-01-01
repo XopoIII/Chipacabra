@@ -45,6 +45,42 @@ pub(crate) async fn undo_quarantine(
     result
 }
 
+/// Executes one stop/start/enable/disable/delete action on an autostart entry.
+#[tauri::command]
+pub(crate) async fn startup_action(
+    id: String,
+    action: String,
+    clean_related: bool,
+) -> Result<chipacabra_core::autostart::StartupActionResult, String> {
+    let action = match action.as_str() {
+        "stop" => chipacabra_core::autostart::StartupAction::Stop,
+        "start" => chipacabra_core::autostart::StartupAction::Start,
+        "disable" => chipacabra_core::autostart::StartupAction::Disable,
+        "enable" => chipacabra_core::autostart::StartupAction::Enable,
+        "delete" => chipacabra_core::autostart::StartupAction::Delete,
+        other => return Err(format!("unknown autostart action: {other}")),
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        chipacabra_core::autostart::perform_action(
+            &id,
+            action,
+            &chipacabra_core::autostart::StartupDeleteOptions { clean_related },
+        )
+    })
+    .await
+    .map_err(|error| format!("autostart action task failed: {error}"))?
+}
+
+/// Runs a basic or detailed autostart inventory scan.
+#[tauri::command]
+pub(crate) async fn autostart_scan(
+    detailed: bool,
+) -> Result<chipacabra_core::autostart::StartupReport, String> {
+    tauri::async_runtime::spawn_blocking(move || chipacabra_core::autostart::scan_with(detailed))
+        .await
+        .map_err(|error| format!("autostart scan task failed: {error}"))
+}
+
 /// Returns recorded operation history for the activity list.
 #[tauri::command]
 pub(crate) async fn operation_history() -> Result<Vec<chipacabra_core::state::HistoryEntry>, String>

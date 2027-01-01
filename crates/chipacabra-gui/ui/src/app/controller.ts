@@ -14,6 +14,7 @@ import { createLinkActions } from "./linkActions";
 import { createSelfUpdateActions } from "./selfUpdate";
 import { createSkipActions } from "./skip";
 import { createSourceLearningActions } from "./sourceLearning";
+import { createStartupActions } from "./startup";
 import { createState } from "./state";
 import { createUninstallActions } from "./uninstall";
 import { createViewSettings } from "./viewSettings";
@@ -38,6 +39,7 @@ export function createApp(): AppContext {
     createInspectorActions(ctx),
     createLinkActions(ctx),
     createKeyboard(ctx),
+    createStartupActions(ctx),
   );
   setupDeepLinkEffect(ctx);
   setupInspectorBlockersEffect(ctx);

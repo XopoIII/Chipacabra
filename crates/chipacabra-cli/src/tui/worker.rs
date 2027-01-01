@@ -391,3 +391,28 @@ pub(super) fn spawn_self_update_install(plan: FullUpdatePlan, tx: Sender<WorkerE
         let _ = tx.send(WorkerEvent::SelfUpdateInstalled(result));
     });
 }
+
+/// Scans the autostart inventory on a background thread.
+pub(super) fn spawn_startup_scan(detailed: bool, tx: Sender<WorkerEvent>) {
+    thread::spawn(move || {
+        let report = chipacabra_core::autostart::scan_with(detailed);
+        let _ = tx.send(WorkerEvent::StartupLoaded(Ok(report)));
+    });
+}
+
+/// Runs one autostart action on a background thread.
+pub(super) fn spawn_startup_action(
+    id: String,
+    action: chipacabra_core::autostart::StartupAction,
+    clean_related: bool,
+    tx: Sender<WorkerEvent>,
+) {
+    thread::spawn(move || {
+        let result = chipacabra_core::autostart::perform_action(
+            &id,
+            action,
+            &chipacabra_core::autostart::StartupDeleteOptions { clean_related },
+        );
+        let _ = tx.send(WorkerEvent::StartupActionDone { action, result });
+    });
+}

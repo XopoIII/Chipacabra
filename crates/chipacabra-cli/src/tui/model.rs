@@ -16,10 +16,13 @@ use chipacabra_core::maintenance::MaintenanceAction;
 
 #[path = "model_aur.rs"]
 mod aur;
+#[path = "model_overlays.rs"]
+mod overlays;
 pub(crate) use aur::{AurHandoff, AurHelperPicker, AurUiState};
 use chipacabra_core::matching::RepoMatch;
 use chipacabra_core::ops::PackageCandidate;
 use chipacabra_core::providers::github::RepoPreview;
+pub(super) use overlays::{DetailOverlay, QuarantineModal, StartupDeleteModal};
 use ratatui::layout::Rect;
 
 use super::i18n::{Language, Locale};
@@ -119,6 +122,8 @@ pub(super) enum Section {
     System,
     /// Installed applications (up to date, WSL2, no update source).
     Apps,
+    /// Autostart inventory (Run keys, tasks, services, launchd, systemd, ...).
+    Startup,
     /// Leftovers and source cache maintenance.
     Cleanup,
     /// Recorded operation history.
@@ -127,10 +132,11 @@ pub(super) enum Section {
 
 impl Section {
     /// Primary sections in display order.
-    pub(super) const ALL: [Self; 5] = [
+    pub(super) const ALL: [Self; 6] = [
         Self::Updates,
         Self::System,
         Self::Apps,
+        Self::Startup,
         Self::Cleanup,
         Self::Activity,
     ];
@@ -141,8 +147,9 @@ impl Section {
             Self::Updates => 1,
             Self::System => 2,
             Self::Apps => 3,
-            Self::Cleanup => 4,
-            Self::Activity => 5,
+            Self::Startup => 4,
+            Self::Cleanup => 5,
+            Self::Activity => 6,
         }
     }
 
@@ -169,6 +176,7 @@ impl Section {
             Self::Updates => "nav.updates",
             Self::System => "nav.system",
             Self::Apps => "nav.apps",
+            Self::Startup => "nav.startup",
             Self::Cleanup => "nav.cleanup",
             Self::Activity => "nav.activity",
         }
@@ -296,26 +304,6 @@ pub(super) struct ConfirmState {
     pub action: PendingAction,
 }
 
-/// Scrollable text overlay for details, logs, release notes and help.
-#[derive(Debug, Clone)]
-pub(super) struct DetailOverlay {
-    /// Popup title including key hints.
-    pub title: String,
-    /// Lines of text.
-    pub lines: Vec<String>,
-    /// Current vertical scroll offset.
-    pub scroll: u16,
-}
-
-/// Quarantine / Undo picker modal state.
-#[derive(Debug, Clone)]
-pub(super) struct QuarantineModal {
-    /// Available quarantine entries, newest first.
-    pub entries: Vec<chipacabra_core::quarantine::Manifest>,
-    /// Highlighted row index.
-    pub cursor: usize,
-}
-
 /// Environment diagnostics (Doctor) modal state.
 #[derive(Debug, Clone)]
 pub(super) struct DoctorModal {
@@ -354,6 +342,13 @@ pub(super) enum WorkerEvent {
     WslProgress { label: String, percent: u8 },
     /// Background WSL2 check finished.
     WslChecked(Result<CheckResults, String>),
+    /// Background autostart scan finished.
+    StartupLoaded(Result<chipacabra_core::autostart::StartupReport, String>),
+    /// Background autostart action finished.
+    StartupActionDone {
+        action: chipacabra_core::autostart::StartupAction,
+        result: Result<chipacabra_core::autostart::StartupActionResult, String>,
+    },
     /// Background doctor checks finished.
     DoctorLoaded(Vec<Check>),
     /// Background maintenance plan finished.
@@ -429,6 +424,12 @@ pub(super) enum HitTarget {
     AppsSubTab(AppsSubTab),
     /// Cleanup sub-tab.
     CleanupSubTab(CleanupSubTab),
+    /// Toggle advanced/system autostart entries.
+    StartupAdvanced,
+    /// Run the detailed (administrator) autostart scan.
+    StartupDetailed,
+    /// Open the autostart delete dialog.
+    StartupDelete,
     /// Visible list row at index.
     Row(usize),
     /// Checkbox on visible list row at index.

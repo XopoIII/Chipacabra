@@ -35,6 +35,7 @@ mod select;
 pub(super) mod self_update;
 pub(super) mod settings;
 mod settings_events;
+mod startup;
 #[cfg(test)]
 mod tests;
 pub(super) mod uninstall;
@@ -51,6 +52,10 @@ use uninstall::UninstallModal;
 
 /// All mutable TUI state.
 #[derive(Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent UI state flags are stored directly on the TUI model"
+)]
 pub(super) struct App {
     profile: Profile,
     profile_path: PathBuf,
@@ -73,7 +78,7 @@ pub(super) struct App {
     tick: usize,
     quit: bool,
     filter: FilterState,
-    cursors: [usize; 5],
+    cursors: [usize; 6],
     inspector: InspectorPane,
     update_selected: BTreeSet<String>,
     selected_apps: BTreeSet<String>,
@@ -92,6 +97,12 @@ pub(super) struct App {
     preflight_blocker_map: BTreeMap<String, Vec<chipacabra_core::blockers::Blocker>>,
     maintenance_actions: Vec<MaintenanceAction>,
     maintenance_loading: bool,
+    startup_report: Option<chipacabra_core::autostart::StartupReport>,
+    startup_loading: bool,
+    startup_advanced: bool,
+    startup_action_busy: bool,
+    startup_delete_modal: Option<crate::tui::model::StartupDeleteModal>,
+    pending_startup_uninstall: Option<chipacabra_core::model::AppUpdate>,
     history: Vec<HistoryEntry>,
     quarantine: Vec<Manifest>,
     doctor_checks: Vec<Check>,
@@ -158,7 +169,7 @@ impl App {
             tick: 0,
             quit: false,
             filter: FilterState::default(),
-            cursors: [0; 5],
+            cursors: [0; 6],
             inspector: InspectorPane::default(),
             update_selected: BTreeSet::new(),
             selected_apps: BTreeSet::new(),
@@ -177,6 +188,12 @@ impl App {
             preflight_blocker_map: BTreeMap::new(),
             maintenance_actions: Vec::new(),
             maintenance_loading: false,
+            startup_report: None,
+            startup_loading: false,
+            startup_advanced: false,
+            startup_action_busy: false,
+            startup_delete_modal: None,
+            pending_startup_uninstall: None,
             history,
             quarantine,
             doctor_checks: Vec::new(),
@@ -459,7 +476,7 @@ impl App {
     }
 
     pub(super) fn busy(&self) -> bool {
-        self.phase != Phase::Ready
+        self.phase != Phase::Ready || self.startup_action_busy
     }
 
     pub(super) fn set_status(&mut self, message: impl Into<String>) {

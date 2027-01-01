@@ -201,6 +201,7 @@ async function confirmBatchUninstallImpl(ctx: AppContext): Promise<void> {
   } finally {
     ctx.uninstallingBatch[1](null);
     void ctx.loadQuarantine();
+    void ctx.scanStartup(false);
   }
 }
 
@@ -279,6 +280,7 @@ async function confirmUninstallImpl(
       (previous) => new Set([...previous].filter((selectedKey) => selectedKey !== key)),
     );
     void ctx.loadQuarantine();
+    void ctx.scanStartup(false);
   } catch (error) {
     const message = String(error);
     ctx.uninstallError[1](message);

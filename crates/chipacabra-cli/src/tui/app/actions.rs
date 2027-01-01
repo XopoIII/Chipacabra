@@ -181,6 +181,9 @@ impl App {
     /// Reloads lazily loaded section data when first opened.
     pub(super) fn reload_section_if_needed(&mut self) {
         match self.section {
+            Section::Startup if self.startup_report.is_none() && !self.startup_loading => {
+                self.start_autostart_scan(false);
+            }
             Section::Cleanup => self.ensure_maintenance_loaded(),
             Section::Activity if self.history.is_empty() => self.reload_history(),
             _ => {}
@@ -195,6 +198,7 @@ impl App {
         }
         match self.section {
             Section::Updates | Section::System | Section::Apps => self.start_check(),
+            Section::Startup => self.start_autostart_scan(false),
             Section::Cleanup => match self.cleanup_sub_tab {
                 CleanupSubTab::Leftovers => self.start_check(),
                 CleanupSubTab::Maintenance => self.reload_maintenance(),
@@ -232,6 +236,7 @@ impl App {
         match self.section {
             Section::Updates | Section::System => self.start_install(),
             Section::Apps => self.start_uninstall_flow(),
+            Section::Startup => self.toggle_startup_advanced(),
             Section::Cleanup => match self.cleanup_sub_tab {
                 CleanupSubTab::Leftovers => self.confirm_clean(),
                 CleanupSubTab::Maintenance => self.confirm_maintenance(),
@@ -245,6 +250,7 @@ impl App {
         match self.section {
             Section::Updates => self.toggle_skip_current(),
             Section::System => self.start_aur_all(),
+            Section::Startup => self.request_detailed_startup_scan(),
             Section::Apps => {
                 let unmanaged = self
                     .apps_visible()
@@ -273,6 +279,7 @@ impl App {
         match self.section {
             Section::Updates | Section::System => self.on_updates_key(key),
             Section::Apps => self.on_apps_key(key),
+            Section::Startup => self.on_startup_key(key),
             Section::Cleanup => self.on_cleanup_key(key),
             Section::Activity => self.on_activity_key(key),
         }

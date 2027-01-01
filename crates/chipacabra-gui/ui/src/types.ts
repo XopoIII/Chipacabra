@@ -101,3 +101,9 @@ export type {
   SelfUpdateSource,
   SelfUpdateStage,
 } from "./types/selfUpdate";
+export type {
+  LinkedStartupApp,
+  StartupDeleteDialogState,
+  StartupEntry,
+  StartupReport,
+} from "./types/startup";

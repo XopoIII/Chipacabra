@@ -101,6 +101,9 @@ impl App {
             HitTarget::Search => self.start_filter(),
             HitTarget::ProviderFilter => self.cycle_provider_filter(),
             HitTarget::GroupToggle => self.toggle_group_mode(),
+            HitTarget::StartupAdvanced => self.toggle_startup_advanced(),
+            HitTarget::StartupDetailed => self.request_detailed_startup_scan(),
+            HitTarget::StartupDelete => self.open_startup_delete_modal(),
             HitTarget::Refresh => self.refresh_current_section(),
             HitTarget::AppsSubTab(tab) => {
                 if self.section == Section::Apps {

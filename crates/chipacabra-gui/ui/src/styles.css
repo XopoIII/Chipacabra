@@ -11,3 +11,133 @@
 @import "./styles/modals.css";
 @import "./styles/settings.css";
 @import "./styles/responsive.css";
+
+/* Startup inventory */
+.startup-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.startup-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-12);
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.startup-summary,
+.startup-badge {
+  font-size: var(--fs-12);
+  color: var(--text-tertiary);
+}
+
+.startup-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.startup-error {
+  font-size: var(--fs-12);
+  color: var(--danger);
+}
+
+.startup-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--warn-border);
+  border-radius: 8px;
+  background: var(--warn-soft);
+  font-size: var(--fs-12);
+  color: var(--warn);
+}
+
+.startup-warnings-title {
+  font-weight: 600;
+}
+
+.startup-warning {
+  color: var(--text-secondary);
+}
+
+.startup-state {
+  font-size: var(--fs-11);
+  color: var(--text-tertiary);
+}
+
+.startup-state-enabled {
+  color: var(--fresh);
+}
+
+.startup-state-disabled {
+  color: var(--text-tertiary);
+}
+
+.startup-flag {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg-recessed);
+  color: var(--text-tertiary);
+  font-size: var(--fs-11);
+}
+
+.startup-flag-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.startup-detail {
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-surface);
+}
+
+.startup-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.startup-detail-title {
+  font-size: var(--fs-14);
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.startup-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(90px, 140px) 1fr;
+  gap: 4px 12px;
+  font-size: var(--fs-12);
+}
+
+.startup-detail-label {
+  color: var(--text-tertiary);
+}
+
+.startup-detail-value {
+  min-width: 0;
+  font-family: var(--font-mono);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.startup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

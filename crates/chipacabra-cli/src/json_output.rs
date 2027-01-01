@@ -38,6 +38,7 @@ mod tests {
             "self-update",
             "doctor",
             "leftovers",
+            "startup",
             "associations",
             "clean",
             "maintenance",

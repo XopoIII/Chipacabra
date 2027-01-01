@@ -166,11 +166,11 @@ it("supports provider grouping, provider filtering, search and keyboard shortcut
   await flush();
   expect(host.querySelector(".toolbar-title")?.textContent).toBe("Applications");
   expect(host.querySelector(".inspector-kicker")?.textContent).toBe("Overview");
-  document.dispatchEvent(new KeyboardEvent("keydown", { key: "4" }));
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "5" }));
   await flush();
   expect(host.querySelector(".toolbar-title")?.textContent).toBe("Cleanup");
   expect(host.querySelector(".inspector-kicker")?.textContent).toBe("Overview");
-  document.dispatchEvent(new KeyboardEvent("keydown", { key: "5" }));
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "6" }));
   await flush();
   expect(host.querySelector(".toolbar-title")?.textContent).toBe("Activity");
   expect(host.querySelector(".inspector-kicker")?.textContent).toBe("Overview");

@@ -249,7 +249,7 @@ it("confirms, picks a helper, opens the terminal and applies outcomes", async ()
   listeners.get("aur-terminal-finished")?.({ payload: SUMMARY });
   await flush();
   expect(host.querySelector(".aur-terminal-card")).toBeNull();
-  document.dispatchEvent(new KeyboardEvent("keydown", { key: "5" }));
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "6" }));
   await flush();
   expect(host.textContent).toContain("AUR helper session finished");
 });
@@ -271,7 +271,7 @@ it("runs repository updates first and skips AUR when they fail", async () => {
   await flush();
   expect(installArgs?.["keys"]).toEqual(["linux:bash"]);
   expect(invokeMap.aur_session_start).not.toHaveBeenCalled();
-  document.dispatchEvent(new KeyboardEvent("keydown", { key: "5" }));
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "6" }));
   await flush();
   expect(host.textContent).toContain("AUR updates skipped");
 });

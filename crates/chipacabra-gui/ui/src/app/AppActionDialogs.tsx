@@ -1,6 +1,7 @@
 import { Show } from "solid-js";
 import { AurConfirmDialog, AurTerminal } from "../components/AurDialogs";
 import { BatchUninstallDialog, SourceDialog, UninstallDialog } from "../components/Dialogs";
+import { StartupDeleteDialog } from "../components/dialogs/StartupDeleteDialog";
 import { SkipDialog } from "../components/SkipDialog";
 import type { AppContext } from "./context";
 
@@ -58,6 +59,20 @@ function BatchUninstallSection(props: { app: AppContext }) {
   );
 }
 
+function StartupDeleteSection(props: { app: AppContext }) {
+  const app = props.app;
+  return (
+    <StartupDeleteDialog
+      dialog={app.startupDeleteDialog[0]()}
+      busy={app.startupBusyId[0]() !== null}
+      onConfirm={(cleanRelated, uninstallApp) =>
+        void app.confirmStartupDelete(cleanRelated, uninstallApp)
+      }
+      onClose={app.closeStartupDeleteDialog}
+    />
+  );
+}
+
 function SkipSection(props: { app: AppContext }) {
   const app = props.app;
   return (
@@ -108,6 +123,7 @@ export function AppActionDialogs(props: { app: AppContext }) {
       <UninstallSection app={app} />
       <BatchUninstallSection app={app} />
       <SkipSection app={app} />
+      <StartupDeleteSection app={app} />
       <AurConfirmSection app={app} />
       <AurTerminalSection app={app} />
     </>

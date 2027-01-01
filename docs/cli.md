@@ -36,6 +36,7 @@ diagnostics; see [Profile](profile.md#discovery-drop-ins-and-variables).
 | `cpc auto [--mode notify\|auto] [--dry-run] [--silent] [--log <path>] [--include-list <path>] [--exclude-list <path>]` | Unattended scheduled entry point: saves the snapshot, then notifies about available updates (`notify`, default) or installs allowlisted ones and notifies the result (`auto`). Supports plain-text wildcard allow/block lists next to the profile, per-rule execution contexts, `--dry-run` preview of effective rules and context, and silent deployment mode with a stable audit log path. Exits `10` in `notify` mode when updates exist and `1` on errors; see [Deployment and unattended runs](deployment.md). |
 | `cpc auth login [--token-stdin]` / `status` / `logout` | Signs in with GitHub Device Flow or a personal access token from stdin, shows the account and API quota, or removes the stored token. |
 | `cpc doctor [--fix] [--json]` | Checks the resolved profile path and loaded/ignored/conflicting profile files, effective network endpoints and proxy settings, provider tools, GitHub account, file associations (Windows), cache, last snapshot and scheduler. `--fix` applies safe automatic fixes (cache directory, default notification schedule, follow-up check, macOS `mas`). Exits 1 when a check fails. |
+| `cpc startup [--advanced] [--detailed] [--json]` / `cpc startup stop\|start\|disable\|enable\|delete <id> [--clean-related] [--json]` | Autostart inventory and reversible actions: registry `Run`/`RunOnce`, Startup folders, scheduled tasks, services/drivers, Winlogon, Active Setup, AppInit, IFEO, WMI subscriptions and shell extensions on Windows; launchd agents/daemons, system extensions, cron and (with `--detailed`, which may ask for administrator rights) BTM login/background items on macOS; systemd units, XDG autostart and (with `--detailed`) cron/`rc.local` on Linux. `--advanced` includes advanced extension points and OS/vendor-managed entries; `--json` prints the versioned envelope. Subcommands stop/start the live entry, disable/enable it with the native OS switch, and delete it with a quarantine backup (`--clean-related` also quarantines related leftovers; service deletion carries a warning). |
 | `cpc leftovers [--json]` | Scans and prints cleanup leftovers without provider checks: name, kind, risk, size, reason and id. `--json` prints the full JSON array. On Windows this includes dead per-user file-association ProgIDs whose executable is missing. |
 | `cpc associations [--json]` | Read-only Windows report of per-user file associations and dead handler ProgIDs. Never changes default handlers or `UserChoice`; dead entries are cleaned only through `cpc clean` with quarantine and undo. `--json` prints the report. |
 | `cpc clean [--id <id>]... [--all] [--include-review] [--dry-run] [--yes] [--json]` (alias `cleanup`) | Shows a leftover cleanup plan and moves selected items to quarantine after confirmation. Without a selection it prints the plan; `--all` selects safe items, `--include-review` adds review-risk items; explicit `--id` may select any item, including risky ones, after confirmation. Risky items (orphan folders containing documents, databases, keys or executables) are never selected by `--all`. A failed quarantine keeps the item in place. Non-interactive terminals require `--yes`. |
@@ -232,17 +233,19 @@ toggled in Settings. Mouse clicks cover the rail, tabs, rows, checkboxes and act
 buttons; the wheel scrolls lists, the Inspector and open modal lists. Clicking outside a
 non-destructive modal closes it.
 
-Primary sections: `Updates`, `System`, `Apps`, `Cleanup` (Leftovers + Source cleanup),
-`Activity`. `System` lists operating-system updates (Windows Update and drivers, macOS
+Primary sections: `Updates`, `System`, `Apps`, `Startup`, `Cleanup` (Leftovers + Source
+cleanup), `Activity`. The `Startup` tab scans lazily when first opened; `v` toggles
+advanced/system entries and `D` runs the detailed scan (may ask for administrator
+rights). `System` lists operating-system updates (Windows Update and drivers, macOS
 `softwareupdate`, Linux distribution packages and firmware, Flatpak runtimes); system
 rows can be installed but never skipped or uninstalled, and updates already staged for
 a reboot are marked `restart pending` and cannot be selected or re-installed. Switch
-with `1`–`5` or `Tab` / `Shift+Tab`, and open `Doctor` (`d`), `Settings` (`s`),
+with `1`–`6` or `Tab` / `Shift+Tab`, and open `Doctor` (`d`), `Settings` (`s`),
 `Quarantine / Undo` (`z`), `Session log` (`L`) or `Help` (`?`) from anywhere.
 
 | Key | Action |
 | --- | --- |
-| `1`–`5`, `Tab`, `Shift+Tab` | Switch primary sections. |
+| `1`–`6`, `Tab`, `Shift+Tab` | Switch primary sections. |
 | `[`/`]` or `Left`/`Right` | Switch sub-tabs in Apps (`All`/`Up to date`/`WSL2` or `System` on Linux/`No source`) and Cleanup (`Leftovers`/`Source cleanup`). |
 | `Up`/`Down` or `k`/`j` | Move the cursor. |
 | `J`/`K` | Scroll the right Inspector panel. |
@@ -253,7 +256,7 @@ with `1`–`5` or `Tab` / `Shift+Tab`, and open `Doctor` (`d`), `Settings` (`s`)
 | `u` | Updates / System: install selected (or highlighted) updates. Cleanup: clean leftovers / run maintenance. Never uninstalls. |
 | `i` | Updates: skip or restore the highlighted update (not available for System updates). |
 | `x` | Updates / Apps: uninstall selected or highlighted application(s) via the interactive Uninstall Preview modal (with selectable leftovers on macOS). |
-| `n` / `Enter` | Details / release notes / toggle group header / Find Source for unmanaged apps. |
+| `n` / `Enter` | Details / release notes / toggle group header / Find Source for unmanaged apps / startup entry details. |
 | `o` / `e` / `y` | Open release URL in browser / reveal install path / copy CLI upgrade command (OSC 52). |
 | `r` / `R` | Refresh current section / retry failed updates. |
 | `d` / `s` / `z` | Open Doctor diagnostics (`f` fixes), Settings (Check for updates, Theme, Icon color, Language, Mouse, Ignored sources, GitHub, Gist Sync, Scheduler), or Quarantine/Undo picker. |
