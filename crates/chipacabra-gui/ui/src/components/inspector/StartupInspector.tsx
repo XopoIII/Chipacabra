@@ -1,6 +1,13 @@
 import { Show } from "solid-js";
 import { t } from "../../i18n";
 import type { StartupEntry } from "../../types";
+import {
+  startupScopeLabel,
+  startupSourceChipClass,
+  startupSourceLabel,
+  startupStateLabel,
+  startupTriggerLabel,
+} from "../../utils/startupCategories";
 import { AppHero } from "./AppHero";
 import type { InspectorProps } from "./types";
 
@@ -40,10 +47,10 @@ export function StartupInspector(props: { view: InspectorProps; entry: StartupEn
   return (
     <>
       <AppHero name={entry().name} publisher={entry().publisher}>
-        <span class="chip">{entry().source}</span>
-        <span class="chip">{entry().state}</span>
-        <span class="chip">{entry().trigger}</span>
-        <span class="chip">{entry().scope}</span>
+        <span class={startupSourceChipClass(entry())}>{startupSourceLabel(entry().source)}</span>
+        <span class="chip">{startupStateLabel(entry().state)}</span>
+        <span class="chip">{startupTriggerLabel(entry().trigger)}</span>
+        <span class="chip">{startupScopeLabel(entry().scope)}</span>
         <Show when={entry().hidden}>
           <span class="chip warn">{t("startup.flagHidden")}</span>
         </Show>
@@ -82,7 +89,7 @@ export function StartupInspector(props: { view: InspectorProps; entry: StartupEn
         <button
           class="btn btn-danger"
           type="button"
-          disabled={blocked()}
+          disabled={blocked() || !entry().canDelete}
           onClick={() => props.view.onStartupDelete?.(entry())}
         >
           {t("startup.actionDelete")}

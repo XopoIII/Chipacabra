@@ -1,7 +1,19 @@
-import { For, Show, createMemo } from "solid-js";
+import { For, Show, createMemo, createSignal } from "solid-js";
 import LoaderCircle from "lucide-solid/icons/loader-circle";
 import { t } from "../i18n";
 import type { StartupEntry, StartupReport } from "../types";
+import {
+  STARTUP_CATEGORIES,
+  type StartupCategory,
+  type StartupSubTab,
+  startupCategoryLabel,
+  startupCategoryOf,
+  startupScopeLabel,
+  startupSourceChipClass,
+  startupSourceLabel,
+  startupStateLabel,
+  startupTriggerLabel,
+} from "../utils/startupCategories";
 
 type StartupViewProps = {
   report: StartupReport | null;
@@ -16,13 +28,18 @@ type StartupViewProps = {
   onRetry: () => void;
 };
 
+type CategoryCounts = Record<StartupCategory, number>;
+
 function matchesQuery(entry: StartupEntry, needle: string): boolean {
   if (!needle) return true;
   return [
     entry.name,
     entry.source,
+    startupSourceLabel(entry.source),
     entry.state,
+    startupStateLabel(entry.state),
     entry.trigger,
+    startupTriggerLabel(entry.trigger),
     entry.program ?? "",
     entry.command,
     entry.location,
@@ -31,6 +48,73 @@ function matchesQuery(entry: StartupEntry, needle: string): boolean {
     .join(" ")
     .toLowerCase()
     .includes(needle);
+}
+
+function StartupSubTabButton(props: {
+  active: boolean;
+  label: string;
+  count: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      class={`segment-btn${props.active ? " active" : ""}`}
+      type="button"
+      role="tab"
+      aria-selected={props.active ? "true" : "false"}
+      onClick={props.onClick}
+    >
+      {props.label}
+      <span class="segment-count">{props.count}</span>
+    </button>
+  );
+}
+
+function StartupCategoryTabs(props: {
+  subTab: StartupSubTab;
+  total: number;
+  counts: CategoryCounts;
+  showExtensions: boolean;
+  onChange: (tab: StartupSubTab) => void;
+}) {
+  return (
+    <div class="section-bar">
+      <div class="segmented startup-tabs" role="tablist" aria-label={t("startup.tabsAria")}>
+        <StartupSubTabButton
+          active={props.subTab === "all"}
+          label={startupCategoryLabel("all")}
+          count={props.total}
+          onClick={() => props.onChange("all")}
+        />
+        <StartupSubTabButton
+          active={props.subTab === "apps"}
+          label={startupCategoryLabel("apps")}
+          count={props.counts.apps}
+          onClick={() => props.onChange("apps")}
+        />
+        <StartupSubTabButton
+          active={props.subTab === "tasks"}
+          label={startupCategoryLabel("tasks")}
+          count={props.counts.tasks}
+          onClick={() => props.onChange("tasks")}
+        />
+        <StartupSubTabButton
+          active={props.subTab === "services"}
+          label={startupCategoryLabel("services")}
+          count={props.counts.services}
+          onClick={() => props.onChange("services")}
+        />
+        <Show when={props.showExtensions}>
+          <StartupSubTabButton
+            active={props.subTab === "extensions"}
+            label={startupCategoryLabel("extensions")}
+            count={props.counts.extensions}
+            onClick={() => props.onChange("extensions")}
+          />
+        </Show>
+      </div>
+    </div>
+  );
 }
 
 function StartupControls(props: StartupViewProps & { visibleCount: number }) {
@@ -109,7 +193,7 @@ function StartupRow(props: { entry: StartupEntry; selected: boolean; onSelect: (
           <span class="row-title-line">
             <span class="row-name">{props.entry.name}</span>
             <span class={`startup-state startup-state-${props.entry.state}`}>
-              {props.entry.state}
+              {startupStateLabel(props.entry.state)}
             </span>
             <Show when={props.entry.running === true}>
               <span class="startup-state startup-state-enabled">{t("startup.running")}</span>
@@ -124,9 +208,12 @@ function StartupRow(props: { entry: StartupEntry; selected: boolean; onSelect: (
               <span class="startup-flag startup-flag-danger">{t("startup.flagOrphaned")}</span>
             </Show>
           </span>
-          <span class="row-sub-line">
+          <span class="row-sub-line startup-sub-line">
+            <span class={startupSourceChipClass(props.entry)}>
+              {startupSourceLabel(props.entry.source)}
+            </span>
             <span class="row-sub-text">
-              {props.entry.source} · {props.entry.trigger} · {props.entry.scope} ·{" "}
+              {startupTriggerLabel(props.entry.trigger)} · {startupScopeLabel(props.entry.scope)} ·{" "}
               {props.entry.program || props.entry.command || props.entry.location}
             </span>
           </span>
@@ -136,8 +223,62 @@ function StartupRow(props: { entry: StartupEntry; selected: boolean; onSelect: (
   );
 }
 
+type StartupGroup = { category: StartupCategory; entries: StartupEntry[] };
+
+function StartupList(props: {
+  visible: StartupEntry[];
+  grouped: StartupGroup[];
+  showGroups: boolean;
+  focusedId: string | null;
+  onFocus: (entry: StartupEntry) => void;
+}) {
+  return (
+    <Show
+      when={props.showGroups}
+      fallback={
+        <div class="list-stack">
+          <For each={props.visible} keyed={(entry) => entry.id}>
+            {(entry) => (
+              <StartupRow
+                entry={entry()}
+                selected={props.focusedId === entry().id}
+                onSelect={() => props.onFocus(entry())}
+              />
+            )}
+          </For>
+        </div>
+      }
+    >
+      <For each={props.grouped} keyed={(group) => group.category}>
+        {(group) => (
+          <div class="startup-group">
+            <div class="section-bar">
+              <span class="section-label">
+                {startupCategoryLabel(group().category)} · {group().entries.length}
+              </span>
+            </div>
+            <div class="list-stack">
+              <For each={group().entries} keyed={(entry) => entry.id}>
+                {(entry) => (
+                  <StartupRow
+                    entry={entry()}
+                    selected={props.focusedId === entry().id}
+                    onSelect={() => props.onFocus(entry())}
+                  />
+                )}
+              </For>
+            </div>
+          </div>
+        )}
+      </For>
+    </Show>
+  );
+}
+
 export function StartupView(props: StartupViewProps) {
-  const visible = createMemo(() => {
+  const [subTab, setSubTab] = createSignal<StartupSubTab>("all");
+
+  const baseEntries = createMemo(() => {
     const report = props.report;
     if (!report) return [];
     const needle = props.query.trim().toLowerCase();
@@ -147,9 +288,56 @@ export function StartupView(props: StartupViewProps) {
     );
   });
 
+  const counts = createMemo<CategoryCounts>(() => {
+    const next: CategoryCounts = { apps: 0, tasks: 0, services: 0, extensions: 0 };
+    for (const entry of baseEntries()) {
+      next[startupCategoryOf(entry)] += 1;
+    }
+    return next;
+  });
+
+  const showExtensions = createMemo(() => props.advanced || counts().extensions > 0);
+  const activeTab = createMemo<StartupSubTab>(() =>
+    subTab() === "extensions" && !showExtensions() ? "all" : subTab(),
+  );
+
+  const visible = createMemo(() => {
+    const tab = activeTab();
+    if (tab === "all") return baseEntries();
+    return baseEntries().filter((entry) => startupCategoryOf(entry) === tab);
+  });
+
+  const grouped = createMemo<StartupGroup[]>(() => {
+    if (activeTab() !== "all") return [];
+    const buckets: Record<StartupCategory, StartupEntry[]> = {
+      apps: [],
+      tasks: [],
+      services: [],
+      extensions: [],
+    };
+    for (const entry of baseEntries()) {
+      buckets[startupCategoryOf(entry)].push(entry);
+    }
+    return STARTUP_CATEGORIES.filter((category) => buckets[category].length > 0).map(
+      (category) => ({
+        category,
+        entries: buckets[category],
+      }),
+    );
+  });
+
   return (
     <>
       <StartupControls {...props} visibleCount={visible().length} />
+      <Show when={props.report !== null}>
+        <StartupCategoryTabs
+          subTab={activeTab()}
+          total={baseEntries().length}
+          counts={counts()}
+          showExtensions={showExtensions()}
+          onChange={setSubTab}
+        />
+      </Show>
       <Show
         when={!props.loading || props.report !== null}
         fallback={
@@ -171,17 +359,13 @@ export function StartupView(props: StartupViewProps) {
             </div>
           }
         >
-          <div class="list-stack">
-            <For each={visible()} keyed={(entry) => entry.id}>
-              {(entry) => (
-                <StartupRow
-                  entry={entry()}
-                  selected={props.focusedId === entry().id}
-                  onSelect={() => props.onFocus(entry())}
-                />
-              )}
-            </For>
-          </div>
+          <StartupList
+            visible={visible()}
+            grouped={grouped()}
+            showGroups={activeTab() === "all" && grouped().length > 1}
+            focusedId={props.focusedId}
+            onFocus={props.onFocus}
+          />
         </Show>
       </Show>
     </>

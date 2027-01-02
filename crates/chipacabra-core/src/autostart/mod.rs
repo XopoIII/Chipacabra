@@ -17,6 +17,8 @@ mod types;
 mod windows;
 #[cfg(any(windows, test))]
 mod windows_parse;
+#[cfg(any(windows, test))]
+mod windows_tasks;
 
 pub use actions::{StartupAction, StartupActionResult, StartupDeleteOptions, perform_action};
 pub use types::{
@@ -61,7 +63,7 @@ pub fn scan_with(detailed: bool) -> StartupReport {
 }
 
 /// Parses `@reboot` lines from a crontab document.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", test))]
 pub(crate) fn parse_crontab(text: &str, location: &str, scope: StartupScope) -> Vec<StartupEntry> {
     let mut entries = Vec::new();
     for (index, line) in text.lines().enumerate() {
@@ -69,13 +71,21 @@ pub(crate) fn parse_crontab(text: &str, location: &str, scope: StartupScope) -> 
         if trimmed.is_empty() || trimmed.starts_with('#') || !trimmed.contains("@reboot") {
             continue;
         }
-        let Some((_, command)) = trimmed.split_once("@reboot") else {
+        let Some((_, rest)) = trimmed.split_once("@reboot") else {
             continue;
         };
-        let command = command.trim();
-        if command.is_empty() {
+        let rest = rest.trim();
+        if rest.is_empty() {
             continue;
         }
+        let (user, command) = if scope == StartupScope::Machine {
+            match split_first_token(rest) {
+                Some((user, command)) if !command.is_empty() => (Some(user), command),
+                _ => (None, rest),
+            }
+        } else {
+            (None, rest)
+        };
         let program = command_program(command);
         let mut entry = StartupEntry::new(
             format!("cron:{location}:{index}"),
@@ -87,6 +97,9 @@ pub(crate) fn parse_crontab(text: &str, location: &str, scope: StartupScope) -> 
             command,
         );
         entry.program = program;
+        if let Some(user) = user {
+            entry.detail = format!("user {user}");
+        }
         entry.advanced = true;
         entry.hidden = true;
         entry.can_delete = location != "crontab -l";
@@ -95,8 +108,18 @@ pub(crate) fn parse_crontab(text: &str, location: &str, scope: StartupScope) -> 
     entries
 }
 
+/// Splits the first whitespace-delimited token from the remaining command text.
+#[cfg(any(target_os = "macos", target_os = "linux", test))]
+fn split_first_token(text: &str) -> Option<(&str, &str)> {
+    let trimmed = text.trim();
+    let split = trimmed.find(char::is_whitespace)?;
+    let first = &trimmed[..split];
+    let rest = trimmed[split..].trim();
+    (!first.is_empty()).then_some((first, rest))
+}
+
 /// Shortens a string for a display name.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", test))]
 pub(crate) fn truncate(text: &str, max: usize) -> String {
     if text.chars().count() <= max {
         text.to_owned()
@@ -244,5 +267,35 @@ mod tests {
         );
         missing_entry.program = Some(missing);
         assert!(missing_entry.detect_orphan().orphaned);
+    }
+
+    #[test]
+    fn parses_user_and_system_crontab_reboot_lines() {
+        let user_entries = super::parse_crontab(
+            "# comment\n@reboot /usr/bin/my-agent --bg\n",
+            "crontab -l",
+            StartupScope::User,
+        );
+        assert_eq!(user_entries.len(), 1);
+        assert_eq!(
+            user_entries[0].program.as_deref(),
+            Some("/usr/bin/my-agent")
+        );
+        assert_eq!(user_entries[0].command, "/usr/bin/my-agent --bg");
+        assert!(!user_entries[0].can_delete);
+
+        let system_entries = super::parse_crontab(
+            "@reboot root /usr/local/bin/backup --quiet\n",
+            "/etc/cron.d/backup",
+            StartupScope::Machine,
+        );
+        assert_eq!(system_entries.len(), 1);
+        assert_eq!(
+            system_entries[0].program.as_deref(),
+            Some("/usr/local/bin/backup")
+        );
+        assert_eq!(system_entries[0].command, "/usr/local/bin/backup --quiet");
+        assert_eq!(system_entries[0].detail, "user root");
+        assert!(system_entries[0].can_delete);
     }
 }

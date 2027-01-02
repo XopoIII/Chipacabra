@@ -29,6 +29,7 @@ cpc [--profile <路径>] <命令>
 | `cpc auto [--mode notify\|auto] [--dry-run] [--silent] [--log <路径>] [--include-list <路径>] [--exclude-list <路径>]` | 定时运行入口：保存快照，然后通知可用更新（`notify`，默认），或安装允许的更新并通知结果（`auto`）。支持配置文件旁边的纯文本通配符允许/阻止列表、规则的执行上下文、用 `--dry-run` 预览生效规则和上下文，以及带固定审计日志路径的静默部署模式。`notify` 模式有更新时退出码为 `10`，出错时为 `1`；参见[部署与无人值守运行](deployment.md)。 |
 | `cpc auth login [--token-stdin]` / `status` / `logout` | 使用 GitHub Device Flow 或从 stdin 读取个人令牌登录，查看账号和 API 配额，或删除已存储的令牌。 |
 | `cpc doctor [--fix] [--json]` | 检查解析出的配置文件路径以及已加载、被忽略和冲突的配置文件、生效的网络端点和代理设置、来源工具、GitHub 账号、文件关联（Windows）、缓存、最近快照和定时任务。`--fix` 应用安全的自动修复（缓存目录、默认通知计划、后续检查、macOS 的 `mas`）。有失败项时退出码为 1。 |
+| `cpc startup [--advanced] [--detailed] [--json]` / `cpc startup stop\|start\|disable\|enable\|delete <id> [--clean-related] [--json]` | 自启动项清单与可逆操作：Windows 上的注册表 `Run`/`RunOnce`、启动文件夹、计划任务、服务/驱动、Winlogon、Active Setup、AppInit、IFEO、WMI 订阅和外壳扩展；macOS 上的 launchd 代理/守护进程、系统扩展、cron 以及（使用 `--detailed` 时，可能需要管理员权限）BTM 登录/后台项；Linux 上的 systemd 单元、XDG 自启动以及（使用 `--detailed` 时）cron/`rc.local`。`--advanced` 包含高级扩展点与系统/厂商管理的条目；`--json` 输出版本化信封。子命令可停止/启动运行中的条目、使用原生系统开关禁用/启用，或在隔离区备份后删除（`--clean-related` 会一并隔离相关残留；删除服务时会附带警告）。 |
 | `cpc leftovers [--json]` | 不运行来源检查，直接扫描并打印清理残留：名称、类型、风险、大小、原因和 id。`--json` 输出完整 JSON 数组。在 Windows 上还包括可执行文件缺失的用户级文件关联 ProgID。 |
 | `cpc associations [--json]` | 只读的 Windows 用户级文件关联与失效处理程序 ProgID 报告。绝不修改默认处理程序或 `UserChoice`；失效项只能通过 `cpc clean` 在隔离区中清理并可撤销。`--json` 输出报告。 |
 | `cpc clean [--id <id>]... [--all] [--include-review] [--dry-run] [--yes] [--json]`（别名 `cleanup`） | 显示残留清理计划并在确认后把所选项目移入隔离区。未选择时只打印计划；`--all` 选择安全项目，`--include-review` 加入 review 风险项目；显式 `--id` 可在确认后选择任意项目，包括 risky 项。`--all` 永远不会选择 risky 项目（包含文档、数据库、密钥或可执行文件的孤立文件夹）。隔离失败会保留项目。非交互终端需要 `--yes`。 |
@@ -112,12 +113,12 @@ curl	8.5.0-1 -> 8.5.0-2	curl	[wsl:Ubuntu]
 
 `cpc tui` 通过 `chipacabra-app` 在工作线程中执行检查和修改操作，并通过共享通道报告进度。在宽终端下采用与桌面 GUI 一致的自适应三栏布局：左侧导航栏（实时计数）、中间工作区（工具栏与操作栏）以及右侧实时检查器（按 `I` 切换）。默认启用鼠标点击与滚轮滚动，可在设置中开关。点击覆盖侧栏、标签、行、复选框和操作按钮；滚轮可滚动列表、检查器和打开的弹窗列表；点击非破坏性弹窗外部可将其关闭。
 
-主要分区：`Updates`、`System`、`Apps`、`Cleanup`（残留项 + 缓存维护）、`Activity`。`System` 显示操作系统更新（Windows Update 与驱动、macOS `softwareupdate`、Linux 发行版软件包与固件、Flatpak 运行时）；系统更新可以安装，但不能跳过或卸载；已安装/已暂存、仅等待重启的更新会标记为 `等待重启`，不可选中或重复安装。使用 `1`–`5` 或 `Tab` / `Shift+Tab` 切换；在任意位置均可打开 `Doctor`（`d`）、`Settings`（`s`）、`Quarantine / Undo`（`z`）、会话日志（`L`）和帮助（`?`）。
+主要分区：`Updates`、`System`、`Apps`、`Startup`、`Cleanup`（残留项 + 缓存维护）、`Activity`。`Startup` 标签页在首次打开时延迟扫描；按 `v` 切换高级/系统条目，按 `D` 运行详细扫描（可能需要管理员权限）。`System` 显示操作系统更新（Windows Update 与驱动、macOS `softwareupdate`、Linux 发行版软件包与固件、Flatpak 运行时）；系统更新可以安装，但不能跳过或卸载；已安装/已暂存、仅等待重启的更新会标记为 `等待重启`，不可选中或重复安装。使用 `1`–`6` 或 `Tab` / `Shift+Tab` 切换；在任意位置均可打开 `Doctor`（`d`）、`Settings`（`s`）、`Quarantine / Undo`（`z`）、会话日志（`L`）和帮助（`?`）。
 
 | 按键 | 动作 |
 | --- | --- |
-| `1`–`5`、`Tab`、`Shift+Tab` | 切换主要分区。 |
-| `[`/`]` 或 `Left`/`Right` | 切换 Apps（`All`/`Up to date`/`WSL2` 或 Linux 上的 `System`/`No source`）和 Cleanup（`Leftovers`/`Source cleanup`）子标签。 |
+| `1`–`6`、`Tab`、`Shift+Tab` | 切换主要分区。 |
+| `[`/`]` 或 `Left`/`Right` | 切换 Apps（`All`/`Up to date`/`WSL2` 或 Linux 上的 `System`/`No source`）、Startup（`全部`/`应用`/`任务与脚本`/`服务`/`扩展`）和 Cleanup（`Leftovers`/`Source cleanup`）子标签。 |
 | `Up`/`Down` 或 `k`/`j` | 移动光标。 |
 | `J`/`K` | 滚动右侧检查器面板。 |
 | `PageUp`/`PageDown`、`Home`/`G` | 跳转 10 行或首行/末行。 |

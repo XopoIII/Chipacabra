@@ -2,9 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use super::{
-    StartupEntry, StartupScope, StartupSource, StartupState, StartupTrigger, command_program,
-};
+use super::windows_tasks::windows_command_program;
+use super::{StartupEntry, StartupScope, StartupSource, StartupState, StartupTrigger};
 
 /// Parses the 12-byte `StartupApproved` value: even first byte means enabled.
 pub(crate) fn parse_startup_approved(bytes: &[u8]) -> StartupState {
@@ -154,6 +153,27 @@ pub(crate) fn cim_instance_name(raw: &str, field: &str) -> Option<String> {
     Some(raw[start..end].to_owned())
 }
 
+/// Resolves a WMI binding reference emitted either as a plain name, a CIM
+/// reference string (`Class.Name="Foo"`) or a nested object (`{"Name":"Foo"}`).
+fn binding_name(value: &serde_json::Value, key: &str) -> Option<String> {
+    match value.get(key) {
+        Some(serde_json::Value::String(raw)) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return None;
+            }
+            cim_instance_name(trimmed, "Name").or_else(|| Some(trimmed.to_owned()))
+        }
+        Some(serde_json::Value::Object(map)) => map
+            .get("Name")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned),
+        _ => None,
+    }
+}
+
 /// Parses the JSON emitted by the WMI subscription query.
 pub(crate) fn parse_wmi_subscriptions(text: &str) -> Vec<StartupEntry> {
     let Ok(document) = serde_json::from_str::<serde_json::Value>(text.trim()) else {
@@ -195,14 +215,10 @@ pub(crate) fn parse_wmi_subscriptions(text: &str) -> Vec<StartupEntry> {
         .collect();
     let mut used = BTreeMap::new();
     for binding in array(&document, "bindings") {
-        let Some(consumer_ref) = get(&binding, "Consumer") else {
+        let Some(consumer) = binding_name(&binding, "Consumer") else {
             continue;
         };
-        let Some(consumer) = cim_instance_name(&consumer_ref, "Name") else {
-            continue;
-        };
-        let filter_name =
-            get(&binding, "Filter").and_then(|filter| cim_instance_name(&filter, "Name"));
+        let filter_name = binding_name(&binding, "Filter");
         let query = filter_name
             .as_deref()
             .and_then(|name| filters.get(name).cloned())
@@ -230,7 +246,7 @@ pub(crate) fn parse_wmi_subscriptions(text: &str) -> Vec<StartupEntry> {
             r"root\subscription",
             normalized.clone(),
         );
-        entry.program = command_program(&normalized);
+        entry.program = windows_command_program(&normalized);
         entry.advanced = true;
         entry.hidden = true;
         entry.detail = format!(
@@ -328,5 +344,15 @@ mod tests {
         assert_eq!(entries[0].program.as_deref(), Some("powershell.exe"));
         assert!(entries[0].hidden);
         assert!(entries[0].detail.contains("F1"));
+
+        let plain_json = r#"{
+          "filters": [{"Name":"SCM Event Log Filter","Query":"select * from MSFT_SCMEventLogEvent"}],
+          "consumers": [{"Name":"SCM Event Log Consumer","Kind":"NTEventLogEventConsumer","CommandLineTemplate":null,"ScriptText":null}],
+          "bindings": [{"Filter":"SCM Event Log Filter","Consumer":"SCM Event Log Consumer"}]
+        }"#;
+        let plain = parse_wmi_subscriptions(plain_json);
+        assert_eq!(plain.len(), 1);
+        assert_eq!(plain[0].name, "SCM Event Log Consumer");
+        assert!(plain[0].detail.contains("SCM Event Log Filter"));
     }
 }

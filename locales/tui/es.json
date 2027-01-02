@@ -302,5 +302,10 @@
   "startup.delete.leftovers": "Limpiar restos relacionados",
   "startup.delete.uninstallApp": "Desinstalar aplicación",
   "startup.delete.noApp": "No hay una aplicación instalada vinculada a esta entrada.",
-  "startup.delete.hint": "c: limpiar restos · u: desinstalar app · Enter: confirmar · Esc: cancelar"
+  "startup.delete.hint": "c: limpiar restos · u: desinstalar app · Enter: confirmar · Esc: cancelar",
+  "startup.tabAll": "Todo",
+  "startup.tabApps": "Aplicaciones",
+  "startup.tabTasks": "Tareas y scripts",
+  "startup.tabServices": "Servicios",
+  "startup.tabExtensions": "Extensiones"
 }

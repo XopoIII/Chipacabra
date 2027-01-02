@@ -11,6 +11,8 @@ use super::{
 use crate::providers::process::run_command;
 
 mod actions;
+#[cfg(test)]
+mod tests;
 pub(crate) use actions::perform;
 
 /// Runs the basic or detailed scan.
@@ -225,38 +227,46 @@ fn unit_exec_start(content: &str) -> Option<String> {
 
 /// Scans XDG autostart `.desktop` files, with user files overriding system ones.
 fn scan_xdg() -> Vec<StartupEntry> {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    let mut dirs: Vec<(PathBuf, StartupScope, bool)> = vec![
-        (
-            PathBuf::from("/etc/xdg/autostart"),
-            StartupScope::Machine,
-            true,
-        ),
-        (
-            PathBuf::from("/usr/share/gnome/autostart"),
-            StartupScope::Machine,
-            true,
-        ),
-    ];
-    if let Some(config_dirs) = std::env::var_os("XDG_CONFIG_DIRS") {
-        for dir in std::env::split_paths(&config_dirs) {
-            dirs.push((dir.join("autostart"), StartupScope::Machine, true));
-        }
-    }
-    if let Some(home) = home.as_ref() {
+    let mut dirs: Vec<(PathBuf, StartupScope, bool)> = Vec::new();
+    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
         let config_home =
             std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home.join(".config"), PathBuf::from);
         dirs.push((config_home.join("autostart"), StartupScope::User, false));
     }
+    if let Some(config_dirs) = std::env::var_os("XDG_CONFIG_DIRS") {
+        for dir in std::env::split_paths(&config_dirs) {
+            if !dir.as_os_str().is_empty() {
+                dirs.push((dir.join("autostart"), StartupScope::Machine, true));
+            }
+        }
+    }
+    dirs.push((
+        PathBuf::from("/etc/xdg/autostart"),
+        StartupScope::Machine,
+        true,
+    ));
+    dirs.push((
+        PathBuf::from("/usr/share/gnome/autostart"),
+        StartupScope::Machine,
+        true,
+    ));
+    scan_xdg_in(&dirs)
+}
 
+/// Scans XDG autostart `.desktop` files across an ordered list of directories.
+///
+/// Earlier directories take precedence over later ones when two files share
+/// the same basename, matching the XDG Autostart specification.
+fn scan_xdg_in(dirs: &[(PathBuf, StartupScope, bool)]) -> Vec<StartupEntry> {
     let mut seen = BTreeSet::new();
     let mut entries = Vec::new();
     for (dir, scope, system) in dirs {
-        let Ok(read) = std::fs::read_dir(&dir) else {
+        let Ok(read) = std::fs::read_dir(dir) else {
             continue;
         };
-        for item in read.flatten() {
-            let path = item.path();
+        let mut paths: Vec<PathBuf> = read.flatten().map(|item| item.path()).collect();
+        paths.sort();
+        for path in paths {
             if path.extension().and_then(|ext| ext.to_str()) != Some("desktop") {
                 continue;
             }
@@ -273,7 +283,7 @@ fn scan_xdg() -> Vec<StartupEntry> {
             let Ok(text) = std::fs::read_to_string(&path) else {
                 continue;
             };
-            if let Some(entry) = parse_desktop_entry(&text, &path, scope, system) {
+            if let Some(entry) = parse_desktop_entry(&text, &path, *scope, *system) {
                 entries.push(entry);
             }
         }

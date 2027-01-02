@@ -16,7 +16,7 @@ use super::popup_rect;
 use super::sections::{draw_empty, register_table_hits};
 use crate::tui::app::App;
 use crate::tui::i18n::t;
-use crate::tui::model::{HitMap, HitTarget, StartupDeleteModal};
+use crate::tui::model::{HitMap, HitTarget, StartupDeleteModal, StartupSubTab};
 
 /// Draws the autostart table plus its action bar.
 #[expect(
@@ -30,8 +30,13 @@ pub(super) fn draw_startup(
     table_state: &mut TableState,
     hits: &mut HitMap,
 ) {
-    let [table_area, bar_area] =
-        Layout::vertical([Constraint::Min(3), Constraint::Length(1)]).areas(area);
+    let [tabs_area, table_area, bar_area] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Min(3),
+        Constraint::Length(1),
+    ])
+    .areas(area);
+    draw_sub_tabs(frame, tabs_area, app, hits);
     let theme = app.theme();
     let locale = app.locale();
     if app.startup_loading() && app.startup_report().is_none() {
@@ -141,6 +146,45 @@ pub(super) fn draw_startup(
     }
 
     draw_action_bar(frame, bar_area, app, hits);
+}
+
+/// Draws the segmented entity sub-tab strip for Startup.
+fn draw_sub_tabs(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
+    let theme = app.theme();
+    let locale = app.locale();
+    let counts = app.startup_tab_counts();
+    let active = app.startup_sub_tab();
+    let mut spans = Vec::new();
+    let mut x = area.x;
+    for tab in app.startup_available_tabs() {
+        let count = match tab {
+            StartupSubTab::All => counts[0],
+            StartupSubTab::Apps => counts[1],
+            StartupSubTab::Tasks => counts[2],
+            StartupSubTab::Services => counts[3],
+            StartupSubTab::Extensions => counts[4],
+        };
+        let label = format!(" {} ({count}) ", t(locale, tab.label_key()));
+        let width = crate::tui::format::display_width(&label);
+        hits.push(
+            Rect::new(x, area.y, width, 1),
+            HitTarget::StartupSubTab(tab),
+        );
+        x = x.saturating_add(width + 1);
+        spans.push(Span::styled(
+            label,
+            if tab == active {
+                theme.pill_active()
+            } else {
+                theme.pill_muted()
+            },
+        ));
+        spans.push(Span::raw(" "));
+    }
+    frame.render_widget(
+        Paragraph::new(Line::from(spans)).style(theme.surface_style()),
+        area,
+    );
 }
 
 /// Draws autostart action buttons and the status hint.

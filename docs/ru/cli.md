@@ -228,7 +228,7 @@ Flatpak); системные строки можно установить, но 
 | Клавиша | Действие |
 | --- | --- |
 | `1`–`6`, `Tab`, `Shift+Tab` | Переключение основных разделов. |
-| `[`/`]` или `Left`/`Right` | Переключение подвкладок в Apps (`All`/`Up to date`/`WSL2` или `System` в Linux/`No source`) и Cleanup (`Leftovers`/`Source cleanup`). |
+| `[`/`]` или `Left`/`Right` | Переключение подвкладок в Apps (`All`/`Up to date`/`WSL2` или `System` в Linux/`No source`), Startup (`Все`/`Приложения`/`Задачи и скрипты`/`Службы`/`Расширения`) и Cleanup (`Leftovers`/`Source cleanup`). |
 | `Up`/`Down` или `k`/`j` | Перемещение курсора. |
 | `J`/`K` | Прокрутка правой панели Inspector. |
 | `PageUp`/`PageDown`, `Home`/`G` | Переход на 10 строк или в начало/конец списка. |

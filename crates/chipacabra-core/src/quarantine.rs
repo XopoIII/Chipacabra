@@ -41,6 +41,13 @@ pub enum Item {
         /// Exported file name inside the operation folder.
         stored: String,
     },
+    /// An exported Windows Task Scheduler XML backup.
+    ScheduledTask {
+        /// Full task name (for example `\chipacabra\auto`).
+        name: String,
+        /// Exported XML file name inside the operation folder.
+        stored: String,
+    },
 }
 
 /// Manifest of one cleanup operation.
@@ -157,6 +164,10 @@ pub fn undo_in(root: &Path, id: Option<&str>) -> Result<UndoReport, String> {
                 let stored_path = dir.join(stored);
                 restore_registry(key, &stored_path, &mut report);
             }
+            Item::ScheduledTask { name, stored } => {
+                let stored_path = dir.join(stored);
+                restore_scheduled_task(name, &stored_path, &mut report);
+            }
         }
     }
     if report.warnings.is_empty() {
@@ -195,6 +206,53 @@ fn restore_registry(key: &str, export: &Path, report: &mut UndoReport) {
 fn restore_registry(key: &str, _export: &Path, report: &mut UndoReport) {
     report.warnings.push(format!(
         "cannot restore registry key {key} on this platform"
+    ));
+}
+
+/// Re-registers an exported Windows scheduled task from its XML backup.
+#[cfg(windows)]
+fn restore_scheduled_task(name: &str, export: &Path, report: &mut UndoReport) {
+    if !export.exists() {
+        report
+            .warnings
+            .push(format!("scheduled task backup for {name} is missing"));
+        return;
+    }
+    let export_text = export.to_string_lossy().into_owned();
+    match crate::providers::process::run_command(
+        "schtasks",
+        &["/Create", "/TN", name, "/XML", &export_text, "/F"],
+        Duration::from_secs(30),
+    ) {
+        Ok(output) if output.status.success() => {
+            report.restored_paths.push(PathBuf::from(name));
+        }
+        Ok(output) => {
+            let escaped_name = name.replace('\'', "''");
+            let escaped_xml = export_text.replace('\'', "''");
+            let script = format!(
+                "& schtasks.exe /Create /TN '{escaped_name}' /XML '{escaped_xml}' /F | Out-Null; if ($LASTEXITCODE -ne 0) {{ throw 'schtasks create failed' }}"
+            );
+            if crate::elevate::run_script(&script, Duration::from_secs(120)).is_ok() {
+                report.restored_paths.push(PathBuf::from(name));
+            } else {
+                report.warnings.push(format!(
+                    "cannot restore scheduled task {name}: {}",
+                    crate::text::decode_console(&output.stderr).trim()
+                ));
+            }
+        }
+        Err(error) => report
+            .warnings
+            .push(format!("cannot restore scheduled task {name}: {error}")),
+    }
+}
+
+/// Scheduled task restore is a no-op outside Windows.
+#[cfg(not(windows))]
+fn restore_scheduled_task(name: &str, _export: &Path, report: &mut UndoReport) {
+    report.warnings.push(format!(
+        "cannot restore scheduled task {name} on this platform"
     ));
 }
 

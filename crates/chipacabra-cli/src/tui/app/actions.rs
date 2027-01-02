@@ -236,7 +236,7 @@ impl App {
         match self.section {
             Section::Updates | Section::System => self.start_install(),
             Section::Apps => self.start_uninstall_flow(),
-            Section::Startup => self.toggle_startup_advanced(),
+            Section::Startup => self.startup_primary_action(),
             Section::Cleanup => match self.cleanup_sub_tab {
                 CleanupSubTab::Leftovers => self.confirm_clean(),
                 CleanupSubTab::Maintenance => self.confirm_maintenance(),
@@ -250,7 +250,7 @@ impl App {
         match self.section {
             Section::Updates => self.toggle_skip_current(),
             Section::System => self.start_aur_all(),
-            Section::Startup => self.request_detailed_startup_scan(),
+            Section::Startup => self.startup_secondary_action(),
             Section::Apps => {
                 let unmanaged = self
                     .apps_visible()
@@ -269,8 +269,10 @@ impl App {
 
     /// Triggers the tertiary action bar button for the active section.
     pub(super) fn trigger_tertiary_action(&mut self) {
-        if self.section == Section::Updates {
-            self.start_uninstall_flow();
+        match self.section {
+            Section::Updates => self.start_uninstall_flow(),
+            Section::Startup => self.startup_tertiary_action(),
+            _ => {}
         }
     }
 

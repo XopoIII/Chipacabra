@@ -4,7 +4,6 @@ use std::path::PathBuf;
 
 use super::super::{StartupEntry, StartupScope, StartupSource};
 use super::actions::{elevated, ps, run_checked, service_name, task_full_name};
-use super::system_root;
 use crate::autostart::actions::ActionOutcome;
 
 /// Registry target for deletion: a whole key or one value.
@@ -161,14 +160,10 @@ pub(super) fn delete_entry(entry: &StartupEntry) -> Result<ActionOutcome, String
             } else {
                 run_checked("schtasks", &["/Query", "/TN", &full, "/XML"])?
             };
-            let task_file = PathBuf::from(system_root())
-                .join("System32")
-                .join("Tasks")
-                .join(entry.name.replace('\\', std::path::MAIN_SEPARATOR_STR));
-            let (destination, stored) = session.file_path_for(&task_file);
+            let (destination, stored) = session.scheduled_task_export_path();
             std::fs::write(&destination, xml.as_bytes())
                 .map_err(|error| format!("cannot write task backup: {error}"))?;
-            session.record_file(&task_file, stored);
+            session.record_scheduled_task(&full, stored);
             if entry.scope == StartupScope::Machine {
                 elevated(&format!(
                     "& schtasks.exe /Delete /TN {} /F | Out-Null; if ($LASTEXITCODE -ne 0) {{ throw 'schtasks delete failed' }}",
@@ -177,7 +172,7 @@ pub(super) fn delete_entry(entry: &StartupEntry) -> Result<ActionOutcome, String
             } else {
                 run_checked("schtasks", &["/Delete", "/TN", &full, "/F"])?;
             }
-            outcome.removed_paths.push(task_file);
+            outcome.removed_paths.push(PathBuf::from(&full));
         }
         StartupSource::Service | StartupSource::Driver => {
             let name = service_name(entry);

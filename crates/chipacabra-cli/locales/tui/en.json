@@ -302,5 +302,10 @@
   "startup.delete.leftovers": "Clean related leftovers",
   "startup.delete.uninstallApp": "Uninstall application",
   "startup.delete.noApp": "No installed application is linked to this entry.",
-  "startup.delete.hint": "c: clean leftovers · u: uninstall app · Enter: confirm · Esc: cancel"
+  "startup.delete.hint": "c: clean leftovers · u: uninstall app · Enter: confirm · Esc: cancel",
+  "startup.tabAll": "All",
+  "startup.tabApps": "Apps",
+  "startup.tabTasks": "Tasks & scripts",
+  "startup.tabServices": "Services",
+  "startup.tabExtensions": "Extensions"
 }

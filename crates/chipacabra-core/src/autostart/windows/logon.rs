@@ -7,9 +7,10 @@ use std::time::Duration;
 use windows_registry::{CURRENT_USER, Key, LOCAL_MACHINE};
 
 use super::super::windows_parse::parse_task_xml;
+use super::super::windows_tasks::{repair_cp1252_utf8, windows_command_program};
 use super::super::{
-    StartupEntry, StartupScope, StartupSource, StartupState, StartupTrigger, command_program,
-    join_command, push_warning,
+    StartupEntry, StartupScope, StartupSource, StartupState, StartupTrigger, join_command,
+    push_warning,
 };
 use super::{
     WindowsLive, approved_map, expand_env_vars, normalize_command, read_text_file, split_arguments,
@@ -129,7 +130,7 @@ pub(super) fn scan_run_keys(entries: &mut Vec<StartupEntry>) {
                 continue;
             }
             let normalized = normalize_command(&command);
-            let program = command_program(&normalized);
+            let program = windows_command_program(&normalized);
             let approved = match (scope, source, is_32) {
                 (StartupScope::User, StartupSource::RegistryRun, _) => {
                     user_approved.get(&name.to_ascii_lowercase())
@@ -313,24 +314,22 @@ fn files_under(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Scans Task Scheduler definitions stored as XML files.
+/// Scans Task Scheduler definitions via PowerShell, falling back to `System32\Tasks` XML files.
 pub(super) fn scan_tasks(
     entries: &mut Vec<StartupEntry>,
     warnings: &mut Vec<String>,
     live: &WindowsLive,
 ) {
+    if live.tasks_loaded {
+        entries.extend(live.scheduled_tasks.iter().cloned());
+        return;
+    }
     let root = PathBuf::from(system_root()).join("System32").join("Tasks");
     let mut files = Vec::new();
     files_under(&root, &mut files);
     files.sort();
     let mut unreadable = 0usize;
     for file in files {
-        if !file
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("xml"))
-        {
-            continue;
-        }
         let Some(text) = read_text_file(&file) else {
             unreadable += 1;
             continue;
@@ -348,7 +347,7 @@ pub(super) fn scan_tasks(
             .join("\\");
         let display = relative.trim_end_matches(".xml").to_owned();
         let normalized = normalize_command(&task.command);
-        let program = command_program(&normalized);
+        let program = windows_command_program(&normalized);
         let command = if task.arguments.is_empty() {
             normalized
         } else {
@@ -368,7 +367,7 @@ pub(super) fn scan_tasks(
                 StartupScope::Machine
             },
             task.trigger,
-            file.display().to_string(),
+            format!("\\{display}"),
             command,
         );
         entry.program = program;
@@ -426,10 +425,10 @@ pub(super) fn scan_services(entries: &mut Vec<StartupEntry>, live: &WindowsLive)
             continue;
         };
         let normalized = normalize_command(&image);
-        let program = command_program(&normalized);
+        let program = windows_command_program(&normalized);
         let display = string(&key, "DisplayName")
             .filter(|value| !value.starts_with('@'))
-            .unwrap_or_else(|| name.clone());
+            .map_or_else(|| name.clone(), |value| repair_cp1252_utf8(&value));
         let delayed = key
             .get_u32("DelayedAutostart")
             .is_ok_and(|value| value == 1);

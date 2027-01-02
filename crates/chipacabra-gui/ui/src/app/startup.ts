@@ -121,7 +121,7 @@ export function createStartupActions(ctx: AppContext): StartupApi {
     ctx.startupError[1](null);
     try {
       await invoke("startup_action", { id: entry.id, action, cleanRelated: false });
-      await scanStartup(false);
+      await scanStartup(ctx.startupReport[0]()?.detailed ?? false);
       void ctx.loadQuarantine();
       ctx.pushActivity({
         name: entry.name,
@@ -158,7 +158,7 @@ export function createStartupActions(ctx: AppContext): StartupApi {
         { id: entry.id, action: "delete", cleanRelated },
       );
       ctx.startupDeleteDialog[1](null);
-      await scanStartup(false);
+      await scanStartup(ctx.startupReport[0]()?.detailed ?? false);
       void ctx.loadQuarantine();
       ctx.pushActivity({
         name: entry.name,

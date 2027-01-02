@@ -99,7 +99,8 @@ fn set_enabled(entry: &StartupEntry, enabled: bool) -> Result<ActionOutcome, Str
             {
                 return Err("RunOnce entries cannot be toggled".to_owned());
             }
-            let machine = entry.location.starts_with("HKLM\\");
+            let machine =
+                entry.scope == StartupScope::Machine || entry.location.starts_with("HKLM\\");
             let (approved_path, value_name) = if entry.source == StartupSource::StartupFolder {
                 let file_name = Path::new(&entry.location)
                     .file_name()

@@ -22,7 +22,7 @@ pub(crate) use aur::{AurHandoff, AurHelperPicker, AurUiState};
 use chipacabra_core::matching::RepoMatch;
 use chipacabra_core::ops::PackageCandidate;
 use chipacabra_core::providers::github::RepoPreview;
-pub(super) use overlays::{DetailOverlay, QuarantineModal, StartupDeleteModal};
+pub(super) use overlays::{DetailOverlay, QuarantineModal, StartupDeleteModal, StartupSubTab};
 use ratatui::layout::Rect;
 
 use super::i18n::{Language, Locale};
@@ -424,6 +424,8 @@ pub(super) enum HitTarget {
     AppsSubTab(AppsSubTab),
     /// Cleanup sub-tab.
     CleanupSubTab(CleanupSubTab),
+    /// Startup entity sub-tab.
+    StartupSubTab(StartupSubTab),
     /// Toggle advanced/system autostart entries.
     StartupAdvanced,
     /// Run the detailed (administrator) autostart scan.

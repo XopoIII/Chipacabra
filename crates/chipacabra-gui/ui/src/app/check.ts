@@ -458,6 +458,8 @@ async function undoLastImpl(ctx: AppContext): Promise<void> {
     });
     void loadQuarantineImpl(ctx);
     void runCheckImpl(ctx, true, true);
+    const currentStartup = ctx.startupReport[0]();
+    if (currentStartup !== null) void ctx.scanStartup(currentStartup.detailed);
   } catch (error) {
     const message = String(error);
     pushActivityImpl(ctx, { name: latest.label, ok: false, detail: message, tooltip: message });

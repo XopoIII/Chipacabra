@@ -302,5 +302,10 @@
   "startup.delete.leftovers": "Очистить связанные остатки",
   "startup.delete.uninstallApp": "Удалить приложение",
   "startup.delete.noApp": "Установленное приложение не связано с этой записью.",
-  "startup.delete.hint": "c: остатки · u: удалить приложение · Enter: подтвердить · Esc: отмена"
+  "startup.delete.hint": "c: остатки · u: удалить приложение · Enter: подтвердить · Esc: отмена",
+  "startup.tabAll": "Все",
+  "startup.tabApps": "Приложения",
+  "startup.tabTasks": "Задачи и скрипты",
+  "startup.tabServices": "Службы",
+  "startup.tabExtensions": "Расширения"
 }

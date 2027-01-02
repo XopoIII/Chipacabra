@@ -8,7 +8,8 @@ use std::time::Duration;
 use windows_registry::Key;
 
 use super::windows_parse::parse_startup_approved;
-use super::{StartupReport, StartupState};
+use super::windows_tasks::{normalize_windows_command_with_root, parse_scheduled_tasks_json};
+use super::{StartupEntry, StartupReport, StartupState};
 use crate::providers::process::run_command;
 
 mod actions;
@@ -55,46 +56,9 @@ pub(super) fn default_string(key: &Key) -> Option<String> {
     string(key, "")
 }
 
-/// Replaces a case-insensitive ASCII prefix.
-fn replace_prefix_ignore_case(text: &str, prefix: &str, replacement: &str) -> String {
-    if text
-        .as_bytes()
-        .get(..prefix.len())
-        .is_some_and(|head| head.eq_ignore_ascii_case(prefix.as_bytes()))
-    {
-        format!("{replacement}{}", &text[prefix.len()..])
-    } else {
-        text.to_owned()
-    }
-}
-
-/// System root directory (`C:\Windows`).
-pub(super) fn system_root() -> String {
-    std::env::var("SystemRoot")
-        .ok()
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| r"C:\Windows".to_owned())
-}
-
 /// Expands and normalizes a Windows command/path.
 pub(super) fn normalize_command(raw: &str) -> String {
-    let expanded = expand_env_vars(raw.trim());
-    let expanded =
-        replace_prefix_ignore_case(&expanded, "\\SystemRoot\\", &format!("{}\\", system_root()));
-    let expanded = expanded
-        .strip_prefix("\\??\\")
-        .unwrap_or(&expanded)
-        .to_owned();
-    let system32_prefix = b"system32\\";
-    if expanded
-        .as_bytes()
-        .get(..system32_prefix.len())
-        .is_some_and(|head| head.eq_ignore_ascii_case(system32_prefix))
-    {
-        format!("{}\\{}", system_root(), expanded)
-    } else {
-        expanded
-    }
+    normalize_windows_command_with_root(raw, &system_root())
 }
 
 /// Reads a possibly UTF-16LE task XML file.
@@ -139,29 +103,51 @@ pub(super) fn approved_map(hive: &Key, path: &str) -> BTreeMap<String, StartupSt
     map
 }
 
-/// Live running state for services and scheduled tasks.
+/// Live running state for services and full PowerShell scheduled-task snapshot.
 #[derive(Debug, Default)]
 pub(super) struct WindowsLive {
     pub(super) services: BTreeMap<String, bool>,
     pub(super) tasks: BTreeMap<String, bool>,
+    pub(super) scheduled_tasks: Vec<StartupEntry>,
+    pub(super) tasks_loaded: bool,
 }
 
-/// Queries live service and task state in one PowerShell call.
+/// System root directory (`C:\Windows`).
+pub(super) fn system_root() -> String {
+    std::env::var("SystemRoot")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| r"C:\Windows".to_owned())
+}
+
+/// Queries live service state and scheduled tasks in one PowerShell call.
 pub(super) fn live_states() -> WindowsLive {
-    const SCRIPT: &str = r#"
+    const SCRIPT: &str = r"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = 'SilentlyContinue'
-Get-Service | ForEach-Object {
-  $running = if ($_.Status -eq 'Running') { '1' } else { '0' }
-  Write-Output ("S`t" + $_.Name + "`t" + $running)
-}
-Get-ScheduledTask | ForEach-Object {
-  $path = $_.TaskPath.TrimEnd('\').TrimStart('\')
-  $full = if ($path) { $path + '\' + $_.TaskName } else { $_.TaskName }
-  $running = if ($_.State -eq 'Running') { '1' } else { '0' }
-  Write-Output ("T`t" + $full + "`t" + $running)
-}
-"#;
+$services = @(Get-Service | ForEach-Object {
+  @{ name = [string]$_.Name; running = ($_.Status -eq 'Running') }
+})
+$tasks = @(Get-ScheduledTask | ForEach-Object {
+  $act = @($_.Actions) | Select-Object -First 1
+  $trigs = @($_.Triggers | ForEach-Object {
+    @{ kind = [string]$_.CimClass.CimClassName; enabled = [bool]$_.Enabled }
+  })
+  @{
+    path = [string]$_.TaskPath
+    name = [string]$_.TaskName
+    state = [string]$_.State
+    hidden = [bool]$_.Settings.Hidden
+    enabled = [bool]$_.Settings.Enabled
+    user = if ($_.Principal -and $_.Principal.UserId) { [string]$_.Principal.UserId } else { '' }
+    execute = if ($act -and $act.Execute) { [string]$act.Execute } else { '' }
+    arguments = if ($act -and $act.Arguments) { [string]$act.Arguments } else { '' }
+    classId = if ($act -and $act.ClassId) { [string]$act.ClassId } else { '' }
+    triggers = $trigs
+  }
+})
+@{ services = $services; tasks = $tasks } | ConvertTo-Json -Depth 5 -Compress
+";
     let mut live = WindowsLive::default();
     let Ok(output) = run_command(
         "powershell.exe",
@@ -181,23 +167,34 @@ Get-ScheduledTask | ForEach-Object {
         return live;
     }
     let text = crate::text::decode_console(&output.stdout);
-    for line in text.lines() {
-        let mut parts = line.split('\t');
-        let (Some(kind), Some(name), Some(running)) = (parts.next(), parts.next(), parts.next())
-        else {
-            continue;
-        };
-        let running = running.trim() == "1";
-        match kind.trim() {
-            "S" => {
+    let Ok(document) = serde_json::from_str::<serde_json::Value>(text.trim()) else {
+        return live;
+    };
+    if let Some(services) = document
+        .get("services")
+        .and_then(serde_json::Value::as_array)
+    {
+        for service in services {
+            if let Some(name) = service.get("name").and_then(serde_json::Value::as_str) {
+                let running = service
+                    .get("running")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false);
                 live.services
                     .insert(name.trim().to_ascii_lowercase(), running);
             }
-            "T" => {
-                live.tasks.insert(name.trim().to_ascii_lowercase(), running);
-            }
-            _ => {}
         }
+    }
+    if let Some(tasks_value) = document.get("tasks")
+        && let Ok(tasks_json) = serde_json::to_string(tasks_value)
+    {
+        live.scheduled_tasks = parse_scheduled_tasks_json(&tasks_json, &system_root());
+        for entry in &live.scheduled_tasks {
+            if let Some(running) = entry.running {
+                live.tasks.insert(entry.name.to_ascii_lowercase(), running);
+            }
+        }
+        live.tasks_loaded = !live.scheduled_tasks.is_empty();
     }
     live
 }

@@ -198,9 +198,10 @@ it("performs stop/start/disable/enable actions and handles failures", async () =
   expect(mocks.invoke).not.toHaveBeenCalled();
   f.startupBusyId[1](null);
 
+  f.startupReport[1]({ entries: [target], warnings: [], detailed: true });
   mocks.invoke.mockImplementation((command: string) => {
     if (command === "startup_action") return {};
-    return report([]);
+    return { ...report([]), detailed: true };
   });
   await api.startupAction(target, "disable");
   expect(mocks.invoke).toHaveBeenCalledWith("startup_action", {
@@ -208,6 +209,7 @@ it("performs stop/start/disable/enable actions and handles failures", async () =
     action: "disable",
     cleanRelated: false,
   });
+  expect(mocks.invoke).toHaveBeenCalledWith("autostart_scan", { detailed: true });
   expect(f.startupBusyId[0]()).toBeNull();
   expect(f.pushActivity).toHaveBeenCalledWith(expect.objectContaining({ name: "Demo", ok: true }));
   expect(f.loadQuarantine).toHaveBeenCalled();

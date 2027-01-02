@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 use super::StartupState;
 use super::{StartupEntry, scan_with};
 
@@ -91,7 +91,7 @@ pub fn perform_action(
     let entry = report.entries.iter().find(|entry| entry.id == id).cloned();
     let entry = match entry {
         Some(entry) => entry,
-        None if id.starts_with("btm:") => scan_with(true)
+        None if needs_detailed_lookup(id) => scan_with(true)
             .entries
             .into_iter()
             .find(|entry| entry.id == id)
@@ -151,11 +151,30 @@ pub(crate) fn perform_on_entry(
     Ok(result)
 }
 
+/// Whether an entry id only appears in a detailed scan.
+fn needs_detailed_lookup(id: &str) -> bool {
+    id.starts_with("btm:") || id.starts_with("cron:") || id.starts_with("rc-local:")
+}
+
 /// Reconciles the current state after a toggle/stop/start.
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 pub(crate) fn assert_state(entry: &StartupEntry, action: StartupAction) -> Result<(), String> {
     let report = scan_with(false);
-    let Some(current) = report.entries.iter().find(|item| item.id == entry.id) else {
+    let current = report
+        .entries
+        .iter()
+        .find(|item| item.id == entry.id)
+        .or_else(|| {
+            if entry.source != super::StartupSource::XdgAutostart {
+                return None;
+            }
+            let file_name = std::path::Path::new(&entry.location).file_name()?;
+            report.entries.iter().find(|item| {
+                item.source == super::StartupSource::XdgAutostart
+                    && std::path::Path::new(&item.location).file_name() == Some(file_name)
+            })
+        });
+    let Some(current) = current else {
         return Ok(());
     };
     match action {

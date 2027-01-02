@@ -141,3 +141,19 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.startup-tabs {
+  flex-wrap: wrap;
+}
+
+.startup-group + .startup-group {
+  margin-top: 12px;
+}
+
+.startup-sub-line {
+  flex-wrap: nowrap;
+}
+
+.startup-sub-line .row-sub-text {
+  flex: 1 1 0;
+}

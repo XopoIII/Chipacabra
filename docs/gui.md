@@ -79,15 +79,17 @@ npm run test:coverage
   reset on refresh.
 - **Startup** is a separate autostart inventory. The basic scan starts automatically
   after the main check finishes (the tab opens already populated; the counter shows a
-  loading indicator until ready). The **Advanced** checkbox includes extension points
-  and OS/vendor-managed entries, and the **Detailed scan** button re-runs the scan with
-  administrator rights (for example macOS BTM login/background items). Selecting a row
-  opens the Inspector with action buttons: **Stop/Start**, **Disable/Enable**,
-  **Application** (jumps to the linked app in Apps) and **Delete**. Delete opens a modal
-  with checkboxes: remove the entry, clean related leftovers (default on), and uninstall
-  the linked application (default off). Service/driver deletion shows an extra warning;
-  deleted items go to quarantine and can be undone. Disabled and stopped entries remain
-  visible with their state.
+  loading indicator until ready). Entity tabs (**All**, **Apps**, **Tasks & scripts**,
+  **Services**, plus **Extensions** when present or **Advanced** is checked) split entries
+  by kind with live counters, grouped sections on **All**, and localized color-coded source
+  chips. The **Advanced** checkbox includes extension points and OS/vendor-managed entries,
+  and the **Detailed scan** button re-runs the scan with administrator rights (for example
+  macOS BTM login/background items). Selecting a row opens the Inspector with action
+  buttons: **Stop/Start**, **Disable/Enable**, **Application** (jumps to the linked app in
+  Apps) and **Delete**. Delete opens a modal with checkboxes: remove the entry, clean
+  related leftovers (default on), and uninstall the linked application (default off).
+  Service/driver deletion shows an extra warning; deleted items go to quarantine and can
+  be undone. Disabled and stopped entries remain visible with their state.
 - **System** is a separate top-level tab for operating-system updates: Windows Update
   and drivers, macOS `softwareupdate`, Linux distribution packages and firmware, and
   Flatpak runtimes. System rows can be installed from the tab (or in a batch) and

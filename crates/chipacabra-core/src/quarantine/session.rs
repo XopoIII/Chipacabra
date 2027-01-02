@@ -103,6 +103,22 @@ impl Session {
         });
     }
 
+    /// Reserves a stored XML file path for a Windows scheduled task backup.
+    pub fn scheduled_task_export_path(&mut self) -> (PathBuf, String) {
+        let stored = format!("task-{}.xml", self.counter);
+        self.counter += 1;
+        let path = self.root.join(&self.manifest.id).join(&stored);
+        (path, stored)
+    }
+
+    /// Records a Windows scheduled task XML export for [`super::undo`].
+    pub fn record_scheduled_task(&mut self, name: &str, stored: String) {
+        self.manifest.items.push(Item::ScheduledTask {
+            name: name.to_owned(),
+            stored,
+        });
+    }
+
     /// Finishes the operation and returns its id, or `None` when nothing was
     /// quarantined (the empty directory is removed).
     ///

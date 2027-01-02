@@ -246,7 +246,7 @@ with `1`–`6` or `Tab` / `Shift+Tab`, and open `Doctor` (`d`), `Settings` (`s`)
 | Key | Action |
 | --- | --- |
 | `1`–`6`, `Tab`, `Shift+Tab` | Switch primary sections. |
-| `[`/`]` or `Left`/`Right` | Switch sub-tabs in Apps (`All`/`Up to date`/`WSL2` or `System` on Linux/`No source`) and Cleanup (`Leftovers`/`Source cleanup`). |
+| `[`/`]` or `Left`/`Right` | Switch sub-tabs in Apps (`All`/`Up to date`/`WSL2` or `System` on Linux/`No source`), Startup (`All`/`Apps`/`Tasks & scripts`/`Services`/`Extensions`) and Cleanup (`Leftovers`/`Source cleanup`). |
 | `Up`/`Down` or `k`/`j` | Move the cursor. |
 | `J`/`K` | Scroll the right Inspector panel. |
 | `PageUp`/`PageDown`, `Home`/`G` | Jump by 10 rows or to the first/last row. |

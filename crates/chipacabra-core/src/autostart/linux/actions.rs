@@ -82,6 +82,14 @@ fn set_enabled(
     } else {
         return Err("this source has no native enable/disable switch".to_owned());
     }
+    crate::autostart::actions::assert_state(
+        entry,
+        if enabled {
+            crate::autostart::StartupAction::Enable
+        } else {
+            crate::autostart::StartupAction::Disable
+        },
+    )?;
     Ok(outcome)
 }
 
@@ -94,10 +102,11 @@ fn systemd_or_process_control(
         return Err("this entry cannot be stopped or started".to_owned());
     };
     let verb = if start { "start" } else { "stop" };
+    let past = if start { "started" } else { "stopped" };
     let output = systemctl(user, &[verb, &unit])?;
     ensure_systemctl(output, verb, &unit)?;
     Ok(crate::autostart::actions::ActionOutcome {
-        notes: vec![format!("{verb}ed {unit}")],
+        notes: vec![format!("{past} {unit}")],
         ..crate::autostart::actions::ActionOutcome::default()
     })
 }
@@ -187,6 +196,7 @@ fn rewrite_desktop_hidden(text: &str, hidden: bool) -> String {
 fn delete_entry(entry: &StartupEntry) -> Result<crate::autostart::actions::ActionOutcome, String> {
     let mut outcome = crate::autostart::actions::ActionOutcome::default();
     if let Some((unit, user)) = systemd_unit(entry) {
+        let _ = systemctl(user, &["stop", &unit]);
         let _ = systemctl(user, &["disable", &unit]);
         let path = PathBuf::from(&entry.location);
         if !path.is_file() {
@@ -229,6 +239,7 @@ fn delete_entry(entry: &StartupEntry) -> Result<crate::autostart::actions::Actio
                 .quarantine_path(&path)
                 .map_err(|error| format!("cannot quarantine {}: {error}", path.display()))?;
         }
+        let _ = systemctl(user, &["daemon-reload"]);
         outcome.removed_paths.push(path);
         outcome.quarantine_id = session.finish().map_err(|error| error.to_string())?;
         return Ok(outcome);

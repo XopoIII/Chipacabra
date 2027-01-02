@@ -6,7 +6,8 @@ use std::time::Duration;
 use windows_registry::{CLASSES_ROOT, CURRENT_USER, LOCAL_MACHINE};
 
 use super::super::windows_parse::parse_wmi_subscriptions;
-use super::super::{StartupEntry, StartupScope, StartupSource, StartupTrigger, command_program};
+use super::super::windows_tasks::windows_command_program;
+use super::super::{StartupEntry, StartupScope, StartupSource, StartupTrigger};
 use super::{default_string, expand_env_vars, normalize_command, string, system_root};
 use crate::providers::process::run_command;
 
@@ -91,7 +92,7 @@ fn winlogon_entry(
         format!(r"Registry\{key_path}\{value}"),
         normalized.clone(),
     );
-    entry.program = command_program(&normalized);
+    entry.program = windows_command_program(&normalized);
     entry.advanced = true;
     entry.hidden = true;
     entry.can_delete = true;
@@ -133,7 +134,7 @@ pub(super) fn scan_active_setup(entries: &mut Vec<StartupEntry>) {
                 format!(r"{hive_name}\{path}\{name}"),
                 normalized.clone(),
             );
-            entry.program = command_program(&normalized);
+            entry.program = windows_command_program(&normalized);
             entry.advanced = true;
             entry.hidden = true;
             entry.can_delete = true;
@@ -214,7 +215,7 @@ pub(super) fn scan_ifeo(entries: &mut Vec<StartupEntry>) {
                 format!(r"HKLM\{path}\{name}"),
                 normalized.clone(),
             );
-            entry.program = command_program(&normalized);
+            entry.program = windows_command_program(&normalized);
             entry.advanced = true;
             entry.hidden = true;
             entry.can_delete = true;
@@ -231,7 +232,7 @@ pub(super) fn scan_wmi(entries: &mut Vec<StartupEntry>, _warnings: &mut Vec<Stri
 $ErrorActionPreference = 'SilentlyContinue'
 $filters = @(Get-CimInstance -Namespace root/subscription -ClassName __EventFilter | Select-Object Name, Query)
 $consumers = @(Get-CimInstance -Namespace root/subscription -ClassName __EventConsumer | Select-Object Name, @{n='Kind';e={$_.CimClass.CimClassName}}, CommandLineTemplate, ScriptText)
-$bindings = @(Get-CimInstance -Namespace root/subscription -ClassName __FilterToConsumerBinding | Select-Object Filter, Consumer)
+$bindings = @(Get-CimInstance -Namespace root/subscription -ClassName __FilterToConsumerBinding | ForEach-Object { @{ Filter = if ($_.Filter) { [string]$_.Filter.Name } else { '' }; Consumer = if ($_.Consumer) { [string]$_.Consumer.Name } else { '' } } })
 @{ filters = $filters; consumers = $consumers; bindings = $bindings } | ConvertTo-Json -Depth 4 -Compress
 ";
     let Ok(output) = run_command(

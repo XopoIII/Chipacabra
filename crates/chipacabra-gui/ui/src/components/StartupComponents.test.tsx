@@ -147,6 +147,78 @@ it("filters entries by advanced, query and renders badges/flags", () => {
   expect(host.querySelector<HTMLButtonElement>(".startup-controls button")?.disabled).toBe(true);
 });
 
+it("splits entries across category tabs and groups them on All", () => {
+  const appEntry = entry({ id: "app-1", name: "Discord", source: "registryRun" });
+  const taskEntry = entry({
+    id: "task-1",
+    name: "Nightly Backup",
+    source: "scheduledTask",
+    trigger: "periodic",
+  });
+  const serviceEntry = entry({ id: "svc-1", name: "OpenVPN", source: "service", trigger: "boot" });
+  const extEntry = entry({
+    id: "ext-1",
+    name: "Shell Overlay",
+    source: "shellExtension",
+    advanced: true,
+  });
+
+  let advanced = true;
+  const p = props({
+    report: report([appEntry, taskEntry, serviceEntry, extEntry]),
+    advanced,
+  });
+  dispose = render(() => <StartupView {...p} />, host);
+
+  const tabs = () => [...host.querySelectorAll<HTMLButtonElement>('.startup-tabs [role="tab"]')];
+  expect(tabs().map((tab) => tab.textContent?.trim())).toEqual([
+    "All4",
+    "Apps1",
+    "Tasks & scripts1",
+    "Services1",
+    "Extensions1",
+  ]);
+  expect(host.querySelectorAll(".startup-group")).toHaveLength(4);
+
+  tabs()[1]?.click();
+  flush();
+  expect(host.querySelectorAll(".item-row")).toHaveLength(1);
+  expect(host.textContent).toContain("Discord");
+  expect(host.textContent).not.toContain("OpenVPN");
+
+  tabs()[2]?.click();
+  flush();
+  expect(host.textContent).toContain("Nightly Backup");
+  expect(host.textContent).not.toContain("Discord");
+
+  tabs()[3]?.click();
+  flush();
+  expect(host.textContent).toContain("OpenVPN");
+
+  tabs()[4]?.click();
+  flush();
+  expect(host.textContent).toContain("Shell Overlay");
+
+  tabs()[0]?.click();
+  flush();
+  expect(host.querySelectorAll(".item-row")).toHaveLength(4);
+  dispose?.();
+
+  // When advanced is off and there are no visible extensions, the Extensions tab stays hidden.
+  advanced = false;
+  const basicProps = props({
+    report: report([appEntry, taskEntry, serviceEntry, extEntry]),
+    advanced,
+  });
+  dispose = render(() => <StartupView {...basicProps} />, host);
+  expect(tabs().map((tab) => tab.textContent?.trim())).toEqual([
+    "All3",
+    "Apps1",
+    "Tasks & scripts1",
+    "Services1",
+  ]);
+});
+
 it("renders delete dialog variants and checkbox interactions", () => {
   let dialog: Parameters<typeof StartupDeleteDialog>[0]["dialog"] = null;
   const onConfirm = vi.fn();
@@ -345,9 +417,10 @@ it("renders inspector actions for running, stopped, disabled, linked and busy en
     canStop: false,
     canStart: false,
     canToggle: false,
+    canDelete: false,
   });
   dispose = render(() => <StartupInspector view={plainView} entry={plain} />, host);
-  expect(
-    [...host.querySelectorAll(".inspector-actions button")].map((b) => b.textContent?.trim()),
-  ).toEqual(["Disable", "Delete"]);
+  const plainButtons = [...host.querySelectorAll<HTMLButtonElement>(".inspector-actions button")];
+  expect(plainButtons.map((b) => b.textContent?.trim())).toEqual(["Disable", "Delete"]);
+  expect(plainButtons[1]?.disabled).toBe(true);
 });

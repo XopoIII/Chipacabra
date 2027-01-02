@@ -302,5 +302,10 @@
   "startup.delete.leftovers": "清理相关残留",
   "startup.delete.uninstallApp": "卸载应用程序",
   "startup.delete.noApp": "此启动项没有关联的已安装应用。",
-  "startup.delete.hint": "c: 清理残留 · u: 卸载应用 · Enter: 确认 · Esc: 取消"
+  "startup.delete.hint": "c: 清理残留 · u: 卸载应用 · Enter: 确认 · Esc: 取消",
+  "startup.tabAll": "全部",
+  "startup.tabApps": "应用",
+  "startup.tabTasks": "任务与脚本",
+  "startup.tabServices": "服务",
+  "startup.tabExtensions": "扩展"
 }
