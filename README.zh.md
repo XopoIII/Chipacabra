@@ -61,6 +61,7 @@
 - **真实清点与多来源检查** — 扫描 Windows、macOS 和 Linux 上实际安装的应用，检查 `winget`、`roblox`、Scoop、Chocolatey、Microsoft Store、Windows Update 驱动、Homebrew、MacPorts、Mac App Store、Sparkle、GitHub Releases、WSL2 发行版、Linux 发行版软件包（`apt`、`dnf`、`pacman`、`zypper`、`apk`）、通过 `paru`/`yay`/`pikaur` 在交互式终端中更新 Arch AUR、Flatpak、Snap 及全局语言生态（`npm`、`nvm`、`cargo`、`pip`、`pipx`、`gem`、`go`）。参见 [扫描、更新来源与验证](docs/zh/providers.md) 与 [WSL2 更新](docs/zh/wsl.md)。
 - **CLI 工具与 AI 助手** — 发现 `PATH` 和用户 bin 目录中的独立可执行文件（Codex CLI、Claude Code、Gemini CLI、Antigravity CLI 及任何其他 CLI），并通过其包管理器或经过验证的 GitHub Releases 资源（强制 SHA-256 与原子替换二进制）更新。
 - **安装前严格验证与透明执行** — 对于包管理器（`winget`、`brew`、`apt` 等），Chipacabra 直接调用原生 CLI，并在运行前展示确切命令（`cpc upgrade --dry-run`、`cpc show` 与检查器）。对于直连下载（GitHub Releases、Sparkle、Roblox、独立 CLI），强制验证 SHA-256、Authenticode / codesign + Gatekeeper / Sparkle EdDSA 及**发布者连续性**（`trust.json`），支持可选冷静期（`auto_cooldown_days`）；无法验证的文件一律拒绝运行。参见 [安全与信任](docs/zh/security.md)。
+- **自启动项清单与可逆管理** — 扫描 Windows 的 `Run`/`RunOnce`、启动文件夹、计划任务、服务、驱动与扩展点，macOS 的 `launchd` 与 BTM 后台项，以及 Linux 的 `systemd`、XDG 自启动与 `cron`/`rc.local`，按**应用**、**任务与脚本**、**服务**、**扩展**分标签展示，支持停止/启动、启用/禁用以及带隔离区撤销的删除（`cpc startup`）。
 - **安全卸载与残留清理** — 卸载前预览残留项，清理文件移入隔离区支持撤销（`cpc undo`），并检测孤立卸载条目、损坏快捷方式、自启动项和 WSL 残留（`cpc leftovers`）。
 - **定时任务与配置同步** — 支持每日定时检查（`cpc schedule`）、环境诊断（`cpc doctor`）、操作历史（`cpc history`），以及通过本地路径或私有 GitHub Gist 同步 `apps.toml`（`cpc sync`）。
 

@@ -6,6 +6,18 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.33.0 - 2027-01-02
+
+### Features
+- Cross-platform autostart inventory and reversible management (`cpc startup`, TUI **Startup** section and desktop GUI **Startup** tab): scans Windows `Run`/`RunOnce`, Startup folders, scheduled tasks (via PowerShell `Get-ScheduledTask`), services, drivers, Winlogon, Active Setup, AppInit, IFEO, WMI subscriptions and shell extensions; macOS `launchd` agents/daemons, system extensions, cron and `--detailed` BTM background items; Linux `systemd` units, XDG autostart and `--detailed` cron/`rc.local`.
+- Reversible startup controls: stop/start live entries, enable/disable via native OS switches (`StartupApproved`, `schtasks`, service `Start`, `launchctl`, `systemctl`, XDG `Hidden=true` overrides) and delete with quarantine backup (including Windows Task Scheduler XML export/restore via `cpc undo`), optional related leftover cleanup and linked application jump/uninstall.
+- Entity category tabs and readable badges in GUI and TUI (**All**, **Apps**, **Tasks & scripts**, **Services**, **Extensions**) with live counters, grouped **All** sections, script detection for login entries, color-coded localized source chips and localized state/trigger/scope labels in en/es/ru/zh.
+
+### Bug fixes
+- Fixed Windows unquoted command paths with spaces (such as `C:\Program Files\...`) being truncated and falsely flagged as orphaned, repaired CP1252-misdecoded UTF-8 service display names (such as Google Update), fixed PowerShell WMI subscription binding serialization and machine-scope `StartupFolder` approval hive selection.
+- Fixed Linux XDG autostart directory precedence so user `~/.config/autostart` overrides take priority over `/etc/xdg/autostart`, parsed the user column in system crontabs (`/etc/crontab`, `/etc/cron.d/*`), enabled detailed-scan lookup for `cron:`/`rc-local:` actions, stopped and reloaded `systemd` units on delete, and preserved detailed scan mode across refreshes.
+- Flattened `cpc startup` CLI arguments to avoid nested clap stack overflow on Windows, disabled the GUI Delete button when `canDelete` is false, refreshed Startup after Quarantine Undo, and synced TUI/GUI documentation across en/ru/zh.
+
 ## v0.32.0 - 2027-01-01
 
 ### Features

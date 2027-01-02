@@ -6,6 +6,18 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.33.0 - 2027-01-02
+
+### 新功能
+- 跨平台自启动项清单与可逆管理（`cpc startup`、TUI **启动项** 分区和桌面 GUI **启动项** 标签页）：扫描 Windows 的 `Run`/`RunOnce`、启动文件夹、计划任务（通过 PowerShell `Get-ScheduledTask`）、服务、驱动、Winlogon、Active Setup、AppInit、IFEO、WMI 订阅和外壳扩展；macOS 的 `launchd` 代理/守护进程、系统扩展、cron 及 `--detailed` BTM 后台项；Linux 的 `systemd` 单元、XDG 自启动及 `--detailed` cron/`rc.local`。
+- 可逆自启动操作：停止/启动运行中的条目、通过系统原生开关启用/禁用（`StartupApproved`、`schtasks`、服务 `Start`、`launchctl`、`systemctl`、XDG `Hidden=true` 覆盖）以及带隔离区备份的删除（包括 Windows 计划任务 XML 备份与 `cpc undo` 恢复），支持可选清理相关残留与跳转/卸载关联应用。
+- GUI 和 TUI 新增按实体分类的标签页与本地化标签（**全部**、**应用**、**任务与脚本**、**服务**、**扩展**），带实时计数、**全部**视图分组、脚本识别、彩色本地化来源标签以及 en/es/ru/zh 状态/触发/范围标签。
+
+### 修复
+- 修复 Windows 无引号含空格路径（如 `C:\Program Files\...`）被截断并误报 `orphaned` 的问题，修复按 CP1252 误解码的 UTF-8 服务显示名（如 Google Update），修复 WMI 订阅绑定序列化以及机器级 `StartupFolder` 审批注册表项选择。
+- 修复 Linux XDG 自启动目录优先级，使 `~/.config/autostart` 用户覆盖优先于 `/etc/xdg/autostart`；正确解析系统 crontab（`/etc/crontab`、`/etc/cron.d/*`）中的用户列；支持对 `--detailed` 的 `cron:`/`rc-local:` 条目执行操作；删除 `systemd` 单元时先停止并执行 `daemon-reload`；操作后刷新保留 `detailed` 状态。
+- 展平 `cpc startup` 参数结构以避免 Windows 上 clap 嵌套栈溢出，在 `canDelete` 为 false 时禁用 GUI 删除按钮，隔离区撤销后同步刷新启动项列表，并补齐 en/ru/zh 文档。
+
 ## v0.32.0 - 2027-01-01
 
 ### 新功能

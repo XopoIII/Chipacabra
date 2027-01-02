@@ -35,8 +35,9 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
     `cpc` CLI、交互式 ratatui TUI 与 Tauri/Solid 桌面 GUI 共享同一个原生 Rust 核心，提供确定性
     `--json` 输出并支持从源码构建（`cargo install`）。
   </Card>
-  <Card title="可撤销清理与隔离区">
-    发现孤立卸载条目、损坏快捷方式、自启动残留与应用数据残留并标注风险级别；移入隔离区，随时可用
+  <Card title="自启动管理与可撤销清理">
+    扫描 Windows 的 Run 键、启动文件夹、计划任务、服务与扩展、macOS 的 launchd/BTM 及 Linux 的
+    systemd/XDG/cron，按应用、任务与脚本、服务和扩展分类管理，并将清理项移入隔离区随时可用
     `cpc undo` 恢复。
   </Card>
   <Card title="默认私有">

@@ -83,6 +83,11 @@ runs from CLI (`cpc`), interactive TUI, or desktop GUI — with zero telemetry.
   Authenticode / codesign + Gatekeeper / Sparkle EdDSA, and **publisher continuity**
   (`trust.json`) with optional release cooldown (`auto_cooldown_days`). Unverifiable
   downloads are refused. See [Security and trust](docs/security.md).
+- **Autostart inventory & control** — inspects Windows `Run`/`RunOnce`, Startup folders,
+  scheduled tasks, services, drivers and extension points, macOS `launchd` and BTM items,
+  and Linux `systemd`, XDG autostart and `cron`/`rc.local`, split into **Apps**,
+  **Tasks & scripts**, **Services** and **Extensions** tabs with stop/start, native
+  disable/enable and reversible quarantine delete (`cpc startup`).
 - **Safe uninstall & cleanup** — previews leftovers before removal, moves cleaned items
   to quarantine (`cpc undo`), and detects orphaned entries, broken shortcuts, autostart
   junk and WSL leftovers (`cpc leftovers`).

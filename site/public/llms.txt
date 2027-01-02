@@ -14,13 +14,14 @@
 > applications with their leftovers and cleans orphaned uninstall entries and broken
 > shortcuts.
 
-Version: 0.32.0. Last verified: 2027-01-01.
+Version: 0.33.0. Last verified: 2027-01-02.
 
 Key facts:
 
 - Platforms: Windows, macOS and Linux. Linux scans XDG desktop entries, Flatpak, Snap,
   apt/dnf/pacman/zypper/apk packages, GitHub Releases and language ecosystems.
 - CLI: `cpc scan [--json]`, `cpc check`, `cpc upgrade --id <package> | --all`, `cpc tui`,
+  `cpc startup [--advanced] [--detailed] [--json]` (plus `stop|start|disable|enable|delete`),
   `cpc learn <name> [owner/repo] [--asset <substring>] [--silent-args <args>]`, `cpc sync`,
   `cpc auth login|status|logout`, `cpc doctor`, `cpc leftovers`, `cpc orphans`, `cpc undo`,
   `cpc storage [--path <dir>] [--files <MB>]`, global `--profile <path>`. The binary is `cpc` from the `chipacabra-cli` crate.

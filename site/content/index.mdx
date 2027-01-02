@@ -39,9 +39,10 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
     The `cpc` CLI, interactive ratatui TUI and Tauri/Solid desktop GUI share one native
     Rust core with deterministic `--json` output and buildable source (`cargo install`).
   </Card>
-  <Card title="Reversible cleanup & quarantine">
-    Finds orphaned uninstall entries, broken shortcuts, autostart leftovers and orphaned
-    app data with risk ratings; moves cleaned items into a quarantine you can undo with
+  <Card title="Autostart & reversible cleanup">
+    Inspects Windows Run keys, Startup folders, tasks, services and extensions, macOS
+    launchd/BTM and Linux systemd/XDG/cron grouped into Apps, Tasks & scripts, Services
+    and Extensions, plus cleans orphaned leftovers into a quarantine you can undo with
     `cpc undo`.
   </Card>
   <Card title="Private by default">
