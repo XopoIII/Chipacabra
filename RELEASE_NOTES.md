@@ -2,7 +2,7 @@
 
 English · [Russian](RELEASE_NOTES.ru.md) · [Chinese](RELEASE_NOTES.zh.md)
 
-## Chipacabra v0.35.0
+## Chipacabra v0.35.1
 
 Redesigns desktop Settings into a dedicated full-page workspace tab, eliminates double administrator prompts when deleting macOS startup daemons, extends Touch ID support across all macOS privileged operations, and localizes autostart warnings.
 

@@ -6,7 +6,7 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
-## v0.35.0 - 2027-01-02
+## v0.35.1 - 2027-01-02
 
 ### 新功能
 - 桌面 GUI 全屏「设置」标签页：以独立侧边栏页面替代原设置弹窗（支持 `Cmd+,` / `Ctrl+,` / `7` 快捷键），在设置页隐藏右侧检查器与搜索过滤栏，按**全部**、**常规**、**账户与同步**、**更新与来源**分区并采用响应式双列卡片布局；在 macOS 上将**触控 ID**安全卡片置顶展示，提供状态徽章、完全磁盘访问权限入口、一键复制终端命令及状态刷新按钮。

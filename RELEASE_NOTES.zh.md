@@ -2,7 +2,7 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
-## Chipacabra v0.35.0
+## Chipacabra v0.35.1
 
 将桌面端设置重构为独立全屏标签页，消除删除 macOS 系统自启动服务时的两次密码提示，使触控 ID 覆盖所有 macOS 提权操作，并完成自启动警告的本地化。
 

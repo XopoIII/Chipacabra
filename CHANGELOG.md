@@ -6,7 +6,7 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
-## v0.35.0 - 2027-01-02
+## v0.35.1 - 2027-01-02
 
 ### Features
 - Full-page Settings workspace tab in the desktop GUI: replaces the modal dialog with a dedicated sidebar tab (`Cmd+,` / `Ctrl+,` / `7`), hides the right Inspector panel and search/filter controls on Settings, organizes options into **All**, **General**, **Account & Sync** and **Updates & Sources** sections with responsive 2-column grids, and elevates the macOS **Touch ID** security card to the top of Settings with status badge, Full Disk Access link, one-click Terminal command copy and live status refresh.
