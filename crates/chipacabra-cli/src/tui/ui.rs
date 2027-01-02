@@ -17,17 +17,23 @@ mod brand_ui;
 mod cleanup;
 mod icons;
 mod inspector;
+mod maintenance_paths;
+mod modal_frame;
 mod modals;
 mod overlays;
+mod provider_filter;
 mod rail;
 #[cfg(test)]
 mod screenshot_export;
 mod sections;
 mod self_update;
 mod settings;
+mod skip;
 mod startup;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_parity;
 mod toolbar;
 mod updates;
 
@@ -38,9 +44,26 @@ const WIDE_RAIL_WIDTH: u16 = 96;
 /// Minimum terminal width for the right live Inspector split-pane.
 const WIDE_INSPECTOR_WIDTH: u16 = 122;
 
-/// Renders one frame of the terminal UI and populates `hits` for mouse interaction.
-pub(super) fn draw(frame: &mut Frame, app: &App, table_state: &mut TableState, hits: &mut HitMap) {
+/// Scroll bounds collected during frame rendering so scroll offsets never overshoot EOF.
+#[derive(Debug, Clone, Copy, Default)]
+pub(in crate::tui) struct DrawBounds {
+    /// Maximum vertical scroll offset for the right Inspector pane.
+    pub inspector: u16,
+    /// Maximum vertical scroll offset for the active Detail overlay.
+    pub detail: u16,
+    /// Maximum vertical scroll offset for the active Doctor modal.
+    pub doctor: u16,
+}
+
+/// Renders one frame of the terminal UI, populates `hits` and returns scroll bounds.
+pub(super) fn draw(
+    frame: &mut Frame,
+    app: &App,
+    table_state: &mut TableState,
+    hits: &mut HitMap,
+) -> DrawBounds {
     hits.clear();
+    let mut bounds = DrawBounds::default();
     let area = frame.area();
     let theme = app.theme();
 
@@ -62,7 +85,7 @@ pub(super) fn draw(frame: &mut Frame, app: &App, table_state: &mut TableState, h
         .areas(main_area);
         rail::draw_rail(frame, rail_area, app, hits);
         draw_workspace(frame, work_area, app, table_state, hits);
-        inspector::draw_inspector(frame, insp_area, app, hits);
+        bounds.inspector = inspector::draw_inspector(frame, insp_area, app, hits);
     } else if use_rail {
         let [rail_area, work_area] =
             Layout::horizontal([Constraint::Length(24), Constraint::Min(40)]).areas(main_area);
@@ -77,15 +100,36 @@ pub(super) fn draw(frame: &mut Frame, app: &App, table_state: &mut TableState, h
 
     draw_footer(frame, footer_area, app);
 
-    // Layer modals in priority order (lowest to highest).
+    draw_modals(frame, area, app, hits, &mut bounds);
+
+    bounds
+}
+
+/// Renders active overlays and modals in exact Z-order (lowest first, highest on top).
+fn draw_modals(
+    frame: &mut Frame,
+    area: Rect,
+    app: &App,
+    hits: &mut HitMap,
+    bounds: &mut DrawBounds,
+) {
     if let Some(detail) = app.detail() {
-        overlays::draw_detail(frame, area, app, detail, hits);
+        bounds.detail = overlays::draw_detail(frame, area, app, detail, hits);
     }
     if let Some(modal) = app.quarantine_modal() {
         overlays::draw_quarantine(frame, area, app, modal, hits);
     }
     if let Some(modal) = app.doctor_modal() {
-        overlays::draw_doctor(frame, area, app, modal, hits);
+        bounds.doctor = overlays::draw_doctor(frame, area, app, modal, hits);
+    }
+    if let Some(modal) = app.maintenance_paths_modal() {
+        maintenance_paths::draw_maintenance_paths_modal(frame, area, app, modal, hits);
+    }
+    if let Some(modal) = app.provider_filter_modal() {
+        provider_filter::draw_provider_filter_modal(frame, area, app, modal, hits);
+    }
+    if let Some(modal) = app.skip_modal() {
+        skip::draw_skip_modal(frame, area, app, modal, hits);
     }
     if let Some(modal) = app.startup_delete_modal() {
         startup::draw_startup_delete_modal(frame, area, app, modal, hits);
@@ -110,7 +154,8 @@ pub(super) fn draw(frame: &mut Frame, app: &App, table_state: &mut TableState, h
     }
 }
 
-/// Draws the central workspace: toolbar + optional alert banner + active section body.
+/// Draws the central workspace: toolbar + optional alert banner + optional non-blocking
+/// progress strip + active section body (users can browse all sections freely while busy).
 fn draw_workspace(
     frame: &mut Frame,
     area: Rect,
@@ -127,7 +172,7 @@ fn draw_workspace(
         ])
         .areas(area);
         toolbar::draw_toolbar(frame, tool_area, app, hits);
-        toolbar::draw_banner(frame, banner_area, app, &text, is_error);
+        toolbar::draw_banner(frame, banner_area, app, &text, is_error, hits);
         body
     } else {
         let [tool_area, body] =
@@ -136,19 +181,48 @@ fn draw_workspace(
         body
     };
 
-    if app.phase() == Phase::Checking {
+    // Cold-start first check with no cached data shows the full check card on Updates/Apps/Cleanup.
+    if app.phase() == Phase::Checking
+        && !app.has_cached_results()
+        && matches!(
+            app.section(),
+            Section::Updates | Section::Apps | Section::Cleanup
+        )
+    {
         updates::draw_checking(frame, body_area, app);
         return;
     }
-    if app.phase() == Phase::Uninstalling {
-        updates::draw_uninstalling(frame, body_area, app);
-        return;
-    }
+
+    // Independent System scan on cold start with no cached system updates shows system progress.
+    let show_op_strip = should_show_operation_strip(app);
+    let section_area = if show_op_strip && body_area.height >= 6 {
+        let [strip_area, rest] =
+            Layout::vertical([Constraint::Length(2), Constraint::Min(4)]).areas(body_area);
+        updates::draw_operation_strip(frame, strip_area, app);
+        rest
+    } else {
+        body_area
+    };
+
     match app.section() {
         Section::Updates | Section::System => {
-            updates::draw_body(frame, body_area, app, table_state, hits);
+            updates::draw_body(frame, section_area, app, table_state, hits);
         }
-        section => sections::draw_body(frame, body_area, app, table_state, section, hits),
+        section => sections::draw_body(frame, section_area, app, table_state, section, hits),
+    }
+}
+
+/// Whether a compact non-blocking progress strip should appear above the active section table.
+fn should_show_operation_strip(app: &App) -> bool {
+    match app.phase() {
+        Phase::Installing
+        | Phase::Uninstalling
+        | Phase::Cleaning
+        | Phase::Maintaining
+        | Phase::Fixing
+        | Phase::Planning => true,
+        Phase::Checking => app.has_cached_results() || app.section() == Section::System,
+        Phase::Ready => app.section() == Section::System && app.system_checking(),
     }
 }
 
@@ -174,7 +248,7 @@ fn draw_footer(frame: &mut Frame, area: Rect, app: &App) {
     let [status_area, help_area] =
         Layout::vertical([Constraint::Length(1), Constraint::Length(1)]).areas(area);
 
-    let (dot, dot_color) = if app.busy() {
+    let (dot, dot_color) = if app.busy() || app.system_checking() {
         (SPINNER[app.ticks() % SPINNER.len()], theme.accent)
     } else if !app.errors().is_empty() || !app.failed_updates().is_empty() {
         (icons::ERROR, theme.danger)

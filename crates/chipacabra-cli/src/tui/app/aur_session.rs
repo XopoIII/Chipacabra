@@ -8,10 +8,12 @@ use chipacabra_app::aur as aur_app;
 use chipacabra_app::aur::AurSessionSummary;
 use chipacabra_core::aur::{AurHelper, AurOutcomeKind, AurSession};
 use chipacabra_core::model::AppUpdate;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::App;
-use crate::tui::model::{AurHandoff, AurHelperPicker, ConfirmState, PendingAction, Phase};
+use crate::tui::model::{
+    AurHandoff, AurHelperPicker, ConfirmState, ModalButtonId, PendingAction, Phase,
+};
 use crate::tui::worker;
 
 impl App {
@@ -46,7 +48,7 @@ impl App {
 
     /// Starts the explicit "update all AUR" action for the System section.
     pub(super) fn start_aur_all(&mut self) {
-        if self.busy() {
+        if self.mutating_busy() {
             self.set_status("wait for the current operation to finish");
             return;
         }
@@ -125,6 +127,7 @@ impl App {
         let Some(mut picker) = self.aur.picker.take() else {
             return;
         };
+        let len = picker.helpers.len();
         match key.code {
             KeyCode::Esc | KeyCode::Char('q') => {
                 self.set_status("cancelled");
@@ -133,10 +136,16 @@ impl App {
                 picker.cursor = picker.cursor.saturating_sub(1);
                 self.aur.picker = Some(picker);
             }
-            KeyCode::Down | KeyCode::Char('j') => {
-                if !picker.helpers.is_empty() {
-                    picker.cursor = (picker.cursor + 1).min(picker.helpers.len() - 1);
-                }
+            KeyCode::Down | KeyCode::Char('j') if len > 0 => {
+                picker.cursor = (picker.cursor + 1).min(len - 1);
+                self.aur.picker = Some(picker);
+            }
+            KeyCode::Home => {
+                picker.cursor = 0;
+                self.aur.picker = Some(picker);
+            }
+            KeyCode::End | KeyCode::Char('G') if len > 0 => {
+                picker.cursor = len - 1;
                 self.aur.picker = Some(picker);
             }
             KeyCode::Enter | KeyCode::Char('y') => {
@@ -148,6 +157,29 @@ impl App {
                 self.prepare_aur_action(picker.updates, picker.regular, picker.all, Some(helper));
             }
             _ => self.aur.picker = Some(picker),
+        }
+    }
+
+    /// Handles mouse row click inside the AUR helper chooser.
+    pub(super) fn on_aur_picker_click_row(&mut self, index: usize) {
+        if let Some(picker) = self.aur.picker.as_mut()
+            && index < picker.helpers.len()
+        {
+            picker.cursor = index;
+            self.on_aur_picker_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        }
+    }
+
+    /// Handles footer button clicks inside the AUR helper chooser.
+    pub(super) fn on_aur_picker_button(&mut self, button: ModalButtonId) {
+        match button {
+            ModalButtonId::Confirm => {
+                self.on_aur_picker_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+            }
+            ModalButtonId::Cancel => {
+                self.on_aur_picker_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+            }
+            _ => {}
         }
     }
 
@@ -270,6 +302,7 @@ impl App {
             summary.pending(),
             summary.failed()
         ));
+        self.persist_check_cache();
         self.reload_history();
         self.clamp_cursor();
     }
@@ -291,10 +324,11 @@ impl App {
         if self.report_preflight_blockers(&updates) {
             return;
         }
-        if let Err(error) = crate::tui::authorize_updates(&updates) {
+        if let Err(error) = crate::tui::authorize_updates(&updates, self.prefs.mouse_enabled) {
             self.set_status(&error);
             return;
         }
+        self.mark_terminal_clear();
         let total = updates.len();
         let context = chipacabra_app::OperationContext::new();
         self.failed_updates.clear();

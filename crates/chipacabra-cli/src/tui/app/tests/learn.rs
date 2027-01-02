@@ -38,7 +38,10 @@ fn app_with_unmanaged(name: &str, path: &std::path::Path) -> App {
     };
     let mut check = CheckResults::default();
     check.unmanaged.push(item);
-    app.apply_event(WorkerEvent::Checked(Ok(check)));
+    app.apply_event(WorkerEvent::Checked {
+        generation: 0,
+        result: Ok(check),
+    });
     app
 }
 

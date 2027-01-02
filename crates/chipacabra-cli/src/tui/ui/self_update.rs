@@ -1,22 +1,23 @@
-//! Self-update modal rendering with full-update components and mouse buttons.
+//! Self-update modal rendering with full-update components and fixed-footer mouse buttons.
 
 use chipacabra_app::self_update::{FullUpdatePlan, UpdateComponent, UpdateStage, UpdateStepEvent};
 use ratatui::Frame;
-use ratatui::layout::{Alignment, Rect};
+use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap};
+use ratatui::widgets::{Paragraph, Wrap};
 
 use super::icons;
+use super::modal_frame::{ModalButton, draw_modal_shell};
 use super::{SPINNER, popup_rect};
 use crate::tui::app::App;
 use crate::tui::app::self_update::SelfUpdateModal;
 use crate::tui::format;
 use crate::tui::i18n::{t, t_fmt};
-use crate::tui::model::{HitMap, HitTarget};
+use crate::tui::model::{HitMap, ModalButtonId};
 use crate::tui::theme::Theme;
 
-/// Renders the self-update modal for the active [`SelfUpdateModal`] state.
+/// Renders the self-update modal with fixed footer buttons that never shift on text wrap.
 pub(super) fn draw_self_update(
     frame: &mut Frame,
     area: Rect,
@@ -26,10 +27,21 @@ pub(super) fn draw_self_update(
 ) {
     let theme = app.theme();
     let locale = app.locale();
-    let popup = popup_rect(area, 82, 17);
-    hits.modal_area = popup;
+    let popup = popup_rect(area, 84, 18);
     let spinner = SPINNER[app.ticks() % SPINNER.len()];
     let current = format!("v{}", env!("CARGO_PKG_VERSION"));
+
+    let buttons = modal_buttons(app, modal);
+    let body = draw_modal_shell(
+        frame,
+        popup,
+        format!(" {} ", t(locale, "selfUpdate.title")),
+        theme.border_focus,
+        theme.strong(),
+        theme,
+        &buttons,
+        hits,
+    );
 
     let mut lines = vec![
         Line::from(""),
@@ -44,81 +56,45 @@ pub(super) fn draw_self_update(
     ];
     lines.extend(state_lines(app, modal, spinner));
     lines.push(Line::from(""));
-
-    let button_row_y = popup.y.saturating_add(1).saturating_add(lines.len() as u16);
-    if let Some(buttons) = action_buttons_line(app, modal, popup, button_row_y, hits) {
-        lines.push(buttons);
-        lines.push(Line::from(""));
-    }
     lines.push(hint_line(app, modal));
 
-    let paragraph = Paragraph::new(lines)
-        .wrap(Wrap { trim: false })
-        .alignment(Alignment::Left)
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_type(BorderType::Rounded)
-                .border_style(Style::new().fg(theme.border_focus))
-                .style(theme.surface_style())
-                .title(Span::styled(
-                    format!(" {} ", t(locale, "selfUpdate.title")),
-                    theme.strong(),
-                )),
-        );
-    frame.render_widget(Clear, popup);
-    frame.render_widget(paragraph, popup);
+    frame.render_widget(
+        Paragraph::new(lines)
+            .wrap(Wrap { trim: false })
+            .style(theme.surface_style()),
+        body,
+    );
 }
 
-/// Renders clickable action pills and records their hit rects inside `popup`.
-fn action_buttons_line(
-    app: &App,
-    modal: &SelfUpdateModal,
-    popup: Rect,
-    row_y: u16,
-    hits: &mut HitMap,
-) -> Option<Line<'static>> {
-    if modal.is_busy() || row_y >= popup.y.saturating_add(popup.height.saturating_sub(1)) {
-        return None;
+/// Builds clickable footer buttons for the active modal state.
+fn modal_buttons(app: &App, modal: &SelfUpdateModal) -> Vec<ModalButton> {
+    if modal.is_busy() {
+        return Vec::new();
     }
     let theme = app.theme();
     let locale = app.locale();
-    let mut x = popup.x.saturating_add(2);
-    let mut spans = vec![Span::raw(" ")];
-
+    let mut buttons = Vec::new();
     let primary_label = match modal {
         SelfUpdateModal::Available { .. } => Some(format!(
-            " {} {} ",
+            "[Enter] {} {}",
             icons::UPDATE,
             t(locale, "selfUpdate.installBtn")
         )),
-        SelfUpdateModal::Error(_) => Some(format!(" {} ", t(locale, "selfUpdate.retryBtn"))),
-        SelfUpdateModal::UpToDate => Some(format!(" {} ", t(locale, "selfUpdate.recheckBtn"))),
+        SelfUpdateModal::Error(_) => Some(format!("[Enter] {}", t(locale, "selfUpdate.retryBtn"))),
+        SelfUpdateModal::UpToDate => Some(format!("[r] {}", t(locale, "selfUpdate.recheckBtn"))),
         SelfUpdateModal::Checking
         | SelfUpdateModal::Updating(_)
         | SelfUpdateModal::Installed { .. } => None,
     };
-
     if let Some(label) = primary_label {
-        let width = format::display_width(&label);
-        hits.push(Rect::new(x, row_y, width, 1), HitTarget::SelfUpdateInstall);
-        x = x.saturating_add(width + 2);
-        spans.push(Span::styled(
-            label,
-            Style::new()
-                .fg(theme.on_accent)
-                .bg(theme.fresh)
-                .add_modifier(Modifier::BOLD),
-        ));
-        spans.push(Span::raw("  "));
+        buttons.push(ModalButton::positive(label, ModalButtonId::Confirm, theme));
     }
-
-    let close_label = format!(" {} ", t(locale, "selfUpdate.closeBtn"));
-    let close_w = format::display_width(&close_label);
-    hits.push(Rect::new(x, row_y, close_w, 1), HitTarget::SelfUpdateClose);
-    spans.push(Span::styled(close_label, theme.pill_muted()));
-
-    Some(Line::from(spans))
+    buttons.push(ModalButton::muted(
+        format!("[Esc] {}", t(locale, "selfUpdate.closeBtn")),
+        ModalButtonId::Cancel,
+        theme,
+    ));
+    buttons
 }
 
 /// Builds the modal body lines for the current state.
@@ -168,11 +144,10 @@ fn available_lines(app: &App, plan: &FullUpdatePlan) -> Vec<Line<'static>> {
         )),
     ];
     if let Some(gui) = &plan.gui {
-        let from = gui
-            .installed
-            .version
-            .as_deref()
-            .map_or_else(|| "installed".to_owned(), |v| format!("v{v}"));
+        let from = gui.installed.version.as_deref().map_or_else(
+            || t(locale, "inspector.installed").to_owned(),
+            |v| format!("v{v}"),
+        );
         let path = gui.installed.path.display().to_string();
         lines.push(Line::from(Span::styled(
             t_fmt(
@@ -296,10 +271,10 @@ fn hint_line(app: &App, modal: &SelfUpdateModal) -> Line<'static> {
             Style::new().fg(theme.warn),
         ));
     }
-    let key = if matches!(modal, SelfUpdateModal::Available { .. }) {
-        "selfUpdate.hintAvailable"
-    } else {
-        "selfUpdate.hintChecking"
+    let key = match modal {
+        SelfUpdateModal::Available { .. } => "selfUpdate.hintAvailable",
+        SelfUpdateModal::Error(_) => "selfUpdate.hintError",
+        _ => "selfUpdate.hintChecking",
     };
     Line::from(Span::styled(t(locale, key), theme.muted()))
 }

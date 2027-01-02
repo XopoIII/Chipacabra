@@ -14,7 +14,7 @@ impl App {
         rows::update_rows(
             &self.results,
             &self.filter.text,
-            self.provider_filter.as_deref(),
+            &self.provider_filters,
             &self.ignored_providers,
             self.group_mode,
             &self.collapsed_groups,
@@ -28,7 +28,7 @@ impl App {
             &self.results,
             &self.filter.text,
             self.apps_sub_tab,
-            self.provider_filter.as_deref(),
+            &self.provider_filters,
             self.prefs.locale,
         )
     }
@@ -61,8 +61,10 @@ impl App {
     /// All provider ids known from the latest check or saved view settings.
     pub(in crate::tui) fn all_provider_ids(&self) -> Vec<String> {
         let mut providers: BTreeSet<String> = self.ignored_providers.clone();
-        if let Some(filter) = &self.provider_filter {
-            providers.insert(filter.trim().to_ascii_lowercase());
+        for filter in &self.provider_filters {
+            if filter != super::NO_SOURCE_PROVIDER {
+                providers.insert(filter.trim().to_ascii_lowercase());
+            }
         }
         for update in self.results.updates.iter().chain(&self.results.skipped) {
             providers.insert(update.provider.trim().to_ascii_lowercase());
@@ -103,7 +105,7 @@ impl App {
             .count()
     }
 
-    /// Persists grouping, provider filter, ignored sources and collapsed provider groups.
+    /// Persists grouping, multi-provider filter, ignored sources and collapsed provider groups.
     pub(in crate::tui) fn save_view_preferences(&self) {
         if !self.workers_enabled() {
             return;
@@ -116,7 +118,7 @@ impl App {
             }
             .to_owned(),
         );
-        settings.provider_filter = self.provider_filter.iter().cloned().collect();
+        settings.provider_filter = self.provider_filters.iter().cloned().collect();
         settings.ignored_providers = self.ignored_providers.iter().cloned().collect();
         settings.collapsed_providers = self
             .collapsed_groups

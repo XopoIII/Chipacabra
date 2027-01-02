@@ -1,9 +1,42 @@
-//! Top-level keyboard event dispatch for the TUI.
+//! Top-level keyboard event dispatch and shared text-input editing for the TUI.
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::App;
-use crate::tui::model::Section;
+use crate::tui::model::{Phase, Section};
+
+/// Shared single-line text input editor supporting `Backspace`, `Ctrl+U`, `Ctrl+W`,
+/// while ignoring other `Ctrl`-modified characters so shortcuts never leak into inputs.
+pub(super) fn edit_text_input(input: &mut String, key: KeyEvent) -> bool {
+    if key.modifiers.contains(KeyModifiers::CONTROL) {
+        match key.code {
+            KeyCode::Char('u' | 'U') => {
+                input.clear();
+                return true;
+            }
+            KeyCode::Char('w' | 'W') => {
+                let trimmed = input.trim_end().len();
+                input.truncate(trimmed);
+                while input.chars().last().is_some_and(|ch| !ch.is_whitespace()) {
+                    input.pop();
+                }
+                return true;
+            }
+            _ => return false,
+        }
+    }
+    match key.code {
+        KeyCode::Backspace => {
+            input.pop();
+            true
+        }
+        KeyCode::Char(ch) if !key.modifiers.contains(KeyModifiers::ALT) => {
+            input.push(ch);
+            true
+        }
+        _ => false,
+    }
+}
 
 impl App {
     /// Handles one key press, routing through modals, filter editing, global keys and section keys.
@@ -49,7 +82,7 @@ impl App {
         }
     }
 
-    /// Routes key presses to the topmost open modal, if any.
+    /// Routes key presses to the topmost open modal, strictly matching `ui::draw` Z-order.
     fn handle_modal_key(&mut self, key: KeyEvent) -> bool {
         if self.confirm.is_some() {
             self.on_confirm_key(key);
@@ -59,12 +92,18 @@ impl App {
             self.on_uninstall_modal_key(key);
         } else if self.learn.is_some() {
             self.on_learn_key(key);
-        } else if self.settings_modal.is_some() {
-            self.on_settings_key(key);
         } else if self.self_update.modal.is_some() {
             self.on_self_update_key(key);
+        } else if self.settings_modal.is_some() {
+            self.on_settings_key(key);
         } else if self.startup_delete_modal.is_some() {
             self.on_startup_delete_modal_key(key);
+        } else if self.skip_modal.is_some() {
+            self.on_skip_modal_key(key);
+        } else if self.provider_filter_modal.is_some() {
+            self.on_provider_filter_key(key);
+        } else if self.maintenance_paths_modal.is_some() {
+            self.on_maintenance_paths_key(key);
         } else if self.doctor_modal.is_some() {
             self.on_doctor_modal_key(key);
         } else if self.quarantine_modal.is_some() {
@@ -77,7 +116,7 @@ impl App {
         true
     }
 
-    /// Handles global navigation, modal toggles and list movement keys.
+    /// Handles global navigation, modal toggles, banner actions and list movement keys.
     fn handle_global_key(&mut self, key: KeyEvent) -> bool {
         match key.code {
             KeyCode::Char('q') => self.request_quit(),
@@ -88,6 +127,8 @@ impl App {
             KeyCode::Char('U') => self.open_self_update_modal(),
             KeyCode::Char('z') => self.open_quarantine_modal(),
             KeyCode::Char('I') => self.inspector.visible = !self.inspector.visible,
+            KeyCode::Char('c') if !self.blockers.is_empty() => self.close_blockers_and_retry(),
+            KeyCode::Char('R') if !self.failed_updates.is_empty() => self.retry_failed_updates(),
             KeyCode::Char(character @ '1'..='6') => {
                 if let Some(number) = character.to_digit(10)
                     && let Some(section) = Section::from_number(number as usize)
@@ -104,7 +145,11 @@ impl App {
                 self.inspector.scroll = self.inspector.scroll.saturating_sub(2);
             }
             KeyCode::Char('J') => {
-                self.inspector.scroll = self.inspector.scroll.saturating_add(2);
+                self.inspector.scroll = self
+                    .inspector
+                    .scroll
+                    .saturating_add(2)
+                    .min(self.inspector.max_scroll);
             }
             KeyCode::PageUp => self.move_cursor(-10),
             KeyCode::PageDown => self.move_cursor(10),
@@ -122,39 +167,40 @@ impl App {
         true
     }
 
-    /// Switches to another section and resets transient filters.
+    /// Switches to another section while preserving the shared provider filter.
     pub(super) fn switch_section(&mut self, section: Section) {
-        if self.busy() {
-            self.set_status("wait for the current operation to finish");
-            return;
-        }
         self.section = section;
         self.filter.text.clear();
         self.filter.editing = false;
-        self.provider_filter = None;
         self.inspector.scroll = 0;
         self.reload_section_if_needed();
         self.clamp_cursor();
+        self.request_preflight_for_current();
     }
 
-    /// Requests quitting; a mutating operation must finish first.
+    /// Requests quitting; cancels read-only checks cleanly, waits for mutating ops.
     fn request_quit(&mut self) {
-        if self.busy() {
-            self.set_status("wait for the current operation to finish before quitting");
+        if self.phase == Phase::Checking || self.phase == Phase::Planning {
+            if let Some(ctx) = &self.check_context {
+                ctx.cancel();
+            }
+            self.quit = true;
+        } else if self.mutating_busy() {
+            self.set_status(
+                "wait for the current operation to finish before quitting (Esc cancels)",
+            );
         } else {
             self.quit = true;
         }
     }
 
     fn clear_active_filters(&mut self) {
-        if self.busy() {
-            return;
-        }
         if !self.filter.text.is_empty() {
             self.filter.text.clear();
             self.clamp_cursor();
-        } else if self.provider_filter.is_some() {
-            self.provider_filter = None;
+        } else if !self.provider_filters.is_empty() {
+            self.provider_filters.clear();
+            self.save_view_preferences();
             self.clamp_cursor();
         }
     }

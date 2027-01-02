@@ -18,7 +18,7 @@ use ratatui::widgets::TableState;
 
 use super::draw;
 use crate::tui::app::App;
-use crate::tui::model::{HitMap, HitTarget, Section, WorkerEvent};
+use crate::tui::model::{HitMap, HitTarget, ModalButtonId, Section, WorkerEvent};
 
 fn update() -> AppUpdate {
     AppUpdate {
@@ -85,7 +85,10 @@ fn ready_app_with_updates(extra_updates: Vec<AppUpdate>) -> App {
     let mut app = App::new(Profile::default(), std::path::PathBuf::from("apps.toml"));
     app.workers_enabled = false;
     app.set_test_locale_en();
-    app.apply_event(WorkerEvent::Checked(Ok(results)));
+    app.apply_event(WorkerEvent::Checked {
+        generation: 0,
+        result: Ok(results),
+    });
     app
 }
 
@@ -94,7 +97,9 @@ fn draw_text_sized(app: &App, width: u16, height: u16) -> (String, HitMap) {
     let mut state = TableState::default();
     let mut hits = HitMap::default();
     terminal
-        .draw(|frame| draw(frame, app, &mut state, &mut hits))
+        .draw(|frame| {
+            let _ = draw(frame, app, &mut state, &mut hits);
+        })
         .expect("frame draws");
     let text = terminal
         .backend()
@@ -157,7 +162,10 @@ fn empty_updates_with_provider_errors_do_not_claim_everything_is_current() {
     let mut app = App::new(Profile::default(), std::path::PathBuf::from("apps.toml"));
     app.workers_enabled = false;
     app.set_test_locale_en();
-    app.apply_event(WorkerEvent::Checked(Ok(results)));
+    app.apply_event(WorkerEvent::Checked {
+        generation: 0,
+        result: Ok(results),
+    });
     let (text, _) = draw_text_sized(&app, 140, 36);
     assert!(text.contains("No updates found"), "{text}");
     assert!(text.contains("1 provider(s) failed"), "{text}");
@@ -182,7 +190,10 @@ fn wide_rail_fits_large_leftover_badge() {
     let mut app = App::new(Profile::default(), std::path::PathBuf::from("apps.toml"));
     app.workers_enabled = false;
     app.set_test_locale_en();
-    app.apply_event(WorkerEvent::Checked(Ok(results)));
+    app.apply_event(WorkerEvent::Checked {
+        generation: 0,
+        result: Ok(results),
+    });
     app.on_key(key(KeyCode::Char('4')));
     let (text, _) = draw_text_sized(&app, 140, 36);
     assert!(text.contains("610.0 MiB"));
@@ -363,13 +374,13 @@ fn available_self_update_shows_brand_badge_and_clickable_modal() {
         modal_hits
             .targets
             .iter()
-            .any(|(_, target)| matches!(target, HitTarget::SelfUpdateInstall))
+            .any(|(_, target)| matches!(target, HitTarget::ModalButton(ModalButtonId::Confirm)))
     );
     assert!(
         modal_hits
             .targets
             .iter()
-            .any(|(_, target)| matches!(target, HitTarget::SelfUpdateClose))
+            .any(|(_, target)| matches!(target, HitTarget::ModalButton(ModalButtonId::Cancel)))
     );
 }
 

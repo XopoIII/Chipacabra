@@ -57,7 +57,9 @@ fn render_frame_json(app: &App, theme: ThemeMode) -> serde_json::Value {
     state.select((visible > 0).then_some(app.cursor().min(visible.saturating_sub(1))));
     let mut hits = HitMap::default();
     terminal
-        .draw(|frame| draw(frame, app, &mut state, &mut hits))
+        .draw(|frame| {
+            let _ = draw(frame, app, &mut state, &mut hits);
+        })
         .expect("draw");
 
     let (default_fg, default_bg) = match theme {

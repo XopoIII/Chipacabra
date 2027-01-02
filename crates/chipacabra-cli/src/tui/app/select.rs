@@ -2,6 +2,7 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
+use super::keys::edit_text_input;
 use super::rows::UpdateRow;
 use super::{App, action_key};
 use crate::tui::model::{AppsSubTab, CleanupSubTab, Section};
@@ -78,16 +79,18 @@ impl App {
         if next != cursor {
             self.cursors[self.section_index()] = next;
             self.inspector.scroll = 0;
+            self.request_preflight_for_current();
         }
     }
 
-    /// Sets the current section cursor directly (used by mouse clicks).
+    /// Sets the current section cursor directly (used by Home/End and mouse clicks).
     pub(super) fn set_cursor(&mut self, index: usize) {
         let len = self.visible_len();
-        if len == 0 {
-            self.cursors[self.section_index()] = 0;
-        } else {
-            self.cursors[self.section_index()] = index.min(len - 1);
+        let next = if len == 0 { 0 } else { index.min(len - 1) };
+        if self.cursors[self.section_index()] != next {
+            self.cursors[self.section_index()] = next;
+            self.inspector.scroll = 0;
+            self.request_preflight_for_current();
         }
     }
 
@@ -148,81 +151,66 @@ impl App {
         }
     }
 
-    /// Cycles the provider filter across available providers in the active section.
-    pub(super) fn cycle_provider_filter(&mut self) {
-        if !matches!(
-            self.section,
-            Section::Updates | Section::System | Section::Apps
-        ) {
-            return;
-        }
-        let providers = self.available_providers();
-        if providers.is_empty() {
-            self.provider_filter = None;
-            return;
-        }
-        let next = match &self.provider_filter {
-            None => providers.first().map(|(p, _)| p.clone()),
-            Some(current) => {
-                let pos = providers.iter().position(|(p, _)| p == current);
-                pos.and_then(|idx| providers.get(idx + 1).map(|(p, _)| p.clone()))
-            }
-        };
-        self.provider_filter = next;
-        if self.section == Section::Apps {
-            self.reconcile_apps_subtab_with_filter();
-        }
-        self.save_view_preferences();
-        self.clamp_cursor();
-    }
-
-    /// Switches the Apps sub-tab and clears an incompatible provider filter.
+    /// Switches the Apps sub-tab, resets inspector scroll and clears incompatible single filters.
     pub(super) fn set_apps_sub_tab(&mut self, tab: AppsSubTab) {
         self.apps_sub_tab = tab;
+        self.inspector.scroll = 0;
         self.reconcile_apps_provider_filter();
         self.clamp_cursor();
     }
 
-    /// Selects an Apps sub-tab compatible with the active provider filter.
-    fn reconcile_apps_subtab_with_filter(&mut self) {
-        match self.provider_filter.as_deref() {
-            Some("wsl" | "linux")
-                if !matches!(self.apps_sub_tab, AppsSubTab::All | AppsSubTab::Wsl) =>
-            {
-                self.apps_sub_tab = AppsSubTab::Wsl;
-            }
-            Some(super::rows::NO_SOURCE_PROVIDER)
-                if !matches!(self.apps_sub_tab, AppsSubTab::All | AppsSubTab::Unmanaged) =>
-            {
-                self.apps_sub_tab = AppsSubTab::Unmanaged;
-            }
-            Some(provider)
-                if provider != "wsl"
-                    && provider != "linux"
-                    && provider != super::rows::NO_SOURCE_PROVIDER
-                    && matches!(self.apps_sub_tab, AppsSubTab::Wsl | AppsSubTab::Unmanaged) =>
-            {
-                self.apps_sub_tab = AppsSubTab::All;
-            }
-            _ => {}
+    /// Selects an Apps sub-tab compatible with the active provider filter set.
+    pub(super) fn reconcile_apps_subtab_with_filter(&mut self) {
+        if self.provider_filters.is_empty() {
+            return;
+        }
+        let only_wsl_or_sys = self
+            .provider_filters
+            .iter()
+            .all(|p| p == "wsl" || p == "linux");
+        let only_unmanaged = self
+            .provider_filters
+            .iter()
+            .all(|p| p == super::rows::NO_SOURCE_PROVIDER);
+        let only_host = self
+            .provider_filters
+            .iter()
+            .all(|p| p != "wsl" && p != "linux" && p != super::rows::NO_SOURCE_PROVIDER);
+
+        if only_wsl_or_sys && !matches!(self.apps_sub_tab, AppsSubTab::All | AppsSubTab::Wsl) {
+            self.apps_sub_tab = AppsSubTab::Wsl;
+        } else if only_unmanaged
+            && !matches!(self.apps_sub_tab, AppsSubTab::All | AppsSubTab::Unmanaged)
+        {
+            self.apps_sub_tab = AppsSubTab::Unmanaged;
+        } else if only_host && matches!(self.apps_sub_tab, AppsSubTab::Wsl | AppsSubTab::Unmanaged)
+        {
+            self.apps_sub_tab = AppsSubTab::All;
         }
     }
 
-    /// Clears a provider filter that cannot match the selected Apps sub-tab.
+    /// Clears provider filters that cannot match the selected Apps sub-tab.
     fn reconcile_apps_provider_filter(&mut self) {
-        match (self.provider_filter.as_deref(), self.apps_sub_tab) {
-            (Some("wsl" | "linux"), AppsSubTab::UpToDate | AppsSubTab::Unmanaged)
-            | (Some(super::rows::NO_SOURCE_PROVIDER), AppsSubTab::UpToDate | AppsSubTab::Wsl) => {
-                self.provider_filter = None;
-            }
-            (Some(provider), AppsSubTab::Wsl | AppsSubTab::Unmanaged)
-                if provider != "wsl"
-                    && provider != "linux"
-                    && provider != super::rows::NO_SOURCE_PROVIDER =>
-            {
-                self.provider_filter = None;
-            }
-            _ => {}
+        if self.provider_filters.is_empty() {
+            return;
+        }
+        let any_matches = match self.apps_sub_tab {
+            AppsSubTab::All => true,
+            AppsSubTab::UpToDate => self
+                .provider_filters
+                .iter()
+                .any(|p| p != "wsl" && p != super::rows::NO_SOURCE_PROVIDER),
+            AppsSubTab::Wsl => self
+                .provider_filters
+                .iter()
+                .any(|p| p == "wsl" || p == "linux"),
+            AppsSubTab::Unmanaged => self
+                .provider_filters
+                .contains(super::rows::NO_SOURCE_PROVIDER),
+        };
+        if !any_matches {
+            self.provider_filters.clear();
+            self.save_view_preferences();
         }
     }
 
@@ -255,9 +243,15 @@ impl App {
         true
     }
 
+    /// Whether a WSL update uses `pacman` (which updates per-distro, not per-package).
+    pub(in crate::tui) fn is_wsl_pacman(update: &chipacabra_core::model::AppUpdate) -> bool {
+        update.scope.wsl_distro().is_some()
+            && (update.provider == "pacman" || update.source.as_deref() == Some("pacman"))
+    }
+
     /// Toggles the row under the cursor.
     pub(super) fn toggle_current(&mut self) {
-        if self.busy() {
+        if self.mutating_busy() {
             self.set_status("wait for the current operation to finish");
             return;
         }
@@ -277,6 +271,10 @@ impl App {
                 {
                     if update.is_pending_reboot() {
                         self.set_status("already installed — restart your computer to finish");
+                        return;
+                    }
+                    if Self::is_wsl_pacman(update) {
+                        self.set_status("WSL pacman updates run together per distribution — select the distro header and press u");
                         return;
                     }
                     let key = chipacabra_app::update_key(update);
@@ -320,7 +318,7 @@ impl App {
 
     /// Toggles all visible selectable rows.
     pub(super) fn toggle_all_visible(&mut self) {
-        if self.busy() {
+        if self.mutating_busy() {
             self.set_status("wait for the current operation to finish");
             return;
         }
@@ -337,6 +335,7 @@ impl App {
                             .filter(|update| {
                                 !update.is_pending_reboot()
                                     && !update.is_dependency_only()
+                                    && !Self::is_wsl_pacman(update)
                                     && !self.is_provider_ignored(&update.provider)
                             })
                             .map(chipacabra_app::update_key),
@@ -410,10 +409,6 @@ impl App {
 
     /// Enters filter editing mode.
     pub(super) fn start_filter(&mut self) {
-        if self.busy() {
-            self.set_status("wait for the current operation to finish");
-            return;
-        }
         self.filter.editing = true;
     }
 
@@ -426,15 +421,11 @@ impl App {
                 self.filter.editing = false;
                 self.clamp_cursor();
             }
-            KeyCode::Backspace => {
-                self.filter.text.pop();
-                self.clamp_cursor();
+            _ => {
+                if edit_text_input(&mut self.filter.text, key) {
+                    self.clamp_cursor();
+                }
             }
-            KeyCode::Char(character) => {
-                self.filter.text.push(character);
-                self.clamp_cursor();
-            }
-            _ => {}
         }
     }
 }

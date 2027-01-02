@@ -1,162 +1,29 @@
-//! Rendering of the Updates section, scan/install progress and action bar.
+//! Rendering of the Updates / System table and contextual action bar.
 
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{
-    Block, BorderType, Borders, Cell, Gauge, Paragraph, Row, Table, TableState,
-};
+use ratatui::widgets::{Block, BorderType, Borders, Cell, Paragraph, Row, Table, TableState};
 
-use super::SPINNER;
-use super::icons::{self, COLLAPSED, EXPANDED, SELECTED_SYMBOL};
+use super::icons::{COLLAPSED, EXPANDED, SELECTED_SYMBOL};
 use crate::tui::app::{App, UpdateRow, row_update};
 use crate::tui::format;
 use crate::tui::i18n::{Locale, t, t_fmt};
-use crate::tui::model::{HitMap, HitTarget, Phase, Section};
+use crate::tui::model::{HitMap, HitTarget, Section};
 
+#[path = "updates_progress.rs"]
+mod progress;
 #[path = "updates_row.rs"]
 mod row;
 
-/// Draws the Updates body: scan card, install gauge or grouped/flat table + action bar.
+pub(super) use progress::{draw_checking, draw_operation_strip};
+
+/// Minimum workspace width to include the secondary `Installed / Updated` date column.
+const DATES_COL_MIN_WIDTH: u16 = 88;
+
+/// Draws the Updates / System table plus contextual bottom action bar.
 pub(super) fn draw_body(
-    frame: &mut Frame,
-    area: Rect,
-    app: &App,
-    table_state: &mut TableState,
-    hits: &mut HitMap,
-) {
-    match app.phase() {
-        Phase::Checking => draw_checking(frame, area, app),
-        Phase::Installing => draw_installing(frame, area, app),
-        _ => draw_table_with_bar(frame, area, app, table_state, hits),
-    }
-}
-
-/// Scan progress card with gauge and recent stage log.
-pub(super) fn draw_checking(frame: &mut Frame, area: Rect, app: &App) {
-    let theme = app.theme();
-    let locale = app.locale();
-    let spinner = SPINNER[app.ticks() % SPINNER.len()];
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_type(BorderType::Rounded)
-        .border_style(Style::new().fg(theme.border_focus))
-        .style(theme.surface_style())
-        .title(format!(" {spinner} {} ", t(locale, "updates.scanTitle")));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    if inner.height < 3 {
-        return;
-    }
-    let [gauge_area, _, log_area] = Layout::vertical([
-        Constraint::Length(1),
-        Constraint::Length(1),
-        Constraint::Min(1),
-    ])
-    .areas(inner);
-
-    let pct = app.check_percent();
-    let gauge = Gauge::default()
-        .gauge_style(Style::new().fg(theme.accent).bg(theme.bg_elevated))
-        .ratio(f64::from(pct) / 100.0)
-        .label(format!("{pct}%  {}", app.status()));
-    frame.render_widget(gauge, gauge_area);
-
-    let stage_lines: Vec<Line> = app
-        .check_stages()
-        .iter()
-        .rev()
-        .take(usize::from(log_area.height))
-        .map(|(p, label)| {
-            Line::from(vec![
-                Span::styled(format!("  {p:>3}%  "), Style::new().fg(theme.accent)),
-                Span::styled(label.clone(), theme.muted()),
-            ])
-        })
-        .collect();
-    frame.render_widget(Paragraph::new(stage_lines), log_area);
-}
-
-/// Progress card while selected updates are installed.
-fn draw_installing(frame: &mut Frame, area: Rect, app: &App) {
-    let theme = app.theme();
-    let locale = app.locale();
-    let spinner = SPINNER[app.ticks() % SPINNER.len()];
-    let (done, total, current) = app
-        .progress()
-        .cloned()
-        .unwrap_or_else(|| (0, 1, "preparing...".to_owned()));
-    let ratio = if total == 0 {
-        0.0
-    } else {
-        (done as f64 / total as f64).clamp(0.0, 1.0)
-    };
-    let elapsed = app
-        .stage_elapsed_secs()
-        .map_or_else(String::new, |s| format!(" ({})", format::format_elapsed(s)));
-    let stage = app
-        .install_stage()
-        .map_or_else(String::new, |s| format!(" · {s}"));
-    let label = format!("{}/{total} {current}{stage}{elapsed}", done + 1);
-    let gauge = Gauge::default()
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_type(BorderType::Rounded)
-                .border_style(Style::new().fg(theme.border_focus))
-                .style(theme.surface_style())
-                .title(format!(
-                    " {spinner} {} ",
-                    t(locale, "updates.installingTitle")
-                )),
-        )
-        .gauge_style(Style::new().fg(theme.accent).bg(theme.bg_elevated))
-        .ratio(ratio)
-        .label(label);
-    frame.render_widget(gauge, area);
-}
-
-/// Progress card while selected applications are uninstalled.
-pub(super) fn draw_uninstalling(frame: &mut Frame, area: Rect, app: &App) {
-    let theme = app.theme();
-    let locale = app.locale();
-    let spinner = SPINNER[app.ticks() % SPINNER.len()];
-    let (done, total, current) = app
-        .progress()
-        .cloned()
-        .unwrap_or_else(|| (0, 1, "preparing...".to_owned()));
-    let ratio = if total == 0 {
-        0.0
-    } else {
-        (done as f64 / total as f64).clamp(0.0, 1.0)
-    };
-    let elapsed = app
-        .stage_elapsed_secs()
-        .map_or_else(String::new, |s| format!(" ({})", format::format_elapsed(s)));
-    let shown = if total == 0 { 0 } else { (done + 1).min(total) };
-    let label = format!("{shown}/{total} {current}{elapsed}");
-    let gauge = Gauge::default()
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_type(BorderType::Rounded)
-                .border_style(Style::new().fg(theme.danger))
-                .style(theme.surface_style())
-                .title(format!(
-                    " {spinner} {} ",
-                    t(locale, "updates.uninstallingTitle")
-                )),
-        )
-        .gauge_style(Style::new().fg(theme.danger).bg(theme.bg_elevated))
-        .ratio(ratio)
-        .label(label);
-    frame.render_widget(gauge, area);
-}
-
-/// Table of updates plus contextual bottom action bar.
-fn draw_table_with_bar(
     frame: &mut Frame,
     area: Rect,
     app: &App,
@@ -170,7 +37,7 @@ fn draw_table_with_bar(
     draw_action_bar(frame, bar_area, app, hits);
 }
 
-/// Table of updates with collapsible group headers, provider chips and version bumps.
+/// Table of updates with adaptive columns, collapsible headers, provider chips and version bumps.
 fn draw_table(
     frame: &mut Frame,
     area: Rect,
@@ -205,29 +72,50 @@ fn draw_table(
         return;
     }
 
-    let header = Row::new(vec![
-        Cell::from(""),
-        Cell::from(t(locale, "updates.colApp")),
-        Cell::from(t(locale, "updates.colInstalled")),
-        Cell::from(t(locale, "updates.colAvailable")),
-        Cell::from(t(locale, "updates.colDates")),
-        Cell::from(t(locale, "updates.colProvider")),
-    ])
-    .style(theme.muted().add_modifier(Modifier::BOLD));
+    let show_dates = area.width >= DATES_COL_MIN_WIDTH;
+    let header_cells = if show_dates {
+        vec![
+            Cell::from(""),
+            Cell::from(t(locale, "updates.colApp")),
+            Cell::from(t(locale, "updates.colInstalled")),
+            Cell::from(t(locale, "updates.colAvailable")),
+            Cell::from(t(locale, "updates.colDates")),
+            Cell::from(t(locale, "updates.colProvider")),
+        ]
+    } else {
+        vec![
+            Cell::from(""),
+            Cell::from(t(locale, "updates.colApp")),
+            Cell::from(t(locale, "updates.colInstalled")),
+            Cell::from(t(locale, "updates.colAvailable")),
+            Cell::from(t(locale, "updates.colProvider")),
+        ]
+    };
+    let header = Row::new(header_cells).style(theme.muted().add_modifier(Modifier::BOLD));
 
     let rows: Vec<Row> = visible
         .iter()
-        .filter_map(|row| build_update_row(app, row))
+        .filter_map(|row| build_update_row(app, row, show_dates))
         .collect();
 
-    let widths = [
-        Constraint::Length(4),
-        Constraint::Min(18),
-        Constraint::Length(14),
-        Constraint::Length(16),
-        Constraint::Length(22),
-        Constraint::Length(16),
-    ];
+    let widths: Vec<Constraint> = if show_dates {
+        vec![
+            Constraint::Length(4),
+            Constraint::Min(16),
+            Constraint::Length(12),
+            Constraint::Length(14),
+            Constraint::Length(24),
+            Constraint::Length(16),
+        ]
+    } else {
+        vec![
+            Constraint::Length(4),
+            Constraint::Min(14),
+            Constraint::Length(11),
+            Constraint::Length(13),
+            Constraint::Length(14),
+        ]
+    };
     let table = Table::new(rows, widths)
         .header(header)
         .row_highlight_style(theme.row_highlight())
@@ -255,7 +143,7 @@ fn update_meta(app: &App, locale: Locale, visible: &[UpdateRow], system: bool) -
         .count()
         .to_string();
     let filtered = !app.filter().is_empty()
-        || app.provider_filter().is_some()
+        || !app.provider_filters().is_empty()
         || app.ignored_update_count() > 0;
     if !filtered {
         return t_fmt(
@@ -313,9 +201,23 @@ fn empty_update_message(app: &App, locale: Locale, system: bool) -> String {
 }
 
 /// Builds one display row for the Updates table.
-fn build_update_row(app: &App, row: &UpdateRow) -> Option<Row<'static>> {
+fn build_update_row(app: &App, row: &UpdateRow, show_dates: bool) -> Option<Row<'static>> {
     let theme = app.theme();
     let locale = app.locale();
+    let header_row =
+        |arrow: &'static str, arrow_style: Style, label: String, label_style: Style| {
+            let mut cells = vec![
+                Cell::from(arrow).style(arrow_style),
+                Cell::from(label).style(label_style),
+                Cell::from(""),
+                Cell::from(""),
+                Cell::from(""),
+            ];
+            if show_dates {
+                cells.push(Cell::from(""));
+            }
+            Row::new(cells).style(Style::new().bg(theme.bg_elevated))
+        };
     match row {
         UpdateRow::ProviderHeader {
             provider,
@@ -323,18 +225,12 @@ fn build_update_row(app: &App, row: &UpdateRow) -> Option<Row<'static>> {
             collapsed,
         } => {
             let arrow = if *collapsed { COLLAPSED } else { EXPANDED };
-            Some(
-                Row::new(vec![
-                    Cell::from(arrow).style(Style::new().fg(theme.accent)),
-                    Cell::from(format!("{provider} ({count})"))
-                        .style(theme.provider_style(provider).add_modifier(Modifier::BOLD)),
-                    Cell::from(""),
-                    Cell::from(""),
-                    Cell::from(""),
-                    Cell::from(""),
-                ])
-                .style(Style::new().bg(theme.bg_elevated)),
-            )
+            Some(header_row(
+                arrow,
+                Style::new().fg(theme.accent),
+                format!("{provider} ({count})"),
+                theme.provider_style(provider).add_modifier(Modifier::BOLD),
+            ))
         }
         UpdateRow::WslDistroHeader {
             distro,
@@ -342,51 +238,30 @@ fn build_update_row(app: &App, row: &UpdateRow) -> Option<Row<'static>> {
             collapsed,
         } => {
             let arrow = if *collapsed { COLLAPSED } else { EXPANDED };
-            Some(
-                Row::new(vec![
-                    Cell::from(arrow).style(Style::new().fg(theme.fam_wsl)),
-                    Cell::from(format!(
-                        "{} · {distro} ({count})",
-                        t(locale, "updates.wslGroup")
-                    ))
-                    .style(Style::new().fg(theme.fam_wsl).add_modifier(Modifier::BOLD)),
-                    Cell::from(""),
-                    Cell::from(""),
-                    Cell::from(""),
-                    Cell::from(""),
-                ])
-                .style(Style::new().bg(theme.bg_elevated)),
-            )
+            Some(header_row(
+                arrow,
+                Style::new().fg(theme.fam_wsl),
+                format!("{} · {distro} ({count})", t(locale, "updates.wslGroup")),
+                Style::new().fg(theme.fam_wsl).add_modifier(Modifier::BOLD),
+            ))
         }
         UpdateRow::SkippedHeader { count, collapsed } => {
             let arrow = if *collapsed { COLLAPSED } else { EXPANDED };
-            Some(
-                Row::new(vec![
-                    Cell::from(arrow).style(theme.muted()),
-                    Cell::from(format!("{} ({count})", t(locale, "updates.skippedGroup")))
-                        .style(theme.muted().add_modifier(Modifier::BOLD)),
-                    Cell::from(""),
-                    Cell::from(""),
-                    Cell::from(""),
-                    Cell::from(""),
-                ])
-                .style(Style::new().bg(theme.bg_elevated)),
-            )
+            Some(header_row(
+                arrow,
+                theme.muted(),
+                format!("{} ({count})", t(locale, "updates.skippedGroup")),
+                theme.muted().add_modifier(Modifier::BOLD),
+            ))
         }
         UpdateRow::IgnoredHeader { count, collapsed } => {
             let arrow = if *collapsed { COLLAPSED } else { EXPANDED };
-            Some(
-                Row::new(vec![
-                    Cell::from(arrow).style(theme.muted()),
-                    Cell::from(format!("{} ({count})", t(locale, "updates.ignoredGroup")))
-                        .style(theme.muted().add_modifier(Modifier::BOLD)),
-                    Cell::from(""),
-                    Cell::from(""),
-                    Cell::from(""),
-                    Cell::from(""),
-                ])
-                .style(Style::new().bg(theme.bg_elevated)),
-            )
+            Some(header_row(
+                arrow,
+                theme.muted(),
+                format!("{} ({count})", t(locale, "updates.ignoredGroup")),
+                theme.muted().add_modifier(Modifier::BOLD),
+            ))
         }
         UpdateRow::Active(_) | UpdateRow::WslUpdate(_) | UpdateRow::Skipped(_) => {
             let update = row_update(app.results(), row)?;
@@ -394,6 +269,7 @@ fn build_update_row(app: &App, row: &UpdateRow) -> Option<Row<'static>> {
                 app,
                 update,
                 matches!(row, UpdateRow::Skipped(_)),
+                show_dates,
             ))
         }
     }
@@ -413,46 +289,70 @@ fn register_update_hits(area: Rect, offset: usize, total: usize, hits: &mut HitM
             break;
         }
         let y = inner.y.saturating_add(vis_row as u16);
-        hits.push(Rect::new(inner.x, y, inner.width, 1), HitTarget::Row(idx));
-        hits.push(
+        hits.push_clipped(
+            Rect::new(inner.x, y, inner.width, 1),
+            inner,
+            HitTarget::Row(idx),
+        );
+        hits.push_clipped(
             Rect::new(inner.x, y, 6.min(inner.width), 1),
+            inner,
             HitTarget::RowCheck(idx),
         );
     }
 }
 
-/// Contextual bottom action bar for Updates and System.
+/// Contextual bottom action bar for Updates and System with clipped hitboxes.
 fn draw_action_bar(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
     let theme = app.theme();
     let locale = app.locale();
     let sel = app.selected_count();
+    let visible = app.updates_visible();
+    let current_row = visible.get(app.cursor());
     let sel_text = format!(
         " {} ",
         t_fmt(locale, "bar.selected", &[("n", &sel.to_string())])
     );
+
     let primary_label = if sel > 0 {
         format!(" [u] {} ({sel}) ", t(locale, "updates.updateNow"))
+    } else if let Some(UpdateRow::WslDistroHeader { distro, .. }) = current_row {
+        format!(" [u] {} ({distro}) ", t(locale, "updates.updateNow"))
     } else {
         format!(" [u] {} ", t(locale, "updates.updateNow"))
     };
 
     let mut x = area.x.saturating_add(format::display_width(&sel_text) + 1);
     let p_w = format::display_width(&primary_label);
-    hits.push(Rect::new(x, area.y, p_w, 1), HitTarget::PrimaryAction);
+    hits.push_clipped(Rect::new(x, area.y, p_w, 1), area, HitTarget::PrimaryAction);
     let mut spans = vec![
         Span::styled(sel_text, theme.muted()),
         Span::raw(" "),
         Span::styled(primary_label, theme.pill_active()),
     ];
     if app.section() != Section::System {
-        let secondary_label = format!(" [i] {} ", t(locale, "updates.skip"));
+        let is_skipped = matches!(current_row, Some(UpdateRow::Skipped(_)));
+        let skip_word = if is_skipped {
+            t(locale, "updates.restore")
+        } else {
+            t(locale, "updates.skip")
+        };
+        let secondary_label = format!(" [i] {skip_word} ");
         let tertiary_label = format!(" [x] {} ", t(locale, "apps.uninstall"));
         x = x.saturating_add(p_w + 1);
         let s_w = format::display_width(&secondary_label);
-        hits.push(Rect::new(x, area.y, s_w, 1), HitTarget::SecondaryAction);
+        hits.push_clipped(
+            Rect::new(x, area.y, s_w, 1),
+            area,
+            HitTarget::SecondaryAction,
+        );
         x = x.saturating_add(s_w + 1);
         let t_w = format::display_width(&tertiary_label);
-        hits.push(Rect::new(x, area.y, t_w, 1), HitTarget::TertiaryAction);
+        hits.push_clipped(
+            Rect::new(x, area.y, t_w, 1),
+            area,
+            HitTarget::TertiaryAction,
+        );
         spans.push(Span::raw(" "));
         spans.push(Span::styled(secondary_label, theme.pill_muted()));
         spans.push(Span::raw(" "));
@@ -461,7 +361,11 @@ fn draw_action_bar(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) 
         let secondary_label = format!(" [A] {} ", t(locale, "updates.updateAllAur"));
         x = x.saturating_add(p_w + 1);
         let s_w = format::display_width(&secondary_label);
-        hits.push(Rect::new(x, area.y, s_w, 1), HitTarget::SecondaryAction);
+        hits.push_clipped(
+            Rect::new(x, area.y, s_w, 1),
+            area,
+            HitTarget::SecondaryAction,
+        );
         spans.push(Span::raw(" "));
         spans.push(Span::styled(secondary_label, theme.pill_muted()));
     }

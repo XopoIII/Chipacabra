@@ -6,6 +6,18 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.34.0 - 2027-01-02
+
+### Features
+- Full TUI (`cpc tui`) parity with the desktop GUI: instant cache hydration on launch (`tui-cache.json` with `last-check.json` fallback), concurrent independent host-app, system-update, WSL2 and Startup background scans with generation guards, and non-blocking section switching and Inspector browsing during active checks or installs (with a compact 2-line progress strip and `Esc` cancellation).
+- New interactive TUI modals and controls: Timed Skip modal (`i`: 7 days / 30 days / Permanent) with dynamic `Skip`/`Restore` bar and `X` to remove learned profile rules; multi-select categorized Provider Filter modal (`p`: Applications / Ecosystems / System) persisted across tabs and restarts; per-path Maintenance inspection and individual path cleanup (`Enter`/`p` in Source cleanup); rule-by-rule Gist Sync Conflict resolver (`l`/`r`/`L`/`R`/`Enter`), customizable daily scheduler time (`HH:MM`), and macOS Touch ID toggle in Settings; enhanced Find Source preview (installed vs offered comparison, downgrade warning, confidence score, existing rule removal) and per-distro WSL2 update/uninstall from distro group headers.
+- Complete mouse and keyboard UX overhaul: unified modal shell (`draw_modal_shell`) with fixed clickable bottom button bars, clickable rows/checkboxes/headers/banners/sort/filter/WSL-progress pills, clipped horizontal hitboxes, bounded scrolling in Inspector/Detail/Doctor, `KeyEventKind::Repeat` held-key navigation, `Ctrl+U`/`Ctrl+W` text editing, and responsive layout polish (`80x24` compact tabs/toolbar/tables through wide 3-zone screens).
+- Enriched TUI Inspector and full localization: automatic preflight blocker checks on cursor focus, OSV security advisories, policy hints, `newer_than_source` warning cards, version/install/profile-rule provenance, localized Startup/Maintenance/category labels across `en`/`ru`/`zh`/`es`, and Activity bottom action bar (`Details`, `Session log`, `Reveal log`).
+
+### Bug fixes
+- Fixed `has_modal_open()` missing `StartupDelete`, `AurPicker`, `Skip`, `ProviderFilter` and `MaintenancePaths` modals, aligned modal Z-order identically across rendering, keyboard and mouse dispatch, prevented stale Find Source worker responses from re-opening closed modals, and disabled/re-enabled mouse capture around Linux `sudo` authorization and AUR terminal handoffs with clean screen redraws.
+- Fixed `StartupDeleteModal` linked-app lookup across up-to-date, pending updates and uninstallable unmanaged apps, guarded `[u]` when no linked app exists, added service/driver deletion warnings, supported uninstalling unmanaged apps that expose an uninstall command via `CheckResults::find_target`/`remove_target`, and refreshed Startup automatically after uninstalls and Quarantine Undo.
+
 ## v0.33.0 - 2027-01-02
 
 ### Features

@@ -1,12 +1,35 @@
-//! Worker event handlers for GitHub Auth, Gist Sync and Scheduler inside Settings.
+//! Worker event handlers for GitHub Auth, Gist Sync, Touch ID and Scheduler inside Settings.
 
 use chipacabra_app::OperationContext;
+use chipacabra_app::settings::SyncOutcome;
+use chipacabra_core::sync::ConflictSide;
 
 use super::App;
 use super::settings::SettingsSubMode;
+use crate::tui::model::TouchIdInfo;
 use crate::tui::worker;
 
 impl App {
+    pub(super) fn on_touch_id_updated(&mut self, result: Result<TouchIdInfo, String>) {
+        let Some(modal) = self.settings_modal.as_mut() else {
+            return;
+        };
+        modal.busy = false;
+        match result {
+            Ok(info) => {
+                modal.touch_id = info;
+                modal.message = Some(if info.enabled {
+                    "Touch ID enabled for sudo".to_owned()
+                } else {
+                    "Touch ID status unchanged".to_owned()
+                });
+            }
+            Err(error) => {
+                modal.message = Some(format!("Touch ID error: {error}"));
+            }
+        }
+    }
+
     pub(super) fn on_github_device_started(
         &mut self,
         result: Result<chipacabra_core::github_device::DeviceLogin, String>,
@@ -92,22 +115,35 @@ impl App {
         }
     }
 
-    pub(super) fn on_sync_completed(
-        &mut self,
-        result: Result<chipacabra_core::gist_sync::GistSyncReport, String>,
-    ) {
+    pub(super) fn on_sync_completed(&mut self, result: Result<SyncOutcome, String>) {
         let Some(modal) = self.settings_modal.as_mut() else {
             return;
         };
         modal.busy = false;
         match result {
-            Ok(report) => {
+            Ok(outcome) => {
                 modal.sync = Some(chipacabra_app::settings::sync_info());
-                modal.message = Some(format!(
-                    "synced Gist {} (+{} ~{} -{}, {} rules)",
-                    report.gist_id, report.added, report.updated, report.removed, report.rules
-                ));
-                self.results.sync_error = None;
+                if !outcome.conflicts.is_empty() {
+                    let count = outcome.conflicts.len();
+                    let choices = vec![ConflictSide::Local; count];
+                    modal.mode = SettingsSubMode::SyncConflicts {
+                        conflicts: outcome.conflicts,
+                        choices,
+                        cursor: 0,
+                    };
+                    modal.message = Some(format!(
+                        "{count} rule conflict(s): choose local or remote per rule"
+                    ));
+                } else if let Some(report) = outcome.report {
+                    modal.message = Some(format!(
+                        "synced Gist {} (+{} ~{} -{}, {} rules)",
+                        report.gist_id, report.added, report.updated, report.removed, report.rules
+                    ));
+                    self.results.sync_error = None;
+                    if let Ok(profile) = chipacabra_app::profile::load(&self.profile_path) {
+                        self.profile = profile;
+                    }
+                }
             }
             Err(error) => {
                 modal.message = Some(format!("sync error: {error}"));

@@ -1,11 +1,12 @@
 //! Autostart (Startup) section actions, delete modal and linked-app navigation.
 
-use chipacabra_core::autostart::{StartupAction, StartupActionResult, StartupEntry};
+use chipacabra_app::keys::unmanaged_key;
+use chipacabra_core::autostart::{StartupAction, StartupActionResult, StartupEntry, StartupSource};
 use chipacabra_core::model::{AppUpdate, InstalledApp};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::super::App;
-use crate::tui::model::Section;
+use crate::tui::model::{ModalButtonId, Section, StartupDeleteModal};
 use crate::tui::worker;
 
 impl App {
@@ -16,9 +17,7 @@ impl App {
     }
 
     /// Delete modal state, when open.
-    pub(in crate::tui) fn startup_delete_modal(
-        &self,
-    ) -> Option<&crate::tui::model::StartupDeleteModal> {
+    pub(in crate::tui) fn startup_delete_modal(&self) -> Option<&StartupDeleteModal> {
         self.startup_delete_modal.as_ref()
     }
 
@@ -38,14 +37,14 @@ impl App {
             .collect()
     }
 
-    /// Linked application display name and managed uninstall key, when known.
+    /// Linked application display name and uninstallable target key, when known.
     pub(in crate::tui) fn startup_linked_app(
         &self,
         entry: &StartupEntry,
     ) -> Option<(String, Option<String>)> {
         let apps = self.startup_installed_apps();
         let linked = entry.linked_app(&apps)?;
-        let managed_key = self
+        let uninstall_key = self
             .results
             .up_to_date
             .iter()
@@ -56,12 +55,33 @@ impl App {
                     item.source.as_deref(),
                     item.app.entry_id.as_str(),
                 )
+            })
+            .or_else(|| {
+                self.results
+                    .updates
+                    .iter()
+                    .find(|u| !u.is_system() && u.app.entry_id == linked.entry_id)
+                    .map(chipacabra_app::update_key)
+            })
+            .or_else(|| {
+                self.results
+                    .unmanaged
+                    .iter()
+                    .find(|app| {
+                        app.entry_id == linked.entry_id
+                            && chipacabra_core::uninstall::plan::can_uninstall(app)
+                    })
+                    .map(|app| unmanaged_key(app.entry_id.as_str()))
             });
-        Some((linked.name.clone(), managed_key))
+        Some((linked.name.clone(), uninstall_key))
     }
 
     /// Toggles the live stop/start action for the highlighted entry.
     pub(in crate::tui) fn startup_primary_action(&mut self) {
+        if self.mutating_busy() {
+            self.set_status("wait for the current operation to finish");
+            return;
+        }
         let Some(entry) = self.startup_selected_entry().cloned() else {
             return;
         };
@@ -82,6 +102,10 @@ impl App {
 
     /// Toggles the native enable/disable switch for the highlighted entry.
     pub(in crate::tui) fn startup_secondary_action(&mut self) {
+        if self.mutating_busy() {
+            self.set_status("wait for the current operation to finish");
+            return;
+        }
         let Some(entry) = self.startup_selected_entry().cloned() else {
             return;
         };
@@ -108,7 +132,7 @@ impl App {
         };
         self.section = Section::Apps;
         self.apps_sub_tab = crate::tui::model::AppsSubTab::All;
-        self.provider_filter = None;
+        self.provider_filters.clear();
         self.filter.text = name;
         self.filter.editing = false;
         self.inspector.scroll = 0;
@@ -121,6 +145,10 @@ impl App {
 
     /// Opens the delete modal with checkboxes for the highlighted entry.
     pub(in crate::tui) fn open_startup_delete_modal(&mut self) {
+        if self.mutating_busy() {
+            self.set_status("wait for the current operation to finish");
+            return;
+        }
         let Some(entry) = self.startup_selected_entry().cloned() else {
             return;
         };
@@ -129,13 +157,16 @@ impl App {
             return;
         }
         let linked = self.startup_linked_app(&entry);
-        self.startup_delete_modal = Some(crate::tui::model::StartupDeleteModal {
+        let service_warning =
+            matches!(entry.source, StartupSource::Service | StartupSource::Driver);
+        self.startup_delete_modal = Some(StartupDeleteModal {
             entry_id: entry.id,
             name: entry.name,
             clean_related: true,
             linked_key: linked.as_ref().and_then(|(_, key)| key.clone()),
             linked_name: linked.map(|(name, _)| name),
             uninstall_app: false,
+            service_warning,
         });
     }
 
@@ -145,31 +176,60 @@ impl App {
             return;
         };
         match key.code {
-            KeyCode::Esc | KeyCode::Char('q') => return,
+            KeyCode::Esc | KeyCode::Char('q' | 'n' | 'N') => return,
             KeyCode::Char('c') => modal.clean_related = !modal.clean_related,
-            KeyCode::Char('u') if modal.linked_name.is_some() => {
+            KeyCode::Char('u') if modal.linked_key.is_some() => {
                 modal.uninstall_app = !modal.uninstall_app;
             }
-            KeyCode::Enter | KeyCode::Char('y') => {
-                let pending = if modal.uninstall_app {
-                    modal
-                        .linked_key
-                        .as_deref()
-                        .and_then(|key| self.results.find_target(key))
-                } else {
-                    None
-                };
-                self.run_startup_action(
-                    modal.entry_id,
-                    StartupAction::Delete,
-                    modal.clean_related,
-                    pending,
-                );
+            KeyCode::Enter | KeyCode::Char('y' | 'Y') => {
+                self.execute_startup_delete(modal);
                 return;
             }
             _ => {}
         }
         self.startup_delete_modal = Some(modal);
+    }
+
+    /// Handles checkbox clicks inside the Startup Delete modal.
+    pub(in crate::tui::app) fn on_startup_delete_check(&mut self, index: usize) {
+        let Some(modal) = self.startup_delete_modal.as_mut() else {
+            return;
+        };
+        match index {
+            0 => modal.clean_related = !modal.clean_related,
+            1 if modal.linked_key.is_some() => modal.uninstall_app = !modal.uninstall_app,
+            _ => {}
+        }
+    }
+
+    /// Handles footer button clicks inside the Startup Delete modal.
+    pub(in crate::tui::app) fn on_startup_delete_button(&mut self, button: ModalButtonId) {
+        match button {
+            ModalButtonId::Confirm => {
+                if let Some(modal) = self.startup_delete_modal.take() {
+                    self.execute_startup_delete(modal);
+                }
+            }
+            ModalButtonId::Cancel => self.startup_delete_modal = None,
+            _ => {}
+        }
+    }
+
+    fn execute_startup_delete(&mut self, modal: StartupDeleteModal) {
+        let pending = if modal.uninstall_app {
+            modal
+                .linked_key
+                .as_deref()
+                .and_then(|key| self.results.find_target(key))
+        } else {
+            None
+        };
+        self.run_startup_action(
+            modal.entry_id,
+            StartupAction::Delete,
+            modal.clean_related,
+            pending,
+        );
     }
 
     /// Starts one autostart action on a background thread.

@@ -1,7 +1,7 @@
 //! TUI state and key handling, independent of the terminal backend.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Instant;
 
@@ -13,21 +13,26 @@ use chipacabra_core::maintenance::MaintenanceAction;
 use chipacabra_core::quarantine::Manifest;
 use chipacabra_core::state::HistoryEntry;
 
-use super::i18n::{Language, Locale};
 use super::model::{
     AppsSubTab, AurUiState, CleanupSubTab, ConfirmState, DetailOverlay, DoctorModal, FilterState,
-    GroupMode, HitMap, InspectorPane, Phase, QuarantineModal, Section, UiPrefs, WorkerEvent,
+    GroupMode, HitMap, InspectorPane, MaintenancePathsModal, Phase, ProviderFilterModal,
+    QuarantineModal, Section, SkipModal, StartupDeleteModal, StartupSubTab, UiPrefs, WorkerEvent,
 };
-use super::theme::{Theme, ThemeMode};
+
+mod accessors;
 mod actions;
 mod aur_session;
+mod cache;
 mod confirm;
 mod details;
 pub(super) mod doctor;
 mod events;
+mod events_ops;
 mod keys;
 pub(super) mod learn;
+mod maintenance_paths;
 mod mouse;
+mod provider_filter;
 mod rows;
 #[cfg(test)]
 mod screenshot_helpers;
@@ -35,6 +40,8 @@ mod select;
 pub(super) mod self_update;
 pub(super) mod settings;
 mod settings_events;
+mod settings_submodes;
+mod skip;
 mod startup;
 #[cfg(test)]
 mod tests;
@@ -50,6 +57,12 @@ use self_update::SelfUpdateState;
 use settings::SettingsModal;
 use uninstall::UninstallModal;
 
+type LearnCandidatesBackup = (
+    String,
+    Vec<chipacabra_core::matching::RepoMatch>,
+    Vec<chipacabra_core::ops::PackageCandidate>,
+);
+
 /// All mutable TUI state.
 #[derive(Debug)]
 #[expect(
@@ -60,14 +73,19 @@ pub(super) struct App {
     profile: Profile,
     profile_path: PathBuf,
     results: CheckResults,
+    has_cached_results: bool,
     section: Section,
     apps_sub_tab: AppsSubTab,
     cleanup_sub_tab: CleanupSubTab,
     group_mode: GroupMode,
-    provider_filter: Option<String>,
+    provider_filters: BTreeSet<String>,
     ignored_providers: BTreeSet<String>,
     collapsed_groups: BTreeSet<String>,
     phase: Phase,
+    check_generation: u64,
+    host_checking: bool,
+    system_checking: bool,
+    check_context: Option<OperationContext>,
     status: String,
     errors: Vec<String>,
     failed_updates: Vec<(String, String)>,
@@ -77,17 +95,24 @@ pub(super) struct App {
     log_path: Option<PathBuf>,
     tick: usize,
     quit: bool,
+    needs_terminal_clear: bool,
     filter: FilterState,
     cursors: [usize; 6],
     inspector: InspectorPane,
+    detail_max_scroll: u16,
+    doctor_max_scroll: u16,
     update_selected: BTreeSet<String>,
     selected_apps: BTreeSet<String>,
     leftover_selected: BTreeSet<String>,
     action_selected: BTreeSet<String>,
     detail: Option<DetailOverlay>,
     confirm: Option<ConfirmState>,
+    skip_modal: Option<SkipModal>,
+    provider_filter_modal: Option<ProviderFilterModal>,
+    maintenance_paths_modal: Option<MaintenancePathsModal>,
     aur: AurUiState,
     learn: Option<LearnState>,
+    learn_candidates_backup: Option<LearnCandidatesBackup>,
     uninstall_modal: Option<UninstallModal>,
     quarantine_modal: Option<QuarantineModal>,
     doctor_modal: Option<DoctorModal>,
@@ -95,21 +120,24 @@ pub(super) struct App {
     self_update: SelfUpdateState,
     blockers: Vec<chipacabra_core::blockers::Blocker>,
     preflight_blocker_map: BTreeMap<String, Vec<chipacabra_core::blockers::Blocker>>,
+    preflight_checked_keys: BTreeSet<String>,
     maintenance_actions: Vec<MaintenanceAction>,
     maintenance_loading: bool,
     startup_report: Option<chipacabra_core::autostart::StartupReport>,
-    startup_sub_tab: crate::tui::model::StartupSubTab,
+    startup_sub_tab: StartupSubTab,
     startup_loading: bool,
     startup_advanced: bool,
     startup_action_busy: bool,
-    startup_delete_modal: Option<crate::tui::model::StartupDeleteModal>,
+    startup_delete_modal: Option<StartupDeleteModal>,
     pending_startup_uninstall: Option<chipacabra_core::model::AppUpdate>,
     history: Vec<HistoryEntry>,
     quarantine: Vec<Manifest>,
     doctor_checks: Vec<Check>,
     check_percent: u8,
     check_stages: Vec<(u8, String)>,
+    system_progress: Option<(u8, String)>,
     wsl_progress: Option<(u8, String)>,
+    wsl_stages: Vec<(u8, String)>,
     progress: Option<(usize, usize, String)>,
     install_stage: Option<String>,
     stage_started: Option<Instant>,
@@ -126,6 +154,10 @@ pub(super) struct App {
 
 impl App {
     /// Creates the initial state, loading persisted TUI preferences.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "initializes every field of the flat TUI App state struct"
+    )]
     pub(super) fn new(profile: Profile, profile_path: PathBuf) -> Self {
         let (tx, rx) = mpsc::channel();
         let prefs = UiPrefs::load();
@@ -138,7 +170,12 @@ impl App {
             Some("provider") => GroupMode::ByProvider,
             _ => GroupMode::Flat,
         };
-        let provider_filter = saved.provider_filter.first().cloned();
+        let provider_filters: BTreeSet<String> = saved
+            .provider_filter
+            .iter()
+            .map(|p| p.trim().to_owned())
+            .filter(|p| !p.is_empty())
+            .collect();
         let ignored_providers: BTreeSet<String> =
             saved.ignored_provider_list().into_iter().collect();
         let mut collapsed_groups = BTreeSet::new();
@@ -152,14 +189,19 @@ impl App {
             profile,
             profile_path,
             results: CheckResults::default(),
+            has_cached_results: false,
             section: Section::Updates,
             apps_sub_tab: AppsSubTab::All,
             cleanup_sub_tab: CleanupSubTab::Leftovers,
             group_mode,
-            provider_filter,
+            provider_filters,
             ignored_providers,
             collapsed_groups,
             phase: Phase::Checking,
+            check_generation: 0,
+            host_checking: false,
+            system_checking: false,
+            check_context: None,
             status: "starting check...".to_owned(),
             errors: Vec::new(),
             failed_updates: Vec::new(),
@@ -169,17 +211,24 @@ impl App {
             log_path: None,
             tick: 0,
             quit: false,
+            needs_terminal_clear: false,
             filter: FilterState::default(),
             cursors: [0; 6],
             inspector: InspectorPane::default(),
+            detail_max_scroll: 0,
+            doctor_max_scroll: 0,
             update_selected: BTreeSet::new(),
             selected_apps: BTreeSet::new(),
             leftover_selected: BTreeSet::new(),
             action_selected: BTreeSet::new(),
             detail: None,
             confirm: None,
+            skip_modal: None,
+            provider_filter_modal: None,
+            maintenance_paths_modal: None,
             aur: AurUiState::default(),
             learn: None,
+            learn_candidates_backup: None,
             uninstall_modal: None,
             quarantine_modal: None,
             doctor_modal: None,
@@ -187,10 +236,11 @@ impl App {
             self_update: SelfUpdateState::default(),
             blockers: Vec::new(),
             preflight_blocker_map: BTreeMap::new(),
+            preflight_checked_keys: BTreeSet::new(),
             maintenance_actions: Vec::new(),
             maintenance_loading: false,
             startup_report: None,
-            startup_sub_tab: crate::tui::model::StartupSubTab::All,
+            startup_sub_tab: StartupSubTab::All,
             startup_loading: false,
             startup_advanced: false,
             startup_action_busy: false,
@@ -201,7 +251,9 @@ impl App {
             doctor_checks: Vec::new(),
             check_percent: 0,
             check_stages: Vec::new(),
+            system_progress: None,
             wsl_progress: None,
+            wsl_stages: Vec::new(),
             progress: None,
             install_stage: None,
             stage_started: None,
@@ -217,9 +269,21 @@ impl App {
         }
     }
 
-    /// Active machine profile used for rule and plan lookups.
-    pub(super) fn profile(&self) -> &Profile {
-        &self.profile
+    /// Hydrates cached results from disk so the UI renders immediately on launch.
+    pub(in crate::tui) fn hydrate_from_cache(&mut self) {
+        if let Some(cached) = cache::load_cached_results() {
+            self.errors = cached.errors.clone();
+            self.results = cached;
+            self.has_cached_results = true;
+            self.clamp_cursor();
+        }
+    }
+
+    /// Persists the current results to the local TUI cache.
+    pub(super) fn persist_check_cache(&self) {
+        if self.workers_enabled() {
+            cache::save_cached_results(&self.results);
+        }
     }
 
     /// Whether background workers may be spawned (disabled in isolated tests).
@@ -237,41 +301,13 @@ impl App {
 
     #[cfg(test)]
     pub(super) fn set_test_locale_en(&mut self) {
-        self.prefs.language = Language::EN;
-        self.prefs.locale = Locale::EN;
-    }
-
-    pub(super) fn theme(&self) -> Theme {
-        Theme::for_mode(self.prefs.theme_mode)
-    }
-
-    pub(super) fn theme_mode(&self) -> ThemeMode {
-        self.prefs.theme_mode
-    }
-    pub(super) fn icon_color(&self) -> chipacabra_core::brand::IconColor {
-        self.prefs.icon_color
-    }
-
-    pub(super) fn language(&self) -> Language {
-        self.prefs.language
-    }
-
-    pub(super) fn locale(&self) -> Locale {
-        self.prefs.locale
-    }
-
-    pub(super) fn mouse_enabled(&self) -> bool {
-        self.prefs.mouse_enabled
+        self.prefs.language = super::i18n::Language::EN;
+        self.prefs.locale = super::i18n::Locale::EN;
     }
 
     /// Records or clears the last terminal mouse-capture error.
     pub(in crate::tui) fn set_mouse_error(&mut self, error: Option<String>) {
         self.mouse_error = error;
-    }
-
-    /// Last terminal mouse-capture error, if any.
-    pub(super) fn mouse_error(&self) -> Option<&str> {
-        self.mouse_error.as_deref()
     }
 
     /// Returns `Some(enabled)` when the user toggled mouse support in Settings.
@@ -284,199 +320,71 @@ impl App {
         }
     }
 
-    pub(super) fn show_inspector(&self) -> bool {
-        self.inspector.visible
+    /// Marks that the terminal buffer should be cleared on the next frame.
+    pub(super) fn mark_terminal_clear(&mut self) {
+        self.needs_terminal_clear = true;
     }
 
-    pub(super) fn inspector_scroll(&self) -> u16 {
-        self.inspector.scroll
+    /// Consumes the pending terminal-clear flag.
+    pub(in crate::tui) fn take_needs_terminal_clear(&mut self) -> bool {
+        std::mem::take(&mut self.needs_terminal_clear)
     }
 
-    pub(super) fn results(&self) -> &CheckResults {
-        &self.results
+    /// Updates scroll limits computed during rendering so scroll never exceeds EOF.
+    pub(in crate::tui) fn apply_draw_bounds(&mut self, bounds: crate::tui::ui::DrawBounds) {
+        self.inspector.max_scroll = bounds.inspector;
+        self.inspector.scroll = self.inspector.scroll.min(self.inspector.max_scroll);
+        self.detail_max_scroll = bounds.detail;
+        if let Some(detail) = self.detail.as_mut() {
+            detail.scroll = detail.scroll.min(self.detail_max_scroll);
+        }
+        self.doctor_max_scroll = bounds.doctor;
+        if let Some(modal) = self.doctor_modal.as_mut() {
+            modal.scroll = modal.scroll.min(self.doctor_max_scroll);
+        }
     }
 
-    pub(super) fn section(&self) -> Section {
-        self.section
+    /// Closes non-destructive utility modals before opening a sibling modal.
+    pub(super) fn close_transient_modals(&mut self) {
+        self.settings_modal = None;
+        self.doctor_modal = None;
+        self.quarantine_modal = None;
+        self.detail = None;
+        self.skip_modal = None;
+        self.provider_filter_modal = None;
+        self.maintenance_paths_modal = None;
+        if !self.self_update_modal_is_busy() {
+            self.self_update.modal = None;
+        }
     }
 
-    pub(super) fn apps_sub_tab(&self) -> AppsSubTab {
-        self.apps_sub_tab
-    }
-
-    pub(super) fn cleanup_sub_tab(&self) -> CleanupSubTab {
-        self.cleanup_sub_tab
-    }
-
-    pub(super) fn group_mode(&self) -> GroupMode {
-        self.group_mode
-    }
-
-    pub(super) fn provider_filter(&self) -> Option<&str> {
-        self.provider_filter.as_deref()
-    }
-
-    pub(super) fn available_providers(&self) -> Vec<(String, usize)> {
-        provider_counts(&self.results, self.section)
-    }
-
-    pub(super) fn phase(&self) -> Phase {
-        self.phase
-    }
-
-    pub(super) fn status(&self) -> &str {
-        &self.status
-    }
-
-    pub(super) fn errors(&self) -> &[String] {
-        &self.errors
-    }
-
-    pub(super) fn failed_updates(&self) -> &[(String, String)] {
-        &self.failed_updates
-    }
-
-    pub(super) fn failed_operations(&self) -> &[String] {
-        &self.failed_operations
-    }
-
-    pub(super) fn blockers(&self) -> &[chipacabra_core::blockers::Blocker] {
-        &self.blockers
-    }
-
-    pub(super) fn interrupted(&self) -> Option<&InterruptedBatch> {
-        self.interrupted.as_ref()
-    }
-
-    pub(super) fn log_path(&self) -> Option<&Path> {
-        self.log_path.as_deref()
-    }
-
-    pub(super) fn filter(&self) -> &str {
-        &self.filter.text
-    }
-
-    pub(super) fn filter_editing(&self) -> bool {
-        self.filter.editing
-    }
-
-    pub(super) fn check_percent(&self) -> u8 {
-        self.check_percent
-    }
-
-    pub(super) fn check_stages(&self) -> &[(u8, String)] {
-        &self.check_stages
-    }
-
-    pub(super) fn wsl_checking(&self) -> bool {
-        self.wsl_progress.is_some()
-    }
-
-    pub(super) fn wsl_progress(&self) -> Option<(u8, &str)> {
-        self.wsl_progress
-            .as_ref()
-            .map(|(p, label)| (*p, label.as_str()))
-    }
-
-    pub(super) fn progress(&self) -> Option<&(usize, usize, String)> {
-        self.progress.as_ref()
-    }
-
-    pub(super) fn install_stage(&self) -> Option<&str> {
-        self.install_stage.as_deref()
-    }
-
-    pub(super) fn stage_elapsed_secs(&self) -> Option<u64> {
-        self.stage_started.map(|t| t.elapsed().as_secs())
-    }
-
-    pub(super) fn maintenance_loading(&self) -> bool {
-        self.maintenance_loading
-    }
-
-    pub(super) fn quarantine(&self) -> &[Manifest] {
-        &self.quarantine
-    }
-
-    pub(super) fn doctor_checks(&self) -> &[Check] {
-        &self.doctor_checks
-    }
-
-    pub(super) fn detail(&self) -> Option<&DetailOverlay> {
-        self.detail.as_ref()
-    }
-
-    pub(super) fn confirm_state(&self) -> Option<&ConfirmState> {
-        self.confirm.as_ref()
-    }
-
-    pub(super) fn learn_state(&self) -> Option<&LearnState> {
-        self.learn.as_ref()
-    }
-
-    pub(super) fn uninstall_modal(&self) -> Option<&UninstallModal> {
-        self.uninstall_modal.as_ref()
-    }
-
-    pub(super) fn quarantine_modal(&self) -> Option<&QuarantineModal> {
-        self.quarantine_modal.as_ref()
-    }
-
-    pub(super) fn doctor_modal(&self) -> Option<&DoctorModal> {
-        self.doctor_modal.as_ref()
-    }
-
-    pub(super) fn settings_modal(&self) -> Option<&SettingsModal> {
-        self.settings_modal.as_ref()
-    }
-
+    /// Whether any modal or overlay currently captures input.
     pub(super) fn has_modal_open(&self) -> bool {
         self.confirm.is_some()
+            || self.aur.picker.is_some()
             || self.uninstall_modal.is_some()
             || self.learn.is_some()
-            || self.settings_modal.is_some()
             || self.self_update.modal.is_some()
+            || self.settings_modal.is_some()
+            || self.startup_delete_modal.is_some()
+            || self.skip_modal.is_some()
+            || self.provider_filter_modal.is_some()
+            || self.maintenance_paths_modal.is_some()
             || self.doctor_modal.is_some()
             || self.quarantine_modal.is_some()
             || self.detail.is_some()
-    }
-
-    pub(super) fn cursor(&self) -> usize {
-        self.cursors[self.section_index()]
-    }
-
-    fn section_index(&self) -> usize {
-        self.section.number().saturating_sub(1)
-    }
-
-    pub(super) fn history_len(&self) -> usize {
-        self.history.len()
-    }
-
-    pub(super) fn maintenance_total(&self) -> usize {
-        self.maintenance_actions.len()
-    }
-
-    pub(super) fn leftover_total_bytes(&self) -> u64 {
-        self.results
-            .leftovers
-            .iter()
-            .map(|item| item.size_bytes)
-            .sum()
     }
 
     pub(super) fn tick(&mut self) {
         self.tick = self.tick.wrapping_add(1);
     }
 
-    pub(super) fn ticks(&self) -> usize {
-        self.tick
+    /// Whether any mutating or planning operation is currently active.
+    pub(super) fn mutating_busy(&self) -> bool {
+        !matches!(self.phase, Phase::Ready | Phase::Checking) || self.startup_action_busy
     }
 
-    pub(super) fn should_quit(&self) -> bool {
-        self.quit
-    }
-
+    /// Whether any background check or mutating operation is running.
     pub(super) fn busy(&self) -> bool {
         self.phase != Phase::Ready || self.startup_action_busy
     }

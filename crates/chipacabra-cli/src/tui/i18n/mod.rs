@@ -14,6 +14,12 @@ use chipacabra_core::leftovers::{LeftoverKind, LeftoverRisk};
 use super::format::VersionBump;
 use super::theme::ThemeMode;
 
+mod labels;
+pub(in crate::tui) use labels::{
+    category_label, maintenance_description, maintenance_title, startup_scope_label,
+    startup_source_label, startup_state_label, startup_trigger_label,
+};
+
 /// Catalog sources in manifest order. Keep in sync with `locales/manifest.json`.
 const CATALOG_SOURCES: &[(&str, &str)] = &[
     ("en", include_str!("../../../locales/tui/en.json")),
@@ -185,6 +191,11 @@ fn detect_system_locale() -> Locale {
 /// Looks up one localized string by key, falling back to English.
 pub(super) fn t(locale: Locale, key: &str) -> &'static str {
     pick(catalog_for(locale.0), catalog_for(Locale::EN.0), key).unwrap_or("?")
+}
+
+/// Looks up one localized string by key, returning `None` when absent.
+pub(super) fn t_optional(locale: Locale, key: &str) -> Option<&'static str> {
+    pick(catalog_for(locale.0), catalog_for(Locale::EN.0), key)
 }
 
 /// Looks up a localized template and replaces `{name}` placeholders.

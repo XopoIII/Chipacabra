@@ -12,6 +12,7 @@ pub(super) fn push_ignored_sources_lines(
     providers: &[String],
     cursor: usize,
     lines: &mut Vec<Line<'static>>,
+    hit_rows: &mut Vec<(usize, usize)>,
 ) {
     let theme = app.theme();
     let locale = app.locale();
@@ -36,6 +37,7 @@ pub(super) fn push_ignored_sources_lines(
         } else {
             Style::new().fg(theme.text)
         };
+        hit_rows.push((lines.len(), idx));
         lines.push(Line::from(Span::styled(
             format!("{marker} {check} {provider}"),
             style,

@@ -1,14 +1,16 @@
-//! Settings modal state and key handling (Theme, Language, Mouse, GitHub, Gist Sync, Scheduler).
+//! Settings modal state and main list handling (Appearance, Touch ID, GitHub, Gist Sync, Scheduler).
 
 use chipacabra_app::OperationContext;
 use chipacabra_app::settings::SyncInfo;
 use chipacabra_core::automation::{ScheduleMode, ScheduleStatus};
 use chipacabra_core::gist_sync::GistSummary;
 use chipacabra_core::github_device::{DeviceLogin, GithubStatus};
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use chipacabra_core::sync::{ConflictSide, SyncConflict};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::App;
-use crate::tui::model::{ConfirmState, PendingAction};
+use super::settings_submodes::on_device_flow_key;
+use crate::tui::model::{ConfirmState, ModalButtonId, PendingAction, TouchIdInfo};
 use crate::tui::worker;
 
 /// One interactive row in the Settings modal.
@@ -20,6 +22,7 @@ pub(in crate::tui) enum SettingsItem {
     Language,
     Mouse,
     IgnoredSources,
+    TouchId,
     GithubDeviceLogin,
     GithubPatLogin,
     GithubLogout,
@@ -33,7 +36,7 @@ pub(in crate::tui) enum SettingsItem {
     ScheduleDisable,
 }
 
-/// Sub-dialog inside Settings (PAT input, Gist link input, or Device Flow waiting).
+/// Sub-dialog inside Settings (PAT, Device Flow, Gist Link, Sync Conflicts, Ignored Sources, Scheduler Time).
 #[derive(Debug, Clone)]
 pub(in crate::tui) enum SettingsSubMode {
     /// Normal list navigation.
@@ -48,10 +51,22 @@ pub(in crate::tui) enum SettingsSubMode {
         gists: Vec<GistSummary>,
         cursor: usize,
     },
+    /// Resolving rule-by-rule Gist sync conflicts.
+    SyncConflicts {
+        conflicts: Vec<SyncConflict>,
+        choices: Vec<ConflictSide>,
+        cursor: usize,
+    },
     /// Selecting providers excluded from bulk updates.
     IgnoredSources {
         cursor: usize,
         providers: Vec<String>,
+    },
+    /// Choosing the daily scheduler time (`HH:MM`) for `mode`.
+    ScheduleTime {
+        mode: ScheduleMode,
+        input: String,
+        error: Option<String>,
     },
 }
 
@@ -68,6 +83,8 @@ pub(in crate::tui) struct SettingsModal {
     pub sync: Option<SyncInfo>,
     /// Current scheduler status, when loaded.
     pub schedule: Option<ScheduleStatus>,
+    /// macOS Touch ID status.
+    pub touch_id: TouchIdInfo,
     /// Whether a settings background action is running.
     pub busy: bool,
     /// Inline feedback or error message.
@@ -85,6 +102,7 @@ impl SettingsModal {
             github: None,
             sync: None,
             schedule: None,
+            touch_id: TouchIdInfo::default(),
             busy: true,
             message: None,
             device_context: None,
@@ -112,6 +130,9 @@ impl SettingsModal {
             SettingsItem::Mouse,
             SettingsItem::IgnoredSources,
         ];
+        if self.touch_id.available {
+            list.push(SettingsItem::TouchId);
+        }
         if signed_in {
             list.push(SettingsItem::GithubLogout);
         } else {
@@ -137,15 +158,13 @@ impl SettingsModal {
 }
 
 impl App {
-    /// Opens the Settings modal and loads GitHub/Sync/Scheduler status in the background.
+    /// Opens the Settings modal and loads GitHub/Sync/Scheduler/Touch ID status in the background.
     pub(super) fn open_settings(&mut self) {
-        self.doctor_modal = None;
-        self.quarantine_modal = None;
-        self.detail = None;
+        self.close_transient_modals();
         let modal = SettingsModal::new();
         self.settings_modal = Some(modal);
         if self.workers_enabled() {
-            worker::spawn_load_settings(self.tx.clone());
+            worker::spawn_load_settings(self.profile_path.clone(), self.tx.clone());
         } else if let Some(modal) = self.settings_modal.as_mut() {
             modal.busy = false;
         }
@@ -174,8 +193,20 @@ impl App {
                 self.on_gist_link_key(key, input, gists, cursor, &mut modal);
                 true
             }
+            SettingsSubMode::SyncConflicts {
+                conflicts,
+                choices,
+                cursor,
+            } => {
+                self.on_sync_conflicts_key(key, conflicts, choices, cursor, &mut modal);
+                true
+            }
             SettingsSubMode::IgnoredSources { cursor, providers } => {
                 self.on_ignored_sources_key(key, cursor, providers, &mut modal);
+                true
+            }
+            SettingsSubMode::ScheduleTime { mode, input, error } => {
+                self.on_schedule_time_key(key, mode, input, error, &mut modal);
                 true
             }
         };
@@ -184,85 +215,87 @@ impl App {
         }
     }
 
-    fn on_pat_input_key(&self, key: KeyEvent, mut input: String, modal: &mut SettingsModal) {
-        match key.code {
-            KeyCode::Esc => modal.mode = SettingsSubMode::List,
-            KeyCode::Backspace => {
-                input.pop();
-                modal.mode = SettingsSubMode::PatInput { input };
-            }
-            KeyCode::Char(ch) => {
-                input.push(ch);
-                modal.mode = SettingsSubMode::PatInput { input };
-            }
-            KeyCode::Enter => {
-                let token = input.trim().to_owned();
-                modal.mode = SettingsSubMode::List;
-                if !token.is_empty() {
-                    modal.busy = true;
-                    modal.message = Some("validating GitHub token...".to_owned());
-                    if self.workers_enabled() {
-                        worker::spawn_github_token(token, self.tx.clone());
+    /// Handles mouse row click inside Settings (activates list items and toggles checkboxes).
+    pub(super) fn on_settings_click_row(&mut self, index: usize) {
+        let Some(mut modal) = self.settings_modal.take() else {
+            return;
+        };
+        match modal.mode.clone() {
+            SettingsSubMode::List => {
+                let items = modal.items();
+                if let Some(item) = items.get(index).copied() {
+                    modal.cursor = index;
+                    if item == SettingsItem::SelfUpdate {
+                        self.open_self_update_modal();
+                        return;
                     }
+                    self.activate_settings_item(item, &mut modal);
+                }
+            }
+            SettingsSubMode::IgnoredSources { providers, .. } => {
+                if let Some(provider) = providers.get(index) {
+                    self.toggle_ignored_provider(provider);
+                    modal.mode = SettingsSubMode::IgnoredSources {
+                        cursor: index,
+                        providers,
+                    };
+                }
+            }
+            SettingsSubMode::GistLink { input, gists, .. } => {
+                if index < gists.len() {
+                    modal.mode = SettingsSubMode::GistLink {
+                        input,
+                        gists,
+                        cursor: index,
+                    };
+                }
+            }
+            SettingsSubMode::SyncConflicts {
+                conflicts,
+                mut choices,
+                ..
+            } => {
+                if let Some(choice) = choices.get_mut(index) {
+                    *choice = match *choice {
+                        ConflictSide::Local => ConflictSide::Remote,
+                        ConflictSide::Remote => ConflictSide::Local,
+                    };
+                    modal.mode = SettingsSubMode::SyncConflicts {
+                        conflicts,
+                        choices,
+                        cursor: index,
+                    };
                 }
             }
             _ => {}
         }
+        self.settings_modal = Some(modal);
     }
 
-    fn on_gist_link_key(
-        &self,
-        key: KeyEvent,
-        mut input: String,
-        gists: Vec<GistSummary>,
-        mut cursor: usize,
-        modal: &mut SettingsModal,
-    ) {
-        match key.code {
-            KeyCode::Esc => {
-                modal.mode = SettingsSubMode::List;
-                return;
-            }
-            KeyCode::Up => cursor = cursor.saturating_sub(1),
-            KeyCode::Down if !gists.is_empty() => cursor = (cursor + 1).min(gists.len() - 1),
-            KeyCode::Backspace => {
-                input.pop();
-            }
-            KeyCode::Char(ch) => input.push(ch),
-            KeyCode::Enter => {
-                let target = if input.trim().is_empty() {
-                    gists.get(cursor).map(|g| g.id.clone())
-                } else {
-                    Some(input.trim().to_owned())
-                };
-                modal.mode = SettingsSubMode::List;
-                if let Some(gist_id) = target {
-                    modal.busy = true;
-                    modal.message = Some("linking Gist and syncing...".to_owned());
-                    if self.workers_enabled() {
-                        worker::spawn_sync_link(
-                            self.profile_path.clone(),
-                            gist_id,
-                            self.tx.clone(),
-                        );
-                    }
-                }
-                return;
-            }
-            _ => {}
-        }
-        modal.mode = SettingsSubMode::GistLink {
-            input,
-            gists,
-            cursor,
+    /// Handles footer button clicks inside Settings.
+    pub(super) fn on_settings_button(&mut self, button: ModalButtonId) {
+        let Some(mode) = self.settings_modal.as_ref().map(|m| m.mode.clone()) else {
+            return;
         };
+        let key = match (mode, button) {
+            (_, ModalButtonId::Cancel) => KeyCode::Esc,
+            (SettingsSubMode::DeviceFlow { .. }, ModalButtonId::Confirm) => KeyCode::Char('o'),
+            (SettingsSubMode::DeviceFlow { .. }, ModalButtonId::Secondary) => KeyCode::Char('y'),
+            (SettingsSubMode::SyncConflicts { .. }, ModalButtonId::Secondary) => KeyCode::Char('L'),
+            (SettingsSubMode::SyncConflicts { .. }, ModalButtonId::Tertiary) => KeyCode::Char('R'),
+            (SettingsSubMode::GistLink { .. }, ModalButtonId::Secondary) => KeyCode::F(5),
+            (_, ModalButtonId::Confirm) => KeyCode::Enter,
+            _ => return,
+        };
+        self.on_settings_key(KeyEvent::new(key, KeyModifiers::NONE));
     }
 
     /// Handles keys in the main Settings list. Returns `false` if the modal should close.
     fn on_settings_list_key(&mut self, key: KeyEvent, modal: &mut SettingsModal) -> bool {
         let items = modal.items();
-        if !items.is_empty() && modal.cursor >= items.len() {
-            modal.cursor = items.len() - 1;
+        let len = items.len();
+        if len > 0 && modal.cursor >= len {
+            modal.cursor = len - 1;
         }
         match key.code {
             KeyCode::Esc | KeyCode::Char('q' | 's') => {
@@ -274,11 +307,13 @@ impl App {
             KeyCode::Up | KeyCode::Char('k') => {
                 modal.cursor = modal.cursor.saturating_sub(1);
             }
-            KeyCode::Down | KeyCode::Char('j') => {
-                if !items.is_empty() {
-                    modal.cursor = (modal.cursor + 1).min(items.len() - 1);
-                }
+            KeyCode::Down | KeyCode::Char('j') if len > 0 => {
+                modal.cursor = (modal.cursor + 1).min(len - 1);
             }
+            KeyCode::PageUp => modal.cursor = modal.cursor.saturating_sub(6),
+            KeyCode::PageDown if len > 0 => modal.cursor = (modal.cursor + 6).min(len - 1),
+            KeyCode::Home => modal.cursor = 0,
+            KeyCode::End | KeyCode::Char('G') if len > 0 => modal.cursor = len - 1,
             KeyCode::Enter | KeyCode::Char(' ') => {
                 if let Some(item) = items.get(modal.cursor).copied() {
                     if item == SettingsItem::SelfUpdate {
@@ -320,6 +355,15 @@ impl App {
                     providers: self.all_provider_ids(),
                 };
             }
+            SettingsItem::TouchId => {
+                if !modal.touch_id.enabled && !modal.busy {
+                    modal.busy = true;
+                    modal.message = Some("enabling Touch ID for sudo...".to_owned());
+                    if self.workers_enabled() {
+                        worker::spawn_enable_touch_id(self.tx.clone());
+                    }
+                }
+            }
             SettingsItem::GithubPatLogin => {
                 modal.mode = SettingsSubMode::PatInput {
                     input: String::new(),
@@ -332,7 +376,7 @@ impl App {
                     cursor: 0,
                 };
                 if self.workers_enabled() {
-                    worker::spawn_list_gists(self.tx.clone());
+                    worker::spawn_list_gists(self.profile_path.clone(), self.tx.clone());
                 }
             }
             SettingsItem::SyncDelete => {
@@ -340,6 +384,20 @@ impl App {
                     prompt: "Delete the linked private Gist on GitHub permanently?".to_owned(),
                     action: PendingAction::DeleteGist,
                 });
+            }
+            SettingsItem::ScheduleNotify => {
+                modal.mode = SettingsSubMode::ScheduleTime {
+                    mode: ScheduleMode::Notify,
+                    input: "09:00".to_owned(),
+                    error: None,
+                };
+            }
+            SettingsItem::ScheduleAuto => {
+                modal.mode = SettingsSubMode::ScheduleTime {
+                    mode: ScheduleMode::Auto,
+                    input: "09:00".to_owned(),
+                    error: None,
+                };
             }
             other => self.start_settings_worker(modal, other),
         }
@@ -365,17 +423,9 @@ impl App {
             SettingsItem::SyncDisconnect => {
                 ("disconnecting Gist...", SettingsWorker::SyncDisconnect)
             }
-            SettingsItem::ScheduleNotify => (
-                "enabling daily scheduler...",
-                SettingsWorker::Schedule(Some(ScheduleMode::Notify)),
-            ),
-            SettingsItem::ScheduleAuto => (
-                "enabling daily scheduler...",
-                SettingsWorker::Schedule(Some(ScheduleMode::Auto)),
-            ),
             SettingsItem::ScheduleDisable => (
                 "disabling daily scheduler...",
-                SettingsWorker::Schedule(None),
+                SettingsWorker::ScheduleDisable,
             ),
             _ => return,
         };
@@ -395,54 +445,17 @@ impl App {
             SettingsWorker::SyncNow => {
                 worker::spawn_sync_now(self.profile_path.clone(), self.tx.clone());
             }
-            SettingsWorker::SyncDisconnect => worker::spawn_sync_remove(false, self.tx.clone()),
-            SettingsWorker::Schedule(mode) => {
-                worker::spawn_schedule_update(self.profile_path.clone(), mode, self.tx.clone());
+            SettingsWorker::SyncDisconnect => {
+                worker::spawn_sync_remove(self.profile_path.clone(), false, self.tx.clone());
             }
-        }
-    }
-
-    /// Handles keys in the ignored-sources picker.
-    fn on_ignored_sources_key(
-        &mut self,
-        key: KeyEvent,
-        mut cursor: usize,
-        providers: Vec<String>,
-        modal: &mut SettingsModal,
-    ) {
-        match key.code {
-            KeyCode::Esc | KeyCode::Char('q') => {
-                modal.mode = SettingsSubMode::List;
+            SettingsWorker::ScheduleDisable => {
+                worker::spawn_schedule_update(
+                    self.profile_path.clone(),
+                    None,
+                    String::new(),
+                    self.tx.clone(),
+                );
             }
-            KeyCode::Up | KeyCode::Char('k') => {
-                cursor = cursor.saturating_sub(1);
-                modal.mode = SettingsSubMode::IgnoredSources { cursor, providers };
-            }
-            KeyCode::Down | KeyCode::Char('j') => {
-                if !providers.is_empty() {
-                    cursor = (cursor + 1).min(providers.len() - 1);
-                }
-                modal.mode = SettingsSubMode::IgnoredSources { cursor, providers };
-            }
-            KeyCode::Enter | KeyCode::Char(' ') => {
-                if let Some(provider) = providers.get(cursor) {
-                    self.toggle_ignored_provider(provider);
-                    modal.message = Some(format!(
-                        "ignored sources: {}",
-                        if self.ignored_providers().is_empty() {
-                            "none".to_owned()
-                        } else {
-                            self.ignored_providers()
-                                .iter()
-                                .cloned()
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        }
-                    ));
-                }
-                modal.mode = SettingsSubMode::IgnoredSources { cursor, providers };
-            }
-            _ => {}
         }
     }
 
@@ -462,27 +475,5 @@ enum SettingsWorker {
     SyncEnable,
     SyncNow,
     SyncDisconnect,
-    Schedule(Option<ScheduleMode>),
-}
-
-fn on_device_flow_key(key: KeyEvent, login: &DeviceLogin, modal: &mut SettingsModal) {
-    match key.code {
-        KeyCode::Esc | KeyCode::Char('q') => {
-            if let Some(ctx) = modal.device_context.take() {
-                ctx.cancel();
-            }
-            modal.busy = false;
-            modal.mode = SettingsSubMode::List;
-            modal.message = Some("GitHub login cancelled".to_owned());
-        }
-        KeyCode::Char('o') | KeyCode::Enter => {
-            let _ = chipacabra_app::settings::open_browser(&login.verification_uri);
-            modal.message = Some("opened GitHub verification page".to_owned());
-        }
-        KeyCode::Char('y') => {
-            crate::tui::format::copy_osc52(&login.user_code);
-            modal.message = Some(format!("copied code {}", login.user_code));
-        }
-        _ => {}
-    }
+    ScheduleDisable,
 }

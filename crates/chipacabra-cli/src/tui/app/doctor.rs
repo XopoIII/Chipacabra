@@ -1,9 +1,9 @@
-//! Environment diagnostics (Doctor) modal state and key handling.
+//! Environment diagnostics (Doctor) modal state and key/mouse handling.
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::App;
-use crate::tui::model::{ConfirmState, DoctorModal, PendingAction};
+use crate::tui::model::{ConfirmState, DoctorModal, ModalButtonId, PendingAction};
 use crate::tui::worker;
 
 /// Aggregate health of environment diagnostics for the Rail status dot.
@@ -36,11 +36,10 @@ impl App {
 
     /// Opens the Doctor modal and refreshes checks if not loaded yet.
     pub(super) fn open_doctor(&mut self) {
-        self.settings_modal = None;
-        self.quarantine_modal = None;
-        self.detail = None;
+        self.close_transient_modals();
         self.doctor_modal = Some(DoctorModal {
             cursor: 0,
+            scroll: 0,
             last_report: None,
         });
         if self.doctor_checks.is_empty() && self.workers_enabled() {
@@ -59,12 +58,40 @@ impl App {
                 return;
             }
             KeyCode::Up | KeyCode::Char('k') => {
-                modal.cursor = modal.cursor.saturating_sub(1);
+                if modal.scroll > 0 && modal.cursor + 1 >= len {
+                    modal.scroll = modal.scroll.saturating_sub(1);
+                } else {
+                    modal.cursor = modal.cursor.saturating_sub(1);
+                    modal.scroll = modal.scroll.min(modal.cursor as u16);
+                }
             }
             KeyCode::Down | KeyCode::Char('j') => {
-                if len > 0 {
-                    modal.cursor = (modal.cursor + 1).min(len - 1);
+                if len > 0 && modal.cursor + 1 < len {
+                    modal.cursor += 1;
+                } else {
+                    modal.scroll = modal.scroll.saturating_add(1).min(self.doctor_max_scroll);
                 }
+            }
+            KeyCode::PageUp => {
+                modal.cursor = modal.cursor.saturating_sub(8);
+                modal.scroll = modal.scroll.saturating_sub(8);
+            }
+            KeyCode::PageDown => {
+                if len > 0 && modal.cursor + 1 < len {
+                    modal.cursor = (modal.cursor + 8).min(len - 1);
+                } else {
+                    modal.scroll = modal.scroll.saturating_add(8).min(self.doctor_max_scroll);
+                }
+            }
+            KeyCode::Home => {
+                modal.cursor = 0;
+                modal.scroll = 0;
+            }
+            KeyCode::End | KeyCode::Char('G') => {
+                if len > 0 {
+                    modal.cursor = len - 1;
+                }
+                modal.scroll = self.doctor_max_scroll;
             }
             KeyCode::Char('r') => {
                 if self.workers_enabled() {
@@ -73,7 +100,7 @@ impl App {
                 }
             }
             KeyCode::Char('f') => {
-                if self.busy() {
+                if self.mutating_busy() {
                     self.set_status("wait for the current operation to finish");
                 } else {
                     self.confirm = Some(ConfirmState {
@@ -85,5 +112,25 @@ impl App {
             _ => {}
         }
         self.doctor_modal = Some(modal);
+    }
+
+    /// Handles mouse row click inside the Doctor modal.
+    pub(super) fn on_doctor_click_row(&mut self, index: usize) {
+        if let Some(modal) = self.doctor_modal.as_mut()
+            && index < self.doctor_checks.len()
+        {
+            modal.cursor = index;
+        }
+    }
+
+    /// Handles footer button clicks inside the Doctor modal.
+    pub(super) fn on_doctor_button(&mut self, button: ModalButtonId) {
+        let key = match button {
+            ModalButtonId::Confirm => KeyCode::Char('f'),
+            ModalButtonId::Secondary => KeyCode::Char('r'),
+            ModalButtonId::Cancel => KeyCode::Esc,
+            _ => return,
+        };
+        self.on_doctor_modal_key(KeyEvent::new(key, KeyModifiers::NONE));
     }
 }

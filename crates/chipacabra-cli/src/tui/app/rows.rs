@@ -8,7 +8,7 @@ use chipacabra_core::maintenance::MaintenanceAction;
 use chipacabra_core::model::AppUpdate;
 use chipacabra_core::state::HistoryEntry;
 
-use crate::tui::i18n::{Locale, leftover_kind_label, leftover_risk_label, t};
+use crate::tui::i18n::{Locale, leftover_kind_label, leftover_risk_label, t, t_message};
 use crate::tui::model::{GroupMode, Section};
 use crate::tui::sort::{UpdateSortMode, compare_updates};
 
@@ -150,17 +150,19 @@ pub(in crate::tui) fn provider_counts(
     counts.into_iter().collect()
 }
 
-/// Checks whether one update matches the section, search filter and provider filter.
+/// Checks whether one update matches the section, search filter and provider filters.
 fn update_matches(
     update: &AppUpdate,
     needle: &str,
-    provider_filter: Option<&str>,
+    provider_filters: &BTreeSet<String>,
     section: Section,
 ) -> bool {
-    let provider_ok = match provider_filter {
-        None => true,
-        Some("wsl") => update.scope.wsl_distro().is_some(),
-        Some(p) => update.scope.wsl_distro().is_none() && update.provider == p,
+    let provider_ok = if provider_filters.is_empty() {
+        true
+    } else if update.scope.wsl_distro().is_some() {
+        provider_filters.contains("wsl")
+    } else {
+        provider_filters.contains(&update.provider)
     };
     update_in_section(update, section)
         && provider_ok
@@ -223,7 +225,7 @@ fn push_wsl_rows(
 fn push_skipped_rows(
     results: &CheckResults,
     needle: &str,
-    provider_filter: Option<&str>,
+    provider_filters: &BTreeSet<String>,
     collapsed: &BTreeSet<String>,
     rows: &mut Vec<UpdateRow>,
 ) {
@@ -231,7 +233,7 @@ fn push_skipped_rows(
         .skipped
         .iter()
         .enumerate()
-        .filter(|(_, update)| update_matches(update, needle, provider_filter, Section::Updates))
+        .filter(|(_, update)| update_matches(update, needle, provider_filters, Section::Updates))
         .map(|(index, _)| index)
         .collect();
     if skipped_indices.is_empty() {
@@ -255,7 +257,7 @@ fn push_skipped_rows(
 pub(super) fn update_rows(
     results: &CheckResults,
     filter: &str,
-    provider_filter: Option<&str>,
+    provider_filters: &BTreeSet<String>,
     ignored_providers: &BTreeSet<String>,
     group_mode: GroupMode,
     collapsed: &BTreeSet<String>,
@@ -267,7 +269,7 @@ pub(super) fn update_rows(
     let mut ignored_indices = Vec::new();
     let mut wsl_by_distro: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for (index, update) in results.updates.iter().enumerate() {
-        if !update_matches(update, &needle, provider_filter, section) {
+        if !update_matches(update, &needle, provider_filters, section) {
             continue;
         }
         if ignored_providers.contains(&update.provider.trim().to_ascii_lowercase()) {
@@ -298,7 +300,7 @@ pub(super) fn update_rows(
     push_host_rows(results, host_indices, group_mode, collapsed, &mut rows);
     if section == Section::Updates {
         push_wsl_rows(wsl_by_distro, collapsed, &mut rows);
-        push_skipped_rows(results, &needle, provider_filter, collapsed, &mut rows);
+        push_skipped_rows(results, &needle, provider_filters, collapsed, &mut rows);
     }
     if !ignored_indices.is_empty() {
         let is_collapsed = collapsed.contains("ignored");
@@ -329,14 +331,22 @@ pub(super) fn leftover_rows<'a>(
                 .path
                 .as_ref()
                 .map_or_default(|path| path.display().to_string());
+            let reason = item
+                .reason_message
+                .as_ref()
+                .map_or_else(|| item.reason.clone(), |msg| t_message(locale, msg));
+            let detail = item
+                .detail_message
+                .as_ref()
+                .map_or_else(|| item.detail.clone(), |msg| t_message(locale, msg));
             matches(
                 &needle,
                 &[
                     &item.name,
                     leftover_kind_label(locale, item.kind),
                     leftover_risk_label(locale, item.risk),
-                    &item.reason,
-                    &item.detail,
+                    &reason,
+                    &detail,
                     &size,
                     &path,
                     item.id.as_str(),
@@ -357,7 +367,7 @@ pub(super) fn leftover_rows<'a>(
 pub(super) fn action_rows<'a>(
     actions: &'a [MaintenanceAction],
     filter: &str,
-    _locale: Locale,
+    locale: Locale,
 ) -> Vec<&'a MaintenanceAction> {
     let needle = filter.to_lowercase();
     actions
@@ -367,14 +377,16 @@ pub(super) fn action_rows<'a>(
                 .size_bytes
                 .map_or_else(|| "?".to_owned(), chipacabra_core::storage::human_bytes);
             let paths = action.paths.join(", ");
+            let title = crate::tui::i18n::maintenance_title(locale, action);
+            let desc = crate::tui::i18n::maintenance_description(locale, action);
             matches(
                 &needle,
                 &[
                     &action.id,
                     &action.provider,
                     &action.kind,
-                    &action.title_key,
-                    &action.description_key,
+                    &title,
+                    &desc,
                     &size,
                     &paths,
                     action.command.as_deref().unwrap_or(""),
@@ -401,12 +413,16 @@ pub(super) fn history_rows<'a>(
             } else {
                 t(locale, "activity.failed")
             };
+            let detail = entry
+                .detail_message
+                .as_ref()
+                .map_or_else(|| entry.detail.clone(), |msg| t_message(locale, msg));
             matches(
                 &needle,
                 &[
                     &entry.name,
                     &entry.action,
-                    &entry.detail,
+                    &detail,
                     entry.package.as_deref().unwrap_or(""),
                     &when,
                     result,

@@ -3,15 +3,15 @@
 use std::time::Instant;
 
 use chipacabra_app::OperationContext;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use chipacabra_core::model::AppUpdate;
 
 use super::rows::UpdateRow;
 use super::{App, row_update};
-use crate::tui::format;
-use crate::tui::model::{AppsSubTab, CleanupSubTab, Phase, Section};
+use crate::tui::model::{CleanupSubTab, DetailOverlay, Phase, Section};
 use crate::tui::worker;
 
 mod preflight;
+mod section_keys;
 
 impl App {
     /// Remembers a failed startup profile sync for the banner.
@@ -24,10 +24,24 @@ impl App {
         self.visible_len_state()
     }
 
-    /// Requests cancellation of the active mutating operation.
+    /// Requests cancellation of the active operation or check.
     pub(super) fn cancel_current_operation(&mut self) -> bool {
         if self.phase == Phase::Checking {
-            return false;
+            if let Some(context) = self.check_context.take() {
+                context.cancel();
+            }
+            self.host_checking = false;
+            self.system_checking = false;
+            self.wsl_progress = None;
+            self.system_progress = None;
+            self.phase = Phase::Ready;
+            self.set_status("check cancelled");
+            return true;
+        }
+        if self.phase == Phase::Planning {
+            self.phase = Phase::Ready;
+            self.set_status("planning cancelled");
+            return true;
         }
         if let Some(context) = &self.operation_context {
             context.cancel();
@@ -37,9 +51,19 @@ impl App {
         false
     }
 
-    /// Starts a background host check (plus WSL2 on Windows and Doctor health check).
+    /// Starts independent host-app, system, WSL2 (Windows) and Doctor checks.
     pub(in crate::tui) fn start_check(&mut self) {
+        if let Some(prev) = self.check_context.take() {
+            prev.cancel();
+        }
+        self.check_generation = self.check_generation.wrapping_add(1);
+        let generation = self.check_generation;
+        let context = OperationContext::new();
+        self.check_context = Some(context.clone());
+
         self.phase = Phase::Checking;
+        self.host_checking = true;
+        self.system_checking = true;
         self.operation_context = None;
         self.errors.clear();
         self.failed_updates.clear();
@@ -47,26 +71,42 @@ impl App {
         self.progress = None;
         self.check_percent = 0;
         self.check_stages.clear();
+        self.system_progress = Some((0, "checking system updates...".to_owned()));
+        self.wsl_stages.clear();
         self.install_stage = None;
         self.stage_started = None;
         self.blockers.clear();
         self.preflight_blocker_map.clear();
+        self.preflight_checked_keys.clear();
         self.confirm = None;
         self.aur.picker = None;
         self.aur.handoff = None;
         self.aur.pending = None;
-        self.detail = None;
-        self.learn = None;
-        self.uninstall_modal = None;
         self.filter.editing = false;
         "checking for updates...".clone_into(&mut self.status);
         self.ensure_self_update_auto_check();
 
         if self.workers_enabled() {
-            worker::spawn_check_host(self.profile_path.clone(), self.tx.clone());
+            worker::spawn_check_host(
+                self.profile_path.clone(),
+                generation,
+                context.clone(),
+                self.tx.clone(),
+            );
+            worker::spawn_check_system(
+                self.profile_path.clone(),
+                generation,
+                context.clone(),
+                self.tx.clone(),
+            );
             if cfg!(windows) {
                 self.wsl_progress = Some((0, "preparing WSL2 check...".to_owned()));
-                worker::spawn_check_wsl(self.profile_path.clone(), self.tx.clone());
+                worker::spawn_check_wsl(
+                    self.profile_path.clone(),
+                    generation,
+                    context,
+                    self.tx.clone(),
+                );
             }
             if self.doctor_checks.is_empty() {
                 worker::spawn_doctor(self.profile_path.clone(), self.tx.clone());
@@ -74,9 +114,21 @@ impl App {
         }
     }
 
-    /// Starts installing selected updates (or the highlighted update if none are checked).
+    /// Updates belonging to a given WSL distribution.
+    pub(super) fn wsl_distro_updates(&self, distro: &str) -> Vec<AppUpdate> {
+        self.results
+            .updates
+            .iter()
+            .filter(|update| {
+                update.scope.wsl_distro() == Some(distro) && !update.is_pending_reboot()
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// Starts installing selected updates (or the highlighted update / WSL distro if none checked).
     pub(super) fn start_install(&mut self) {
-        if self.busy() {
+        if self.mutating_busy() {
             self.set_status("wait for the current operation to finish");
             return;
         }
@@ -85,27 +137,50 @@ impl App {
             .into_iter()
             .filter(|update| !update.is_pending_reboot())
             .collect();
-        if selected.is_empty()
-            && let Some(row) = self.updates_visible().get(self.cursor()).cloned()
-            && let Some(update) = row_update(&self.results, &row)
-            && matches!(row, UpdateRow::Active(_) | UpdateRow::WslUpdate(_))
-        {
-            if update.is_pending_reboot() {
-                self.set_status("already installed — restart your computer to finish");
+        if selected.is_empty() {
+            selected = self.focused_install_targets();
+            if selected.is_empty() {
                 return;
             }
-            selected.push(update.clone());
-        }
-        if selected.is_empty() {
-            self.set_status("nothing selected: press space to toggle an update");
-            return;
         }
         self.dispatch_install(selected);
     }
 
+    /// Resolves install targets from the currently highlighted row when nothing is checked.
+    fn focused_install_targets(&mut self) -> Vec<AppUpdate> {
+        let Some(row) = self.updates_visible().get(self.cursor()).cloned() else {
+            self.set_status("nothing selected: press space to toggle an update");
+            return Vec::new();
+        };
+        match &row {
+            UpdateRow::WslDistroHeader { distro, .. } => {
+                let updates = self.wsl_distro_updates(distro);
+                if updates.is_empty() {
+                    self.set_status("nothing selected: press space to toggle an update");
+                }
+                updates
+            }
+            UpdateRow::Active(_) | UpdateRow::WslUpdate(_) => {
+                let Some(update) = row_update(&self.results, &row) else {
+                    self.set_status("nothing selected: press space to toggle an update");
+                    return Vec::new();
+                };
+                if update.is_pending_reboot() {
+                    self.set_status("already installed — restart your computer to finish");
+                    return Vec::new();
+                }
+                vec![update.clone()]
+            }
+            _ => {
+                self.set_status("nothing selected: press space to toggle an update");
+                Vec::new()
+            }
+        }
+    }
+
     /// Retries updates that failed in the previous install batch.
     pub(super) fn retry_failed_updates(&mut self) {
-        if self.busy() || self.failed_updates.is_empty() {
+        if self.mutating_busy() || self.failed_updates.is_empty() {
             return;
         }
         let keys: Vec<String> = self
@@ -121,6 +196,7 @@ impl App {
             self.failed_updates.clear();
             return;
         }
+        self.failed_updates.clear();
         self.dispatch_install(updates);
     }
 
@@ -147,7 +223,10 @@ impl App {
     }
 
     /// Cycles the update table sort mode and reports it in the status line.
-    fn cycle_update_sort(&mut self) {
+    pub(super) fn cycle_update_sort(&mut self) {
+        if !matches!(self.section, Section::Updates | Section::System) {
+            return;
+        }
         self.filter.sort = self.filter.sort.next();
         let label = crate::tui::i18n::t(self.locale(), self.filter.sort.label_key());
         self.set_status(format!("sorted by {label}"));
@@ -155,7 +234,7 @@ impl App {
     }
 
     /// Selected updates in result order.
-    pub(super) fn selected_updates(&self) -> Vec<chipacabra_core::model::AppUpdate> {
+    pub(super) fn selected_updates(&self) -> Vec<AppUpdate> {
         self.results
             .updates
             .iter()
@@ -192,7 +271,7 @@ impl App {
 
     /// Refreshes the current section on `r`.
     pub(super) fn refresh_current_section(&mut self) {
-        if self.busy() {
+        if self.mutating_busy() {
             self.set_status("wait for the current operation to finish");
             return;
         }
@@ -272,166 +351,59 @@ impl App {
         match self.section {
             Section::Updates => self.start_uninstall_flow(),
             Section::Startup => self.startup_tertiary_action(),
+            Section::Cleanup if self.cleanup_sub_tab == CleanupSubTab::Maintenance => {
+                self.open_maintenance_paths_or_details();
+            }
+            Section::Activity => self.reveal_log_path(),
             _ => {}
         }
     }
 
-    /// Handles keys specific to the active section.
-    pub(super) fn on_section_key(&mut self, key: KeyEvent) {
-        match self.section {
-            Section::Updates | Section::System => self.on_updates_key(key),
-            Section::Apps => self.on_apps_key(key),
-            Section::Startup => self.on_startup_key(key),
-            Section::Cleanup => self.on_cleanup_key(key),
-            Section::Activity => self.on_activity_key(key),
+    /// Triggers the highest-priority alert banner's primary action when clicked.
+    pub(super) fn trigger_banner_action(&mut self) {
+        if !self.blockers.is_empty() {
+            self.close_blockers_and_retry();
+        } else if !self.failed_updates.is_empty() {
+            self.retry_failed_updates();
+        } else if !self.failed_operations.is_empty() {
+            self.open_log_overlay();
+        } else if !self.errors.is_empty() {
+            self.open_doctor();
+        } else if self.results.sync_error.is_some() || self.mouse_error.is_some() {
+            self.open_settings();
         }
     }
 
-    /// Updates-section key bindings.
-    fn on_updates_key(&mut self, key: KeyEvent) {
-        match key.code {
-            KeyCode::Char('n') => self.open_update_details(),
-            KeyCode::Char('i') => self.toggle_skip_current(),
-            KeyCode::Char('x') => self.start_uninstall_flow(),
-            KeyCode::Char('g') => self.toggle_group_mode(),
-            KeyCode::Char('p') => self.cycle_provider_filter(),
-            KeyCode::Char('o') => self.open_current_release_url(),
-            KeyCode::Char('y') => self.copy_current_cli(),
-            KeyCode::Char('R') => self.retry_failed_updates(),
-            KeyCode::Char('l') => {
-                if self.section == Section::Updates && !self.busy() {
-                    self.switch_to_unmanaged();
-                }
+    /// Expands the ignored-sources group when clicked from the toolbar (or opens Settings).
+    pub(super) fn on_ignored_indicator_click(&mut self) {
+        if self.collapsed_groups.contains("ignored") {
+            self.collapsed_groups.remove("ignored");
+            self.clamp_cursor();
+        } else {
+            self.open_settings();
+        }
+    }
+
+    /// Opens the WSL2 background scan stage log overlay (matching GUI `WslProgressDialog`).
+    pub(super) fn open_wsl_progress_overlay(&mut self) {
+        let mut lines = Vec::new();
+        if let Some((pct, label)) = &self.wsl_progress {
+            lines.push(format!("{pct}%  {label}"));
+            lines.push(String::new());
+        }
+        if self.wsl_stages.is_empty() {
+            lines.push("Scanning WSL2 distributions...".to_owned());
+        } else {
+            for (pct, label) in &self.wsl_stages {
+                lines.push(format!("  {pct:>3}%  {label}"));
             }
-            KeyCode::Char('c') if !self.blockers.is_empty() => self.close_blockers_and_retry(),
-            KeyCode::Char('A') if self.section == Section::System => self.start_aur_all(),
-            KeyCode::Char('S') => self.cycle_update_sort(),
-            KeyCode::Char('u') => self.start_install(),
-            KeyCode::Enter if !self.toggle_current_group() => self.open_update_details(),
-            _ => {}
         }
-    }
-
-    /// Jumps to the unmanaged applications sub-tab in Apps.
-    fn switch_to_unmanaged(&mut self) {
-        self.section = Section::Apps;
-        self.apps_sub_tab = AppsSubTab::Unmanaged;
-        self.provider_filter = None;
-        self.filter.text.clear();
-        self.filter.editing = false;
-        self.clamp_cursor();
-        self.set_status("unmanaged applications: press Enter to find a source");
-    }
-
-    /// Apps-section key bindings.
-    fn on_apps_key(&mut self, key: KeyEvent) {
-        match key.code {
-            KeyCode::Char('[') | KeyCode::Left => {
-                let tab = self.apps_sub_tab.previous();
-                self.set_apps_sub_tab(tab);
-            }
-            KeyCode::Char(']') | KeyCode::Right => {
-                let tab = self.apps_sub_tab.next();
-                self.set_apps_sub_tab(tab);
-            }
-            KeyCode::Char('p') => self.cycle_provider_filter(),
-            KeyCode::Char('e') => self.reveal_current_path(),
-            KeyCode::Char('n') => self.open_app_details(),
-            KeyCode::Enter | KeyCode::Char('l') => {
-                if self
-                    .apps_visible()
-                    .get(self.cursor())
-                    .is_some_and(|row| !row.managed())
-                {
-                    self.learn_current_unmanaged();
-                } else if matches!(key.code, KeyCode::Enter) {
-                    self.open_app_details();
-                }
-            }
-            KeyCode::Char('x') => self.start_uninstall_flow(),
-            _ => {}
-        }
-    }
-
-    /// Cleanup-section key bindings.
-    fn on_cleanup_key(&mut self, key: KeyEvent) {
-        match key.code {
-            KeyCode::Char('[' | ']') | KeyCode::Left | KeyCode::Right => {
-                self.cleanup_sub_tab = self.cleanup_sub_tab.toggle();
-                self.ensure_maintenance_loaded();
-                self.clamp_cursor();
-            }
-            KeyCode::Char('u') => match self.cleanup_sub_tab {
-                CleanupSubTab::Leftovers => self.confirm_clean(),
-                CleanupSubTab::Maintenance => self.confirm_maintenance(),
-            },
-            KeyCode::Char('e') => self.reveal_current_path(),
-            KeyCode::Enter | KeyCode::Char('n') => match self.cleanup_sub_tab {
-                CleanupSubTab::Leftovers => self.open_leftover_details(),
-                CleanupSubTab::Maintenance => self.open_action_details(),
-            },
-            _ => {}
-        }
-    }
-
-    /// Activity-section key bindings.
-    fn on_activity_key(&mut self, key: KeyEvent) {
-        if matches!(key.code, KeyCode::Enter | KeyCode::Char('n')) {
-            self.open_history_details();
-        }
-    }
-
-    /// Opens the highlighted update's release URL in the default browser.
-    fn open_current_release_url(&mut self) {
-        let Some(row) = self.updates_visible().get(self.cursor()).cloned() else {
-            return;
-        };
-        let Some(update) = row_update(&self.results, &row) else {
-            return;
-        };
-        let Some(url) = &update.release_url else {
-            self.set_status("no release URL available for this update");
-            return;
-        };
-        match chipacabra_app::settings::open_browser(url) {
-            Ok(()) => self.set_status(format!("opened {url}")),
-            Err(error) => self.set_status(format!("cannot open browser: {error}")),
-        }
-    }
-
-    /// Copies the highlighted update's CLI upgrade command via OSC 52.
-    fn copy_current_cli(&mut self) {
-        let Some(row) = self.updates_visible().get(self.cursor()).cloned() else {
-            return;
-        };
-        let Some(update) = row_update(&self.results, &row) else {
-            return;
-        };
-        let cmd = format::cli_command_for_update(update);
-        format::copy_osc52(&cmd);
-        self.set_status(format!("copied: {cmd}"));
-    }
-
-    /// Reveals the highlighted app or leftover's path in the OS file manager.
-    fn reveal_current_path(&mut self) {
-        let path = match self.section {
-            Section::Apps => self
-                .apps_visible()
-                .get(self.cursor())
-                .and_then(|row| chipacabra_app::keys::install_path(&row.app)),
-            Section::Cleanup if self.cleanup_sub_tab == CleanupSubTab::Leftovers => self
-                .leftovers_visible()
-                .get(self.cursor())
-                .and_then(|item| item.path.as_ref().map(|p| p.display().to_string())),
-            _ => None,
-        };
-        let Some(path) = path else {
-            self.set_status("no local path available to reveal");
-            return;
-        };
-        match format::reveal_path(&path) {
-            Ok(()) => self.set_status(format!("revealed {path}")),
-            Err(error) => self.set_status(format!("cannot reveal path: {error}")),
-        }
+        self.detail = Some(DetailOverlay {
+            title: " WSL2 Scan (j/k scroll, Esc close) ".to_owned(),
+            lines,
+            scroll: 0,
+            is_log: false,
+            is_help: false,
+        });
     }
 }

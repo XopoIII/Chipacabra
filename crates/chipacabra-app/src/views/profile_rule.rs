@@ -20,7 +20,7 @@ pub struct ProfileRuleView {
 }
 
 /// Finds the rule covering `update` under the same matching rules as skip lookups.
-pub(super) fn rule_for_update(profile: &Profile, update: &AppUpdate) -> Option<ProfileRuleView> {
+pub fn rule_for_update(profile: &Profile, update: &AppUpdate) -> Option<ProfileRuleView> {
     let distro = update.scope.wsl_distro();
     let wanted = normalize::name(&update.app.name);
     profile
@@ -36,7 +36,7 @@ pub(super) fn rule_for_update(profile: &Profile, update: &AppUpdate) -> Option<P
 }
 
 /// Finds the host rule covering an up-to-date application.
-pub(super) fn rule_for_app(
+pub fn rule_for_app(
     profile: &Profile,
     app: &InstalledApp,
     provider: &str,

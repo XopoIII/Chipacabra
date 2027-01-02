@@ -1,4 +1,4 @@
-//! Inspector rendering for one maintenance action.
+//! Localized Inspector rendering for one maintenance action.
 
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -6,7 +6,7 @@ use ratatui::text::{Line, Span};
 use super::super::icons;
 use super::kv_line;
 use crate::tui::app::App;
-use crate::tui::i18n::t;
+use crate::tui::i18n::{maintenance_description, maintenance_title, t};
 
 /// Inspector lines for a maintenance action.
 pub(super) fn maintenance_lines(
@@ -15,8 +15,10 @@ pub(super) fn maintenance_lines(
 ) -> Vec<Line<'static>> {
     let theme = app.theme();
     let locale = app.locale();
+    let title = maintenance_title(locale, action);
+    let desc = maintenance_description(locale, action);
     let mut lines = vec![
-        Line::from(Span::styled(action.id.clone(), theme.strong())),
+        Line::from(Span::styled(title, theme.strong())),
         Line::from(Span::styled(
             format!("[{}]", action.provider),
             theme.provider_style(&action.provider),
@@ -31,6 +33,9 @@ pub(super) fn maintenance_lines(
             theme.muted(),
         ),
     ];
+    if !desc.is_empty() {
+        lines.push(Line::from(Span::styled(desc, theme.muted())));
+    }
     if action.requires_admin {
         lines.push(Line::from(Span::styled(
             format!("{} {}", icons::WARN, t(locale, "cleanup.admin")),
@@ -74,8 +79,15 @@ pub(super) fn maintenance_lines(
         }
     }
     lines.push(Line::from(""));
+    let hint_key = if action.command.is_none()
+        && (!action.path_details.is_empty() || !action.paths.is_empty())
+    {
+        "inspector.hintsMaintenancePaths"
+    } else {
+        "inspector.hintsMaintenance"
+    };
     lines.push(Line::from(Span::styled(
-        t(locale, "inspector.hintsMaintenance"),
+        t(locale, hint_key),
         Style::new().fg(theme.accent),
     )));
     lines

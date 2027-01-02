@@ -1,26 +1,27 @@
-//! Right split-pane Inspector panel showing live metadata, release notes and system overview.
+//! Right split-pane Inspector panel showing live metadata, security, release notes and overview.
 
+use chipacabra_app::keys::install_source_label;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Paragraph, Wrap};
 
-use crate::tui::app::{App, AppRow, UpdateRow, row_update};
+use crate::tui::app::{App, UpdateRow, row_update};
 use crate::tui::format;
 use crate::tui::i18n::{self, t};
 use crate::tui::model::{CleanupSubTab, HitMap, Section};
 
+mod items;
 mod maintenance;
 mod meta;
 mod plan;
 mod startup;
 
-/// Draws the right Inspector panel for the currently highlighted item (or System Overview).
-pub(super) fn draw_inspector(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
+/// Draws the right Inspector panel and returns its maximum vertical scroll offset.
+pub(super) fn draw_inspector(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) -> u16 {
     hits.inspector_area = area;
     let theme = app.theme();
-    let locale = app.locale();
     let (title, lines) = build_inspector_content(app);
 
     let block = Block::default()
@@ -34,12 +35,14 @@ pub(super) fn draw_inspector(frame: &mut Frame, area: Rect, app: &App, hits: &mu
                 .fg(theme.text_muted)
                 .add_modifier(Modifier::BOLD),
         ));
-    let paragraph = Paragraph::new(lines)
-        .wrap(Wrap { trim: false })
-        .scroll((app.inspector_scroll(), 0))
-        .block(block);
-    frame.render_widget(paragraph, area);
-    let _ = locale;
+    let inner = block.inner(area);
+    let total_lines = super::modal_frame::wrapped_line_count(&lines, inner.width);
+    let paragraph = Paragraph::new(lines).wrap(Wrap { trim: false });
+    let max_scroll =
+        u16::try_from(total_lines.saturating_sub(usize::from(inner.height))).unwrap_or(u16::MAX);
+    let scroll = app.inspector_scroll().min(max_scroll);
+    frame.render_widget(paragraph.scroll((scroll, 0)).block(block), area);
+    max_scroll
 }
 
 /// Builds `(title, lines)` for the currently focused item or fallback System Overview.
@@ -61,14 +64,17 @@ fn build_inspector_content(app: &App) -> (&'static str, Vec<Line<'static>>) {
         Section::Apps => {
             let visible = app.apps_visible();
             if let Some(row) = visible.get(app.cursor()) {
-                return (t(locale, "inspector.title"), app_lines(app, row));
+                return (t(locale, "inspector.title"), items::app_lines(app, row));
             }
         }
         Section::Cleanup => match app.cleanup_sub_tab() {
             CleanupSubTab::Leftovers => {
                 let visible = app.leftovers_visible();
                 if let Some(item) = visible.get(app.cursor()).copied() {
-                    return (t(locale, "inspector.title"), leftover_lines(app, item));
+                    return (
+                        t(locale, "inspector.title"),
+                        items::leftover_lines(app, item),
+                    );
                 }
             }
             CleanupSubTab::Maintenance => {
@@ -93,7 +99,10 @@ fn build_inspector_content(app: &App) -> (&'static str, Vec<Line<'static>>) {
         Section::Activity => {
             let visible = app.history_visible();
             if let Some(entry) = visible.get(app.cursor()).copied() {
-                return (t(locale, "inspector.title"), activity_lines(app, entry));
+                return (
+                    t(locale, "inspector.title"),
+                    items::activity_lines(app, entry),
+                );
             }
         }
     }
@@ -160,6 +169,10 @@ fn overview_lines(app: &App) -> Vec<Line<'static>> {
 }
 
 /// Inspector lines for an active or skipped update.
+#[expect(
+    clippy::too_many_lines,
+    reason = "renders every metadata row, badge, plan and release notes for an update"
+)]
 fn update_lines(
     app: &App,
     update: &chipacabra_core::model::AppUpdate,
@@ -206,16 +219,26 @@ fn update_lines(
     lines.push(Line::from(""));
     lines.push(kv_line(
         t(locale, "inspector.installed"),
-        installed,
+        installed.clone(),
         Style::new().fg(theme.text),
         theme.muted(),
     ));
     lines.push(kv_line(
         t(locale, "inspector.available"),
-        available,
+        available.clone(),
         theme.bump_style(bump),
         theme.muted(),
     ));
+    if installed_raw.as_deref().is_some_and(|raw| raw != installed) || update.available != available
+    {
+        let raw_inst = installed_raw.as_deref().unwrap_or("—");
+        lines.push(kv_line(
+            t(locale, "inspector.rawVersions"),
+            format!("{raw_inst} -> {}", update.available),
+            theme.muted(),
+            theme.muted(),
+        ));
+    }
     if let Some(date) = &update.available_released {
         lines.push(kv_line(
             t(locale, "inspector.released"),
@@ -239,6 +262,12 @@ fn update_lines(
             theme.muted(),
         ));
     }
+    lines.push(kv_line(
+        t(locale, "inspector.discovered"),
+        install_source_label(update.app.source).to_owned(),
+        theme.muted(),
+        theme.muted(),
+    ));
     if let Some(path) = chipacabra_app::keys::install_path(&update.app) {
         lines.push(kv_line(
             t(locale, "inspector.path"),
@@ -248,6 +277,7 @@ fn update_lines(
         ));
     }
     meta::push_update_meta(app, update, &mut lines);
+    meta::push_update_security_and_hints(app, update, &mut lines);
     meta::push_update_blockers(app, update, &mut lines);
     lines.push(kv_line(
         t(locale, "inspector.cli"),
@@ -260,7 +290,7 @@ fn update_lines(
     lines
 }
 
-/// Appends action hints and release notes to an update's Inspector lines.
+/// Appends release notes and context-accurate action hints to an update's Inspector lines.
 fn push_update_footer(
     app: &App,
     update: &chipacabra_core::model::AppUpdate,
@@ -290,178 +320,23 @@ fn push_update_footer(
         ))),
     }
     lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled(
-        if is_skipped {
-            t(locale, "inspector.hintsSkipped")
-        } else {
-            t(locale, "inspector.hintsUpdate")
-        },
-        Style::new().fg(theme.accent),
-    )));
-}
-
-/// Inspector lines for an application row in Apps.
-fn app_lines(app: &App, row: &AppRow) -> Vec<Line<'static>> {
-    let theme = app.theme();
-    let locale = app.locale();
-    let mut lines = vec![
-        Line::from(Span::styled(row.app.name.clone(), theme.strong())),
-        Line::from(Span::styled(
-            format!("[{}]", row.source),
-            theme.provider_style(&row.provider),
-        )),
-        Line::from(""),
-    ];
-    if let Some(version) = &row.app.version {
-        lines.push(kv_line(
-            t(locale, "apps.colVersion"),
-            version.to_string(),
-            Style::new().fg(theme.text),
-            theme.muted(),
-        ));
-    }
-    if let Some(publisher) = &row.app.publisher {
-        lines.push(kv_line(
-            t(locale, "inspector.publisher"),
-            publisher.clone(),
-            Style::new().fg(theme.text),
-            theme.muted(),
-        ));
-    }
-    if let Some(bundle) = &row.app.meta.bundle_id {
-        lines.push(kv_line(
-            t(locale, "inspector.bundleId"),
-            bundle.clone(),
-            theme.muted(),
-            theme.muted(),
-        ));
-    }
-    if let Some(path) = chipacabra_app::keys::install_path(&row.app) {
-        lines.push(kv_line(
-            t(locale, "inspector.path"),
-            path,
-            theme.muted(),
-            theme.muted(),
-        ));
-    }
-    if let Some(reason) = &row.reason {
-        lines.push(Line::from(""));
-        lines.push(Line::from(Span::styled(
-            t(locale, "inspector.reason"),
-            Style::new().fg(theme.warn).add_modifier(Modifier::BOLD),
-        )));
-        lines.push(Line::from(Span::styled(
-            reason.clone(),
-            Style::new().fg(theme.text),
-        )));
-    }
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled(
-        if row.managed() {
-            t(locale, "inspector.hintsApp")
-        } else {
-            t(locale, "inspector.hintsUnmanaged")
-        },
-        Style::new().fg(theme.accent),
-    )));
-    lines
-}
-
-/// Inspector lines for a leftover item.
-fn leftover_lines(app: &App, item: &chipacabra_core::leftovers::Leftover) -> Vec<Line<'static>> {
-    let theme = app.theme();
-    let locale = app.locale();
-    let mut lines = vec![
-        Line::from(Span::styled(item.name.clone(), theme.strong())),
-        Line::from(vec![
-            Span::styled(
-                format!("[{}]", i18n::leftover_kind_label(locale, item.kind)),
-                theme.muted(),
-            ),
-            Span::raw(" "),
-            Span::styled(
-                format!("[{}]", i18n::leftover_risk_label(locale, item.risk)),
-                theme.risk_style(item.risk),
-            ),
-        ]),
-        Line::from(""),
-        kv_line(
-            t(locale, "cleanup.colSize"),
-            chipacabra_core::storage::human_bytes(item.size_bytes),
-            Style::new().fg(theme.warn),
-            theme.muted(),
-        ),
-        kv_line(
-            t(locale, "inspector.reason"),
-            item.reason.clone(),
-            Style::new().fg(theme.text),
-            theme.muted(),
-        ),
-        kv_line(
-            t(locale, "inspector.detail"),
-            item.detail.clone(),
-            theme.muted(),
-            theme.muted(),
-        ),
-    ];
-    if let Some(path) = &item.path {
-        lines.push(kv_line(
-            t(locale, "inspector.path"),
-            path.display().to_string(),
-            theme.muted(),
-            theme.muted(),
-        ));
-    }
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled(
-        t(locale, "inspector.hintsLeftover"),
-        Style::new().fg(theme.accent),
-    )));
-    lines
-}
-
-/// Inspector lines for an activity history entry.
-fn activity_lines(app: &App, entry: &chipacabra_core::state::HistoryEntry) -> Vec<Line<'static>> {
-    let theme = app.theme();
-    let locale = app.locale();
-    let (badge, badge_style) = if entry.ok {
-        (t(locale, "activity.ok"), Style::new().fg(theme.fresh))
+    let mut hint = if is_skipped {
+        t(locale, "inspector.hintsSkipped").to_owned()
+    } else if update.is_pending_reboot() {
+        t(locale, "inspector.hintsPendingReboot").to_owned()
+    } else if app.section() == Section::System || update.is_system() {
+        t(locale, "inspector.hintsSystem").to_owned()
     } else {
-        (t(locale, "activity.failed"), Style::new().fg(theme.danger))
+        t(locale, "inspector.hintsUpdate").to_owned()
     };
-    vec![
-        Line::from(Span::styled(entry.name.clone(), theme.strong())),
-        Line::from(Span::styled(format!("[{badge}]"), badge_style)),
-        Line::from(""),
-        kv_line(
-            t(locale, "activity.colTime"),
-            format::format_timestamp(entry.timestamp),
-            theme.muted(),
-            theme.muted(),
-        ),
-        kv_line(
-            t(locale, "activity.colAction"),
-            entry.action.clone(),
-            Style::new().fg(theme.text),
-            theme.muted(),
-        ),
-        kv_line(
-            t(locale, "inspector.package"),
-            entry.package.clone().unwrap_or_else(|| "—".to_owned()),
-            theme.muted(),
-            theme.muted(),
-        ),
-        Line::from(""),
-        Line::from(Span::styled(
-            entry.detail.clone(),
-            Style::new().fg(theme.text),
-        )),
-        Line::from(""),
-        Line::from(Span::styled(
-            t(locale, "inspector.hintsActivity"),
-            Style::new().fg(theme.accent),
-        )),
-    ]
+    if app.current_profile_rule().is_some() {
+        hint.push_str("  ");
+        hint.push_str(t(locale, "inspector.hintRemoveRule"));
+    }
+    lines.push(Line::from(Span::styled(
+        hint,
+        Style::new().fg(theme.accent),
+    )));
 }
 
 /// Formats a compact `Label  Value` line.

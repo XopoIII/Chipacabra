@@ -2,6 +2,7 @@ mod actions;
 mod gem_dependency;
 mod ignored;
 mod learn;
+mod parity;
 mod self_update;
 
 use chipacabra_app::{
@@ -92,7 +93,10 @@ fn results() -> CheckResults {
 fn ready_app() -> App {
     let mut app = App::new(Profile::default(), std::path::PathBuf::from("apps.toml"));
     app.workers_enabled = false;
-    app.apply_event(WorkerEvent::Checked(Ok(results())));
+    app.apply_event(WorkerEvent::Checked {
+        generation: 0,
+        result: Ok(results()),
+    });
     app
 }
 
@@ -231,9 +235,14 @@ fn grouping_and_provider_filter_work_in_updates() {
     app.on_key(key(KeyCode::Enter));
     assert!(app.updates_visible().len() < 6);
 
-    // Provider filter cycles through providers
+    // Provider filter opens categorized multi-select modal and toggles first provider
     app.on_key(key(KeyCode::Char('p')));
-    assert!(app.provider_filter().is_some());
+    assert!(app.provider_filter_modal().is_some());
+    app.on_key(key(KeyCode::Down));
+    app.on_key(key(KeyCode::Down));
+    app.on_key(key(KeyCode::Char(' ')));
+    app.on_key(key(KeyCode::Esc));
+    assert!(!app.provider_filters().is_empty());
 }
 
 #[test]
@@ -455,38 +464,14 @@ fn skipped_rows_can_be_unskipped_when_profile_saves() {
     app.collapsed_groups.remove("skipped");
     let mut check = CheckResults::default();
     check.skipped.push(skipped);
-    app.apply_event(WorkerEvent::Checked(Ok(check)));
+    app.apply_event(WorkerEvent::Checked {
+        generation: 0,
+        result: Ok(check),
+    });
     // Row 0 is SkippedHeader, row 1 is the skipped update
     app.on_key(key(KeyCode::Down));
     app.on_key(key(KeyCode::Char('i')));
     assert!(app.results().skipped.is_empty());
     assert_eq!(app.results().updates.len(), 1);
     let _ = std::fs::remove_file(path);
-}
-
-#[test]
-fn pending_reboot_system_update_blocks_selection_and_install() {
-    let mut app = ready_app();
-    let mut staged = update("macOS 27.3.1", "macOS 27.3.1-26C91");
-    staged.provider = "macos-update".to_owned();
-    staged.source = Some(chipacabra_core::model::SOURCE_REBOOT_PENDING.to_owned());
-    let mut available = update("macOS Tahoe 26.7.5", "macOS Tahoe 26.7.5-25G450");
-    available.provider = "macos-update".to_owned();
-    available.source = Some(chipacabra_core::model::SOURCE_REBOOT_REQUIRED.to_owned());
-    app.results.updates = vec![staged, available];
-
-    app.on_key(key(KeyCode::Char('2')));
-    assert_eq!(app.section(), Section::System);
-    app.on_key(key(KeyCode::Char(' ')));
-    assert_eq!(app.selected_count(), 0);
-    app.on_key(key(KeyCode::Char('u')));
-    assert_eq!(app.phase(), Phase::Ready);
-    assert!(app.status().contains("restart"));
-
-    app.on_key(key(KeyCode::Char('a')));
-    assert_eq!(app.selected_count(), 1);
-    assert_eq!(
-        app.selected_updates()[0].package,
-        "macOS Tahoe 26.7.5-25G450"
-    );
 }

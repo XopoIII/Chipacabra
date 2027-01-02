@@ -10,7 +10,8 @@ use super::SPINNER;
 use super::icons::SELECTED_SYMBOL;
 use super::sections::{draw_empty, register_table_hits};
 use crate::tui::app::{App, action_key};
-use crate::tui::i18n::{self, t, t_fmt};
+use crate::tui::format;
+use crate::tui::i18n::{self, maintenance_title, t, t_fmt, t_message};
 use crate::tui::model::{CleanupSubTab, HitMap, HitTarget, Section};
 
 /// Draws the unified Cleanup section (Leftovers + Source Maintenance sub-tabs).
@@ -63,15 +64,17 @@ fn draw_sub_tabs(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
     );
 
     let mut x = area.x.saturating_add(1);
-    let l_w = crate::tui::format::display_width(&leftovers_label);
-    hits.push(
+    let l_w = format::display_width(&leftovers_label);
+    hits.push_clipped(
         Rect::new(x, area.y, l_w, 1),
+        area,
         HitTarget::CleanupSubTab(CleanupSubTab::Leftovers),
     );
     x = x.saturating_add(l_w + 1);
-    let m_w = crate::tui::format::display_width(&maint_label);
-    hits.push(
+    let m_w = format::display_width(&maint_label);
+    hits.push_clipped(
         Rect::new(x, area.y, m_w, 1),
+        area,
         HitTarget::CleanupSubTab(CleanupSubTab::Maintenance),
     );
 
@@ -85,7 +88,10 @@ fn draw_sub_tabs(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
             Span::styled(leftovers_label, l_style),
             Span::raw(" "),
             Span::styled(maint_label, m_style),
-            Span::styled("  [/] switch", theme.muted()),
+            Span::styled(
+                format!("  {}", t(locale, "bar.subTabSwitch")),
+                theme.muted(),
+            ),
         ]))
         .style(theme.surface_style()),
         area,
@@ -133,6 +139,10 @@ fn draw_leftovers_table(
             } else {
                 ("[ ]", theme.muted())
             };
+            let reason = item
+                .reason_message
+                .as_ref()
+                .map_or_else(|| item.reason.clone(), |msg| t_message(locale, msg));
             Row::new(vec![
                 Cell::from(mark).style(mark_style),
                 Cell::from(item.name.clone()).style(Style::new().fg(theme.text_strong)),
@@ -141,7 +151,7 @@ fn draw_leftovers_table(
                     .style(theme.risk_style(item.risk)),
                 Cell::from(chipacabra_core::storage::human_bytes(item.size_bytes))
                     .style(Style::new().fg(theme.warn)),
-                Cell::from(item.reason.clone()).style(theme.muted()),
+                Cell::from(reason).style(theme.muted()),
             ])
         })
         .collect();
@@ -173,6 +183,10 @@ fn draw_leftovers_table(
     register_table_hits(area, table_state.offset(), visible.len(), true, hits);
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "renders the maintenance table, localized rows, and clickable hitboxes"
+)]
 fn draw_maintenance_table(
     frame: &mut Frame,
     area: Rect,
@@ -228,15 +242,35 @@ fn draw_maintenance_table(
             let size = action
                 .size_bytes
                 .map_or_else(|| "?".to_owned(), chipacabra_core::storage::human_bytes);
+            let title = maintenance_title(locale, action);
             let name = if action.requires_admin {
-                format!("{} [{}]", action.id, t(locale, "cleanup.admin"))
+                format!("{title} [{}]", t(locale, "cleanup.admin"))
             } else {
-                action.id.clone()
+                title
             };
             let detail = action
                 .command
                 .clone()
-                .or_else(|| (!action.paths.is_empty()).then(|| action.paths.join(", ")))
+                .or_else(|| {
+                    let count = if action.path_details.is_empty() {
+                        action.paths.len()
+                    } else {
+                        action.path_details.len()
+                    };
+                    (count > 0).then(|| {
+                        let first = action
+                            .path_details
+                            .first()
+                            .map(|d| d.path.as_str())
+                            .or_else(|| action.paths.first().map(String::as_str))
+                            .unwrap_or("");
+                        if count > 1 {
+                            format!("{first} (+{})", count - 1)
+                        } else {
+                            first.to_owned()
+                        }
+                    })
+                })
                 .unwrap_or_default();
             Row::new(vec![
                 Cell::from(mark).style(style),
@@ -293,23 +327,45 @@ fn draw_cleanup_bar(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap)
         format!(" [u] {verb} ")
     };
     let secondary_label = format!(" [z] {} ", t(locale, "nav.undo"));
-    let mut bx = area
-        .x
-        .saturating_add(crate::tui::format::display_width(&sel_text) + 1);
-    let p_w = crate::tui::format::display_width(&primary_label);
-    hits.push(Rect::new(bx, area.y, p_w, 1), HitTarget::PrimaryAction);
+    let mut bx = area.x.saturating_add(format::display_width(&sel_text) + 1);
+    let p_w = format::display_width(&primary_label);
+    hits.push_clipped(
+        Rect::new(bx, area.y, p_w, 1),
+        area,
+        HitTarget::PrimaryAction,
+    );
     bx = bx.saturating_add(p_w + 1);
-    let s_w = crate::tui::format::display_width(&secondary_label);
-    hits.push(Rect::new(bx, area.y, s_w, 1), HitTarget::SecondaryAction);
+    let s_w = format::display_width(&secondary_label);
+    hits.push_clipped(
+        Rect::new(bx, area.y, s_w, 1),
+        area,
+        HitTarget::SecondaryAction,
+    );
+    let mut spans = vec![
+        Span::styled(sel_text, theme.muted()),
+        Span::raw(" "),
+        Span::styled(primary_label, theme.pill_active()),
+        Span::raw(" "),
+        Span::styled(secondary_label, theme.pill_muted()),
+    ];
+    if app.cleanup_sub_tab() == CleanupSubTab::Maintenance
+        && let Some(action) = app.actions_visible().get(app.cursor()).copied()
+        && action.command.is_none()
+        && (!action.path_details.is_empty() || !action.paths.is_empty())
+    {
+        let paths_label = format!(" [p] {} ", t(locale, "maintenance.pathsBtn"));
+        bx = bx.saturating_add(s_w + 1);
+        let t_w = format::display_width(&paths_label);
+        hits.push_clipped(
+            Rect::new(bx, area.y, t_w, 1),
+            area,
+            HitTarget::TertiaryAction,
+        );
+        spans.push(Span::raw(" "));
+        spans.push(Span::styled(paths_label, theme.pill_muted()));
+    }
     frame.render_widget(
-        Paragraph::new(Line::from(vec![
-            Span::styled(sel_text, theme.muted()),
-            Span::raw(" "),
-            Span::styled(primary_label, theme.pill_active()),
-            Span::raw(" "),
-            Span::styled(secondary_label, theme.pill_muted()),
-        ]))
-        .style(theme.surface_style()),
+        Paragraph::new(Line::from(spans)).style(theme.surface_style()),
         area,
     );
 }

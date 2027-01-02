@@ -90,10 +90,7 @@ impl App {
 
     /// Opens the self-update modal, reusing a cached plan or checking again.
     pub(in crate::tui) fn open_self_update_modal(&mut self) {
-        self.settings_modal = None;
-        self.doctor_modal = None;
-        self.quarantine_modal = None;
-        self.detail = None;
+        self.close_transient_modals();
         if let Some(plan) = self.self_update.available.clone() {
             self.self_update.modal = Some(SelfUpdateModal::Available {
                 plan: Box::new(plan),
@@ -140,12 +137,12 @@ impl App {
 
     /// Starts downloading and installing all components in `plan`.
     fn start_self_update_install(&mut self, plan: FullUpdatePlan) {
-        if self.workers_enabled()
-            && plan.needs_linux_sudo()
-            && let Err(error) = crate::tui::authorize_privileged()
-        {
-            self.self_update.modal = Some(SelfUpdateModal::Error(error));
-            return;
+        if self.workers_enabled() && plan.needs_linux_sudo() {
+            if let Err(error) = crate::tui::authorize_privileged(self.prefs.mouse_enabled) {
+                self.self_update.modal = Some(SelfUpdateModal::Error(error));
+                return;
+            }
+            self.mark_terminal_clear();
         }
         let first_component = if plan.gui.is_some() {
             UpdateComponent::Gui
@@ -182,7 +179,7 @@ impl App {
             return;
         }
         match key.code {
-            KeyCode::Esc | KeyCode::Char('q') => self.self_update.modal = None,
+            KeyCode::Esc | KeyCode::Char('q' | 'U') => self.self_update.modal = None,
             KeyCode::Char('r') => self.start_self_update_check(),
             KeyCode::Enter | KeyCode::Char('i') => self.trigger_self_update_primary(),
             _ => {}

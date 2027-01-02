@@ -1,13 +1,13 @@
-//! Interactive uninstall preview modal state and key handling.
+//! Interactive uninstall preview modal state and key/mouse handling.
 
 use std::collections::BTreeSet;
 
 use chipacabra_app::BatchUninstallPlan;
 use chipacabra_app::removal::UninstallSelection;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::App;
-use crate::tui::model::{OperationResult, Phase, WorkerEvent};
+use crate::tui::model::{ModalButtonId, OperationResult, Phase, WorkerEvent};
 use crate::tui::worker;
 
 /// Flattened row inside the uninstall preview modal.
@@ -160,7 +160,7 @@ impl UninstallModal {
 impl App {
     /// Opens the uninstall preview modal for selected or highlighted application(s).
     pub(super) fn request_uninstall_preview(&mut self, keys: Vec<String>) {
-        if self.busy() {
+        if self.mutating_busy() {
             self.set_status("wait for the current operation to finish");
             return;
         }
@@ -192,6 +192,7 @@ impl App {
             return;
         };
         let rows = modal.rows();
+        let len = rows.len();
         match key.code {
             KeyCode::Esc | KeyCode::Char('q' | 'n') => {
                 self.set_status("uninstall cancelled");
@@ -200,11 +201,13 @@ impl App {
             KeyCode::Up | KeyCode::Char('k') => {
                 modal.cursor = modal.cursor.saturating_sub(1);
             }
-            KeyCode::Down | KeyCode::Char('j') => {
-                if !rows.is_empty() {
-                    modal.cursor = (modal.cursor + 1).min(rows.len() - 1);
-                }
+            KeyCode::Down | KeyCode::Char('j') if len > 0 => {
+                modal.cursor = (modal.cursor + 1).min(len - 1);
             }
+            KeyCode::PageUp => modal.cursor = modal.cursor.saturating_sub(8),
+            KeyCode::PageDown if len > 0 => modal.cursor = (modal.cursor + 8).min(len - 1),
+            KeyCode::Home => modal.cursor = 0,
+            KeyCode::End | KeyCode::Char('G') if len > 0 => modal.cursor = len - 1,
             KeyCode::Char(' ') => {
                 if let Some(UninstallModalRow::Item { app_index, id, .. }) = rows.get(modal.cursor)
                     && let Some(set) = modal.selected.get_mut(*app_index)
@@ -224,6 +227,36 @@ impl App {
             _ => {}
         }
         self.uninstall_modal = Some(modal);
+    }
+
+    /// Handles clicking a row or checkbox inside Uninstall Preview modal.
+    pub(super) fn on_uninstall_click_row(&mut self, index: usize, toggle: bool) {
+        let Some(mut modal) = self.uninstall_modal.take() else {
+            return;
+        };
+        let rows = modal.rows();
+        if index < rows.len() {
+            modal.cursor = index;
+            if toggle
+                && let Some(UninstallModalRow::Item { app_index, id, .. }) = rows.get(index)
+                && let Some(set) = modal.selected.get_mut(*app_index)
+                && !set.remove(id)
+            {
+                set.insert(id.clone());
+            }
+        }
+        self.uninstall_modal = Some(modal);
+    }
+
+    /// Handles clicking a footer button inside Uninstall Preview modal.
+    pub(super) fn on_uninstall_button(&mut self, button: ModalButtonId) {
+        let key = match button {
+            ModalButtonId::Confirm => KeyCode::Enter,
+            ModalButtonId::Secondary => KeyCode::Char('a'),
+            ModalButtonId::Cancel => KeyCode::Esc,
+            _ => return,
+        };
+        self.on_uninstall_modal_key(KeyEvent::new(key, KeyModifiers::NONE));
     }
 
     /// Starts the background uninstall batch with the confirmed selections.
@@ -247,9 +280,12 @@ impl App {
                     || chipacabra_core::uninstall::linux::plan(&update.app)
                         .is_some_and(|plan| plan.admin_required)
             });
-            if needs_admin && let Err(error) = crate::tui::authorize_privileged() {
-                self.set_status(&error);
-                return;
+            if needs_admin {
+                if let Err(error) = crate::tui::authorize_privileged(self.prefs.mouse_enabled) {
+                    self.set_status(&error);
+                    return;
+                }
+                self.mark_terminal_clear();
             }
         }
         let total = updates.len();

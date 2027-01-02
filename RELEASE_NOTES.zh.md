@@ -2,17 +2,18 @@
 
 [English](RELEASE_NOTES.md) · [Русский](RELEASE_NOTES.ru.md) · 简体中文
 
-## Chipacabra v0.33.0
+## Chipacabra v0.34.0
 
-新增跨平台自启动项清单与可逆管理（CLI、TUI 和桌面 GUI），支持按实体分类的标签页，并修复了 Windows 和 Linux 实机验证中发现的问题。
+使终端界面 `cpc tui` 与桌面 GUI 实现完整功能对齐，并全面打磨键盘、鼠标、弹窗与窄终端排版体验。
 
 ### 新功能
 
-- **自启动项清单（`cpc startup`、TUI 和 GUI）：** 扫描 Windows 的 `Run`/`RunOnce`、启动文件夹、计划任务、服务、驱动、Winlogon、Active Setup、AppInit、IFEO、WMI 订阅和外壳扩展；macOS 的 `launchd` 代理/守护进程、系统扩展、cron 与 `--detailed` BTM 后台项；Linux 的 `systemd` 单元、XDG 自启动与 `--detailed` cron/`rc.local`。
-- **可逆操作与隔离区撤销：** 支持停止/启动运行中的条目、通过系统原生开关启用/禁用、带隔离区备份删除（包含 Windows 计划任务 XML 导出及 `cpc undo` 恢复），以及可选清理相关残留和跳转/卸载关联应用。
-- **实体分类标签页与本地化标签：** GUI 和 TUI 将启动项分为**全部**、**应用**、**任务与脚本**、**服务**和**扩展**，带实时计数、**全部**视图分组、脚本识别及 en/es/ru/zh 本地化标签。
+- **本地缓存秒开与非阻塞并发：** `cpc tui` 启动即从 `<cache>/tui-cache.json`（兼容回退 `last-check.json`）恢复界面，同时后台独立并行扫描主机应用、系统更新、WSL2 与自启动项；检查或安装期间可自由切换分区并查看检查器，顶部以两行紧凑进度条展示状态（按 `Esc` 取消）。
+- **与 GUI 对齐的弹窗与操作：** 定时跳过弹窗（`i`：7 天 / 30 天 / 永久）与按 `X` 删除配置规则；跨标签页持久化的分类多选来源过滤弹窗（`p`）；缓存维护逐路径查看与清理（`Enter`/`p`）；设置中的逐条 Gist 同步冲突解决（`l`/`r`/`L`/`R`/`Enter`）、自定义计划任务时间（`HH:MM`）和 macOS Touch ID 开关；增强的“查找来源”预览及整发行版 WSL2 更新/卸载。
+- **统一的键鼠交互与响应式布局：** 所有弹窗统一采用固定可点击底部按钮栏；侧栏、标签、行、复选框、分组标题、横幅、排序/过滤及 WSL2 进度均可点击；命中区严格裁切、滚动不越界，支持长按连发与 `Ctrl+U`/`Ctrl+W` 输入编辑，在 `80x24` 窄终端下保持紧凑清晰。
+- **检查器增强与完整本地化：** 聚焦自动预检阻塞进程、OSV 安全通告、策略提示、`newer_than_source` 警告卡片、版本与规则来源展示、活动记录操作栏，以及 `en`/`ru`/`zh`/`es` 全量自启动/维护/分类本地化。
 
 ### 修复
 
-- **Windows 扫描与显示：** 通过 PowerShell `Get-ScheduledTask` 无管理员权限读取计划任务，修复含空格无引号路径误报 `orphaned`，修复按 CP1252 误解码的 UTF-8 服务名称，修复 WMI 绑定序列化、机器级 `StartupFolder` 开关以及 Windows 上 `cpc startup` 参数结构。
-- **Linux XDG、cron 与 systemd：** 优先扫描 `~/.config/autostart` 使 `Hidden=true` 覆盖生效，正确解析系统 crontab 的用户列，支持对 `cron:`/`rc-local:` 执行操作，删除 `systemd` 单元时先停止并执行 `daemon-reload`。
+- **弹窗输入与终端状态：** 修复 `has_modal_open()` 覆盖范围与渲染/键盘/鼠标 Z 序一致，关闭“查找来源”后丢弃迟到的后台结果，并在 Linux `sudo` 授权和交互式 AUR 会话前后安全暂停/恢复鼠标捕获与清屏重绘。
+- **自启动与无来源应用卸载：** 修复关联应用在全部列表中的查找逻辑，无关联时禁用 `[u]`，新增服务/驱动删除警告，支持卸载带卸载命令的无来源应用，并在卸载与隔离区撤销后自动刷新自启动列表。

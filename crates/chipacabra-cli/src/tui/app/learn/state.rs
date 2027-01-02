@@ -1,5 +1,6 @@
 //! State types for the Find Source workflow.
 
+use chipacabra_app::views::ProfileRuleView;
 use chipacabra_core::matching;
 use chipacabra_core::ops::PackageCandidate;
 use chipacabra_core::providers::github::RepoPreview;
@@ -49,10 +50,23 @@ pub(in crate::tui) enum LearnState {
         app_name: String,
         /// Repository preview returned by GitHub.
         preview: Box<RepoPreview>,
+        /// Currently installed application version, when known.
+        installed_version: Option<String>,
+        /// Existing profile rule covering this app, when present.
+        existing_rule: Option<ProfileRuleView>,
+        /// Heuristic match score (when opened from ranked candidates).
+        match_score: Option<i32>,
         /// Selected asset index (`0` = auto, `1..=N` = specific asset).
         asset_cursor: usize,
         /// Validation or save error, when any.
         error: Option<String>,
+    },
+    /// Background save of the chosen rule.
+    Saving {
+        /// Application name.
+        app_name: String,
+        /// Human-readable target source.
+        source: String,
     },
     /// Optional custom asset substring for a selected GitHub repository.
     Asset {

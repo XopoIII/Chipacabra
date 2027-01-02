@@ -225,11 +225,8 @@ fn main() -> Result<()> {
             json,
         }) => portability_cmds::run_import(format, &file, dry_run, yes, json, &profile)?,
         Some(Command::Tui) => {
-            let sync_error = chipacabra_core::gist_sync::auto_sync(&profile)
-                .err()
-                .map(|error| error.to_string());
             let loaded = Profile::load_or_default_merged(&profile)?;
-            tui::run(&profile, loaded, sync_error)?;
+            tui::run(&profile, loaded, None)?;
         }
         Some(Command::Sync { remote, gist, id }) => {
             profile_cmds::sync_profile(&profile, remote, gist, id)?;

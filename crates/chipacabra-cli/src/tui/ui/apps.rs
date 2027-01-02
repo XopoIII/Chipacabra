@@ -1,4 +1,4 @@
-//! Rendering of the Apps section with segmented sub-tabs and action bar.
+//! Rendering of the Apps section with segmented sub-tabs, clipped hitboxes and action bar.
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -70,7 +70,7 @@ fn draw_sub_tabs(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
     for (tab, label, count) in tabs {
         let text = format!(" {label} ({count}) ");
         let w = format::display_width(&text);
-        hits.push(Rect::new(x, area.y, w, 1), HitTarget::AppsSubTab(tab));
+        hits.push_clipped(Rect::new(x, area.y, w, 1), area, HitTarget::AppsSubTab(tab));
         x = x.saturating_add(w + 1);
         let style = if app.apps_sub_tab() == tab {
             theme.pill_active()
@@ -80,7 +80,10 @@ fn draw_sub_tabs(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
         spans.push(Span::styled(text, style));
         spans.push(Span::raw(" "));
     }
-    spans.push(Span::styled("  [/] switch", theme.muted()));
+    spans.push(Span::styled(
+        format!("  {}", t(locale, "bar.subTabSwitch")),
+        theme.muted(),
+    ));
     frame.render_widget(
         Paragraph::new(Line::from(spans)).style(theme.surface_style()),
         area,
@@ -122,7 +125,7 @@ fn draw_apps_table(
                 .key
                 .as_deref()
                 .is_some_and(|key| app.is_selected(Section::Apps, key));
-            let (mark, style) = if !row.managed() {
+            let (mark, style) = if !row.uninstallable() {
                 (" - ", theme.muted())
             } else if selected {
                 (
@@ -135,10 +138,10 @@ fn draw_apps_table(
             let ver = format::display_version(
                 row.app.version.as_ref().map(ToString::to_string).as_deref(),
             );
-            let kind_style = if row.managed() {
-                Style::new().fg(theme.fresh)
-            } else {
+            let kind_style = if !row.managed() || row.newer_than_source.is_some() {
                 Style::new().fg(theme.warn)
+            } else {
+                Style::new().fg(theme.fresh)
             };
             Row::new(vec![
                 Cell::from(mark).style(style),
@@ -154,7 +157,7 @@ fn draw_apps_table(
         Constraint::Min(18),
         Constraint::Length(14),
         Constraint::Length(22),
-        Constraint::Length(12),
+        Constraint::Length(14),
     ];
     let table = Table::new(rows, widths)
         .header(header)
@@ -196,10 +199,18 @@ fn draw_apps_bar(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
     };
     let mut bx = area.x.saturating_add(format::display_width(&sel_text) + 1);
     let p_w = format::display_width(&primary_label);
-    hits.push(Rect::new(bx, area.y, p_w, 1), HitTarget::PrimaryAction);
+    hits.push_clipped(
+        Rect::new(bx, area.y, p_w, 1),
+        area,
+        HitTarget::PrimaryAction,
+    );
     bx = bx.saturating_add(p_w + 1);
     let s_w = format::display_width(&secondary_label);
-    hits.push(Rect::new(bx, area.y, s_w, 1), HitTarget::SecondaryAction);
+    hits.push_clipped(
+        Rect::new(bx, area.y, s_w, 1),
+        area,
+        HitTarget::SecondaryAction,
+    );
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled(sel_text, theme.muted()),

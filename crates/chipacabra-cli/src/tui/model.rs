@@ -1,29 +1,23 @@
 //! Shared state, modal, worker-event and mouse hit-test types for the TUI.
 
-use chipacabra_app::cleanup::LeftoverChoice;
-use chipacabra_app::self_update::{FullInstallOutcome, FullUpdatePlan, UpdateStepEvent};
-use chipacabra_app::settings::SyncInfo;
-use chipacabra_app::{
-    AppEvent, BatchUninstallPlan, CheckResults, DoctorFixReport, InstallSummary,
-    LeftoverBatchSummary, MaintenanceSummary, UninstallBatchSummary,
-};
-use chipacabra_core::automation::ScheduleStatus;
 use chipacabra_core::brand::IconColor;
-use chipacabra_core::doctor::Check;
-use chipacabra_core::gist_sync::{GistSummary, GistSyncReport};
-use chipacabra_core::github_device::{DeviceLogin, GithubStatus};
-use chipacabra_core::maintenance::MaintenanceAction;
 
 #[path = "model_aur.rs"]
 mod aur;
+#[path = "model_events.rs"]
+mod events;
+#[path = "model_hits.rs"]
+mod hits;
 #[path = "model_overlays.rs"]
 mod overlays;
+
 pub(crate) use aur::{AurHandoff, AurHelperPicker, AurUiState};
-use chipacabra_core::matching::RepoMatch;
-use chipacabra_core::ops::PackageCandidate;
-use chipacabra_core::providers::github::RepoPreview;
-pub(super) use overlays::{DetailOverlay, QuarantineModal, StartupDeleteModal, StartupSubTab};
-use ratatui::layout::Rect;
+pub(super) use events::{ConfirmState, OperationResult, PendingAction, TouchIdInfo, WorkerEvent};
+pub(super) use hits::{HitMap, HitTarget, ModalButtonId, contains};
+pub(super) use overlays::{
+    DetailOverlay, DoctorModal, MaintenancePathsModal, ProviderFilterModal, ProviderFilterRow,
+    QuarantineModal, SkipDuration, SkipModal, StartupDeleteModal, StartupSubTab,
+};
 
 use super::i18n::{Language, Locale};
 use super::theme::ThemeMode;
@@ -91,6 +85,8 @@ pub(super) struct InspectorPane {
     pub visible: bool,
     /// Current vertical scroll offset in lines.
     pub scroll: u16,
+    /// Maximum scroll offset calculated during the last draw pass.
+    pub max_scroll: u16,
 }
 
 impl Default for InspectorPane {
@@ -98,6 +94,7 @@ impl Default for InspectorPane {
         Self {
             visible: true,
             scroll: 0,
+            max_scroll: 0,
         }
     }
 }
@@ -153,7 +150,7 @@ impl Section {
         }
     }
 
-    /// Section for a one-based digit key (`1`..=`5`).
+    /// Section for a one-based digit key (`1`..=`6`).
     pub(super) fn from_number(number: usize) -> Option<Self> {
         number
             .checked_sub(1)
@@ -273,224 +270,4 @@ pub(super) enum Phase {
     Fixing,
     /// Preparing an uninstall preview plan in the background.
     Planning,
-}
-
-/// One destructive action waiting for confirmation.
-#[derive(Debug)]
-pub(super) enum PendingAction {
-    /// Clean selected leftovers.
-    Clean { items: Vec<LeftoverChoice> },
-    /// Run selected maintenance actions.
-    Maintenance { actions: Vec<(String, String)> },
-    /// Run an interactive AUR helper session after optional repository updates.
-    Aur {
-        updates: Vec<chipacabra_core::model::AppUpdate>,
-        regular: Vec<chipacabra_core::model::AppUpdate>,
-        all: bool,
-        helper: chipacabra_core::aur::AurHelper,
-    },
-    /// Run safe doctor fixes.
-    DoctorFix,
-    /// Delete the linked GitHub Gist remotely and locally.
-    DeleteGist,
-}
-
-/// Confirmation modal state.
-#[derive(Debug)]
-pub(super) struct ConfirmState {
-    /// Question shown to the user.
-    pub prompt: String,
-    /// Action executed on confirmation.
-    pub action: PendingAction,
-}
-
-/// Environment diagnostics (Doctor) modal state.
-#[derive(Debug, Clone)]
-pub(super) struct DoctorModal {
-    /// Highlighted check index.
-    pub cursor: usize,
-    /// Last fix report, when `f` has been run.
-    pub last_report: Option<DoctorFixReport>,
-}
-
-/// Result of one background mutating operation.
-#[derive(Debug)]
-pub(super) enum OperationResult {
-    /// Install batch summary.
-    Install(InstallSummary),
-    /// Uninstall batch summary.
-    Uninstall(UninstallBatchSummary),
-    /// Leftover cleanup summary.
-    Cleanup(LeftoverBatchSummary),
-    /// Maintenance summaries and failures.
-    Maintenance {
-        summaries: Vec<MaintenanceSummary>,
-        errors: Vec<String>,
-    },
-    /// Doctor fix report.
-    Doctor(DoctorFixReport),
-    /// Undo report.
-    Undo(chipacabra_core::quarantine::UndoReport),
-}
-
-/// Events sent by background worker threads.
-#[derive(Debug)]
-pub(super) enum WorkerEvent {
-    /// Host provider check finished.
-    Checked(Result<CheckResults, String>),
-    /// Background WSL2 check progress.
-    WslProgress { label: String, percent: u8 },
-    /// Background WSL2 check finished.
-    WslChecked(Result<CheckResults, String>),
-    /// Background autostart scan finished.
-    StartupLoaded(Result<chipacabra_core::autostart::StartupReport, String>),
-    /// Background autostart action finished.
-    StartupActionDone {
-        action: chipacabra_core::autostart::StartupAction,
-        result: Result<chipacabra_core::autostart::StartupActionResult, String>,
-    },
-    /// Background doctor checks finished.
-    DoctorLoaded(Vec<Check>),
-    /// Background maintenance plan finished.
-    MaintenanceLoaded(Vec<MaintenanceAction>),
-    /// Background uninstall preview plan finished.
-    UninstallPlanned(Result<Vec<BatchUninstallPlan>, String>),
-    /// Background Find Source search finished.
-    LearnSearched {
-        app_name: String,
-        matches: Result<Vec<RepoMatch>, String>,
-        packages: Vec<PackageCandidate>,
-    },
-    /// Background repository release preview finished.
-    LearnPreviewed {
-        app_name: String,
-        repo: String,
-        preview: Result<RepoPreview, String>,
-    },
-    /// Settings status loaded (GitHub + Sync + Scheduler).
-    SettingsLoaded {
-        github: GithubStatus,
-        sync: SyncInfo,
-        schedule: ScheduleStatus,
-    },
-    /// GitHub Device Flow code received.
-    GithubDeviceStarted(Result<DeviceLogin, String>),
-    /// GitHub auth updated (Device Flow / PAT / logout).
-    GithubUpdated(Result<GithubStatus, String>),
-    /// Private Gist list loaded.
-    GistsLoaded(Result<Vec<GistSummary>, String>),
-    /// Gist sync action completed.
-    SyncCompleted(Result<GistSyncReport, String>),
-    /// Gist disconnect or delete completed.
-    SyncInfoUpdated(Result<SyncInfo, String>),
-    /// Scheduler action completed.
-    ScheduleUpdated(Result<(String, ScheduleStatus), String>),
-    /// Background self-update check finished.
-    SelfUpdateChecked(Result<Option<Box<FullUpdatePlan>>, String>),
-    /// Background self-update step progress.
-    SelfUpdateProgress(UpdateStepEvent),
-    /// Background self-update install finished.
-    SelfUpdateInstalled(Result<FullInstallOutcome, String>),
-    /// Mid-operation progress or item result.
-    Event(AppEvent),
-    /// A mutating operation finished.
-    Finished(OperationResult),
-    /// A background operation failed before finishing.
-    Failed(String),
-}
-
-/// Interactive UI region recorded during frame rendering for mouse hit-testing.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum HitTarget {
-    /// Primary Navigation Rail item.
-    Nav(Section),
-    /// Rail Undo button.
-    Undo,
-    /// Rail Doctor button.
-    Doctor,
-    /// Rail Settings button.
-    Settings,
-    /// Rail self-update action.
-    SelfUpdate,
-    /// Toolbar search box.
-    Search,
-    /// Toolbar provider filter button.
-    ProviderFilter,
-    /// Toolbar group mode toggle button.
-    GroupToggle,
-    /// Toolbar refresh button.
-    Refresh,
-    /// Apps segmented sub-tab.
-    AppsSubTab(AppsSubTab),
-    /// Cleanup sub-tab.
-    CleanupSubTab(CleanupSubTab),
-    /// Startup entity sub-tab.
-    StartupSubTab(StartupSubTab),
-    /// Toggle advanced/system autostart entries.
-    StartupAdvanced,
-    /// Run the detailed (administrator) autostart scan.
-    StartupDetailed,
-    /// Open the autostart delete dialog.
-    StartupDelete,
-    /// Visible list row at index.
-    Row(usize),
-    /// Checkbox on visible list row at index.
-    RowCheck(usize),
-    /// Primary action bar button (Update / Uninstall / Clean / Run).
-    PrimaryAction,
-    /// Secondary action bar button (Skip / Find Source / Undo).
-    SecondaryAction,
-    /// Tertiary action bar button (Uninstall in Updates).
-    TertiaryAction,
-    /// Primary install/retry button inside the self-update modal.
-    SelfUpdateInstall,
-    /// Close button inside the self-update modal.
-    SelfUpdateClose,
-}
-
-/// Collection of clickable regions for the most recently drawn frame.
-#[derive(Debug, Default, Clone)]
-pub(super) struct HitMap {
-    /// Main list rectangle (for mouse wheel scrolling).
-    pub list_area: Rect,
-    /// Inspector rectangle (for mouse wheel scrolling).
-    pub inspector_area: Rect,
-    /// Topmost modal popup rectangle.
-    pub modal_area: Rect,
-    /// Ordered hit regions; last-registered wins on overlap.
-    pub targets: Vec<(Rect, HitTarget)>,
-}
-
-impl HitMap {
-    /// Clears all regions before drawing a new frame.
-    pub(super) fn clear(&mut self) {
-        self.list_area = Rect::default();
-        self.inspector_area = Rect::default();
-        self.modal_area = Rect::default();
-        self.targets.clear();
-    }
-
-    /// Registers one clickable region.
-    pub(super) fn push(&mut self, rect: Rect, target: HitTarget) {
-        if rect.width > 0 && rect.height > 0 {
-            self.targets.push((rect, target));
-        }
-    }
-
-    /// Finds the topmost target at `(column, row)`.
-    pub(super) fn hit(&self, column: u16, row: u16) -> Option<&HitTarget> {
-        self.targets
-            .iter()
-            .rev()
-            .find(|(rect, _)| contains(*rect, column, row))
-            .map(|(_, target)| target)
-    }
-}
-
-/// Whether `(column, row)` lies inside `rect`.
-pub(super) fn contains(rect: Rect, column: u16, row: u16) -> bool {
-    column >= rect.x
-        && column < rect.x.saturating_add(rect.width)
-        && row >= rect.y
-        && row < rect.y.saturating_add(rect.height)
 }

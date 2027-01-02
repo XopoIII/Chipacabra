@@ -13,7 +13,7 @@ use chipacabra_core::state::HistoryEntry;
 use super::App;
 use super::settings::{SettingsModal, SettingsSubMode};
 use crate::tui::i18n::{Language, Locale};
-use crate::tui::model::{AppsSubTab, CleanupSubTab, GroupMode, Section, WorkerEvent};
+use crate::tui::model::{AppsSubTab, CleanupSubTab, GroupMode, Section, TouchIdInfo, WorkerEvent};
 use crate::tui::theme::ThemeMode;
 
 impl App {
@@ -31,7 +31,11 @@ impl App {
         self.mouse_error = None;
         self.prefs.mouse_enabled = true;
         self.prefs.icon_color = chipacabra_core::brand::IconColor::Mint;
-        self.apply_event(WorkerEvent::Checked(Ok(results)));
+        self.system_checking = false;
+        self.apply_event(WorkerEvent::Checked {
+            generation: self.check_generation,
+            result: Ok(results),
+        });
         self.maintenance_actions = maintenance;
         self.maintenance_loading = false;
         self.doctor_checks = doctor;
@@ -67,10 +71,7 @@ impl App {
         self.apps_sub_tab = apps_sub;
         self.cleanup_sub_tab = cleanup_sub;
         self.group_mode = group_mode;
-        self.settings_modal = None;
-        self.doctor_modal = None;
-        self.quarantine_modal = None;
-        self.detail = None;
+        self.close_transient_modals();
         self.confirm = None;
         self.self_update.modal = None;
         self.self_update.available = None;
@@ -101,6 +102,7 @@ impl App {
             github: Some(github),
             sync: Some(sync),
             schedule: Some(schedule),
+            touch_id: TouchIdInfo::default(),
             busy: false,
             message: None,
             device_context: None,

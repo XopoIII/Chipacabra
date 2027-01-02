@@ -1,4 +1,4 @@
-//! Top workspace toolbar (title, search box, provider filter, group mode) and alert banners.
+//! Top workspace toolbar (title, search, provider filter, group, sort) and clickable banners.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -8,35 +8,40 @@ use ratatui::widgets::Paragraph;
 
 use super::icons;
 use crate::tui::app::{App, NO_SOURCE_PROVIDER};
+use crate::tui::format;
 use crate::tui::i18n::{t, t_fmt};
 use crate::tui::model::{GroupMode, HitMap, HitTarget, Section};
+use crate::tui::sort::UpdateSortMode;
 
-/// Draws the 1-line workspace toolbar with search, provider filter and grouping pills.
+/// Draws the 1-line workspace toolbar with clipped hitboxes for every interactive pill.
 #[expect(
     clippy::too_many_lines,
     clippy::cognitive_complexity,
-    reason = "draws every contextual toolbar pill in one pass"
+    reason = "draws every contextual toolbar pill in one horizontal pass"
 )]
 pub(super) fn draw_toolbar(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
     let theme = app.theme();
     let locale = app.locale();
+    let compact = area.width < 96;
     let title = t(locale, app.section().title_key());
 
     let mut spans = vec![Span::styled(format!(" {title} "), theme.strong())];
     let mut x = area
         .x
-        .saturating_add(crate::tui::format::display_width(&format!(" {title} ")));
+        .saturating_add(format::display_width(&format!(" {title} ")));
 
     // Search pill
     let search_text = if app.filter_editing() {
         format!(" / {}_ ", app.filter())
     } else if !app.filter().is_empty() {
         format!(" / {} [Esc] ", app.filter())
+    } else if compact {
+        " / ".to_owned()
     } else {
         format!(" {} ", t(locale, "toolbar.searchHint"))
     };
-    let search_w = crate::tui::format::display_width(&search_text);
-    hits.push(Rect::new(x, area.y, search_w, 1), HitTarget::Search);
+    let search_w = format::display_width(&search_text);
+    hits.push_clipped(Rect::new(x, area.y, search_w, 1), area, HitTarget::Search);
     x = x.saturating_add(search_w + 1);
     let search_style = if app.filter_editing() {
         Style::new()
@@ -51,29 +56,43 @@ pub(super) fn draw_toolbar(frame: &mut Frame, area: Rect, app: &App, hits: &mut 
     spans.push(Span::styled(search_text, search_style));
     spans.push(Span::raw(" "));
 
-    // Provider filter pill (Updates, System & Apps)
+    // Multi-select provider filter pill (Updates, System & Apps)
     if matches!(
         app.section(),
         Section::Updates | Section::System | Section::Apps
-    ) && app.available_providers().len() > 1
+    ) && (app.available_providers().len() > 1 || !app.provider_filters().is_empty())
     {
-        let label = match app.provider_filter() {
-            None => format!(" {} ", t(locale, "toolbar.providerAll")),
-            Some(NO_SOURCE_PROVIDER) => format!(
-                " {}: {} ",
-                t(locale, "toolbar.providerPrefix"),
-                t(locale, "apps.subUnmanaged")
-            ),
-            Some("wsl") => format!(" {}: WSL2 ", t(locale, "toolbar.providerPrefix")),
-            Some(provider) => format!(" {}: {provider} ", t(locale, "toolbar.providerPrefix")),
+        let filters = app.provider_filters();
+        let label = match filters.len() {
+            0 if compact => format!(" [p] {} ", t(locale, "apps.subAll")),
+            0 => format!(" [p] {} ", t(locale, "toolbar.providerAll")),
+            1 => {
+                let first = filters.iter().next().map_or("", String::as_str);
+                let display = match first {
+                    NO_SOURCE_PROVIDER => t(locale, "apps.subUnmanaged"),
+                    "wsl" => "WSL2",
+                    other => other,
+                };
+                if compact {
+                    format!(" [p] {display} ")
+                } else {
+                    format!(" [p] {}: {display} ", t(locale, "toolbar.providerPrefix"))
+                }
+            }
+            n if compact => format!(" [p] {n} "),
+            n => format!(" [p] {}: {n} ", t(locale, "toolbar.providerPrefix")),
         };
-        let width = crate::tui::format::display_width(&label);
-        hits.push(Rect::new(x, area.y, width, 1), HitTarget::ProviderFilter);
+        let width = format::display_width(&label);
+        hits.push_clipped(
+            Rect::new(x, area.y, width, 1),
+            area,
+            HitTarget::ProviderFilter,
+        );
         x = x.saturating_add(width + 1);
-        let style = if app.provider_filter().is_some() {
-            theme.pill_active()
-        } else {
+        let style = if filters.is_empty() {
             theme.pill_muted()
+        } else {
+            theme.pill_active()
         };
         spans.push(Span::styled(label, style));
         spans.push(Span::raw(" "));
@@ -82,11 +101,11 @@ pub(super) fn draw_toolbar(frame: &mut Frame, area: Rect, app: &App, hits: &mut 
     // Group mode toggle (Updates & System)
     if matches!(app.section(), Section::Updates | Section::System) {
         let label = match app.group_mode() {
-            GroupMode::Flat => format!(" {} ", t(locale, "toolbar.groupFlat")),
-            GroupMode::ByProvider => format!(" {} ", t(locale, "toolbar.groupProvider")),
+            GroupMode::Flat => format!(" [g] {} ", t(locale, "toolbar.groupFlat")),
+            GroupMode::ByProvider => format!(" [g] {} ", t(locale, "toolbar.groupProvider")),
         };
-        let width = crate::tui::format::display_width(&label);
-        hits.push(Rect::new(x, area.y, width, 1), HitTarget::GroupToggle);
+        let width = format::display_width(&label);
+        hits.push_clipped(Rect::new(x, area.y, width, 1), area, HitTarget::GroupToggle);
         x = x.saturating_add(width + 1);
         let style = if app.group_mode() == GroupMode::ByProvider {
             theme.pill_active()
@@ -95,9 +114,33 @@ pub(super) fn draw_toolbar(frame: &mut Frame, area: Rect, app: &App, hits: &mut 
         };
         spans.push(Span::styled(label, style));
         spans.push(Span::raw(" "));
+
+        // Sort pill (Updates & System)
+        let sort_mode = app.sort_mode();
+        let sort_label = if compact && sort_mode == UpdateSortMode::Default {
+            format!(" [S] {} ", t(locale, "toolbar.sortPrefix"))
+        } else if compact {
+            format!(" [S] {} ", t(locale, sort_mode.label_key()))
+        } else {
+            format!(
+                " [S] {}: {} ",
+                t(locale, "toolbar.sortPrefix"),
+                t(locale, sort_mode.label_key())
+            )
+        };
+        let sort_w = format::display_width(&sort_label);
+        hits.push_clipped(Rect::new(x, area.y, sort_w, 1), area, HitTarget::SortCycle);
+        x = x.saturating_add(sort_w + 1);
+        let sort_style = if sort_mode == UpdateSortMode::Default {
+            theme.pill_muted()
+        } else {
+            theme.pill_active()
+        };
+        spans.push(Span::styled(sort_label, sort_style));
+        spans.push(Span::raw(" "));
     }
 
-    // Ignored sources indicator (Updates & System)
+    // Clickable ignored sources indicator (Updates & System)
     if matches!(app.section(), Section::Updates | Section::System) && app.ignored_update_count() > 0
     {
         let label = format!(
@@ -105,20 +148,34 @@ pub(super) fn draw_toolbar(frame: &mut Frame, area: Rect, app: &App, hits: &mut 
             t(locale, "toolbar.ignoredPrefix"),
             app.ignored_update_count()
         );
-        x = x.saturating_add(crate::tui::format::display_width(&label) + 1);
+        let width = format::display_width(&label);
+        hits.push_clipped(
+            Rect::new(x, area.y, width, 1),
+            area,
+            HitTarget::IgnoredIndicator,
+        );
+        x = x.saturating_add(width + 1);
         spans.push(Span::styled(label, theme.pill_muted()));
         spans.push(Span::raw(" "));
     }
 
     // Startup section toggles: advanced list and detailed scan.
     if app.section() == Section::Startup {
-        let advanced_label = format!(
-            " [v] {} {} ",
-            t(locale, "startup.advanced"),
-            if app.startup_advanced() { "on" } else { "off" }
+        let on_off = t(
+            locale,
+            if app.startup_advanced() {
+                "settings.on"
+            } else {
+                "settings.off"
+            },
         );
-        let width = crate::tui::format::display_width(&advanced_label);
-        hits.push(Rect::new(x, area.y, width, 1), HitTarget::StartupAdvanced);
+        let advanced_label = format!(" [v] {}: {on_off} ", t(locale, "startup.advanced"));
+        let width = format::display_width(&advanced_label);
+        hits.push_clipped(
+            Rect::new(x, area.y, width, 1),
+            area,
+            HitTarget::StartupAdvanced,
+        );
         x = x.saturating_add(width + 1);
         spans.push(Span::styled(
             advanced_label,
@@ -131,8 +188,12 @@ pub(super) fn draw_toolbar(frame: &mut Frame, area: Rect, app: &App, hits: &mut 
         spans.push(Span::raw(" "));
 
         let detailed_label = format!(" [D] {} ", t(locale, "startup.detailed"));
-        let width = crate::tui::format::display_width(&detailed_label);
-        hits.push(Rect::new(x, area.y, width, 1), HitTarget::StartupDetailed);
+        let width = format::display_width(&detailed_label);
+        hits.push_clipped(
+            Rect::new(x, area.y, width, 1),
+            area,
+            HitTarget::StartupDetailed,
+        );
         x = x.saturating_add(width + 1);
         spans.push(Span::styled(detailed_label, theme.pill_muted()));
         spans.push(Span::raw(" "));
@@ -140,8 +201,8 @@ pub(super) fn draw_toolbar(frame: &mut Frame, area: Rect, app: &App, hits: &mut 
 
     // Refresh pill
     let refresh_label = format!(" {} r ", icons::REFRESH);
-    let refresh_w = crate::tui::format::display_width(&refresh_label);
-    hits.push(Rect::new(x, area.y, refresh_w, 1), HitTarget::Refresh);
+    let refresh_w = format::display_width(&refresh_label);
+    hits.push_clipped(Rect::new(x, area.y, refresh_w, 1), area, HitTarget::Refresh);
     spans.push(Span::styled(refresh_label, theme.pill_muted()));
 
     frame.render_widget(
@@ -198,8 +259,15 @@ pub(super) fn active_banner(app: &App) -> Option<(String, bool)> {
     None
 }
 
-/// Renders one contextual alert banner line.
-pub(super) fn draw_banner(frame: &mut Frame, area: Rect, app: &App, text: &str, is_error: bool) {
+/// Renders one clickable contextual alert banner line.
+pub(super) fn draw_banner(
+    frame: &mut Frame,
+    area: Rect,
+    app: &App,
+    text: &str,
+    is_error: bool,
+    hits: &mut HitMap,
+) {
     let theme = app.theme();
     let color = if is_error { theme.danger } else { theme.warn };
     let icon = if is_error {
@@ -207,6 +275,7 @@ pub(super) fn draw_banner(frame: &mut Frame, area: Rect, app: &App, text: &str, 
     } else {
         format!(" {} ", icons::WARN)
     };
+    hits.push_clipped(area, area, HitTarget::BannerAction);
     let line = Line::from(vec![
         Span::styled(icon, Style::new().fg(color).add_modifier(Modifier::BOLD)),
         Span::styled(text.to_owned(), Style::new().fg(color)),

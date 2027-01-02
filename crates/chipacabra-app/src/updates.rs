@@ -21,8 +21,12 @@ pub enum CheckMode {
     /// All host providers and WSL2 distributions.
     #[default]
     All,
-    /// Host providers only.
+    /// Host providers only (apps and system together).
     Host,
+    /// Host application providers only (excluding OS/system providers and WSL2).
+    HostApps,
+    /// Operating-system, driver, firmware and AUR providers only.
+    System,
     /// WSL2 distributions only.
     Wsl,
 }
@@ -79,12 +83,16 @@ fn check_scoped(
     let report = match request.mode {
         CheckMode::All => ops::check_with_progress(&profile, progress_sink),
         CheckMode::Host => ops::check_host_with_progress(&profile, progress_sink),
+        CheckMode::HostApps => ops::check_host_apps_with_progress(&profile, progress_sink),
+        CheckMode::System => ops::check_system_with_progress(&profile, progress_sink),
         CheckMode::Wsl => ops::check_wsl_with_progress(&profile, progress_sink),
     };
     if context.is_cancelled() {
         return Err(AppError::Cancelled);
     }
-    let _ = CheckSnapshot::from_report(&report).save();
+    if matches!(request.mode, CheckMode::All | CheckMode::Host) {
+        let _ = CheckSnapshot::from_report(&report).save();
+    }
     Ok(CheckResults::from_report(&report, sync_error))
 }
 

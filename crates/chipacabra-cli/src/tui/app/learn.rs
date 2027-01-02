@@ -1,21 +1,27 @@
 //! Non-blocking update source picker with GitHub release preview for unmanaged apps.
 
+use chipacabra_app::views::rule_for_app;
 use chipacabra_core::matching;
 use chipacabra_core::model::InstalledApp;
 use chipacabra_core::ops::PackageCandidate;
 use chipacabra_core::providers::github::RepoPreview;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::App;
-use crate::tui::model::Section;
+use crate::tui::model::{ModalButtonId, Section};
 use crate::tui::worker;
 
+mod keys;
 mod state;
 pub(in crate::tui) use state::{GistPush, LearnState};
 
 impl App {
     /// Starts a non-blocking GitHub and package-manager search for the highlighted unmanaged app.
     pub(super) fn learn_current_unmanaged(&mut self) {
+        if self.mutating_busy() {
+            self.set_status("wait for the current operation to finish");
+            return;
+        }
         let Some(row) = self.apps_visible().get(self.cursor()).cloned() else {
             return;
         };
@@ -24,6 +30,7 @@ impl App {
             return;
         }
         let app_name = row.app.name.clone();
+        self.learn_candidates_backup = None;
         self.learn = Some(LearnState::Searching {
             app_name: app_name.clone(),
         });
@@ -38,13 +45,20 @@ impl App {
         }
     }
 
-    /// Applies the completed background search for Find Source.
+    /// Applies the completed background search for Find Source (discarded if modal closed).
     pub(super) fn on_learn_searched(
         &mut self,
         app_name: String,
         matches: Result<Vec<matching::RepoMatch>, String>,
         packages: Vec<PackageCandidate>,
     ) {
+        let still_searching = matches!(
+            &self.learn,
+            Some(LearnState::Searching { app_name: current }) if current == &app_name
+        );
+        if !still_searching {
+            return;
+        }
         let matches = match matches {
             Ok(list) => list,
             Err(error) => {
@@ -66,6 +80,8 @@ impl App {
                 error: None,
             });
         } else {
+            self.learn_candidates_backup =
+                Some((app_name.clone(), matches.clone(), packages.clone()));
             self.set_status(format!(
                 "choose a source for {app_name}: Enter previews/adds, a asset, u manual URL"
             ));
@@ -78,18 +94,46 @@ impl App {
         }
     }
 
-    /// Applies the completed background repository preview.
+    /// Applies the completed background repository preview (discarded if modal closed).
     pub(super) fn on_learn_previewed(
         &mut self,
         app_name: String,
         repo: String,
         preview: Result<RepoPreview, String>,
     ) {
+        let still_previewing = matches!(
+            &self.learn,
+            Some(LearnState::Previewing { app_name: current, .. }) if current == &app_name
+        );
+        if !still_previewing {
+            return;
+        }
         match preview {
             Ok(preview) => {
+                let app = self.unmanaged_app_by_name(&app_name);
+                let installed_version = app.version.as_ref().map(ToString::to_string);
+                let existing_rule =
+                    rule_for_app(&self.profile, &app, "github", Some(&preview.full_name));
+                let match_score = self
+                    .learn_candidates_backup
+                    .as_ref()
+                    .filter(|(name, _, _)| name == &app_name)
+                    .and_then(|(_, matches, _)| {
+                        matches
+                            .iter()
+                            .find(|m| {
+                                m.candidate
+                                    .full_name
+                                    .eq_ignore_ascii_case(&preview.full_name)
+                            })
+                            .map(|m| m.score)
+                    });
                 self.learn = Some(LearnState::Preview {
                     app_name,
                     preview: Box::new(preview),
+                    installed_version,
+                    existing_rule,
+                    match_score,
                     asset_cursor: 0,
                     error: None,
                 });
@@ -104,6 +148,42 @@ impl App {
         }
     }
 
+    /// Applies the completed background rule write.
+    pub(super) fn on_learn_saved(
+        &mut self,
+        app_name: String,
+        source: String,
+        result: Result<(), String>,
+    ) {
+        match result {
+            Ok(()) => self.after_learn(&app_name, &source),
+            Err(error) => {
+                self.set_status(format!("{app_name}: {error}"));
+                if matches!(&self.learn, Some(LearnState::Saving { .. })) {
+                    self.learn = Some(LearnState::Manual {
+                        app_name,
+                        input: String::new(),
+                        error: Some(error),
+                    });
+                }
+            }
+        }
+    }
+
+    /// Returns to backed-up candidates for `app_name`, if available.
+    fn restore_candidates_backup(&self, app_name: &str) -> Option<LearnState> {
+        let (name, matches, packages) = self.learn_candidates_backup.as_ref()?;
+        if name != app_name || (matches.is_empty() && packages.is_empty()) {
+            return None;
+        }
+        Some(LearnState::Candidates {
+            app_name: app_name.to_owned(),
+            matches: matches.clone(),
+            packages: packages.clone(),
+            cursor: 0,
+        })
+    }
+
     pub(super) fn on_learn_key(&mut self, key: KeyEvent) {
         let Some(state) = self.learn.take() else {
             return;
@@ -113,9 +193,15 @@ impl App {
                 (!matches!(key.code, KeyCode::Esc | KeyCode::Char('q')))
                     .then_some(LearnState::Searching { app_name })
             }
+            LearnState::Saving { app_name, source } => {
+                Some(LearnState::Saving { app_name, source })
+            }
             LearnState::Previewing { app_name, repo } => {
-                (!matches!(key.code, KeyCode::Esc | KeyCode::Char('q')))
-                    .then_some(LearnState::Previewing { app_name, repo })
+                if matches!(key.code, KeyCode::Esc | KeyCode::Char('q')) {
+                    self.restore_candidates_backup(&app_name)
+                } else {
+                    Some(LearnState::Previewing { app_name, repo })
+                }
             }
             LearnState::Candidates {
                 app_name,
@@ -126,9 +212,21 @@ impl App {
             LearnState::Preview {
                 app_name,
                 preview,
+                installed_version,
+                existing_rule,
+                match_score,
                 asset_cursor,
                 error,
-            } => self.on_preview_key(key, app_name, preview, asset_cursor, error),
+            } => self.on_preview_key(
+                key,
+                app_name,
+                preview,
+                installed_version,
+                existing_rule,
+                match_score,
+                asset_cursor,
+                error,
+            ),
             LearnState::Asset {
                 app_name,
                 repo,
@@ -146,216 +244,47 @@ impl App {
         }
     }
 
-    /// Handles keys in the ranked candidate list.
-    fn on_candidates_key(
-        &mut self,
-        key: KeyEvent,
-        app_name: String,
-        matches: Vec<matching::RepoMatch>,
-        packages: Vec<PackageCandidate>,
-        mut cursor: usize,
-    ) -> Option<LearnState> {
-        let total = matches.len().saturating_add(packages.len());
-        match key.code {
-            KeyCode::Esc | KeyCode::Char('q') => {
-                self.set_status("source search cancelled");
-                return None;
-            }
-            KeyCode::Up | KeyCode::Char('k') => cursor = cursor.saturating_sub(1),
-            KeyCode::Down | KeyCode::Char('j') => {
-                cursor = (cursor + 1).min(total.saturating_sub(1));
-            }
-            KeyCode::Char('u') => {
-                self.set_status("paste a GitHub URL or owner/repo");
-                return Some(LearnState::Manual {
-                    app_name,
-                    input: String::new(),
-                    error: None,
-                });
-            }
-            KeyCode::Char('a') => {
-                if let Some(selected) = matches.get(cursor) {
-                    self.set_status("optional asset substring (empty = auto); Enter adds");
-                    return Some(LearnState::Asset {
-                        app_name,
-                        repo: selected.candidate.full_name.clone(),
-                        input: String::new(),
-                        error: None,
-                    });
+    /// Handles mouse row click inside Find Source modal.
+    pub(super) fn on_learn_click_row(&mut self, index: usize) {
+        match self.learn.as_mut() {
+            Some(LearnState::Candidates {
+                matches,
+                packages,
+                cursor,
+                ..
+            }) => {
+                let total = matches.len().saturating_add(packages.len());
+                if index < total {
+                    *cursor = index;
                 }
             }
-            KeyCode::Enter => {
-                if let Some(matched) = matches.get(cursor) {
-                    let repo = matched.candidate.full_name.clone();
-                    if self.workers_enabled() {
-                        worker::spawn_learn_preview(
-                            app_name.clone(),
-                            repo.clone(),
-                            self.tx.clone(),
-                        );
-                        return Some(LearnState::Previewing { app_name, repo });
-                    }
-                    let app = self.unmanaged_app_by_name(&app_name);
-                    if self.try_learn(&app, Some(&repo), None) {
-                        return None;
-                    }
-                } else if let Some(package) = packages.get(cursor.saturating_sub(matches.len())) {
-                    let app = self.unmanaged_app_by_name(&app_name);
-                    if self.try_learn_package(&app, package) {
-                        return None;
-                    }
+            Some(LearnState::Preview {
+                preview,
+                asset_cursor,
+                ..
+            }) => {
+                let total = preview.compatible_assets.len() + 1;
+                if index < total {
+                    *asset_cursor = index;
                 }
             }
             _ => {}
         }
-        Some(LearnState::Candidates {
-            app_name,
-            matches,
-            packages,
-            cursor,
-        })
     }
 
-    fn on_preview_key(
-        &mut self,
-        key: KeyEvent,
-        app_name: String,
-        preview: Box<RepoPreview>,
-        mut asset_cursor: usize,
-        mut error: Option<String>,
-    ) -> Option<LearnState> {
-        let total = preview.compatible_assets.len() + 1;
-        match key.code {
-            KeyCode::Esc | KeyCode::Char('q') => {
-                self.set_status("source preview cancelled");
-                return None;
-            }
-            KeyCode::Up | KeyCode::Char('k') => {
-                asset_cursor = asset_cursor.saturating_sub(1);
-            }
-            KeyCode::Down | KeyCode::Char('j') => {
-                asset_cursor = (asset_cursor + 1).min(total.saturating_sub(1));
-            }
-            KeyCode::Char('a') => {
-                return Some(LearnState::Asset {
-                    app_name,
-                    repo: preview.full_name,
-                    input: String::new(),
-                    error: None,
-                });
-            }
-            KeyCode::Char('o') => {
-                if let Some(url) = &preview.html_url {
-                    let _ = chipacabra_app::settings::open_browser(url);
-                }
-            }
-            KeyCode::Enter => {
-                let asset = if asset_cursor == 0 {
-                    None
-                } else {
-                    preview
-                        .compatible_assets
-                        .get(asset_cursor - 1)
-                        .map(String::as_str)
-                };
-                let app = self.unmanaged_app_by_name(&app_name);
-                if self.try_learn(&app, Some(&preview.full_name), asset) {
-                    return None;
-                }
-                error = Some(self.status().to_owned());
-            }
-            _ => {}
-        }
-        Some(LearnState::Preview {
-            app_name,
-            preview,
-            asset_cursor,
-            error,
-        })
-    }
-
-    fn on_asset_key(
-        &mut self,
-        key: KeyEvent,
-        app_name: String,
-        repo: String,
-        mut input: String,
-        mut error: Option<String>,
-    ) -> Option<LearnState> {
-        match key.code {
-            KeyCode::Esc => {
-                self.set_status("source search cancelled");
-                return None;
-            }
-            KeyCode::Backspace => {
-                input.pop();
-                error = None;
-            }
-            KeyCode::Char(character) => {
-                input.push(character);
-                error = None;
-            }
-            KeyCode::Enter => {
-                let asset = input.trim();
-                let asset = (!asset.is_empty()).then_some(asset.to_owned());
-                let app = self.unmanaged_app_by_name(&app_name);
-                if self.try_learn(&app, Some(&repo), asset.as_deref()) {
-                    return None;
-                }
-                error = Some(self.status().to_owned());
-            }
-            _ => {}
-        }
-        Some(LearnState::Asset {
-            app_name,
-            repo,
-            input,
-            error,
-        })
-    }
-
-    fn on_manual_key(
-        &mut self,
-        key: KeyEvent,
-        app_name: String,
-        mut input: String,
-        mut error: Option<String>,
-    ) -> Option<LearnState> {
-        match key.code {
-            KeyCode::Esc => {
-                self.set_status("source search cancelled");
-                return None;
-            }
-            KeyCode::Backspace => {
-                input.pop();
-                error = None;
-            }
-            KeyCode::Char(character) => {
-                input.push(character);
-                error = None;
-            }
-            KeyCode::Enter => {
-                let repo = input.trim().to_owned();
-                if repo.is_empty() {
-                    error = Some("enter a GitHub URL or owner/repo".to_owned());
-                } else if self.workers_enabled() {
-                    worker::spawn_learn_preview(app_name.clone(), repo.clone(), self.tx.clone());
-                    return Some(LearnState::Previewing { app_name, repo });
-                } else {
-                    let app = self.unmanaged_app_by_name(&app_name);
-                    if self.try_learn(&app, Some(&repo), None) {
-                        return None;
-                    }
-                    error = Some(self.status().to_owned());
-                }
-            }
-            _ => {}
-        }
-        Some(LearnState::Manual {
-            app_name,
-            input,
-            error,
-        })
+    /// Handles footer button clicks inside Find Source modal.
+    pub(super) fn on_learn_button(&mut self, button: ModalButtonId) {
+        let key = match (&self.learn, button) {
+            (_, ModalButtonId::Cancel) => KeyCode::Esc,
+            (_, ModalButtonId::Confirm) => KeyCode::Enter,
+            (Some(LearnState::Candidates { .. }), ModalButtonId::Secondary) => KeyCode::Char('u'),
+            (Some(LearnState::Candidates { .. }), ModalButtonId::Tertiary)
+            | (Some(LearnState::Preview { .. }), ModalButtonId::Secondary) => KeyCode::Char('a'),
+            (Some(LearnState::Preview { .. }), ModalButtonId::Tertiary) => KeyCode::Char('o'),
+            (Some(LearnState::Preview { .. }), ModalButtonId::Extra) => KeyCode::Char('d'),
+            _ => return,
+        };
+        self.on_learn_key(KeyEvent::new(key, KeyModifiers::NONE));
     }
 
     /// Finds the scanned unmanaged application by name.
@@ -383,7 +312,7 @@ impl App {
         self.gist_push == GistPush::Enabled
     }
 
-    /// Writes a GitHub rule and starts a new check on success.
+    /// Writes a GitHub rule and starts a new check on success (sync path for unit tests).
     fn try_learn(&mut self, app: &InstalledApp, repo: Option<&str>, asset: Option<&str>) -> bool {
         match chipacabra_app::updates::learn_github(
             &self.profile_path,
@@ -404,7 +333,7 @@ impl App {
         }
     }
 
-    /// Writes a package-manager rule and starts a new check on success.
+    /// Writes a package-manager rule and starts a new check on success (sync path for unit tests).
     fn try_learn_package(&mut self, app: &InstalledApp, package: &PackageCandidate) -> bool {
         match chipacabra_app::updates::learn_package(
             &self.profile_path,
@@ -430,6 +359,7 @@ impl App {
             self.profile = profile;
         }
         self.learn = None;
+        self.learn_candidates_backup = None;
         self.set_status(format!("learned {name} -> {source}; refreshing..."));
         self.section = Section::Updates;
         self.filter.text.clear();

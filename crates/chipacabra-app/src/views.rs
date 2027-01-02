@@ -3,7 +3,7 @@
 mod profile_rule;
 mod up_to_date;
 
-pub use profile_rule::ProfileRuleView;
+pub use profile_rule::{ProfileRuleView, rule_for_app, rule_for_update};
 
 use chipacabra_core::config::Profile;
 use chipacabra_core::i18n::TextMessage;
@@ -218,7 +218,7 @@ impl UpdateView {
             install_date: update.app.meta.install_date.clone(),
             last_updated: update.app.meta.last_updated,
             plan: ops::upgrade_plan(profile, update),
-            profile_rule: profile_rule::rule_for_update(profile, update),
+            profile_rule: rule_for_update(profile, update),
         }
     }
 }

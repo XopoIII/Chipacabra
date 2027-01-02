@@ -88,7 +88,7 @@ impl CheckResults {
         }
     }
 
-    /// Finds the update, skipped update, WSL package or up-to-date app by key.
+    /// Finds the update, skipped update, WSL package, up-to-date or unmanaged app by key.
     pub fn find_target(&self, key: &str) -> Option<AppUpdate> {
         self.updates
             .iter()
@@ -109,6 +109,12 @@ impl CheckResults {
                     })
                     .map(crate::keys::up_to_date_as_update)
             })
+            .or_else(|| {
+                self.unmanaged
+                    .iter()
+                    .find(|app| crate::keys::unmanaged_key(app.entry_id.as_str()) == key)
+                    .map(crate::keys::unmanaged_as_update)
+            })
     }
 
     /// Removes one target from every cached list.
@@ -125,6 +131,8 @@ impl CheckResults {
                 item.app.entry_id.as_str(),
             ) != key
         });
+        self.unmanaged
+            .retain(|app| crate::keys::unmanaged_key(app.entry_id.as_str()) != key);
     }
 
     /// Replaces or inserts one up-to-date application.

@@ -6,6 +6,18 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.34.0 - 2027-01-02
+
+### 新功能
+- TUI（`cpc tui`）与桌面 GUI 实现完整功能对齐：启动时从本地缓存即时恢复（`tui-cache.json`，兼容回退到 `last-check.json`），主机应用、系统更新、WSL2 和自启动在后台独立并行扫描并带代数保护；后台检查或安装期间可自由切换分区和查看右侧检查器（顶部显示紧凑两行非阻塞进度条，按 `Esc` 可取消）。
+- 新增交互式 TUI 弹窗与操作：定时跳过弹窗（`i`：7 天 / 30 天 / 永久）与动态跳过/恢复按钮，按 `X` 删除配置中已学习的来源规则；分类多选来源过滤弹窗（`p`：应用 / 生态 / 系统），跨标签页与重启保持；缓存维护中的逐路径查看与单独清理（`Enter`/`p`）；设置中的逐条 Gist 同步冲突解决（`l`/`r`/`L`/`R`/`Enter`）、自定义计划任务时间（`HH:MM`）和 macOS Touch ID 开关；增强的“查找来源”预览（版本对比、降级警告、匹配置信度、删除已有规则）以及从 WSL2 发行版分组标题直接更新/卸载整个发行版。
+- 全面优化鼠标、键盘与响应式体验：统一弹窗框架提供固定可点击底部按钮栏，所有列表行、复选框、分组标题、横幅、排序、过滤和 WSL2 进度均可点击；水平命中区严格裁切；检查器/详情/诊断滚动不越界；支持长按连发（`KeyEventKind::Repeat`）和 `Ctrl+U`/`Ctrl+W` 文本编辑；窄终端（`80x24`）自动切换紧凑顶部标签、工具栏和自适应表格列。
+- 检查器增强与完整本地化：光标聚焦自动预检阻塞进程、OSV 安全通告、策略提示、`newer_than_source` 警告卡片、版本与配置规则来源展示、`en`/`ru`/`zh`/`es` 全量自启动/维护/分类本地化，以及活动记录底部操作栏（详情、会话日志、显示日志）。
+
+### 修复
+- 修复 `has_modal_open()` 遗漏 `StartupDelete`、`AurPicker`、`Skip`、`ProviderFilter` 与 `MaintenancePaths` 弹窗的问题，统一渲染/键盘/鼠标三处弹窗 Z 序，防止关闭“查找来源”后旧后台响应重新弹窗，并在 Linux `sudo` 授权和交互式 AUR 会话前后安全关闭/恢复鼠标捕获并清屏重绘。
+- 修复自启动删除弹窗对已更新、待更新及可卸载无来源应用的关联查找，无关联应用时禁用 `[u]`，新增服务/驱动删除警告，支持通过 `CheckResults::find_target`/`remove_target` 卸载带卸载命令的无来源应用，并在卸载与隔离区撤销后自动刷新自启动列表。
+
 ## v0.33.0 - 2027-01-02
 
 ### 新功能

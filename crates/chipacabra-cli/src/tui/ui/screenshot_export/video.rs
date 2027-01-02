@@ -109,6 +109,7 @@ fn demo_settings() -> WorkerEvent {
             enabled: true,
             detail: "daily at 09:00 (notify)".to_owned(),
         },
+        touch_id: crate::tui::model::TouchIdInfo::default(),
     }
 }
 
@@ -182,7 +183,13 @@ fn export_tui_video_frames() {
 
     // Results arrive and the overview renders.
     let t = at + 420;
-    rec.event(t, WorkerEvent::Checked(Ok(fixtures::demo_results())));
+    rec.event(
+        t,
+        WorkerEvent::Checked {
+            generation: 1,
+            result: Ok(fixtures::demo_results()),
+        },
+    );
 
     // Walk down the update list: each row updates the live Inspector.
     for (offset, key) in [

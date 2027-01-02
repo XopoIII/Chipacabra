@@ -225,13 +225,19 @@ created. With `--json` it prints only the versioned batch summary envelope.
 ## TUI
 
 `cpc tui` runs checks and mutating operations on worker threads through
-`chipacabra-app` and reports progress over a shared channel. On wide terminals it uses
-an adaptive 3-zone layout matching the desktop GUI: left Navigation Rail with live
-counts, central Workspace with Toolbar and Action Bar, and a live right Inspector panel
-(collapsible with `I`). Mouse clicks and scroll wheel are enabled by default and can be
-toggled in Settings. Mouse clicks cover the rail, tabs, rows, checkboxes and action bar
-buttons; the wheel scrolls lists, the Inspector and open modal lists. Clicking outside a
-non-destructive modal closes it.
+`chipacabra-app` and reports progress over a shared channel. It hydrates immediately from
+the local cache while host apps, OS system updates, WSL2 (Windows) and Startup scan
+independently in the background. You can switch sections and inspect items freely during
+background checks or installs (shown in a compact non-blocking progress strip). On wide
+terminals it uses an adaptive 3-zone layout matching the desktop GUI: left Navigation Rail
+with live counts, central Workspace with Toolbar and Action Bar, and a live right
+Inspector panel (collapsible with `I`, with automatic preflight blocker detection, OSV
+security advisories, profile rule indicators and execution plans). Narrow terminals
+(`80x24`+) automatically switch to compact top tabs and hide secondary date/scope columns
+so every control stays readable. Mouse clicks and scroll wheel are enabled by default and
+can be toggled in Settings. Mouse clicks cover the rail, tabs, rows, checkboxes, sort/filter
+badges, banners, and every modal row and footer button; the wheel scrolls lists, the
+Inspector and open modals. Clicking outside a non-destructive modal closes it.
 
 Primary sections: `Updates`, `System`, `Apps`, `Startup`, `Cleanup` (Leftovers + Source
 cleanup), `Activity`. The `Startup` tab scans lazily when first opened; `v` toggles
@@ -245,25 +251,25 @@ with `1`–`6` or `Tab` / `Shift+Tab`, and open `Doctor` (`d`), `Settings` (`s`)
 
 | Key | Action |
 | --- | --- |
-| `1`–`6`, `Tab`, `Shift+Tab` | Switch primary sections. |
+| `1`–`6`, `Tab`, `Shift+Tab` | Switch primary sections (available even while background checks/operations run). |
 | `[`/`]` or `Left`/`Right` | Switch sub-tabs in Apps (`All`/`Up to date`/`WSL2` or `System` on Linux/`No source`), Startup (`All`/`Apps`/`Tasks & scripts`/`Services`/`Extensions`) and Cleanup (`Leftovers`/`Source cleanup`). |
 | `Up`/`Down` or `k`/`j` | Move the cursor. |
 | `J`/`K` | Scroll the right Inspector panel. |
-| `PageUp`/`PageDown`, `Home`/`G` | Jump by 10 rows or to the first/last row. |
+| `PageUp`/`PageDown`, `Home`/`G` | Jump by 10 rows or to the first/last row (works in tables and modals). |
 | `Space` / `a` | Toggle selection of the current row / all visible selectable rows (non-risky in Cleanup; ignored sources are excluded). |
-| `/` or `Ctrl+K` | Start editing the live search filter (`Enter` applies, `Esc` clears). |
-| `p` / `g` | Cycle provider filter / toggle Flat vs By-provider grouping (Updates and System); both are remembered across restarts. |
-| `u` | Updates / System: install selected (or highlighted) updates. Cleanup: clean leftovers / run maintenance. Never uninstalls. |
-| `i` | Updates: skip or restore the highlighted update (not available for System updates). |
-| `x` | Updates / Apps: uninstall selected or highlighted application(s) via the interactive Uninstall Preview modal (with selectable leftovers on macOS). |
-| `n` / `Enter` | Details / release notes / toggle group header / Find Source for unmanaged apps / startup entry details. |
-| `o` / `e` / `y` | Open release URL in browser / reveal install path / copy CLI upgrade command (OSC 52). |
+| `/` or `Ctrl+K` | Start editing the live search filter (`Enter` applies, `Ctrl+U` clears, `Ctrl+W` deletes word, `Esc` clears). |
+| `p` / `g` / `S` | Open multi-select categorized Provider Filter modal (`p`, shared across Updates/System/Apps) / toggle Flat vs By-provider grouping (`g`) / cycle sort order (`S`). |
+| `u` | Updates / System: install selected (or highlighted update / WSL distro). Cleanup: clean leftovers / run maintenance. Never uninstalls. |
+| `i` | Updates: open Timed Skip modal (7 days / 30 days / Permanent) or restore a skipped update (not available for System updates). |
+| `x` / `X` | Uninstall selected or highlighted application(s) (including uninstallable unmanaged apps) via Uninstall Preview (`x`) / remove a learned profile source rule (`X`). |
+| `n` / `Enter` | Details / release notes / toggle group header / Find Source for unmanaged apps / inspect individual maintenance cache paths in Source cleanup. |
+| `o` / `e` / `y` | Open release URL in browser / reveal install or log path / copy CLI upgrade command (OSC 52). |
 | `r` / `R` | Refresh current section / retry failed updates. |
-| `d` / `s` / `z` | Open Doctor diagnostics (`f` fixes), Settings (Check for updates, Theme, Icon color, Language, Mouse, Ignored sources, GitHub, Gist Sync, Scheduler), or Quarantine/Undo picker. |
+| `d` / `s` / `z` | Open Doctor diagnostics (`f` fixes), Settings (Check for updates, Theme, Icon color, Language, Mouse, Ignored sources, Touch ID on macOS, GitHub, Gist Sync with rule-by-rule conflict resolution, Scheduler with custom `HH:MM` time), or Quarantine/Undo picker. |
 | `U` | Open the cpc self-update modal (an automatic startup check shows a banner and a rail action when a newer release exists). |
-| `I` / `L` / `?` | Toggle right Inspector / open session log / open shortcuts help. |
-| `Esc` / `c` | Clear filters, close modal, cancel running operation, or close blocking processes and retry. |
-| `q` / `Ctrl-C` | Quit; waits for a running operation to finish. |
+| `I` / `L` / `?` | Toggle right Inspector / toggle session log / open shortcuts help. |
+| `Esc` / `c` | Clear filters, close modal, cancel running check or operation, or close blocking processes and retry. |
+| `q` / `Ctrl-C` | Quit; waits for a running mutating operation to finish. |
 
 Settings (`s`) lets you switch between `Terminal (ANSI)` (default), `One Dark` and
 `One Light` themes, pick the pixel-art Chupacabra **Icon color** (`Auto` adaptive

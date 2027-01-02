@@ -1,13 +1,8 @@
 //! Draining and applying background worker events in the TUI.
 
-use std::time::Instant;
-
-use chipacabra_app::AppEvent;
-
 use super::App;
-use super::provider_counts;
 use super::uninstall::UninstallModal;
-use crate::tui::model::{OperationResult, Phase, WorkerEvent};
+use crate::tui::model::{Phase, WorkerEvent};
 
 impl App {
     /// Applies all worker events that are already queued on the shared channel.
@@ -22,24 +17,90 @@ impl App {
     }
 
     /// Applies one worker event.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "single flat dispatcher over all background worker events"
+    )]
     pub(in crate::tui) fn apply_event(&mut self, event: WorkerEvent) {
         match event {
-            WorkerEvent::Checked(Ok(results)) => self.on_checked(results),
-            WorkerEvent::Checked(Err(message)) => {
-                self.phase = Phase::Ready;
-                self.operation_context = None;
-                self.progress = None;
-                self.errors.push(message.clone());
-                self.set_status(message);
+            WorkerEvent::HostProgress {
+                generation,
+                label,
+                percent,
+            } => {
+                if generation != self.check_generation {
+                    return;
+                }
+                self.check_percent = percent;
+                self.check_stages.push((percent, label.clone()));
+                if self.check_stages.len() > 8 {
+                    self.check_stages.remove(0);
+                }
+                self.set_status(format!("{label} ({percent}%)"));
             }
-            WorkerEvent::WslProgress { label, percent } => {
-                self.wsl_progress = Some((percent, label));
+            WorkerEvent::Checked { generation, result } => {
+                if generation != self.check_generation {
+                    return;
+                }
+                match result {
+                    Ok(results) => self.on_host_checked(results),
+                    Err(message) => {
+                        self.host_checking = false;
+                        self.finish_check_phase_if_idle();
+                        self.errors.push(message.clone());
+                        self.set_status(message);
+                        self.ensure_startup_auto_scan();
+                    }
+                }
             }
-            WorkerEvent::WslChecked(result) => {
+            WorkerEvent::SystemProgress {
+                generation,
+                label,
+                percent,
+            } => {
+                if generation != self.check_generation {
+                    return;
+                }
+                self.system_progress = Some((percent, label));
+            }
+            WorkerEvent::SystemChecked { generation, result } => {
+                if generation != self.check_generation {
+                    return;
+                }
+                self.system_checking = false;
+                self.system_progress = None;
+                match result {
+                    Ok(sys_results) => self.on_system_checked(sys_results),
+                    Err(error) => {
+                        self.errors.push(error.clone());
+                        self.push_log(format!("system check failed: {error}"));
+                    }
+                }
+                self.finish_check_phase_if_idle();
+            }
+            WorkerEvent::WslProgress {
+                generation,
+                label,
+                percent,
+            } => {
+                if generation != self.check_generation {
+                    return;
+                }
+                self.wsl_progress = Some((percent, label.clone()));
+                self.wsl_stages.push((percent, label));
+                if self.wsl_stages.len() > 24 {
+                    self.wsl_stages.remove(0);
+                }
+            }
+            WorkerEvent::WslChecked { generation, result } => {
+                if generation != self.check_generation {
+                    return;
+                }
                 self.wsl_progress = None;
                 match result {
                     Ok(wsl_results) => {
-                        self.results.extend(wsl_results);
+                        self.replace_wsl_results(wsl_results);
+                        self.persist_check_cache();
                         self.clamp_cursor();
                     }
                     Err(error) => {
@@ -60,7 +121,9 @@ impl App {
                 self.clamp_cursor();
             }
             WorkerEvent::UninstallPlanned(result) => {
-                self.phase = Phase::Ready;
+                if self.phase == Phase::Planning {
+                    self.phase = Phase::Ready;
+                }
                 match result {
                     Ok(plans) => {
                         self.uninstall_modal = Some(UninstallModal::from_plans(plans));
@@ -81,18 +144,46 @@ impl App {
                 repo,
                 preview,
             } => self.on_learn_previewed(app_name, repo, preview),
+            WorkerEvent::LearnSaved {
+                app_name,
+                source,
+                result,
+            } => self.on_learn_saved(app_name, source, result),
+            WorkerEvent::SourceRuleRemoved {
+                name,
+                provider,
+                result,
+            } => self.apply_source_rule_removed(name, provider, result),
+            WorkerEvent::SkipDone {
+                update,
+                skipped,
+                until,
+                result,
+            } => self.apply_skip_done(*update, skipped, until, result),
+            WorkerEvent::PreflightBlockers { key, blockers } => {
+                self.apply_preflight_blockers(key, blockers);
+            }
+            WorkerEvent::LeftoversRefreshed(leftovers) => {
+                self.results.leftovers = leftovers;
+                self.leftover_selected.clear();
+                self.persist_check_cache();
+                self.clamp_cursor();
+            }
             WorkerEvent::SettingsLoaded {
                 github,
                 sync,
                 schedule,
+                touch_id,
             } => {
                 if let Some(modal) = self.settings_modal.as_mut() {
                     modal.github = Some(github);
                     modal.sync = Some(sync);
                     modal.schedule = Some(schedule);
+                    modal.touch_id = touch_id;
                     modal.busy = false;
                 }
             }
+            WorkerEvent::TouchIdUpdated(result) => self.on_touch_id_updated(result),
             WorkerEvent::GithubDeviceStarted(result) => self.on_github_device_started(result),
             WorkerEvent::GithubUpdated(result) => self.on_github_updated(result),
             WorkerEvent::GistsLoaded(result) => self.on_gists_loaded(result),
@@ -117,39 +208,100 @@ impl App {
         }
     }
 
-    /// Applies a completed host provider check.
-    fn on_checked(&mut self, results: chipacabra_app::CheckResults) {
-        let count = results.updates.len();
-        let skipped = results.skipped.len();
-        let unmanaged = results.unmanaged.len();
-        self.errors = results.errors.clone();
-        self.failed_operations.clear();
-        self.results = results;
-        if let Some(current) = self.provider_filter.as_deref() {
-            let still_available = provider_counts(&self.results, self.section)
-                .iter()
-                .any(|(provider, _)| provider == current);
-            if !still_available {
-                self.provider_filter = None;
+    /// Transitions `Phase::Checking` back to `Phase::Ready` once host apps check completes.
+    fn finish_check_phase_if_idle(&mut self) {
+        if !self.host_checking && self.phase == Phase::Checking {
+            self.phase = Phase::Ready;
+            if !self.system_checking {
+                self.check_context = None;
             }
         }
+    }
+
+    /// Starts the background autostart scan once if not already loaded or running.
+    fn ensure_startup_auto_scan(&mut self) {
+        if self.startup_report.is_none() && !self.startup_loading {
+            self.start_autostart_scan(false);
+        }
+    }
+
+    /// Replaces host-application portion of `self.results`, preserving any already-landed
+    /// system updates and WSL results from the same check generation.
+    fn on_host_checked(&mut self, mut host: chipacabra_app::CheckResults) {
+        self.host_checking = false;
+        self.has_cached_results = true;
+
+        let prev_system_updates: Vec<_> = self
+            .results
+            .updates
+            .iter()
+            .filter(|u| u.is_system())
+            .cloned()
+            .collect();
+        let prev_system_packages = self.results.system_packages.clone();
+        let prev_wsl_updates: Vec<_> = self
+            .results
+            .updates
+            .iter()
+            .filter(|u| u.scope.wsl_distro().is_some())
+            .cloned()
+            .collect();
+        let prev_wsl_packages = self.results.wsl_packages.clone();
+
+        if !self.system_checking {
+            for update in prev_system_updates {
+                let key = chipacabra_app::update_key(&update);
+                if !host
+                    .updates
+                    .iter()
+                    .any(|u| chipacabra_app::update_key(u) == key)
+                {
+                    host.updates.push(update);
+                }
+            }
+            if host.system_packages.is_empty() {
+                host.system_packages = prev_system_packages;
+            }
+        }
+        if self.wsl_progress.is_none() {
+            for update in prev_wsl_updates {
+                let key = chipacabra_app::update_key(&update);
+                if !host
+                    .updates
+                    .iter()
+                    .any(|u| chipacabra_app::update_key(u) == key)
+                {
+                    host.updates.push(update);
+                }
+            }
+            if host.wsl_packages.is_empty() {
+                host.wsl_packages = prev_wsl_packages;
+            }
+        }
+
+        self.errors.extend(host.errors.clone());
+        self.errors.sort();
+        self.errors.dedup();
+        self.failed_operations.clear();
+        self.results = host;
         self.update_selected.clear();
         self.selected_apps.clear();
         self.leftover_selected.clear();
         self.action_selected.clear();
         self.blockers.clear();
         self.preflight_blocker_map.clear();
-        self.phase = Phase::Ready;
-        self.operation_context = None;
-        self.progress = None;
+        self.preflight_checked_keys.clear();
         self.check_percent = 100;
-        self.filter.editing = false;
-        self.filter.text.clear();
         self.quarantine = chipacabra_app::cleanup::quarantine_list();
+        self.finish_check_phase_if_idle();
+        self.persist_check_cache();
         self.clamp_cursor();
-        if self.startup_report.is_none() && !self.startup_loading {
-            self.start_autostart_scan(false);
-        }
+        self.ensure_startup_auto_scan();
+        self.request_preflight_for_current();
+
+        let count = self.results.updates.len();
+        let skipped = self.results.skipped.len();
+        let unmanaged = self.results.unmanaged.len();
         let notes = [
             (skipped > 0).then(|| format!("; {skipped} skipped")),
             (unmanaged > 0).then(|| format!("; {unmanaged} without an update source")),
@@ -169,253 +321,41 @@ impl App {
         };
     }
 
-    /// Applies progress or per-item result events.
-    fn apply_app_event(&mut self, event: AppEvent) {
-        match event {
-            AppEvent::CheckProgress { label, percent } => {
-                self.phase = Phase::Checking;
-                self.check_percent = percent;
-                self.check_stages.push((percent, label.clone()));
-                if self.check_stages.len() > 8 {
-                    self.check_stages.remove(0);
-                }
-                self.set_status(format!("{label} ({percent}%)"));
-            }
-            AppEvent::InstallProgress(progress) => {
-                self.progress = Some((progress.done, progress.total, progress.name.clone()));
-                self.install_stage = Some("preparing".to_owned());
-                self.stage_started = Some(Instant::now());
-                self.set_status(format!(
-                    "installing {}/{}: {}",
-                    progress.done + 1,
-                    progress.total,
-                    progress.name
-                ));
-                self.push_log(format!("installing {}", progress.name));
-            }
-            AppEvent::InstallStage(stage) => {
-                let detail = stage
-                    .detail
-                    .as_deref()
-                    .map_or_else(String::new, |detail| format!(" — {detail}"));
-                self.install_stage = Some(format!("{}{detail}", stage.stage));
-                self.set_status(format!(
-                    "installing {}/{}: {} — {}{detail}",
-                    stage.done + 1,
-                    stage.total,
-                    stage.name,
-                    stage.stage
-                ));
-            }
-            AppEvent::InstallResult(result) => {
-                if result.ok {
-                    self.results.remove_target(&result.key);
-                    self.push_log(format!("done: {}", result.name));
-                    self.update_selected.remove(&result.key);
-                } else {
-                    let error = result.error.as_deref().unwrap_or("update failed");
-                    self.failed_updates
-                        .push((result.key.clone(), format!("{}: {error}", result.name)));
-                    self.push_log(format!("failed: {}: {error}", result.name));
-                    if !result.blockers.is_empty() {
-                        self.blockers = result.blockers;
-                        let list = chipacabra_core::blockers::describe(&self.blockers);
-                        self.set_status(format!(
-                            "{} is blocked by {list} — press c to close and retry",
-                            result.name
-                        ));
-                    }
-                }
-                self.clamp_cursor();
-            }
-            AppEvent::UninstallProgress(progress) => {
-                self.progress = Some((progress.done, progress.total, progress.name.clone()));
-                self.set_status(format!(
-                    "uninstalling {}/{}: {}",
-                    progress.done + 1,
-                    progress.total,
-                    progress.name
-                ));
-                self.push_log(format!("uninstalling {}", progress.name));
-            }
-            AppEvent::UninstallResult(result) => {
-                let warnings = result
-                    .summary
-                    .as_ref()
-                    .map_or_default(|summary| summary.warnings.clone());
-                if result.ok {
-                    self.results.remove_target(&result.key);
-                    self.push_log(format!("removed: {}", result.name));
-                } else {
-                    let error = result.error.as_deref().unwrap_or("uninstall failed");
-                    let detail = format!("{}: {error}", result.name);
-                    self.push_log(format!("failed: {detail}"));
-                    self.failed_operations.push(detail);
-                }
-                for warning in warnings {
-                    self.push_log(format!("warning: {warning}"));
-                }
-                self.clamp_cursor();
-            }
-            AppEvent::CleanupProgress(progress) => {
-                let label = if progress.kind == "maintenance" {
-                    progress.action_id.as_deref().unwrap_or(&progress.label)
-                } else {
-                    &progress.label
-                };
-                let current = progress
-                    .current
-                    .unwrap_or_else(|| format!("{} item(s)", progress.done));
-                self.set_status(format!("cleaning {label}: {current}"));
+    /// Merges independent system-update check results cleanly without duplicating old entries.
+    fn on_system_checked(&mut self, system: chipacabra_app::CheckResults) {
+        self.has_cached_results = true;
+        self.results.updates.retain(|update| !update.is_system());
+        self.results.updates.extend(system.updates);
+        self.results.system_packages = system.system_packages;
+        self.results.hints.extend(system.hints);
+        self.results.security.extend(system.security);
+        self.results.warnings.extend(system.warnings);
+        for err in system.errors {
+            if !self.errors.contains(&err) {
+                self.errors.push(err);
             }
         }
-    }
-
-    /// Applies the terminal result of a mutating operation.
-    fn apply_finished(&mut self, result: OperationResult) {
-        self.phase = Phase::Ready;
-        self.operation_context = None;
-        self.progress = None;
-        self.install_stage = None;
-        self.stage_started = None;
-        self.blockers.clear();
-        self.preflight_blocker_map.clear();
-        match result {
-            OperationResult::Install(summary) => self.finish_install(summary),
-            OperationResult::Uninstall(summary) => self.finish_uninstall(summary),
-            OperationResult::Cleanup(summary) => self.finish_cleanup(summary),
-            OperationResult::Maintenance { summaries, errors } => {
-                self.finish_maintenance(summaries, errors);
-            }
-            OperationResult::Doctor(report) => self.finish_doctor(report),
-            OperationResult::Undo(report) => self.finish_undo(&report),
-        }
-        self.reload_history();
-        self.quarantine = chipacabra_app::cleanup::quarantine_list();
-    }
-
-    fn finish_install(&mut self, summary: chipacabra_app::InstallSummary) {
-        self.log_path = summary.log_path.clone().map(std::path::PathBuf::from);
-        let verb = if summary.cancelled {
-            "installation cancelled"
-        } else {
-            "installation finished"
-        };
-        self.set_status(format!(
-            "{verb}: {} succeeded, {} failed",
-            summary.succeeded, summary.failed
-        ));
-        self.push_log(format!(
-            "finished: {} succeeded, {} failed",
-            summary.succeeded, summary.failed
-        ));
+        self.persist_check_cache();
         self.clamp_cursor();
-        self.resume_pending_aur(summary.failed, summary.cancelled);
+        self.request_preflight_for_current();
     }
 
-    fn finish_uninstall(&mut self, summary: chipacabra_app::UninstallBatchSummary) {
-        if let Some(path) = &summary.log_path {
-            self.log_path = Some(std::path::PathBuf::from(path));
-        }
-        self.selected_apps.clear();
-        let verb = if summary.cancelled {
-            "uninstall cancelled"
-        } else {
-            "uninstall finished"
-        };
-        self.set_status(format!(
-            "{verb}: {} succeeded, {} failed",
-            summary.succeeded, summary.failed
-        ));
-        self.push_log(format!(
-            "{verb}: {} succeeded, {} failed",
-            summary.succeeded, summary.failed
-        ));
-        self.clamp_cursor();
-    }
-
-    fn finish_cleanup(&mut self, summary: chipacabra_app::LeftoverBatchSummary) {
-        let succeeded = summary.results.iter().filter(|result| result.ok).count();
-        let failed = summary.results.len().saturating_sub(succeeded);
-        for result in &summary.results {
-            if result.ok {
-                self.results.leftovers.retain(|item| item.id != result.id);
-                self.push_log(format!("cleaned: {}", result.name));
-            } else {
-                self.push_log(format!(
-                    "failed: {}: {}",
-                    result.name,
-                    result.error.as_deref().unwrap_or("cleanup failed")
-                ));
-            }
-        }
-        self.leftover_selected.clear();
-        self.set_status(format!(
-            "cleanup finished: {succeeded} cleaned, {failed} failed"
-        ));
-        self.clamp_cursor();
-    }
-
-    fn finish_maintenance(
-        &mut self,
-        summaries: Vec<chipacabra_app::MaintenanceSummary>,
-        errors: Vec<String>,
-    ) {
-        let succeeded = summaries.len();
-        for summary in &summaries {
-            if let Some(path) = &summary.log_path {
-                self.log_path = Some(std::path::PathBuf::from(path));
-            }
-            self.push_log(format!(
-                "cleaned: {} ({} item(s))",
-                summary.action_id, summary.removed_items
-            ));
-        }
-        for error in &errors {
-            self.push_log(format!("failed: {error}"));
-        }
-        self.errors.extend(errors.iter().cloned());
-        self.action_selected.clear();
-        self.set_status(format!(
-            "maintenance finished: {succeeded} action(s) succeeded, {} failed",
-            errors.len()
-        ));
-    }
-
-    fn finish_doctor(&mut self, report: chipacabra_app::DoctorFixReport) {
-        if !report.checks.is_empty() {
-            self.doctor_checks.clone_from(&report.checks);
-        }
-        for fixed in &report.fixed {
-            self.push_log(format!("fixed: {fixed}"));
-        }
-        for manual in &report.manual {
-            self.push_log(format!("manual: {manual}"));
-        }
-        for failed in &report.failed {
-            self.push_log(format!("failed: {failed}"));
-        }
-        self.set_status(format!(
-            "doctor fix finished: {} fixed, {} manual, {} failed",
-            report.fixed.len(),
-            report.manual.len(),
-            report.failed.len()
-        ));
-        if let Some(modal) = self.doctor_modal.as_mut() {
-            modal.last_report = Some(report);
-        }
-    }
-
-    fn finish_undo(&mut self, report: &chipacabra_core::quarantine::UndoReport) {
-        self.set_status(format!(
-            "restored operation {}: {} path(s), {} registry key(s)",
-            report.id,
-            report.restored_paths.len(),
-            report.restored_registry_keys.len()
-        ));
-        self.push_log(format!("restored operation {}", report.id));
-        self.results.leftovers = chipacabra_app::cleanup::plan_leftovers();
-        self.leftover_selected.clear();
-        self.clamp_cursor();
+    /// Replaces WSL entries cleanly when background WSL2 check completes.
+    fn replace_wsl_results(&mut self, wsl: chipacabra_app::CheckResults) {
+        self.results
+            .updates
+            .retain(|u| u.scope.wsl_distro().is_none());
+        self.results
+            .skipped
+            .retain(|u| u.scope.wsl_distro().is_none());
+        self.results.wsl_packages.clear();
+        self.results.leftovers.retain(|item| {
+            !matches!(
+                item.kind,
+                chipacabra_core::leftovers::LeftoverKind::WslResidualConfig
+                    | chipacabra_core::leftovers::LeftoverKind::WslOrphanedPackage
+            )
+        });
+        self.results.extend(wsl);
     }
 }

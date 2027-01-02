@@ -2,10 +2,13 @@
 
 use std::fmt::Write as _;
 
-use chipacabra_core::autostart::{StartupEntry, StartupReport, StartupScope};
+use chipacabra_core::autostart::{StartupEntry, StartupReport};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::App;
+use crate::tui::i18n::{
+    startup_scope_label, startup_source_label, startup_state_label, startup_trigger_label, t,
+};
 use crate::tui::model::{DetailOverlay, Section, StartupSubTab};
 use crate::tui::worker;
 
@@ -44,12 +47,26 @@ impl App {
         self.clamp_cursor();
     }
 
+    /// Total autostart entries visible under the current advanced toggle (independent of search/sub-tab)
+    /// for the Navigation Rail badge.
+    pub(in crate::tui) fn startup_total_count(&self) -> usize {
+        let Some(report) = self.startup_report.as_ref() else {
+            return 0;
+        };
+        report
+            .entries
+            .iter()
+            .filter(|entry| self.startup_advanced || (!entry.advanced && !entry.system))
+            .count()
+    }
+
     /// Autostart entries matching the current advanced toggle and search filter (before sub-tab).
     fn startup_entries_base(&self) -> Vec<&StartupEntry> {
         let Some(report) = self.startup_report.as_ref() else {
             return Vec::new();
         };
         let needle = self.filter.text.to_lowercase();
+        let locale = self.locale();
         report
             .entries
             .iter()
@@ -61,8 +78,11 @@ impl App {
                     || [
                         entry.name.as_str(),
                         entry.source.key(),
+                        startup_source_label(locale, entry.source),
                         entry.state.key(),
+                        startup_state_label(locale, entry.state),
                         entry.trigger.key(),
+                        startup_trigger_label(locale, entry.trigger),
                         entry.program.as_deref().unwrap_or_default(),
                         entry.command.as_str(),
                         entry.location.as_str(),
@@ -233,69 +253,78 @@ impl App {
         self.set_startup_sub_tab(tabs[next]);
     }
 
-    /// Opens details for the highlighted autostart entry.
+    /// Opens localized details for the highlighted autostart entry.
     pub(in crate::tui) fn open_startup_details(&mut self) {
         let visible = self.startup_entries_visible();
         let Some(entry) = visible.get(self.cursor()).copied() else {
             return;
         };
+        let locale = self.locale();
         let mut lines = vec![
-            format!("name:     {}", entry.name),
-            format!("id:       {}", entry.id),
-            format!("source:   {}", entry.source.key()),
-            format!("state:    {}", entry.state.key()),
-            format!("trigger:  {}", entry.trigger.key()),
+            format!("{}: {}", t(locale, "startup.colName"), entry.name),
+            format!("ID: {}", entry.id),
             format!(
-                "scope:    {}",
-                match entry.scope {
-                    StartupScope::User => "user",
-                    StartupScope::Machine => "machine",
-                }
+                "{}: {}",
+                t(locale, "startup.colSource"),
+                startup_source_label(locale, entry.source)
             ),
-            format!("location: {}", entry.location),
+            format!(
+                "{}: {}",
+                t(locale, "startup.colState"),
+                startup_state_label(locale, entry.state)
+            ),
+            format!(
+                "{}: {}",
+                t(locale, "startup.colTrigger"),
+                startup_trigger_label(locale, entry.trigger)
+            ),
+            format!(
+                "{}: {}",
+                t(locale, "startup.colScope"),
+                startup_scope_label(locale, entry.scope)
+            ),
+            format!(
+                "{}: {}",
+                t(locale, "startup.inspectorLocation"),
+                entry.location
+            ),
         ];
         if let Some(program) = entry.program.as_deref() {
-            lines.push(format!("program:  {program}"));
+            lines.push(format!("{}: {program}", t(locale, "startup.colProgram")));
         }
         if !entry.command.is_empty() {
-            lines.push(format!("command:  {}", entry.command));
+            lines.push(format!(
+                "{}: {}",
+                t(locale, "inspector.command"),
+                entry.command
+            ));
         }
         if let Some(publisher) = entry.publisher.as_deref() {
-            lines.push(format!("publisher:{publisher}"));
+            lines.push(format!("{}: {publisher}", t(locale, "inspector.publisher")));
         }
         if let Some(live) = entry.live.as_deref() {
-            lines.push(format!("live:     {live}"));
+            lines.push(format!("{}: {live}", t(locale, "startup.inspectorLive")));
         }
         if !entry.detail.is_empty() {
-            lines.push(format!("detail:   {}", entry.detail));
-        }
-        let mut flags = Vec::new();
-        if entry.advanced {
-            flags.push("advanced");
-        }
-        if entry.system {
-            flags.push("system");
-        }
-        if entry.hidden {
-            flags.push("hidden");
-        }
-        if entry.orphaned {
-            flags.push("orphaned");
-        }
-        if !flags.is_empty() {
-            lines.push(format!("flags:    {}", flags.join(", ")));
+            lines.push(format!(
+                "{}: {}",
+                t(locale, "inspector.detail"),
+                entry.detail
+            ));
         }
         if let Some(report) = self.startup_report.as_ref()
             && !report.warnings.is_empty()
         {
             lines.push(String::new());
-            lines.push("Scan warnings:".to_owned());
+            lines.push(t(locale, "startup.warningsHeading").to_owned());
             lines.extend(report.warnings.iter().map(|warning| format!("- {warning}")));
         }
         self.detail = Some(DetailOverlay {
-            title: format!(" {} (j/k scroll, Esc close) ", entry.name),
+            title: format!(" {} ({}) ", entry.name, t(locale, "modal.scrollCloseHint")),
             lines,
             scroll: 0,
+            is_log: false,
+            is_help: false,
         });
     }
 }

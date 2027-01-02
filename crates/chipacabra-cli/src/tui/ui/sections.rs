@@ -1,4 +1,4 @@
-//! Shared section helpers and dispatcher for Apps, Cleanup and Activity.
+//! Shared section helpers and dispatcher for Apps, Startup, Cleanup and Activity.
 
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Rect};
@@ -44,7 +44,7 @@ pub(super) fn draw_empty(frame: &mut Frame, area: Rect, app: &App, title: &str, 
     frame.render_widget(paragraph, area);
 }
 
-/// Registers mouse hit regions for visible rows of a bordered table.
+/// Registers clipped mouse hit regions for visible rows of a bordered table.
 pub(super) fn register_table_hits(
     area: Rect,
     offset: usize,
@@ -65,10 +65,15 @@ pub(super) fn register_table_hits(
             break;
         }
         let y = inner.y.saturating_add(vis_row as u16);
-        hits.push(Rect::new(inner.x, y, inner.width, 1), HitTarget::Row(idx));
+        hits.push_clipped(
+            Rect::new(inner.x, y, inner.width, 1),
+            inner,
+            HitTarget::Row(idx),
+        );
         if has_checkbox {
-            hits.push(
+            hits.push_clipped(
                 Rect::new(inner.x, y, 6.min(inner.width), 1),
+                inner,
                 HitTarget::RowCheck(idx),
             );
         }

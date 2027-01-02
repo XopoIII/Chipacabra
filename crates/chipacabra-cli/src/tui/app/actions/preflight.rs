@@ -1,8 +1,10 @@
-//! Preflight blocker detection for TUI install batches.
+//! Preflight blocker detection for TUI install batches and live Inspector focus.
 
 use std::collections::BTreeMap;
 
-use super::super::App;
+use super::super::{App, row_update};
+use crate::tui::model::Section;
+use crate::tui::worker;
 
 /// Builds a keyed blocker map for the selected updates using a detector.
 pub(super) fn preflight_blocker_map<F>(
@@ -23,6 +25,37 @@ where
 }
 
 impl App {
+    /// Triggers a one-time background blocker check for the currently focused update
+    /// so the Inspector displays running blockers automatically (matching GUI).
+    pub(in crate::tui) fn request_preflight_for_current(&mut self) {
+        if !self.workers_enabled() || !matches!(self.section, Section::Updates | Section::System) {
+            return;
+        }
+        let Some(row) = self.updates_visible().get(self.cursor()).cloned() else {
+            return;
+        };
+        let Some(update) = row_update(&self.results, &row).cloned() else {
+            return;
+        };
+        let key = chipacabra_app::update_key(&update);
+        if self.preflight_checked_keys.insert(key) {
+            worker::spawn_preflight_blockers(update, self.tx.clone());
+        }
+    }
+
+    /// Stores the result of a background Inspector blocker probe.
+    pub(in crate::tui) fn apply_preflight_blockers(
+        &mut self,
+        key: String,
+        blockers: Vec<chipacabra_core::blockers::Blocker>,
+    ) {
+        if blockers.is_empty() {
+            self.preflight_blocker_map.remove(&key);
+        } else {
+            self.preflight_blocker_map.insert(key, blockers);
+        }
+    }
+
     /// Caches and reports blocking processes found before an install batch.
     pub(in crate::tui) fn report_preflight_blockers(
         &mut self,
@@ -37,7 +70,7 @@ impl App {
             found.extend(blockers.iter().cloned());
         }
         let list = chipacabra_core::blockers::describe(&found);
-        self.preflight_blocker_map = detected;
+        self.preflight_blocker_map.extend(detected);
         self.blockers = found;
         self.set_status(format!("blocked by {list} - press c to close and retry"));
         true
