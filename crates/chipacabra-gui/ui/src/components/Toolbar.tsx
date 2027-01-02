@@ -231,74 +231,78 @@ export function Toolbar(props: ToolbarProps) {
         <span class="toolbar-meta">{props.meta}</span>
       </div>
 
-      <div class="toolbar-controls">
-        <SearchBox
-          activeTab={props.activeTab}
-          title={props.title}
-          query={props.query}
-          onQueryChange={props.onQueryChange}
-          searchRef={props.searchRef}
-        />
-
-        <Show when={showProviderFilter()}>
-          <ProviderFilter
-            providers={props.providers}
-            providerFilter={props.providerFilter}
-            filterOpen={props.filterOpen}
-            onToggleFilter={props.onToggleFilter}
-            onProviderFilterChange={props.onProviderFilterChange}
+      <Show when={props.activeTab !== "settings"}>
+        <div class="toolbar-controls">
+          <SearchBox
+            activeTab={props.activeTab}
+            title={props.title}
+            query={props.query}
+            onQueryChange={props.onQueryChange}
+            searchRef={props.searchRef}
           />
-        </Show>
-        <Show
-          when={
-            (props.activeTab === "updates" ||
-              props.activeTab === "system" ||
-              props.activeTab === "apps") &&
-            (props.providerFilter.size > 0 || props.ignoredCount > 0)
-          }
-        >
-          <span class="toolbar-filter-status" title={t("toolbar.filteredTitle")}>
-            {t("toolbar.filteredCount", {
-              visible: props.visibleCount,
-              total: props.totalCount,
-            })}
-            <Show when={props.ignoredCount > 0}>
-              {" "}
-              · {t("toolbar.ignoredCount", { count: props.ignoredCount })}
-            </Show>
-          </span>
-        </Show>
 
-        <Show when={props.activeTab === "updates"}>
-          <button
-            class={`icon-btn${props.groupMode === "provider" ? " active" : ""}`}
-            type="button"
-            aria-label={
-              props.groupMode === "provider" ? t("toolbar.flatList") : t("toolbar.groupByProvider")
+          <Show when={showProviderFilter()}>
+            <ProviderFilter
+              providers={props.providers}
+              providerFilter={props.providerFilter}
+              filterOpen={props.filterOpen}
+              onToggleFilter={props.onToggleFilter}
+              onProviderFilterChange={props.onProviderFilterChange}
+            />
+          </Show>
+          <Show
+            when={
+              (props.activeTab === "updates" ||
+                props.activeTab === "system" ||
+                props.activeTab === "apps") &&
+              (props.providerFilter.size > 0 || props.ignoredCount > 0)
             }
-            title={
-              props.groupMode === "provider"
-                ? t("toolbar.switchToFlat")
-                : t("toolbar.groupByProviderTitle")
-            }
-            aria-pressed={props.groupMode === "provider" ? "true" : "false"}
-            onClick={props.onToggleGroupMode}
           >
-            <Layers class="icon-svg" aria-hidden="true" />
-          </button>
-        </Show>
+            <span class="toolbar-filter-status" title={t("toolbar.filteredTitle")}>
+              {t("toolbar.filteredCount", {
+                visible: props.visibleCount,
+                total: props.totalCount,
+              })}
+              <Show when={props.ignoredCount > 0}>
+                {" "}
+                · {t("toolbar.ignoredCount", { count: props.ignoredCount })}
+              </Show>
+            </span>
+          </Show>
 
-        <button
-          class="icon-btn"
-          type="button"
-          aria-label={t("toolbar.refreshAria")}
-          title={t("toolbar.refreshTitle")}
-          disabled={props.busy}
-          onClick={props.onRefresh}
-        >
-          <RefreshCw class="icon-svg" aria-hidden="true" />
-        </button>
-      </div>
+          <Show when={props.activeTab === "updates"}>
+            <button
+              class={`icon-btn${props.groupMode === "provider" ? " active" : ""}`}
+              type="button"
+              aria-label={
+                props.groupMode === "provider"
+                  ? t("toolbar.flatList")
+                  : t("toolbar.groupByProvider")
+              }
+              title={
+                props.groupMode === "provider"
+                  ? t("toolbar.switchToFlat")
+                  : t("toolbar.groupByProviderTitle")
+              }
+              aria-pressed={props.groupMode === "provider" ? "true" : "false"}
+              onClick={props.onToggleGroupMode}
+            >
+              <Layers class="icon-svg" aria-hidden="true" />
+            </button>
+          </Show>
+
+          <button
+            class="icon-btn"
+            type="button"
+            aria-label={t("toolbar.refreshAria")}
+            title={t("toolbar.refreshTitle")}
+            disabled={props.busy}
+            onClick={props.onRefresh}
+          >
+            <RefreshCw class="icon-svg" aria-hidden="true" />
+          </button>
+        </div>
+      </Show>
     </header>
   );
 }

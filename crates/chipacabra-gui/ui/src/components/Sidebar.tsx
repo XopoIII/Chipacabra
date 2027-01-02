@@ -86,7 +86,7 @@ function SidebarBrand(
       </span>
       <span class="brand-text">
         <span class="brand-name">Chipacabra</span>
-        <span class="brand-sub">v0.34.0</span>
+        <span class="brand-sub">v0.35.0</span>
       </span>
       <Show when={(props.updateAvailableVersion || props.updateBusy) && props.onOpenUpdate}>
         <button
@@ -211,6 +211,7 @@ function SidebarNav(
 function SidebarFooter(
   props: Pick<
     SidebarProps,
+    | "activeTab"
     | "wslChecking"
     | "wslProgress"
     | "wslDetailsOpen"
@@ -287,9 +288,10 @@ function SidebarFooter(
       </Show>
 
       <button
-        class="rail-action"
+        class={`rail-action${props.activeTab === "settings" ? " active" : ""}`}
         type="button"
         aria-label={t("nav.settings")}
+        aria-current={props.activeTab === "settings" ? "page" : undefined}
         title={t("nav.settings")}
         onClick={props.onOpenSettings}
       >
@@ -324,6 +326,7 @@ export function Sidebar(props: SidebarProps) {
       />
       <div class="rail-spacer" />
       <SidebarFooter
+        activeTab={props.activeTab}
         wslChecking={props.wslChecking}
         wslProgress={props.wslProgress}
         wslDetailsOpen={props.wslDetailsOpen}

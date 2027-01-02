@@ -210,6 +210,12 @@ pub fn clean_with(id: &str, allow_risky: bool) -> Result<LeftoverOutcome, String
     Err("unknown leftover".to_owned())
 }
 
+/// Removes multiple root-owned macOS autostart plists in one admin prompt.
+#[cfg(target_os = "macos")]
+pub(crate) fn clean_macos_autostart_batch(paths: &[PathBuf]) -> Result<(), String> {
+    autostart::clean_macos_admin_batch(paths)
+}
+
 /// Moves one file or directory into quarantine; never deletes it directly.
 pub(super) fn quarantine_remove(name: &str, path: &std::path::Path) -> Result<(), String> {
     let mut session = crate::quarantine::Session::new(name).map_err(|error| error.to_string())?;

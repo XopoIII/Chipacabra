@@ -42,14 +42,17 @@ function handleGlobalShortcut(
     if (!ctx.busy()) void ctx.runCheck(true);
     return true;
   }
+  if (key === ",") {
+    event.preventDefault();
+    ctx.openSettings();
+    return true;
+  }
   return false;
 }
 
 function handleEscapeKey(ctx: AppContext): void {
   if (ctx.updateDialogOpen[0]() && !ctx.selfUpdateBusy[0]()) {
     ctx.updateDialogOpen[1](false);
-  } else if (ctx.settingsOpen[0]()) {
-    ctx.settingsOpen[1](false);
   } else if (ctx.doctorOpen[0]()) {
     ctx.doctorOpen[1](false);
   } else if (ctx.wslDetailsOpen[0]()) {
@@ -83,6 +86,8 @@ function handleNavigationKey(ctx: AppContext, event: KeyboardEvent, focusSearch:
     ctx.selectTab("cleanup");
   } else if (event.key === "6") {
     ctx.selectTab("activity");
+  } else if (event.key === "7") {
+    ctx.openSettings();
   }
 }
 

@@ -1,4 +1,8 @@
-import { For, Show } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
+import Check from "lucide-solid/icons/check";
+import Copy from "lucide-solid/icons/copy";
+import FingerprintPattern from "lucide-solid/icons/fingerprint-pattern";
+import RefreshCw from "lucide-solid/icons/refresh-cw";
 import { SUPPORTED_LOCALES, localeNativeName, t, type LanguagePreference } from "../../i18n";
 import { touchIdNeedsFullDiskAccess } from "../../utils";
 import { systemLanguageHint } from "./dialogHelpers";
@@ -64,54 +68,156 @@ export function SettingsLanguage(
   );
 }
 
+function CopyTerminalButton(props: { copied: boolean; onCopy: () => void }) {
+  return (
+    <button class="btn btn-sm" type="button" onClick={props.onCopy}>
+      <Show when={props.copied} fallback={<Copy class="icon-svg" aria-hidden="true" />}>
+        <Check class="icon-svg" aria-hidden="true" />
+      </Show>
+      {props.copied ? t("settings.copied") : t("settings.copyTerminalCommand")}
+    </button>
+  );
+}
+
+function TouchIdErrorNotice(props: {
+  error: string;
+  hasTerminalCommand: boolean;
+  copied: boolean;
+  onOpenFullDiskAccess: () => void;
+  onCopy: () => void;
+}) {
+  const needsAccess = () => touchIdNeedsFullDiskAccess(props.error);
+  return (
+    <>
+      <p class="settings-line settings-error">
+        {needsAccess() ? t("settings.touchIdFullDiskAccess") : props.error}
+      </p>
+      <Show when={needsAccess()}>
+        <div class="settings-actions">
+          <button class="btn btn-sm" type="button" onClick={props.onOpenFullDiskAccess}>
+            {t("settings.openFullDiskAccess")}
+          </button>
+          <Show when={props.hasTerminalCommand}>
+            <CopyTerminalButton copied={props.copied} onCopy={props.onCopy} />
+          </Show>
+        </div>
+      </Show>
+    </>
+  );
+}
+
+function TouchIdDisabledBody(props: {
+  touchId: NonNullable<SettingsDialogProps["touchId"]> | null;
+  busy: boolean;
+  copied: boolean;
+  onEnable: () => void;
+  onRefresh: () => void;
+  onOpenFullDiskAccess: () => void;
+  onCopy: () => void;
+}) {
+  const needsFda = () => props.touchId?.hasFullDiskAccess === false;
+  return (
+    <>
+      <p class="settings-line muted">{t("settings.touchIdOff")}</p>
+      <div class="settings-actions">
+        <button
+          class="btn btn-primary"
+          type="button"
+          disabled={props.busy}
+          onClick={props.onEnable}
+        >
+          {props.busy ? t("settings.waiting") : t("settings.enableTouchId")}
+        </button>
+        <Show when={needsFda()}>
+          <button class="btn" type="button" onClick={props.onOpenFullDiskAccess}>
+            {t("settings.openFullDiskAccess")}
+          </button>
+        </Show>
+        <button class="btn btn-ghost" type="button" disabled={props.busy} onClick={props.onRefresh}>
+          <RefreshCw class="icon-svg" aria-hidden="true" />
+          {t("settings.refreshTouchId")}
+        </button>
+      </div>
+      <Show when={Boolean(props.touchId?.terminalCommand) && needsFda()}>
+        <div class="settings-terminal-box">
+          <p class="settings-line muted">{t("settings.touchIdTerminalHint")}</p>
+          <div class="settings-actions">
+            <CopyTerminalButton copied={props.copied} onCopy={props.onCopy} />
+          </div>
+        </div>
+      </Show>
+    </>
+  );
+}
+
 export function SettingsTouchId(
   props: Pick<
     SettingsDialogProps,
-    "touchId" | "touchIdBusy" | "touchIdError" | "onEnableTouchId" | "onOpenFullDiskAccess"
+    | "touchId"
+    | "touchIdBusy"
+    | "touchIdError"
+    | "onEnableTouchId"
+    | "onRefreshTouchId"
+    | "onOpenFullDiskAccess"
   >,
 ) {
+  const [copied, setCopied] = createSignal(false);
+  const enabled = () => Boolean(props.touchId?.enabled);
+
+  const copyTerminalCommand = () => {
+    const command = props.touchId?.terminalCommand;
+    if (!command) return;
+    void (async () => {
+      try {
+        await navigator.clipboard?.writeText(command);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } catch {
+        // Clipboard may be unavailable in headless test environments.
+      }
+    })();
+  };
+
   return (
     <Show when={props.touchId?.available}>
-      <section class="settings-card">
-        <div class="settings-title">{t("settings.touchId")}</div>
+      <section class="settings-card settings-card-featured">
+        <div class="settings-card-head">
+          <div class="settings-card-heading">
+            <span class={`settings-card-icon${enabled() ? " ok" : ""}`} aria-hidden="true">
+              <FingerprintPattern class="icon-svg" />
+            </span>
+            <div class="settings-title">{t("settings.touchId")}</div>
+          </div>
+          <span class={`settings-status-pill${enabled() ? " ok" : ""}`}>
+            {enabled() ? t("settings.touchIdStatusOn") : t("settings.touchIdStatusOff")}
+          </span>
+        </div>
         <Show
-          when={props.touchId?.enabled}
+          when={enabled()}
           fallback={
-            <>
-              <p class="settings-line muted">{t("settings.touchIdOff")}</p>
-              <div class="settings-actions">
-                <button
-                  class="btn"
-                  type="button"
-                  disabled={props.touchIdBusy}
-                  onClick={props.onEnableTouchId}
-                >
-                  {props.touchIdBusy ? t("settings.waiting") : t("settings.enableTouchId")}
-                </button>
-              </div>
-            </>
+            <TouchIdDisabledBody
+              touchId={props.touchId}
+              busy={props.touchIdBusy}
+              copied={copied()}
+              onEnable={props.onEnableTouchId}
+              onRefresh={props.onRefreshTouchId}
+              onOpenFullDiskAccess={props.onOpenFullDiskAccess}
+              onCopy={copyTerminalCommand}
+            />
           }
         >
           <p class="settings-line muted">{t("settings.touchIdOn")}</p>
         </Show>
-        <Show when={props.touchIdError}>
-          {(error) => {
-            const needsAccess = () => touchIdNeedsFullDiskAccess(error());
-            return (
-              <>
-                <p class="settings-line settings-error">
-                  {needsAccess() ? t("settings.touchIdFullDiskAccess") : error()}
-                </p>
-                <Show when={needsAccess()}>
-                  <div class="settings-actions">
-                    <button class="btn btn-sm" type="button" onClick={props.onOpenFullDiskAccess}>
-                      {t("settings.openFullDiskAccess")}
-                    </button>
-                  </div>
-                </Show>
-              </>
-            );
-          }}
+        <Show when={!enabled() && props.touchIdError}>
+          {(error) => (
+            <TouchIdErrorNotice
+              error={error()}
+              hasTerminalCommand={Boolean(props.touchId?.terminalCommand)}
+              copied={copied()}
+              onOpenFullDiskAccess={props.onOpenFullDiskAccess}
+              onCopy={copyTerminalCommand}
+            />
+          )}
         </Show>
       </section>
     </Show>

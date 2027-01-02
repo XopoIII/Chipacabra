@@ -171,7 +171,9 @@ function selectTabImpl(ctx: AppContext, tab: NavTab): void {
   ctx.query[1]("");
   // Keep the overview visible instead of selecting the first row automatically.
   ctx.inspectorTarget[1](null);
-  persistViewSettings(ctx, { activeTab: tab });
+  if (tab !== "settings") {
+    persistViewSettings(ctx, { activeTab: tab });
+  }
   if (tab === "startup") void ctx.ensureStartupLoaded();
 }
 

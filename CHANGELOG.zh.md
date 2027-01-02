@@ -6,6 +6,18 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.35.0 - 2027-01-02
+
+### 新功能
+- 桌面 GUI 全屏「设置」标签页：以独立侧边栏页面替代原设置弹窗（支持 `Cmd+,` / `Ctrl+,` / `7` 快捷键），在设置页隐藏右侧检查器与搜索过滤栏，按**全部**、**常规**、**账户与同步**、**更新与来源**分区并采用响应式双列卡片布局；在 macOS 上将**触控 ID**安全卡片置顶展示，提供状态徽章、完全磁盘访问权限入口、一键复制终端命令及状态刷新按钮。
+- 统一 macOS 全部提权操作的触控 ID 支持：将应用卸载清理、`softwareupdate`、`MacPorts` 与 `.pkg` 安装流程统一接入 `privilege::run_admin_command`，启用 `pam_tid.so` 后均可使用指纹授权。
+- 自启动扫描警告全量本地化（`StartupReport.warning_messages` 覆盖 `en`/`ru`/`es`/`zh`，含 macOS BTM 提示与错误），并将 GUI 自启动操作记录至 `OperationLog` 与 `history.json`。
+
+### 修复
+- 修复删除 macOS 系统 `LaunchDaemon` 时弹出两次管理员密码提示的问题：将 `launchctl bootout`、隔离区备份（`cp -p` + 用户 `chown`）与删除合并为单次提权命令，检查父目录权限（`/Library/LaunchAgents`、`/Library/LaunchDaemons`），并批量清理关联的 root 权限自启动残留。
+- 修复 `osascript` 原始错误包装与负数退出码（`0:270: execution error: ... (-128)`）：用户取消授权统一归类为 `elevation cancelled`，不再显示红色报错横幅，并为 `quarantine::Session` 增加 `Drop` 清理逻辑，避免取消删除后遗留空隔离区目录。
+- 修复通过终端启用触控 ID 后旧错误提示未清除的问题，并统一设置页操作按钮图标尺寸。
+
 ## v0.34.0 - 2027-01-02
 
 ### 新功能

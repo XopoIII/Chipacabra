@@ -58,11 +58,11 @@ async function runSettingsLoginEdgeCases(): Promise<void> {
   await flush();
   expect(host.textContent).toContain("cancelled");
 
-  // Close settings via backdrop click
-  const settingsBackdrop = host.querySelector('.modal-backdrop[aria-label="Settings"]');
-  click(settingsBackdrop);
+  // Leave Settings tab via sidebar navigation
+  expect(host.querySelector(".settings-page")).toBeTruthy();
+  click(byText(host, "button.nav-item", "Updates"));
   await flush();
-  expect(host.querySelector('.modal-backdrop[aria-label="Settings"]')).toBeNull();
+  expect(host.querySelector(".settings-page")).toBeNull();
 
   // Doctor dialog backdrop close
   click(host.querySelector('button[aria-label="Environment diagnostics"]'));

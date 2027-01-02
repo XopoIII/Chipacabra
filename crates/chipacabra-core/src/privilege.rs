@@ -60,6 +60,11 @@ pub fn touch_id_status() -> TouchIdStatus {
     }
 }
 
+/// Safe one-line shell command that enables Touch ID for `sudo` via Terminal.
+pub fn touch_id_terminal_command() -> &'static str {
+    "sudo sh -c 'if [ -f /etc/pam.d/sudo_local ]; then grep -Eq \"^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_tid\\.so\" /etc/pam.d/sudo_local || printf \"\\nauth       sufficient     pam_tid.so\\n\" >> /etc/pam.d/sudo_local; else sed -E \"s/^#[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_tid\\.so.*/auth       sufficient     pam_tid.so/\" /etc/pam.d/sudo_local.template > /etc/pam.d/sudo_local; fi && chmod 0444 /etc/pam.d/sudo_local && chown root:wheel /etc/pam.d/sudo_local'"
+}
+
 /// Enables `pam_tid.so` in `/etc/pam.d/sudo_local` with one administrator prompt.
 ///
 /// # Errors
@@ -96,11 +101,10 @@ fi
     );
     let output = run_osascript(&script, Duration::from_mins(2))?;
     if !output.status.success() {
-        let raw = String::from_utf8_lossy(&output.stderr);
         return Err(ProviderError::CommandFailed {
             program: "enable Touch ID for sudo".to_owned(),
             status: output.status.to_string(),
-            stderr: clean_osascript_error(&raw),
+            stderr: admin_error_message(&output, "enable Touch ID for sudo"),
         });
     }
     Ok(touch_id_status())
@@ -186,7 +190,9 @@ fn run_sudo_pty(mut process: Command, timeout: Duration) -> Result<(Output, bool
     let stderr_reader = spawn_reader(child.stderr.take(), Arc::clone(&stderr));
     let deadline = Instant::now() + timeout;
     let (status, saw_password_prompt) = loop {
-        if output_contains(&stdout, b"CHIPACABRA_PASSWORD:") {
+        if output_contains(&stdout, b"CHIPACABRA_PASSWORD:")
+            || output_contains(&stderr, b"CHIPACABRA_PASSWORD:")
+        {
             let _ = child.kill();
             break (child.wait().ok(), true);
         }
@@ -323,12 +329,44 @@ pub(crate) fn clean_osascript_error(raw: &str) -> String {
     strip_exit_code(detail).trim().to_owned()
 }
 
+/// Whether an `osascript` administrator prompt was dismissed by the user.
+pub(crate) fn is_osascript_cancelled(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    trimmed.contains("(-128)")
+        || lower.contains("user canceled")
+        || lower.contains("user cancelled")
+}
+
+/// Formats a failed elevated command output, stripping `osascript` wrappers
+/// and normalizing user-cancelled prompts (`-128`) to `"elevation cancelled"`.
+pub(crate) fn admin_error_message(output: &Output, fallback_program: &str) -> String {
+    let raw_stderr = String::from_utf8_lossy(&output.stderr);
+    if is_osascript_cancelled(&raw_stderr) {
+        return "elevation cancelled".to_owned();
+    }
+    let cleaned_stderr = clean_osascript_error(&raw_stderr);
+    if !cleaned_stderr.is_empty() {
+        return cleaned_stderr;
+    }
+    let raw_stdout = String::from_utf8_lossy(&output.stdout);
+    if is_osascript_cancelled(&raw_stdout) {
+        return "elevation cancelled".to_owned();
+    }
+    let cleaned_stdout = clean_osascript_error(&raw_stdout);
+    if !cleaned_stdout.is_empty() {
+        return cleaned_stdout;
+    }
+    format!("{fallback_program} exited with {}", output.status)
+}
+
 /// Removes a trailing ` (<exit code>)` appended by `osascript`.
 fn strip_exit_code(text: &str) -> &str {
     if let Some(before) = text.strip_suffix(')')
         && let Some((head, code)) = before.rsplit_once(" (")
-        && !code.is_empty()
-        && code.chars().all(|character| character.is_ascii_digit())
+        && let digits = code.strip_prefix('-').unwrap_or(code)
+        && !digits.is_empty()
+        && digits.chars().all(|character| character.is_ascii_digit())
     {
         return head;
     }
@@ -370,72 +408,5 @@ fn apple_script_escape(script: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        apple_script_escape, clean_osascript_error, clean_pty_output, has_touch_id_line,
-        run_sudo_pty, shell_quote,
-    };
-    use std::process::{Command, Stdio};
-    use std::time::Duration;
-
-    #[test]
-    fn stops_when_sudo_falls_back_to_a_password_prompt() {
-        let mut command = Command::new("/bin/sh");
-        command
-            .args(["-c", "printf CHIPACABRA_PASSWORD:; exec /bin/sleep 5"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        let (output, prompted) =
-            run_sudo_pty(command, Duration::from_secs(2)).expect("pty runner completes");
-        assert!(prompted);
-        assert!(!output.status.success());
-    }
-
-    #[test]
-    fn cleans_terminal_control_characters() {
-        assert_eq!(
-            clean_pty_output(b"^\x04\x08\x08failed\r\nline\rnext\x1b[0m"),
-            b"^failed\nline\nnext[0m"
-        );
-    }
-
-    #[test]
-    fn cleans_osascript_error_wrapper() {
-        assert_eq!(
-            clean_osascript_error(
-                "0:550: execution error: cat: /etc/pam.d/sudo_local: Permission denied (1)\n"
-            ),
-            "cat: /etc/pam.d/sudo_local: Permission denied"
-        );
-        assert_eq!(clean_osascript_error("plain failure"), "plain failure");
-    }
-
-    #[test]
-    fn detects_active_touch_id_pam_line() {
-        assert!(has_touch_id_line(
-            "# comment\n# auth sufficient pam_tid.so\nauth sufficient pam_tid.so\n"
-        ));
-        assert!(!has_touch_id_line(
-            "#auth sufficient pam_tid.so\naccount required pam_opendirectory.so\n"
-        ));
-    }
-
-    #[test]
-    fn quotes_shell_arguments_with_spaces_and_quotes() {
-        assert_eq!(
-            shell_quote("/Applications/My App.app"),
-            "'/Applications/My App.app'"
-        );
-        assert_eq!(shell_quote("it's"), "'it'\\''s'");
-    }
-
-    #[test]
-    fn escapes_applescript_string_literals() {
-        assert_eq!(
-            apple_script_escape(r#"/bin/sh "/tmp/a b" 'x'"#),
-            r#"/bin/sh \"/tmp/a b\" 'x'"#
-        );
-        assert_eq!(apple_script_escape("a\\b\nc"), "a\\\\b\\nc");
-    }
-}
+#[path = "privilege_tests.rs"]
+mod tests;

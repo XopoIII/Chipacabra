@@ -44,6 +44,12 @@ pub(crate) fn clean(id: &str) -> Result<LeftoverOutcome, String> {
     }
 }
 
+/// Removes one or more root-owned macOS autostart plist files in a single admin prompt.
+#[cfg(target_os = "macos")]
+pub(crate) fn clean_macos_admin_batch(paths: &[std::path::PathBuf]) -> Result<(), String> {
+    clean::remove_many_with_admin(paths)
+}
+
 /// Extracts `(label, program)` from a launchd plist.
 #[cfg(any(target_os = "macos", test))]
 fn plist_program(bytes: &[u8]) -> Option<(Option<String>, std::path::PathBuf)> {

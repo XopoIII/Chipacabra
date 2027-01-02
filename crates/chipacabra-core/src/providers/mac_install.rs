@@ -152,22 +152,18 @@ fn install_pkg(
     trust: Option<(&crate::model::AppUpdate, crate::trust::EvidenceSet)>,
 ) -> Result<(), ProviderError> {
     verify_mac(archive, trust)?;
-    let path = archive.to_string_lossy().replace('\'', "'\\''");
-    let script = format!("/usr/sbin/installer -pkg '{path}' -target /");
-    let escaped = script.replace('\\', "\\\\").replace('"', "\\\"");
-    let apple_script = format!("do shell script \"{escaped}\" with administrator privileges");
-    let mut osascript = tool("/usr/bin/osascript", &["-e"]);
-    osascript.arg(&apple_script);
-    let output = run(osascript, INSTALL_TIMEOUT)?;
+    let script = format!(
+        "/usr/sbin/installer -pkg {} -target /",
+        crate::privilege::shell_quote(&archive.to_string_lossy())
+    );
+    let output = crate::privilege::run_admin_command(&script, INSTALL_TIMEOUT)?;
     if output.status.success() {
         Ok(())
     } else {
         Err(ProviderError::CommandFailed {
             program: "installer -pkg".to_owned(),
             status: output.status.to_string(),
-            stderr: crate::text::decode_console(&output.stderr)
-                .trim()
-                .to_owned(),
+            stderr: crate::privilege::admin_error_message(&output, "installer -pkg"),
         })
     }
 }

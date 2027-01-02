@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { t } from "../i18n";
 import type { LinkedStartupApp, StartupEntry, StartupReport } from "../types";
-import { upToDateKeyOf } from "../utils";
+import { isElevationCancelled, upToDateKeyOf } from "../utils";
 import type { AppContext } from "./context";
 
 export interface StartupApi {
@@ -84,6 +84,13 @@ function matchLinkedApp(ctx: AppContext, entry: StartupEntry): LinkedStartupApp 
   return null;
 }
 
+function reportStartupActionError(ctx: AppContext, name: string, error: unknown): void {
+  const message = String(error);
+  if (isElevationCancelled(message)) return;
+  ctx.startupError[1](message);
+  ctx.pushActivity({ name, ok: false, detail: message, tooltip: message });
+}
+
 export function createStartupActions(ctx: AppContext): StartupApi {
   async function scanStartup(detailed: boolean): Promise<void> {
     if (ctx.startupLoading[0]()) return;
@@ -123,6 +130,7 @@ export function createStartupActions(ctx: AppContext): StartupApi {
       await invoke("startup_action", { id: entry.id, action, cleanRelated: false });
       await scanStartup(ctx.startupReport[0]()?.detailed ?? false);
       void ctx.loadQuarantine();
+      void ctx.loadHistory?.();
       ctx.pushActivity({
         name: entry.name,
         ok: true,
@@ -130,9 +138,7 @@ export function createStartupActions(ctx: AppContext): StartupApi {
         tooltip: t(`startup.action.${action}` as "startup.action.stop"),
       });
     } catch (error) {
-      const message = String(error);
-      ctx.startupError[1](message);
-      ctx.pushActivity({ name: entry.name, ok: false, detail: message, tooltip: message });
+      reportStartupActionError(ctx, entry.name, error);
     } finally {
       ctx.startupBusyId[1](null);
     }
@@ -160,6 +166,7 @@ export function createStartupActions(ctx: AppContext): StartupApi {
       ctx.startupDeleteDialog[1](null);
       await scanStartup(ctx.startupReport[0]()?.detailed ?? false);
       void ctx.loadQuarantine();
+      void ctx.loadHistory?.();
       ctx.pushActivity({
         name: entry.name,
         ok: true,
@@ -170,9 +177,7 @@ export function createStartupActions(ctx: AppContext): StartupApi {
         await ctx.openUninstallPlan(linkedApp.key, linkedApp.name);
       }
     } catch (error) {
-      const message = String(error);
-      ctx.startupError[1](message);
-      ctx.pushActivity({ name: entry.name, ok: false, detail: message, tooltip: message });
+      reportStartupActionError(ctx, entry.name, error);
     } finally {
       ctx.startupBusyId[1](null);
     }

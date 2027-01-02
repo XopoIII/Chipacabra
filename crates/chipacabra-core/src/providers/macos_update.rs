@@ -102,34 +102,41 @@ impl Provider for MacOsUpdate {
     }
 
     fn update(&self, update: &AppUpdate) -> Result<(), ProviderError> {
-        if update.is_pending_reboot() {
-            return Err(ProviderError::Unavailable(
-                "update is already installed; restart your computer to finish".to_owned(),
-            ));
+        #[cfg(target_os = "macos")]
+        {
+            if update.is_pending_reboot() {
+                return Err(ProviderError::Unavailable(
+                    "update is already installed; restart your computer to finish".to_owned(),
+                ));
+            }
+            if !valid_label(&update.package) {
+                return Err(ProviderError::Unavailable(format!(
+                    "invalid macOS update label {:?}",
+                    update.package
+                )));
+            }
+            let command = format!(
+                "{SOFTWAREUPDATE} --install {}",
+                crate::privilege::shell_quote(&update.package)
+            );
+            let output = crate::privilege::run_admin_command(&command, INSTALL_TIMEOUT)?;
+            if output.status.success() {
+                Ok(())
+            } else {
+                Err(ProviderError::CommandFailed {
+                    program: "softwareupdate --install".to_owned(),
+                    status: output.status.to_string(),
+                    stderr: crate::privilege::admin_error_message(
+                        &output,
+                        "softwareupdate --install",
+                    ),
+                })
+            }
         }
-        if !valid_label(&update.package) {
-            return Err(ProviderError::Unavailable(format!(
-                "invalid macOS update label {:?}",
-                update.package
-            )));
-        }
-        let script = format!(
-            "do shell script \"{SOFTWAREUPDATE} --install \" & quoted form of \"{}\" with administrator privileges",
-            update.package
-        );
-        let mut command = Command::new("/usr/bin/osascript");
-        command.args(["-e", &script]);
-        let output = run(command, INSTALL_TIMEOUT)?;
-        if output.status.success() {
-            Ok(())
-        } else {
-            Err(ProviderError::CommandFailed {
-                program: "softwareupdate --install".to_owned(),
-                status: output.status.to_string(),
-                stderr: crate::text::decode_console(&output.stderr)
-                    .trim()
-                    .to_owned(),
-            })
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = update;
+            Err(ProviderError::Unsupported)
         }
     }
 }

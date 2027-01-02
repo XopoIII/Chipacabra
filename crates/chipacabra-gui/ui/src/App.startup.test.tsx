@@ -148,11 +148,48 @@ it("starts the autostart scan after the main check, filters advanced entries and
   await flush();
   expect(host.textContent).toContain("Delete Demo Launcher?");
   expect(host.textContent).toContain("Clean related leftovers");
-  click(byText(host, ".modal-card button", "Delete"));
+  click(
+    host.querySelector(".modal-card button.btn-danger") ??
+      byText(host, ".modal-card button", "Delete"),
+  );
   await flush();
   expect(actions).toHaveBeenCalledWith({
     id: "run:hkcu:demo",
     action: "delete",
     cleanRelated: true,
   });
+});
+
+it("renders localized warningMessages in Startup view", async () => {
+  invokeMap.autostart_scan = (): StartupReport => ({
+    ...REPORT,
+    warnings: [
+      "login items and background items from the BTM database need a detailed scan (administrator rights)",
+    ],
+    warningMessages: [
+      {
+        key: "startup.warning.btmNeedsDetailed",
+        fallback:
+          "login items and background items from the BTM database need a detailed scan (administrator rights)",
+      },
+    ],
+    detailed: false,
+  });
+  invokeMap.check_updates = (): CheckView => ({
+    updates: SAMPLE_UPDATES,
+    skipped: [],
+    upToDate: [],
+    errors: [],
+    leftovers: [],
+    unmanaged: [],
+    checkId: 4,
+    wslPending: false,
+  });
+  mountApp();
+  await flush();
+  click(byText(host, "button.nav-item", "Startup"));
+  await flush();
+  expect(host.textContent).toContain(
+    "Login items and background items from the macOS BTM database require a detailed scan (administrator rights).",
+  );
 });

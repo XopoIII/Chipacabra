@@ -199,7 +199,6 @@ function createDialogSignals() {
     doctorFixing: createSignal(false),
     doctorFixReport: createSignal<DoctorFixReport | null>(null),
     doctorFixError: createSignal<string | null>(null),
-    settingsOpen: createSignal(false),
     updateDialogOpen: createSignal(false),
     selfUpdate: createSignal<SelfUpdateInfo | null>(null),
     selfUpdateBusy: createSignal(false),

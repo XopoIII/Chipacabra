@@ -1,11 +1,11 @@
 //! macOS cleanup for orphaned `LaunchAgents` and `LaunchDaemons`.
 
 use std::os::unix::fs::MetadataExt as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::leftovers::{LeftoverOutcome, quarantine_remove};
-use crate::privilege::{run_admin_command, shell_quote};
+use crate::privilege::{admin_error_message, run_admin_command, shell_quote};
 
 use super::scan;
 
@@ -44,22 +44,31 @@ fn remove_item(name: &str, path: &Path) -> Result<(), String> {
 
 /// Deletes a protected file through the elevated macOS runner.
 fn remove_with_admin(path: &Path) -> Result<(), String> {
-    let quoted = shell_quote(&path.to_string_lossy());
-    let output = run_admin_command(&format!("/bin/rm -f -- {quoted}"), Duration::from_mins(2))
-        .map_err(|error| error.to_string())?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-        return Err(if stderr.is_empty() {
-            format!("administrator command failed with {}", output.status)
-        } else {
-            stderr
-        });
+    remove_many_with_admin(&[path.to_path_buf()])
+}
+
+/// Deletes one or more protected files in a single elevated macOS command.
+pub(crate) fn remove_many_with_admin(paths: &[PathBuf]) -> Result<(), String> {
+    if paths.is_empty() {
+        return Ok(());
     }
-    if std::fs::symlink_metadata(path).is_ok() {
-        return Err(format!(
-            "administrator command did not remove {}",
-            path.display()
-        ));
+    let quoted: Vec<String> = paths
+        .iter()
+        .map(|path| shell_quote(&path.to_string_lossy()))
+        .collect();
+    let command = format!("/bin/rm -f -- {}", quoted.join(" "));
+    let output =
+        run_admin_command(&command, Duration::from_mins(2)).map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        return Err(admin_error_message(&output, "rm"));
+    }
+    for path in paths {
+        if std::fs::symlink_metadata(path).is_ok() {
+            return Err(format!(
+                "administrator command did not remove {}",
+                path.display()
+            ));
+        }
     }
     Ok(())
 }

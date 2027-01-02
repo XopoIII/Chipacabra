@@ -253,6 +253,17 @@
   color: var(--text-strong);
 }
 
+.rail-action.active {
+  background: var(--bg-active);
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.rail-action.active .rail-action-icon {
+  color: var(--accent);
+}
+
 .rail-action:disabled {
   opacity: 0.45;
 }

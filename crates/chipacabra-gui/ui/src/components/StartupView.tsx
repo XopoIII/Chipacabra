@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import LoaderCircle from "lucide-solid/icons/loader-circle";
-import { t } from "../i18n";
+import { t, tMessage } from "../i18n";
 import type { StartupEntry, StartupReport } from "../types";
 import {
   STARTUP_CATEGORIES,
@@ -171,7 +171,11 @@ function StartupControls(props: StartupViewProps & { visibleCount: number }) {
             {t("startup.warnings", { n: props.report?.warnings.length ?? 0 })}
           </span>
           <For each={props.report?.warnings ?? []}>
-            {(warning) => <span class="startup-warning">{warning}</span>}
+            {(warning, index) => (
+              <span class="startup-warning">
+                {tMessage(props.report?.warningMessages?.[index()], warning)}
+              </span>
+            )}
           </For>
         </output>
       </Show>

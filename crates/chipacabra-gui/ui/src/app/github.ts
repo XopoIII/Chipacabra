@@ -54,7 +54,10 @@ async function loadGistsImpl(ctx: AppContext): Promise<void> {
 async function loadTouchIdImpl(ctx: AppContext): Promise<void> {
   try {
     const status = await invoke<TouchIdStatus | null>("touch_id_status");
-    if (status) ctx.touchIdStatus[1](status);
+    if (status) {
+      ctx.touchIdStatus[1](status);
+      if (status.enabled) ctx.touchIdError[1](null);
+    }
   } catch {
     ctx.touchIdStatus[1](null);
   }
@@ -74,7 +77,7 @@ async function loadGithubSyncInfoImpl(ctx: AppContext): Promise<void> {
 }
 
 function openSettingsImpl(ctx: AppContext): void {
-  ctx.settingsOpen[1](true);
+  ctx.selectTab("settings");
   ctx.githubError[1](null);
   ctx.touchIdError[1](null);
   void loadTouchIdImpl(ctx);

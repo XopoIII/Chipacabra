@@ -84,6 +84,8 @@ export type FailedUpdate = {
 export type TouchIdStatus = {
   available: boolean;
   enabled: boolean;
+  hasFullDiskAccess?: boolean;
+  terminalCommand?: string | null;
 };
 
 export type InstallSummary = {

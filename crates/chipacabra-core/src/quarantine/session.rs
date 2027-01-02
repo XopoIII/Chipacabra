@@ -12,6 +12,7 @@ pub struct Session {
     root: PathBuf,
     manifest: Manifest,
     counter: usize,
+    finished: bool,
 }
 
 impl Session {
@@ -48,6 +49,7 @@ impl Session {
                 items: Vec::new(),
             },
             counter: 0,
+            finished: false,
         })
     }
 
@@ -124,7 +126,8 @@ impl Session {
     ///
     /// # Errors
     /// Returns the I/O error when the manifest cannot be written.
-    pub fn finish(self) -> std::io::Result<Option<String>> {
+    pub fn finish(mut self) -> std::io::Result<Option<String>> {
+        self.finished = true;
         let dir = self.root.join(&self.manifest.id);
         if self.manifest.items.is_empty() {
             let _ = std::fs::remove_dir_all(&dir);
@@ -132,6 +135,37 @@ impl Session {
         }
         let bytes = serde_json::to_vec_pretty(&self.manifest).map_err(std::io::Error::other)?;
         std::fs::write(dir.join("manifest.json"), bytes)?;
-        Ok(Some(self.manifest.id))
+        Ok(Some(self.manifest.id.clone()))
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        if !self.finished && self.manifest.items.is_empty() {
+            let dir = self.root.join(&self.manifest.id);
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Session;
+
+    #[test]
+    fn dropping_unfinished_empty_session_removes_directory() {
+        let root = std::env::temp_dir().join(format!(
+            "chipacabra-quarantine-drop-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        {
+            let _session = Session::new_in(&root, "cancelled-op").expect("session creates dir");
+            let count = std::fs::read_dir(&root).expect("read root").count();
+            assert_eq!(count, 1);
+        }
+        let count_after = std::fs::read_dir(&root).expect("read root").count();
+        assert_eq!(count_after, 0);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

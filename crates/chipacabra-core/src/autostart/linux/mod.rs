@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use super::{
     StartupEntry, StartupReport, StartupScope, StartupSource, StartupState, StartupTrigger,
-    command_program, parse_crontab, push_warning,
+    command_program, parse_crontab, push_warning_message,
 };
 use crate::providers::process::run_command;
 
@@ -18,6 +18,7 @@ pub(crate) use actions::perform;
 /// Runs the basic or detailed scan.
 pub(super) fn scan(detailed: bool) -> StartupReport {
     let mut warnings = Vec::new();
+    let mut warning_messages = Vec::new();
     let mut entries = Vec::new();
     entries.extend(scan_systemd(false));
     entries.extend(scan_systemd(true));
@@ -26,14 +27,19 @@ pub(super) fn scan(detailed: bool) -> StartupReport {
         entries.extend(scan_cron());
         entries.extend(scan_rc_local());
     } else {
-        push_warning(
+        push_warning_message(
             &mut warnings,
-            "cron jobs and rc.local are included by a detailed scan",
+            &mut warning_messages,
+            crate::i18n::TextMessage::new(
+                "startup.warning.linuxDetailed",
+                "cron jobs and rc.local are included by a detailed scan",
+            ),
         );
     }
     StartupReport {
         entries,
         warnings,
+        warning_messages,
         detailed,
     }
 }

@@ -1,7 +1,10 @@
 import { Show } from "solid-js";
+import { invoke } from "@tauri-apps/api/core";
+import { languagePreference, setLanguagePreference } from "../i18n";
 import { ActivityView } from "../components/ActivityView";
 import { AppsDock, AppsView } from "../components/AppsView";
 import { CleanupView } from "../components/CleanupView";
+import { SettingsView } from "../components/SettingsView";
 import { StartupView } from "../components/StartupView";
 import { UpdatesView } from "../components/UpdatesView";
 import { keyOf, upToDateKeyOf } from "../utils";
@@ -158,6 +161,98 @@ function ActivitySection(props: { app: AppContext }) {
   );
 }
 
+function SettingsSection(props: { app: AppContext }) {
+  const app = props.app;
+  return (
+    <Show when={app.activeTab[0]() === "settings"}>
+      <SettingsView
+        theme={app.theme[0]()}
+        onThemeChange={app.updateTheme}
+        textSize={app.textSize[0]()}
+        onTextSizeChange={app.updateTextSize}
+        iconColor={app.iconColor[0]()}
+        onIconColorChange={app.updateIconColor}
+        closeToTray={app.closeToTray[0]()}
+        minimizeToTray={app.minimizeToTray[0]()}
+        onCloseToTrayChange={(enabled) =>
+          app.persistWindowSettings({
+            closeToTray: enabled,
+            minimizeToTray: app.minimizeToTray[0](),
+          })
+        }
+        onMinimizeToTrayChange={(enabled) =>
+          app.persistWindowSettings({
+            closeToTray: app.closeToTray[0](),
+            minimizeToTray: enabled,
+          })
+        }
+        language={languagePreference()}
+        onLanguageChange={setLanguagePreference}
+        githubStatus={app.githubStatus[0]()}
+        githubError={app.githubError[0]()}
+        githubBusy={app.githubBusy[0]()}
+        githubLogin={app.githubLogin[0]()}
+        githubTokenInput={app.githubTokenInput[0]()}
+        githubTokenOpen={app.githubTokenOpen[0]()}
+        onTokenInput={(value) => app.githubTokenInput[1](value)}
+        onToggleTokenOpen={() => app.githubTokenOpen[1]((open) => !open)}
+        onStartLogin={() => void app.startGithubLogin()}
+        onCancelLogin={() => void app.cancelGithubLogin()}
+        onOpenBrowser={(url) => void app.invokeGithub("github_open_browser", { url })}
+        onSaveToken={() => void app.saveGithubToken()}
+        onLogout={() => void app.logoutGithub()}
+        syncInfo={app.syncInfo[0]()}
+        syncBusy={app.syncBusy[0]()}
+        syncMessage={app.syncMessage[0]()}
+        syncConflicts={app.syncConflicts[0]()}
+        syncConfirmDelete={app.syncConfirmDelete[0]()}
+        gistInput={app.gistInput[0]()}
+        gists={app.gists[0]()}
+        touchId={app.touchIdStatus[0]()}
+        touchIdBusy={app.touchIdBusy[0]()}
+        touchIdError={app.touchIdError[0]()}
+        onEnableTouchId={() => void app.enableTouchId()}
+        onRefreshTouchId={() => void app.loadTouchId()}
+        onOpenFullDiskAccess={() => void invoke("open_full_disk_access_settings")}
+        onGistInput={(value) => app.gistInput[1](value)}
+        onRefreshGists={() => void app.loadGists()}
+        onUseGist={(id) =>
+          void app.syncWithGist("github_sync_link", { profilePath: null, gistId: id })
+        }
+        onEnableSync={() => void app.syncWithGist("github_sync_enable", { profilePath: null })}
+        onLinkGist={() =>
+          void app.syncWithGist("github_sync_link", {
+            profilePath: null,
+            gistId: app.gistInput[0](),
+          })
+        }
+        onSyncNow={() => void app.syncWithGist("github_sync_now", { profilePath: null })}
+        onResolveConflicts={(picks) => void app.resolveSyncConflicts(picks)}
+        onDisconnectSync={() => void app.disconnectSync()}
+        onRequestDeleteSync={(value) => app.syncConfirmDelete[1](value)}
+        onDeleteSync={() => void app.deleteSync()}
+        selfUpdate={app.selfUpdate[0]()}
+        selfUpdateBusy={app.selfUpdateBusy[0]()}
+        selfUpdateMessage={app.selfUpdateMessage[0]()}
+        selfUpdateError={app.selfUpdateError[0]()}
+        selfUpdateProgress={app.selfUpdateProgress[0]()}
+        onCheckSelfUpdate={() => void app.checkSelfUpdate()}
+        onInstallSelfUpdate={() => void app.installSelfUpdate()}
+        cliUpdate={app.cliUpdate[0]()}
+        cliUpdateBusy={app.cliUpdateBusy[0]()}
+        cliUpdateMessage={app.cliUpdateMessage[0]()}
+        cliUpdateError={app.cliUpdateError[0]()}
+        cliUpdateProgress={app.cliUpdateProgress[0]()}
+        onCheckCliUpdate={() => void app.checkCliUpdate()}
+        onInstallCliUpdate={() => void app.installCliUpdate()}
+        ignoredProviders={app.ignoredProviders[0]()}
+        availableProviders={app.allSourceProviders()}
+        onToggleIgnoredProvider={app.toggleIgnoredSource}
+      />
+    </Show>
+  );
+}
+
 export function AppViews(props: { app: AppContext }) {
   return (
     <>
@@ -166,6 +261,7 @@ export function AppViews(props: { app: AppContext }) {
       <StartupSection app={props.app} />
       <CleanupSection app={props.app} />
       <ActivitySection app={props.app} />
+      <SettingsSection app={props.app} />
     </>
   );
 }

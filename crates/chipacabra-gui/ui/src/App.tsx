@@ -10,8 +10,9 @@ import { createApp } from "./app/controller";
 function App() {
   const app = createApp();
   const isMac = /Mac/iu.test(navigator.platform || navigator.userAgent);
+  const hideInspector = () => app.activeTab[0]() === "settings";
   return (
-    <div class={`window${isMac ? " mac" : ""}`}>
+    <div class={`window${isMac ? " mac" : ""}${hideInspector() ? " no-inspector" : ""}`}>
       <Show when={isMac}>
         <div class="rail-drag" data-tauri-drag-region />
       </Show>

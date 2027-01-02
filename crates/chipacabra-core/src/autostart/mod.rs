@@ -57,9 +57,37 @@ pub fn scan_with(detailed: bool) -> StartupReport {
             .then_with(|| left.id.cmp(&right.id))
     });
     report.entries.dedup_by(|left, right| left.id == right.id);
-    report.warnings.sort();
-    report.warnings.dedup();
+    sort_and_dedup_warnings(&mut report);
     report
+}
+
+/// Sorts and deduplicates warnings while keeping localized messages aligned.
+fn sort_and_dedup_warnings(report: &mut StartupReport) {
+    if report.warning_messages.is_empty() {
+        report.warnings.sort();
+        report.warnings.dedup();
+        return;
+    }
+    let mut pairs: Vec<(String, crate::i18n::TextMessage)> = report
+        .warnings
+        .drain(..)
+        .enumerate()
+        .map(|(index, warning)| {
+            let message = report
+                .warning_messages
+                .get(index)
+                .cloned()
+                .unwrap_or_else(|| crate::i18n::TextMessage::new("", warning.clone()));
+            (warning, message)
+        })
+        .collect();
+    report.warning_messages.clear();
+    pairs.sort_by(|left, right| left.0.cmp(&right.0));
+    pairs.dedup_by(|left, right| left.0 == right.0);
+    for (warning, message) in pairs {
+        report.warnings.push(warning);
+        report.warning_messages.push(message);
+    }
 }
 
 /// Parses `@reboot` lines from a crontab document.
@@ -209,10 +237,26 @@ pub(crate) fn quote_if_needed(value: &str) -> String {
 }
 
 /// Pushes a warning only once.
+#[cfg_attr(
+    target_os = "macos",
+    expect(dead_code, reason = "used by Windows and Linux autostart scanners")
+)]
 pub(crate) fn push_warning(warnings: &mut Vec<String>, warning: impl Into<String>) {
     let warning = warning.into();
     if !warnings.contains(&warning) {
         warnings.push(warning);
+    }
+}
+
+/// Pushes a localized warning and its English fallback once.
+pub(crate) fn push_warning_message(
+    warnings: &mut Vec<String>,
+    warning_messages: &mut Vec<crate::i18n::TextMessage>,
+    message: crate::i18n::TextMessage,
+) {
+    if !warnings.contains(&message.fallback) {
+        warnings.push(message.fallback.clone());
+        warning_messages.push(message);
     }
 }
 

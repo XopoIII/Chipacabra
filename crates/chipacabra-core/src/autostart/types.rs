@@ -321,6 +321,9 @@ pub struct StartupReport {
     pub entries: Vec<StartupEntry>,
     /// Sources that could not be read or need a detailed scan.
     pub warnings: Vec<String>,
+    /// Localized counterparts aligned with [`Self::warnings`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warning_messages: Vec<crate::i18n::TextMessage>,
     /// Whether the detailed (administrator) scan was performed.
     pub detailed: bool,
 }

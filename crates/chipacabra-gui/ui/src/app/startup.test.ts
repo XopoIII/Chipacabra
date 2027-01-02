@@ -323,3 +323,18 @@ it("opens a linked application in Apps for managed and unmanaged apps", () => {
   expect(f.appsSubTab[0]()).toBe("unmanaged");
   expect(f.inspectorTarget[0]()).toEqual({ kind: "unmanaged", name: "AdGuard VPN" });
 });
+
+it("ignores user-cancelled elevation prompts without surfacing an error", async () => {
+  const f = fakeContext();
+  const api = createStartupActions(f.ctx as never);
+  const target = entry({ id: "launchd:/Library/LaunchDaemons/com.example.plist" });
+  f.startupDeleteDialog[1]({ entry: target, linkedApp: null });
+  mocks.invoke.mockRejectedValueOnce(new Error("elevation cancelled"));
+
+  await api.confirmStartupDelete(false, false);
+
+  expect(f.startupError[0]()).toBeNull();
+  expect(f.pushActivity).not.toHaveBeenCalled();
+  expect(f.startupDeleteDialog[0]()).not.toBeNull();
+  expect(f.startupBusyId[0]()).toBeNull();
+});

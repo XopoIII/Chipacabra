@@ -409,25 +409,18 @@ pub(super) fn to_uninstall_error(error: crate::providers::ProviderError) -> Unin
     }
 }
 
-/// Runs privileged cleanup commands in one authorization prompt.
+/// Runs privileged cleanup commands in one authorization prompt (Touch ID or password).
 fn run_admin(commands: &[String]) -> Result<(), String> {
     let script = commands.join("; ");
-    let escaped = script.replace('\\', "\\\\").replace('"', "\\\"");
-    let apple_script = format!("do shell script \"{escaped}\" with administrator privileges");
-    let mut command = Command::new("/usr/bin/osascript");
-    command.arg("-e").arg(apple_script);
-    let output = run(command, UNINSTALL_TIMEOUT).map_err(|error| error.to_string())?;
+    let output = crate::privilege::run_admin_command(&script, UNINSTALL_TIMEOUT)
+        .map_err(|error| error.to_string())?;
     if output.status.success() {
         Ok(())
     } else {
-        let stderr = crate::text::decode_console(&output.stderr)
-            .trim()
-            .to_owned();
-        Err(if stderr.is_empty() {
-            format!("osascript exited with {}", output.status)
-        } else {
-            stderr
-        })
+        Err(crate::privilege::admin_error_message(
+            &output,
+            "administrator cleanup",
+        ))
     }
 }
 

@@ -52,7 +52,7 @@ pub(crate) async fn startup_action(
     action: String,
     clean_related: bool,
 ) -> Result<chipacabra_core::autostart::StartupActionResult, String> {
-    let action = match action.as_str() {
+    let parsed_action = match action.as_str() {
         "stop" => chipacabra_core::autostart::StartupAction::Stop,
         "start" => chipacabra_core::autostart::StartupAction::Start,
         "disable" => chipacabra_core::autostart::StartupAction::Disable,
@@ -61,11 +61,73 @@ pub(crate) async fn startup_action(
         other => return Err(format!("unknown autostart action: {other}")),
     };
     tauri::async_runtime::spawn_blocking(move || {
-        chipacabra_core::autostart::perform_action(
+        let mut log = chipacabra_core::oplog::OperationLog::create().ok();
+        if let Some(log) = log.as_mut() {
+            log.record(&format!(
+                "startup {} {} (clean_related={})",
+                parsed_action.key(),
+                id,
+                clean_related
+            ));
+        }
+        let outcome = chipacabra_core::autostart::perform_action(
             &id,
-            action,
+            parsed_action,
             &chipacabra_core::autostart::StartupDeleteOptions { clean_related },
-        )
+        );
+        match &outcome {
+            Ok(result) => {
+                if let Some(log) = log.as_mut() {
+                    for path in &result.removed_paths {
+                        log.record(&format!("removed: {path}"));
+                    }
+                    for note in &result.notes {
+                        log.record(&format!("note: {note}"));
+                    }
+                    for warning in &result.warnings {
+                        log.record(&format!("warning: {warning}"));
+                    }
+                    if let Some(qid) = result.quarantine_id.as_deref() {
+                        log.record(&format!("quarantine: {qid}"));
+                    }
+                    log.record(&format!("ok {} ({})", result.name, result.action));
+                }
+                let detail = result
+                    .notes
+                    .first()
+                    .cloned()
+                    .unwrap_or_else(|| result.action.clone());
+                let key = format!("startup.action.{}", result.action);
+                let entry = chipacabra_core::state::HistoryEntry::new(
+                    "startup",
+                    &result.name,
+                    None,
+                    true,
+                    detail.clone(),
+                )
+                .with_detail_message(chipacabra_core::i18n::TextMessage::new(&key, detail));
+                let _ = chipacabra_core::state::append_history(&entry);
+            }
+            Err(error) => {
+                if let Some(log) = log.as_mut() {
+                    log.record(&format!("failed {} {}: {error}", parsed_action.key(), id));
+                }
+                if error != "elevation cancelled" {
+                    let entry = chipacabra_core::state::HistoryEntry::new(
+                        "startup",
+                        &id,
+                        None,
+                        false,
+                        error.clone(),
+                    )
+                    .with_detail_message(
+                        chipacabra_core::i18n::TextMessage::new("", error.clone()),
+                    );
+                    let _ = chipacabra_core::state::append_history(&entry);
+                }
+            }
+        }
+        outcome
     })
     .await
     .map_err(|error| format!("autostart action task failed: {error}"))?

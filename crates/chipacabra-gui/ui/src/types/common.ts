@@ -11,7 +11,14 @@ export type TextSize = "standard" | "large" | "extra-large";
 
 export type IconColor = "auto" | "mint" | "coral" | "blue";
 
-export type NavTab = "updates" | "system" | "apps" | "startup" | "cleanup" | "activity";
+export type NavTab =
+  | "updates"
+  | "system"
+  | "apps"
+  | "startup"
+  | "cleanup"
+  | "activity"
+  | "settings";
 
 /** Whether an update targets an application or the operating system. */
 export type UpdateOrigin = "application" | "system";

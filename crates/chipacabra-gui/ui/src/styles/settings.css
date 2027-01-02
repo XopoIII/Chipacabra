@@ -1,13 +1,128 @@
 /* Settings & Doctor */
 
-.settings-card {
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg-base);
+.settings-page {
+  width: 100%;
+  max-width: 860px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-bottom: 24px;
+}
+
+.settings-nav-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.settings-group {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.settings-group-label {
+  font-size: var(--fs-11);
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  padding-inline: 2px;
+}
+
+.settings-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+
+@media (max-width: 760px) {
+  .settings-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.settings-card {
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface, var(--bg-base));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-card-featured {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent-soft) 35%, var(--bg-surface, var(--bg-base))),
+    var(--bg-surface, var(--bg-base))
+  );
+}
+
+.settings-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.settings-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.settings-card-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+
+.settings-card-icon.ok {
+  background: var(--fresh-soft);
+  color: var(--fresh);
+}
+
+.settings-card-icon .icon-svg {
+  width: 15px;
+  height: 15px;
+}
+
+.settings-status-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: var(--fs-11);
+  font-weight: 600;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.settings-status-pill.ok {
+  background: var(--fresh-soft);
+  color: var(--fresh);
+  border-color: color-mix(in srgb, var(--fresh) 32%, transparent);
+}
+
+.settings-terminal-box {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px dashed var(--border);
+  background: var(--bg-base);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .settings-title {
@@ -74,6 +189,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.settings-actions .btn .icon-svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 .sync-conflicts {

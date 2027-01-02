@@ -260,6 +260,11 @@ function createStatusMemos(deps: StatusDeps) {
           title: t("tab.activity"),
           meta: tPlural(activity().length, "activity.recentCount"),
         };
+      case "settings":
+        return {
+          title: t("settings.title"),
+          meta: t("settings.subtitle"),
+        };
     }
   });
 

@@ -6,12 +6,16 @@ use std::time::Duration;
 
 use super::{
     StartupEntry, StartupReport, StartupScope, StartupSource, StartupState, StartupTrigger,
-    join_command, parse_crontab, push_warning,
+    join_command, push_warning_message,
 };
 
 mod actions;
 pub(crate) use actions::perform;
 mod btm;
+mod extras;
+#[cfg(test)]
+use extras::parse_system_extensions;
+use extras::{scan_cron, scan_system_extensions};
 #[cfg(test)]
 mod tests;
 use crate::providers::process::run_command;
@@ -26,6 +30,7 @@ struct LiveJob {
 /// Runs the basic or detailed scan.
 pub(super) fn scan(detailed: bool) -> StartupReport {
     let mut warnings = Vec::new();
+    let mut warning_messages = Vec::new();
     let mut entries = Vec::new();
 
     let disabled = launchctl_disabled();
@@ -102,18 +107,32 @@ pub(super) fn scan(detailed: bool) -> StartupReport {
     if detailed {
         match read_btm() {
             Ok(dump) => btm::merge_btm(&mut entries, &dump),
-            Err(error) => push_warning(&mut warnings, format!("detailed BTM scan failed: {error}")),
+            Err(error) if error == "elevation cancelled" => {}
+            Err(error) => {
+                let fallback = format!("detailed BTM scan failed: {error}");
+                push_warning_message(
+                    &mut warnings,
+                    &mut warning_messages,
+                    crate::i18n::TextMessage::new("startup.warning.btmFailed", fallback)
+                        .with_param("error", error),
+                );
+            }
         }
     } else {
-        push_warning(
+        push_warning_message(
             &mut warnings,
-            "login items and background items from the BTM database need a detailed scan (administrator rights)",
+            &mut warning_messages,
+            crate::i18n::TextMessage::new(
+                "startup.warning.btmNeedsDetailed",
+                "login items and background items from the BTM database need a detailed scan (administrator rights)",
+            ),
         );
     }
 
     StartupReport {
         entries,
         warnings,
+        warning_messages,
         detailed,
     }
 }
@@ -387,107 +406,16 @@ fn parse_launchctl_list(text: &str, out: &mut BTreeMap<String, LiveJob>) {
     }
 }
 
-/// Reads system extensions and kernel extensions visible to the user.
-#[cfg(target_os = "macos")]
-fn scan_system_extensions() -> Vec<StartupEntry> {
-    let mut entries = Vec::new();
-    if let Ok(output) = run_command("systemextensionsctl", &["list"], Duration::from_secs(10))
-        && output.status.success()
-    {
-        entries.extend(parse_system_extensions(&String::from_utf8_lossy(
-            &output.stdout,
-        )));
-    }
-    entries
-}
-
-/// Parses `systemextensionsctl list` rows with an activation state.
-#[cfg(any(target_os = "macos", test))]
-fn parse_system_extensions(text: &str) -> Vec<StartupEntry> {
-    let mut entries = Vec::new();
-    for line in text.lines() {
-        let Some((before, state)) = line.split_once('[') else {
-            continue;
-        };
-        let lower = state.to_ascii_lowercase();
-        let enabled = lower.contains("activated enabled");
-        if !enabled && !lower.contains("waiting") && !lower.contains("terminated") {
-            continue;
-        }
-        let parts: Vec<&str> = before.split_whitespace().collect();
-        let Some(version_index) = parts.iter().position(|part| part.contains('(')) else {
-            continue;
-        };
-        if version_index < 1 {
-            continue;
-        }
-        let bundle = parts[version_index - 1];
-        let team = version_index
-            .checked_sub(2)
-            .and_then(|index| parts.get(index).copied())
-            .filter(|_| !bundle.starts_with('('));
-        let name = parts
-            .get(version_index + 1..)
-            .map(|rest| rest.join(" "))
-            .filter(|name| !name.is_empty())
-            .unwrap_or_else(|| bundle.to_owned());
-        let state = if enabled {
-            StartupState::Enabled
-        } else {
-            StartupState::Disabled
-        };
-        let mut entry = StartupEntry::new(
-            format!("system-extension:{bundle}"),
-            name,
-            StartupSource::SystemExtension,
-            StartupScope::Machine,
-            StartupTrigger::Boot,
-            bundle,
-            bundle,
-        );
-        entry.state = state;
-        entry.advanced = true;
-        entry.detail = format!(
-            "system extension{}; {}",
-            team.map_or_else(String::new, |team| format!(", team {team}")),
-            state.key()
-        );
-        entries.push(entry);
-    }
-    entries
-}
-
-/// Reads cron `@reboot` entries from the system crontab and the user crontab.
-#[cfg(target_os = "macos")]
-fn scan_cron() -> Vec<StartupEntry> {
-    let mut entries = Vec::new();
-    if let Ok(text) = std::fs::read_to_string("/etc/crontab") {
-        entries.extend(parse_crontab(&text, "/etc/crontab", StartupScope::Machine));
-    }
-    if let Ok(output) = run_command("crontab", &["-l"], Duration::from_secs(5))
-        && output.status.success()
-    {
-        entries.extend(parse_crontab(
-            &String::from_utf8_lossy(&output.stdout),
-            "crontab -l",
-            StartupScope::User,
-        ));
-    }
-    entries
-}
-
 /// Runs `sfltool dumpbtm` with administrator rights.
 #[cfg(target_os = "macos")]
 fn read_btm() -> Result<String, String> {
     let output = crate::privilege::run_admin_command("sfltool dumpbtm", Duration::from_secs(120))
         .map_err(|error| error.to_string())?;
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-        return Err(if stderr.is_empty() {
-            format!("sfltool exited with {}", output.status)
-        } else {
-            stderr
-        });
+        return Err(crate::privilege::admin_error_message(
+            &output,
+            "sfltool dumpbtm",
+        ));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }

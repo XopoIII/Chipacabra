@@ -125,8 +125,8 @@ it("handles Cleanup tab leftovers, quarantine Undo, Activity tab and Doctor dial
   // Open GitHub settings from doctor manual notice
   click(byText(host, "button", "Open GitHub settings"));
   await flush();
-  expect(host.querySelector('.modal-backdrop[aria-label="Settings"]')).toBeTruthy();
-  click(byText(host, ".modal-footer button", "Close"));
+  expect(host.querySelector(".settings-page")).toBeTruthy();
+  click(byText(host, "button.nav-item", "Updates"));
   await flush();
 
   // Doctor error path + Check again + Close

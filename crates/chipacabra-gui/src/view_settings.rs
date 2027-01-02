@@ -44,7 +44,7 @@ impl ViewSettings {
 /// Returns a known workspace section or the default `updates`.
 fn normalize_tab(value: &str) -> String {
     match value {
-        "updates" | "system" | "apps" | "cleanup" | "activity" => value.to_owned(),
+        "updates" | "system" | "apps" | "startup" | "cleanup" | "activity" => value.to_owned(),
         _ => "updates".to_owned(),
     }
 }
@@ -81,6 +81,7 @@ pub(crate) fn load_view_settings() -> ViewSettings {
 /// Persists view settings while preserving all other local settings.
 #[tauri::command]
 pub(crate) fn save_view_settings(view: ViewSettings) -> Result<ViewSettings, String> {
+    let keep_tab = view.active_tab == "settings";
     let view = view.normalized();
     let mut settings = chipacabra_core::gui_settings::load();
     settings.updates_group_mode = Some(view.group_mode.clone());
@@ -91,7 +92,9 @@ pub(crate) fn save_view_settings(view: ViewSettings) -> Result<ViewSettings, Str
     settings
         .ignored_providers
         .clone_from(&view.ignored_providers);
-    settings.last_gui_tab = Some(view.active_tab.clone());
+    if !keep_tab {
+        settings.last_gui_tab = Some(view.active_tab.clone());
+    }
     chipacabra_core::gui_settings::save(&settings)?;
     Ok(view)
 }

@@ -247,10 +247,12 @@ it("drops a selected update when its source is ignored and persists the change",
   ].find((input) => input.closest(".ignored-source-row")?.textContent?.includes("gem"));
   click(gemCheckbox);
   await flush();
-  expect(byText(host, "button", "Update 1")).toBeTruthy();
   const savedView = mocks.invoke.mock.calls.findLast(([cmd]) => cmd === "save_view_settings")?.[1]
     ?.view as { ignoredProviders: string[] };
   expect(savedView.ignoredProviders).toEqual(["gem"]);
+  click(byText(host, "button.nav-item", "Updates"));
+  await flush();
+  expect(byText(host, "button", "Update 1")).toBeTruthy();
 });
 
 it("applies a persisted provider filter across tabs and persists clearing it", async () => {

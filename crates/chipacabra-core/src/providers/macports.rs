@@ -59,28 +59,26 @@ fn valid_port_name(name: &str) -> bool {
         })
 }
 
-/// Builds the `AppleScript` that runs `port <action> <name>` as administrator.
+/// Builds the elevated shell command that runs `port <action> <name>`.
 #[cfg(any(target_os = "macos", test))]
-fn action_applescript(port: &str, action: &str, name: &str) -> String {
-    let command = format!(
+fn action_command(port: &str, action: &str, name: &str) -> String {
+    format!(
         "PATH=/opt/local/bin:/usr/local/bin:/usr/bin:/bin {} {action} {}",
         shell_quote(port),
         shell_quote(name)
-    );
-    let escaped = command.replace('\\', "\\\\").replace('"', "\\\"");
-    format!("do shell script \"{escaped}\" with administrator privileges")
+    )
 }
 
-/// Builds the `AppleScript` that runs `port upgrade <name>` as administrator.
+/// Builds the elevated shell command that runs `port upgrade <name>`.
 #[cfg(any(target_os = "macos", test))]
-fn upgrade_applescript(port: &str, name: &str) -> String {
-    action_applescript(port, "upgrade", name)
+fn upgrade_command(port: &str, name: &str) -> String {
+    action_command(port, "upgrade", name)
 }
 
-/// Builds the `AppleScript` that runs `port uninstall <name>` as administrator.
+/// Builds the elevated shell command that runs `port uninstall <name>`.
 #[cfg(any(target_os = "macos", test))]
-fn uninstall_applescript(port: &str, name: &str) -> String {
-    action_applescript(port, "uninstall", name)
+fn uninstall_command(port: &str, name: &str) -> String {
+    action_command(port, "uninstall", name)
 }
 
 /// Path of the `port` binary on this machine.
@@ -181,21 +179,15 @@ pub fn uninstall(package: &str) -> Result<(), ProviderError> {
             )));
         }
         let port = port_binary();
-        let script = uninstall_applescript(&port, package);
-        let output = crate::providers::process::run_command(
-            "/usr/bin/osascript",
-            &["-e", &script],
-            UPDATE_TIMEOUT,
-        )?;
+        let command = uninstall_command(&port, package);
+        let output = crate::privilege::run_admin_command(&command, UPDATE_TIMEOUT)?;
         if output.status.success() {
             Ok(())
         } else {
             Err(ProviderError::CommandFailed {
                 program: "port uninstall".to_owned(),
                 status: output.status.to_string(),
-                stderr: crate::text::decode_console(&output.stderr)
-                    .trim()
-                    .to_owned(),
+                stderr: crate::privilege::admin_error_message(&output, "port uninstall"),
             })
         }
     }
@@ -264,21 +256,15 @@ impl Provider for MacPorts {
                 )));
             }
             let port = port_binary();
-            let script = upgrade_applescript(&port, &update.package);
-            let output = crate::providers::process::run_command(
-                "/usr/bin/osascript",
-                &["-e", &script],
-                UPDATE_TIMEOUT,
-            )?;
+            let command = upgrade_command(&port, &update.package);
+            let output = crate::privilege::run_admin_command(&command, UPDATE_TIMEOUT)?;
             if output.status.success() {
                 Ok(())
             } else {
                 Err(ProviderError::CommandFailed {
                     program: "port upgrade".to_owned(),
                     status: output.status.to_string(),
-                    stderr: crate::text::decode_console(&output.stderr)
-                        .trim()
-                        .to_owned(),
+                    stderr: crate::privilege::admin_error_message(&output, "port upgrade"),
                 })
             }
         }
@@ -293,8 +279,7 @@ impl Provider for MacPorts {
 #[cfg(test)]
 mod tests {
     use super::{
-        parse_installed, parse_outdated, uninstall_applescript, upgrade_applescript,
-        valid_port_name,
+        parse_installed, parse_outdated, uninstall_command, upgrade_command, valid_port_name,
     };
 
     #[test]
@@ -314,15 +299,16 @@ openssl3                       3.2.1_0 < 3.2.2_0
 
     #[test]
     fn builds_elevated_commands_safely() {
-        let script = upgrade_applescript("/opt/local/bin/port", "curl");
-        assert!(script.contains(
+        let script = upgrade_command("/opt/local/bin/port", "curl");
+        assert_eq!(
+            script,
             "PATH=/opt/local/bin:/usr/local/bin:/usr/bin:/bin '/opt/local/bin/port' upgrade 'curl'"
-        ));
-        assert!(script.contains("with administrator privileges"));
-        let remove = uninstall_applescript("/opt/local/bin/port", "curl");
-        assert!(remove.contains(
+        );
+        let remove = uninstall_command("/opt/local/bin/port", "curl");
+        assert_eq!(
+            remove,
             "PATH=/opt/local/bin:/usr/local/bin:/usr/bin:/bin '/opt/local/bin/port' uninstall 'curl'"
-        ));
+        );
         assert!(valid_port_name("libcxx"));
         assert!(!valid_port_name("curl; rm -rf /"));
     }

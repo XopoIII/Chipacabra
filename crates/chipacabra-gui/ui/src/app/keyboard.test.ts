@@ -23,7 +23,6 @@ function makeContext(overrides: Partial<Record<string, unknown>> = {}): {
     runCheck: vi.fn(),
     updateDialogOpen: createSignal(false),
     selfUpdateBusy: createSignal(false),
-    settingsOpen: createSignal(false),
     doctorOpen: createSignal(false),
     wslDetailsOpen: createSignal(false),
     sourceDialog: createSignal({ open: false }),
@@ -44,6 +43,7 @@ function makeContext(overrides: Partial<Record<string, unknown>> = {}): {
       calls.closeAur += 1;
     },
     selectTab: vi.fn(),
+    openSettings: vi.fn(),
   };
   const ctx = { ...base, ...overrides } as unknown as AppContext;
   return { ctx, calls };
@@ -135,6 +135,12 @@ describe("createKeyboard", () => {
 
     keyboard.handleKeyDown(new KeyboardEvent("keydown", { key: "2" }));
     expect(ctx.ctx.selectTab).toHaveBeenCalledWith("system");
+
+    keyboard.handleKeyDown(new KeyboardEvent("keydown", { key: "7" }));
+    expect(ctx.ctx.openSettings).toHaveBeenCalledTimes(1);
+
+    keyboard.handleKeyDown(new KeyboardEvent("keydown", { key: ",", metaKey: true }));
+    expect(ctx.ctx.openSettings).toHaveBeenCalledTimes(2);
 
     keyboard.handleKeyDown(new KeyboardEvent("keydown", { key: "r", metaKey: true }));
     expect(runCheck).toHaveBeenCalledWith(true);

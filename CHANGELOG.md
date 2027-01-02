@@ -6,6 +6,18 @@ All notable changes to chipacabra, from the first public release. Releases are t
 git; the latest published release notes are also in [English](RELEASE_NOTES.md),
 [Russian](RELEASE_NOTES.ru.md) and [Chinese](RELEASE_NOTES.zh.md).
 
+## v0.35.0 - 2027-01-02
+
+### Features
+- Full-page Settings workspace tab in the desktop GUI: replaces the modal dialog with a dedicated sidebar tab (`Cmd+,` / `Ctrl+,` / `7`), hides the right Inspector panel and search/filter controls on Settings, organizes options into **All**, **General**, **Account & Sync** and **Updates & Sources** sections with responsive 2-column grids, and elevates the macOS **Touch ID** security card to the top of Settings with status badge, Full Disk Access link, one-click Terminal command copy and live status refresh.
+- Unified macOS Touch ID elevation across all privileged operations: routed macOS uninstall cleanup, `softwareupdate`, `MacPorts` and `.pkg` installer flows through `privilege::run_admin_command` so every administrator action uses `pam_tid.so` Touch ID when enabled.
+- Localized autostart scan warnings (`StartupReport.warning_messages`) across `en`, `ru`, `es` and `zh` (including macOS BTM detailed-scan hints and errors) and operation/history logging (`OperationLog` + `history.json`) for GUI autostart actions.
+
+### Bug fixes
+- Fixed double macOS administrator password prompts when deleting system `LaunchDaemon` entries by combining `launchctl bootout`, quarantine copy (`cp -p` + user `chown`) and file removal into a single elevated command, checking parent directory ownership (`/Library/LaunchAgents`, `/Library/LaunchDaemons`), and batching root-owned related autostart leftovers.
+- Fixed raw `osascript` error wrappers and negative exit codes (`0:270: execution error: ... (-128)`): normalized user-dismissed prompts to `elevation cancelled`, prevented red error banners and failed activity entries on cancel, and added `Drop` cleanup to `quarantine::Session` so cancelled deletions never leave empty quarantine folders.
+- Fixed stale Touch ID error messages lingering after enabling Touch ID externally and sized Settings action button icons consistently.
+
 ## v0.34.0 - 2027-01-02
 
 ### Features

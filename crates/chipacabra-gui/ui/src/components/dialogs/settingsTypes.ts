@@ -16,7 +16,6 @@ import type {
 } from "../../types";
 
 export type SettingsDialogProps = {
-  open: boolean;
   theme: ThemeMode;
   onThemeChange: (mode: ThemeMode) => void;
   textSize: TextSize;
@@ -53,6 +52,7 @@ export type SettingsDialogProps = {
   touchIdBusy: boolean;
   touchIdError: string | null;
   onEnableTouchId: () => void;
+  onRefreshTouchId: () => void;
   onOpenFullDiskAccess: () => void;
   onGistInput: (val: string) => void;
   onRefreshGists: () => void;
@@ -81,5 +81,4 @@ export type SettingsDialogProps = {
   ignoredProviders: Set<string>;
   availableProviders: string[];
   onToggleIgnoredProvider: (provider: string) => void;
-  onClose: () => void;
 };

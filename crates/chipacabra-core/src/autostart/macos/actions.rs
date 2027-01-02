@@ -53,10 +53,10 @@ pub(crate) fn perform(
             };
             if admin {
                 let output = run_admin(&format!("launchctl {verb} {}", quote(&target)))?;
-                ensure_success(output, verb, &target)?;
+                ensure_admin_success(&output, verb, &target)?;
             } else {
                 let output = run_launchctl(&[verb, &target])?;
-                ensure_success(output, verb, &target)?;
+                ensure_success(&output, verb, &target)?;
             }
             crate::autostart::actions::assert_state(entry, action)?;
             Ok(crate::autostart::actions::ActionOutcome {
@@ -76,7 +76,7 @@ pub(crate) fn perform(
             if admin {
                 let output = run_admin(&format!("launchctl bootout {}", quote(&target)))?;
                 if !output.status.success() && entry.running != Some(false) {
-                    return Err(command_error("launchctl bootout", &target, &output));
+                    return Err(admin_command_error("launchctl bootout", &target, &output));
                 }
             } else {
                 let output = run_launchctl(&["bootout", &target])?;
@@ -108,7 +108,7 @@ pub(crate) fn perform(
                 );
                 let output = run_admin(&command)?;
                 if !output.status.success() {
-                    return Err(command_error("launchctl bootstrap", &target, &output));
+                    return Err(admin_command_error("launchctl bootstrap", &target, &output));
                 }
             } else {
                 let bootstrap = run_launchctl(&["bootstrap", &domain, &entry.location])?;
@@ -141,29 +141,44 @@ pub(crate) fn perform(
             if !path.exists() {
                 return Err("autostart plist no longer exists".to_owned());
             }
-            // Unload best-effort before removing the file.
-            if admin {
-                let _ = run_admin(&format!("launchctl bootout {}", quote(&target)));
-            } else {
-                let _ = run_launchctl(&["bootout", &target]);
-            }
-            let mut session = crate::quarantine::Session::new(&entry.name)
-                .map_err(|error| format!("cannot create quarantine session: {error}"))?;
-            let root_owned = std::os::unix::fs::MetadataExt::uid(
+            let file_uid = std::os::unix::fs::MetadataExt::uid(
                 &std::fs::symlink_metadata(path).map_err(|error| error.to_string())?,
             );
-            if root_owned == 0 {
+            let parent_uid = path
+                .parent()
+                .and_then(|parent| std::fs::symlink_metadata(parent).ok())
+                .map(|meta| std::os::unix::fs::MetadataExt::uid(&meta));
+            let needs_file_admin = file_uid == 0 || parent_uid == Some(0);
+
+            let mut session = crate::quarantine::Session::new(&entry.name)
+                .map_err(|error| format!("cannot create quarantine session: {error}"))?;
+            if admin || needs_file_admin {
+                // Unload user-domain agents unprivileged before elevating for the file.
+                if !admin {
+                    let _ = run_launchctl(&["bootout", &target]);
+                }
                 let (destination, stored) = session.file_path_for(path);
-                let command = format!(
-                    "cp -p {} {} && rm -f {}",
-                    quote(&entry.location),
-                    quote(&destination.display().to_string()),
-                    quote(&entry.location)
+                let owner = destination
+                    .parent()
+                    .and_then(|dir| std::fs::symlink_metadata(dir).ok())
+                    .map(|meta| {
+                        format!(
+                            "{}:{}",
+                            std::os::unix::fs::MetadataExt::uid(&meta),
+                            std::os::unix::fs::MetadataExt::gid(&meta)
+                        )
+                    });
+                let command = build_delete_command(
+                    admin.then_some(target.as_str()),
+                    &entry.location,
+                    &destination.display().to_string(),
+                    owner.as_deref(),
                 );
                 let output = run_admin(&command)?;
-                ensure_success(output, "delete", &entry.location)?;
+                ensure_admin_success(&output, "delete", &entry.location)?;
                 session.record_file(path, stored);
             } else {
+                let _ = run_launchctl(&["bootout", &target]);
                 session
                     .quarantine_path(path)
                     .map_err(|error| format!("cannot quarantine {}: {error}", path.display()))?;
@@ -176,6 +191,60 @@ pub(crate) fn perform(
                 ..crate::autostart::actions::ActionOutcome::default()
             })
         }
+    }
+}
+
+/// Builds a single elevated shell script that unloads (for system daemons),
+/// copies the plist to quarantine with user ownership, and removes the original.
+#[cfg(any(target_os = "macos", test))]
+fn build_delete_command(
+    bootout_target: Option<&str>,
+    source: &str,
+    destination: &str,
+    owner: Option<&str>,
+) -> String {
+    let quote = crate::privilege::shell_quote;
+    let src = quote(source);
+    let dst = quote(destination);
+    let mut parts = Vec::new();
+    if let Some(target) = bootout_target {
+        parts.push(format!(
+            "launchctl bootout {} >/dev/null 2>&1 || true",
+            quote(target)
+        ));
+    }
+    let copy_and_remove = match owner {
+        Some(owner) => format!(
+            "/bin/cp -p {src} {dst} && /usr/sbin/chown {} {dst} && /bin/rm -f {src}",
+            quote(owner)
+        ),
+        None => format!("/bin/cp -p {src} {dst} && /bin/rm -f {src}"),
+    };
+    parts.push(copy_and_remove);
+    parts.join("; ")
+}
+
+/// Formats a failed elevated command output, preserving canonical cancellation.
+#[cfg(target_os = "macos")]
+fn admin_command_error(command: &str, target: &str, output: &std::process::Output) -> String {
+    let detail = crate::privilege::admin_error_message(output, command);
+    if detail == "elevation cancelled" {
+        return detail;
+    }
+    format!("{command} {target} failed: {detail}")
+}
+
+/// Converts a failed elevated command output into an error.
+#[cfg(target_os = "macos")]
+fn ensure_admin_success(
+    output: &std::process::Output,
+    command: &str,
+    target: &str,
+) -> Result<(), String> {
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(admin_command_error(command, target, output))
     }
 }
 
@@ -194,10 +263,49 @@ fn command_error(command: &str, target: &str, output: &std::process::Output) -> 
 
 /// Converts a failed command output into an error.
 #[cfg(target_os = "macos")]
-fn ensure_success(output: std::process::Output, command: &str, target: &str) -> Result<(), String> {
+fn ensure_success(
+    output: &std::process::Output,
+    command: &str,
+    target: &str,
+) -> Result<(), String> {
     if output.status.success() {
         Ok(())
     } else {
-        Err(command_error(command, target, &output))
+        Err(command_error(command, target, output))
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::build_delete_command;
+
+    #[test]
+    fn combines_daemon_bootout_quarantine_chown_and_remove_into_one_command() {
+        let script = build_delete_command(
+            Some("system/com.example.helper"),
+            "/Library/LaunchDaemons/com.example.helper.plist",
+            "/tmp/quarantine/file-0",
+            Some("501:20"),
+        );
+        assert!(script.starts_with(
+            "launchctl bootout 'system/com.example.helper' >/dev/null 2>&1 || true; "
+        ));
+        assert!(script.contains(
+            "/bin/cp -p '/Library/LaunchDaemons/com.example.helper.plist' '/tmp/quarantine/file-0'"
+        ));
+        assert!(script.contains("/usr/sbin/chown '501:20' '/tmp/quarantine/file-0'"));
+        assert!(script.ends_with("/bin/rm -f '/Library/LaunchDaemons/com.example.helper.plist'"));
+    }
+
+    #[test]
+    fn omits_bootout_for_machine_launch_agents() {
+        let script = build_delete_command(
+            None,
+            "/Library/LaunchAgents/com.example.agent.plist",
+            "/tmp/quarantine/file-0",
+            Some("501:20"),
+        );
+        assert!(!script.contains("launchctl bootout"));
+        assert!(script.contains("/usr/sbin/chown '501:20' '/tmp/quarantine/file-0'"));
     }
 }

@@ -197,6 +197,8 @@ fn clean_related(entry: &StartupEntry, result: &mut StartupActionResult) {
         return;
     }
     let mut cleaned = 0usize;
+    #[cfg(target_os = "macos")]
+    let mut elevated_plists: Vec<(String, PathBuf)> = Vec::new();
     for item in items {
         if item.risk == crate::leftovers::LeftoverRisk::Risky {
             continue;
@@ -211,6 +213,15 @@ fn clean_related(entry: &StartupEntry, result: &mut StartupActionResult) {
                 .to_lowercase())
         );
         if !tokens.iter().any(|token| haystack.contains(token)) {
+            continue;
+        }
+        #[cfg(target_os = "macos")]
+        if item.id.starts_with("autostart:")
+            && let Some(path) = item.path.as_ref()
+            && std::fs::symlink_metadata(path)
+                .is_ok_and(|meta| std::os::unix::fs::MetadataExt::uid(&meta) == 0)
+        {
+            elevated_plists.push((item.name, path.clone()));
             continue;
         }
         match crate::leftovers::clean_with(&item.id, false) {
@@ -228,6 +239,30 @@ fn clean_related(entry: &StartupEntry, result: &mut StartupActionResult) {
                 result.warnings.extend(outcome.warnings);
             }
             Err(error) => result.warnings.push(format!("{}: {error}", item.name)),
+        }
+    }
+    #[cfg(target_os = "macos")]
+    if !elevated_plists.is_empty() {
+        let paths: Vec<PathBuf> = elevated_plists
+            .iter()
+            .map(|(_, path)| path.clone())
+            .collect();
+        match crate::leftovers::clean_macos_autostart_batch(&paths) {
+            Ok(()) => {
+                cleaned += paths.len();
+                result
+                    .removed_paths
+                    .extend(paths.iter().map(|path| path.display().to_string()));
+            }
+            Err(error) => {
+                let names: Vec<&str> = elevated_plists
+                    .iter()
+                    .map(|(name, _)| name.as_str())
+                    .collect();
+                result
+                    .warnings
+                    .push(format!("{}: {error}", names.join(", ")));
+            }
         }
     }
     if cleaned > 0 {

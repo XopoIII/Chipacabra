@@ -1,3 +1,5 @@
+import type { TextMessage } from "./common";
+
 export type StartupEntry = {
   id: string;
   name: string;
@@ -25,6 +27,7 @@ export type StartupEntry = {
 export type StartupReport = {
   entries: StartupEntry[];
   warnings: string[];
+  warningMessages?: TextMessage[];
   detailed: boolean;
 };
 

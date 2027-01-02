@@ -169,12 +169,15 @@ it("handles Settings dialog: theme switching, GitHub auth and Gist sync", async 
   click(byText(host, "button", "Disconnect"));
   await flush();
 
-  // Logout & close via Escape
+  // Logout & switch away from Settings page via sidebar tab
   click(byText(host, "button", "Sign out"));
   await flush();
-  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  expect(host.querySelector(".window")?.classList.contains("no-inspector")).toBe(true);
+  expect(host.querySelector(".settings-page")).toBeTruthy();
+  click(byText(host, "button.nav-item", "Updates"));
   await flush();
-  expect(host.querySelector('.modal-backdrop[aria-label="Settings"]')).toBeNull();
+  expect(host.querySelector(".settings-page")).toBeNull();
+  expect(host.querySelector(".window")?.classList.contains("no-inspector")).toBe(false);
 });
 
 it("resolves Gist sync conflicts per rule and keeps earlier choices", async () => {
@@ -398,7 +401,7 @@ it("configures Touch ID for administrator prompts in Settings", async () => {
 
   // Reload failure hides the card instead of breaking Settings.
   invokeMap.touch_id_status = () => Promise.reject(new Error("status unavailable"));
-  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  click(byText(host, "button.nav-item", "Updates"));
   await flush();
   click(host.querySelector('button[aria-label="Settings"]'));
   await flush();
@@ -407,8 +410,18 @@ it("configures Touch ID for administrator prompts in Settings", async () => {
   expect(host.textContent).not.toContain("Touch ID is enabled");
 });
 
-it("opens Full Disk Access settings when Touch ID needs it", async () => {
-  invokeMap.touch_id_status = () => ({ available: true, enabled: false });
+it("opens Full Disk Access settings and places Touch ID first when available", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText },
+    configurable: true,
+  });
+  invokeMap.touch_id_status = () => ({
+    available: true,
+    enabled: false,
+    hasFullDiskAccess: false,
+    terminalCommand: "sudo sh -c 'echo pam_tid.so'",
+  });
   invokeMap.enable_touch_id = () => Promise.reject(new Error("full disk access required"));
   invokeMap.open_full_disk_access_settings = vi.fn().mockResolvedValue(undefined);
   mountApp();
@@ -416,6 +429,30 @@ it("opens Full Disk Access settings when Touch ID needs it", async () => {
   click(host.querySelector('button[aria-label="Settings"]'));
   await flush();
   await flush();
+  const cards = [...host.querySelectorAll(".settings-page .settings-card")];
+  expect(cards[0]?.textContent).toContain("Touch ID");
+  expect(host.textContent).toContain("Copy Terminal command");
+
+  // Exercise Settings category filter tabs.
+  click(byText(host, '.settings-nav-bar button[role="tab"]', "General"));
+  await flush();
+  expect(host.textContent).toContain("Touch ID");
+  expect(host.textContent).not.toContain("Ignored sources");
+  click(byText(host, '.settings-nav-bar button[role="tab"]', "Account & Sync"));
+  await flush();
+  expect(host.textContent).not.toContain("Touch ID");
+  click(byText(host, '.settings-nav-bar button[role="tab"]', "Updates & Sources"));
+  await flush();
+  expect(host.textContent).toContain("Ignored sources");
+  click(byText(host, '.settings-nav-bar button[role="tab"]', "All"));
+  await flush();
+
+  // Copy the Terminal command.
+  click(byText(host, "button", "Copy Terminal command"));
+  await flush();
+  expect(writeText).toHaveBeenCalledWith("sudo sh -c 'echo pam_tid.so'");
+  expect(host.textContent).toContain("Copied");
+
   click(byText(host, "button", "Enable Touch ID"));
   await flush();
   await flush();
@@ -423,4 +460,17 @@ it("opens Full Disk Access settings when Touch ID needs it", async () => {
   click(byText(host, "button", "Open Full Disk Access settings"));
   await flush();
   expect(invokeMap.open_full_disk_access_settings).toHaveBeenCalled();
+
+  // Refreshing status after enabling via Terminal clears the stale FDA error.
+  invokeMap.touch_id_status = () => ({
+    available: true,
+    enabled: true,
+    hasFullDiskAccess: false,
+    terminalCommand: "sudo sh -c 'echo pam_tid.so'",
+  });
+  click(byText(host, "button", "Check status"));
+  await flush();
+  await flush();
+  expect(host.textContent).toContain("Touch ID is enabled");
+  expect(host.textContent).not.toContain("Full Disk Access");
 });

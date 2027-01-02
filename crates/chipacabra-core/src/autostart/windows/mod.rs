@@ -39,6 +39,7 @@ pub(super) fn scan(_detailed: bool) -> StartupReport {
     StartupReport {
         entries,
         warnings,
+        warning_messages: Vec::new(),
         detailed: false,
     }
 }

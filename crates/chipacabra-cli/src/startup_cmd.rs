@@ -18,6 +18,7 @@ pub(crate) fn run(advanced: bool, detailed: bool, json: bool) -> Result<()> {
     let filtered = StartupReport {
         entries,
         warnings: report.warnings.clone(),
+        warning_messages: report.warning_messages.clone(),
         detailed: report.detailed,
     };
     if json {
