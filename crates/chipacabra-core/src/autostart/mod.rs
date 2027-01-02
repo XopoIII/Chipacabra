@@ -80,7 +80,9 @@ pub(crate) fn parse_crontab(text: &str, location: &str, scope: StartupScope) -> 
         }
         let (user, command) = if scope == StartupScope::Machine {
             match split_first_token(rest) {
-                Some((user, command)) if !command.is_empty() => (Some(user), command),
+                Some((user, command)) if !command.is_empty() && looks_like_cron_user(user) => {
+                    (Some(user), command)
+                }
                 _ => (None, rest),
             }
         } else {
@@ -116,6 +118,13 @@ fn split_first_token(text: &str) -> Option<(&str, &str)> {
     let first = &trimmed[..split];
     let rest = trimmed[split..].trim();
     (!first.is_empty()).then_some((first, rest))
+}
+
+/// Returns whether a leading token in a system crontab looks like a username
+/// rather than an executable path, quoted command or environment assignment.
+#[cfg(any(target_os = "macos", target_os = "linux", test))]
+fn looks_like_cron_user(token: &str) -> bool {
+    !token.is_empty() && !token.starts_with('.') && !token.contains(['/', '\\', '"', '\'', '='])
 }
 
 /// Shortens a string for a display name.
@@ -297,5 +306,21 @@ mod tests {
         assert_eq!(system_entries[0].command, "/usr/local/bin/backup --quiet");
         assert_eq!(system_entries[0].detail, "user root");
         assert!(system_entries[0].can_delete);
+
+        let userless_system_entries = super::parse_crontab(
+            "@reboot /usr/local/bin/start.sh --now\n",
+            "/etc/crontab",
+            StartupScope::Machine,
+        );
+        assert_eq!(userless_system_entries.len(), 1);
+        assert_eq!(
+            userless_system_entries[0].program.as_deref(),
+            Some("/usr/local/bin/start.sh")
+        );
+        assert_eq!(
+            userless_system_entries[0].command,
+            "/usr/local/bin/start.sh --now"
+        );
+        assert_eq!(userless_system_entries[0].detail, "");
     }
 }
