@@ -327,10 +327,10 @@ fn cp1252_byte(ch: char) -> Option<u8> {
 }
 
 /// Repairs Windows registry display strings where UTF-8 bytes were written as
-/// Windows-1252 (for example `Ð¡Ð»ÑƒÐ¶Ð±Ð° Google Update` -> `Служба Google Update`).
+/// Windows-1252 (classic mojibake from older installers).
 ///
-/// Genuine Unicode (Cyrillic, CJK, symbols such as `®`) and valid Western
-/// European text are returned unchanged.
+/// Genuine Unicode (Cyrillic, CJK, symbols) and valid Western European text
+/// are returned unchanged.
 pub(crate) fn repair_cp1252_utf8(text: &str) -> String {
     if text.is_ascii() {
         return text.to_owned();
@@ -359,19 +359,18 @@ mod tests {
 
     #[test]
     fn repairs_cp1252_misdecoded_utf8_without_corrupting_valid_text() {
-        assert_eq!(
-            repair_cp1252_utf8("Ð¡Ð»ÑƒÐ¶Ð±Ð° Google Update (gupdate)"),
-            "Служба Google Update (gupdate)"
-        );
-        assert_eq!(
-            repair_cp1252_utf8("Intel® Graphics Software"),
-            "Intel® Graphics Software"
-        );
-        assert_eq!(
-            repair_cp1252_utf8("Внутренний сервис Google Updater"),
-            "Внутренний сервис Google Updater"
-        );
-        assert_eq!(repair_cp1252_utf8("Café résumé"), "Café résumé");
+        let mojibake = "\u{00D0}\u{00A1}\u{00D0}\u{00BB}\u{00D1}\u{0192}\u{00D0}\u{00B6}\u{00D0}\u{00B1}\u{00D0}\u{00B0} Google Update (gupdate)";
+        let expected = "\u{0421}\u{043B}\u{0443}\u{0436}\u{0431}\u{0430} Google Update (gupdate)";
+        assert_eq!(repair_cp1252_utf8(mojibake), expected);
+
+        let trademark = "Intel\u{00AE} Graphics Software";
+        assert_eq!(repair_cp1252_utf8(trademark), trademark);
+
+        let genuine = "\u{0421}\u{0435}\u{0440}\u{0432}\u{0438}\u{0441} Google Updater";
+        assert_eq!(repair_cp1252_utf8(genuine), genuine);
+
+        let accented = "Caf\u{00E9} r\u{00E9}sum\u{00E9}";
+        assert_eq!(repair_cp1252_utf8(accented), accented);
     }
 
     #[test]
