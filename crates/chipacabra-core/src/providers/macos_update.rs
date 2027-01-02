@@ -26,6 +26,7 @@ const SOFTWAREUPDATE: &str = "/usr/sbin/softwareupdate";
 const CHECK_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// Timeout for downloading and installing one macOS update.
+#[cfg(target_os = "macos")]
 const INSTALL_TIMEOUT: Duration = Duration::from_mins(90);
 
 /// Bundle metadata path of the installed Safari.
@@ -371,6 +372,7 @@ fn build_update(raw: RawUpdate, current: Option<&str>, pending_reboot: bool) -> 
 /// `softwareupdate --list` separates some product names with non-breaking
 /// spaces (`macOS\u{a0}Tahoe\u{a0}26.7.5-25G450`), so U+00A0 must be accepted
 /// alongside the ASCII punctuation Homebrew-style labels use.
+#[cfg(any(target_os = "macos", test))]
 fn valid_label(label: &str) -> bool {
     !label.is_empty()
         && label.len() <= 200

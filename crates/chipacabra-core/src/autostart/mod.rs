@@ -237,10 +237,7 @@ pub(crate) fn quote_if_needed(value: &str) -> String {
 }
 
 /// Pushes a warning only once.
-#[cfg_attr(
-    target_os = "macos",
-    expect(dead_code, reason = "used by Windows and Linux autostart scanners")
-)]
+#[cfg(windows)]
 pub(crate) fn push_warning(warnings: &mut Vec<String>, warning: impl Into<String>) {
     let warning = warning.into();
     if !warnings.contains(&warning) {
@@ -249,6 +246,7 @@ pub(crate) fn push_warning(warnings: &mut Vec<String>, warning: impl Into<String
 }
 
 /// Pushes a localized warning and its English fallback once.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) fn push_warning_message(
     warnings: &mut Vec<String>,
     warning_messages: &mut Vec<crate::i18n::TextMessage>,
